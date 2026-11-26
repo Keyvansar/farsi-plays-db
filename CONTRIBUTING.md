@@ -12,19 +12,20 @@ Thanks for helping build the Farsi Plays Database! 🎭
 
 1. Fork & clone the repo
 2. `cp .env.example .env.local` and add your Supabase credentials
-3. `npm install` && `npm run dev`
+3. `pnpm install` && `pnpm run dev`
 
 ## Pull Request Process
 
 1. Create a feature branch: `git checkout -b feature/my-feature`
 2. Keep PRs small and focused; link related issues
-3. Ensure `npm run lint` and `npm run build` pass
+3. Ensure `pnpm run lint`, `pnpm run typecheck`, `pnpm run test`, and `pnpm run build` pass
 4. Write clear commit messages in English
 5. A maintainer will review within a few days
 
 ## Code Style
 
 - Components small and focused; extract hooks for logic
+- Core data, constants, schemas, and hooks use strict TypeScript; `.jsx` UI components are being migrated incrementally
 - Persian UI strings live inline in components (RTL via `dir="rtl"`)
 - Format with Prettier (`.prettierrc`); lint with Oxlint
 

@@ -1,10 +1,12 @@
 import React from 'react';
 import AutocompleteSelect from '../ui/AutocompleteSelect';
 import { supabase } from '../../lib/supabase';
+import { PUBLICATION_STATUS_OPTIONS } from '../../constants/editionConstants';
 
 export default function FilterSidebar({
   filters, setFilters,
-  onClearAll, activeCount
+  onClearAll, activeCount,
+  canModerate = false,
 }) {
   const updateFilter = (key, value) => setFilters(prev => ({ ...prev, [key]: value }));
 
@@ -91,10 +93,9 @@ export default function FilterSidebar({
         <select value={filters.status} onChange={(e) => updateFilter('status', e.target.value)}
           className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white">
           <option value="all">همه</option>
-          <option value="published">منتشر شده</option>
-          <option value="unpublished">منتشر نشده</option>
-          <option value="manuscript">نسخه خطی</option>
-          <option value="digital">دیجیتال</option>
+          {PUBLICATION_STATUS_OPTIONS.map(opt => (
+            <option key={opt.value} value={opt.value}>{opt.label}</option>
+          ))}
         </select>
       </div>
 
@@ -128,7 +129,7 @@ export default function FilterSidebar({
       {/* Boolean Toggles */}
       <div className="space-y-2">
         {[
-          { key: 'verifiedOnly', label: 'فقط تایید شده‌ها' },
+          ...(canModerate ? [{ key: 'verifiedOnly', label: 'فقط تایید شده‌ها' }] : []),
           { key: 'hasSynopsis', label: 'دارای خلاصه' },
           { key: 'inCollection', label: 'بخشی از مجموعه' },
           { key: 'hasLinks', label: 'دارای لینک خارجی' },

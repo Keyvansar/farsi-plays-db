@@ -2,10 +2,17 @@ import { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
+import type {
+  Edition,
+  EditionTag,
+  ExternalReference,
+  SearchFilters,
+  SearchScope,
+} from '../types';
 
 const ITEMS_PER_PAGE = 20;
 
-const defaultFilters = {
+export const defaultFilters: SearchFilters = {
   playwrights: [],
   translators: [],
   sourceType: 'all',
@@ -21,9 +28,51 @@ const defaultFilters = {
   hasLinks: false,
 };
 
-// 🆕 Small debounce helper for fast-changing inputs
-function useDebouncedValue(value, delay = 300) {
-  const [debounced, setDebounced] = useState(value);
+interface SearchQueryParams {
+  searchTerm: string;
+  searchScope: SearchScope | string;
+  filters: SearchFilters;
+  page: number;
+}
+
+interface SearchEditionRpcRow {
+  edition_id: string;
+  title_fa: string;
+  publisher: string | null;
+  publication_status: string;
+  publication_year_solar: number | null;
+  publication_year_gregorian: number | null;
+  original_year: number | null;
+  page_count: number | null;
+  isbn: string | null;
+  synopsis: string | null;
+  cast_men: number | null;
+  cast_women: number | null;
+  cast_nonspecific: number | null;
+  cast_total: number | null;
+  is_in_collection: boolean;
+  collection_title: string | null;
+  translator_fa: string[] | null;
+  is_verified: boolean;
+  flag_count: number;
+  work_edition_count: number;
+  work_id: string;
+  work_playwright_fa: string[] | null;
+  work_original_title: string | null;
+  work_source_language: string;
+  work_alternative_titles: string[] | null;
+  edition_tags: EditionTag[] | null;
+  external_references: ExternalReference[] | null;
+  total_count: number;
+}
+
+interface SearchResultsResponse {
+  results: Edition[];
+  totalCount: number;
+}
+
+function useDebouncedValue<T>(value: T, delay = 300): T {
+  const [debounced, setDebounced] = useState<T>(value);
   useEffect(() => {
     const t = setTimeout(() => setDebounced(value), delay);
     return () => clearTimeout(t);
@@ -31,20 +80,29 @@ function useDebouncedValue(value, delay = 300) {
   return debounced;
 }
 
-// 🆕 Pure fetch + transform function
-async function fetchSearchResults(params) {
+const parseOptionalInt = (value: string): number | null => {
+  if (!value) return null;
+  const parsed = parseInt(value, 10);
+  return Number.isNaN(parsed) ? null : parsed;
+};
+
+async function fetchSearchResults(params: SearchQueryParams): Promise<SearchResultsResponse> {
+  if (!supabase) {
+    throw new Error('Supabase client is not initialized');
+  }
+
   const { data, error } = await supabase.rpc('search_editions', {
     search_term: params.searchTerm.trim(),
     search_scope: params.searchScope,
     playwrights: params.filters.playwrights,
     translators: params.filters.translators,
     source_type: params.filters.sourceType,
-    year_min: params.filters.yearMin ? parseInt(params.filters.yearMin) : null,
-    year_max: params.filters.yearMax ? parseInt(params.filters.yearMax) : null,
+    year_min: parseOptionalInt(params.filters.yearMin),
+    year_max: parseOptionalInt(params.filters.yearMax),
     status: params.filters.status,
     tags: params.filters.tags,
-    cast_min: params.filters.castMin ? parseInt(params.filters.castMin) : null,
-    cast_max: params.filters.castMax ? parseInt(params.filters.castMax) : null,
+    cast_min: parseOptionalInt(params.filters.castMin),
+    cast_max: parseOptionalInt(params.filters.castMax),
     verified_only: params.filters.verifiedOnly,
     has_synopsis: params.filters.hasSynopsis,
     in_collection: params.filters.inCollection,
@@ -55,8 +113,10 @@ async function fetchSearchResults(params) {
 
   if (error) throw error;
 
-  const results = (data || []).map(row => ({
+  const rows = (data || []) as SearchEditionRpcRow[];
+  const results: Edition[] = rows.map((row) => ({
     id: row.edition_id,
+    work_id: row.work_id,
     title_fa: row.title_fa,
     publisher: row.publisher,
     publication_status: row.publication_status,
@@ -72,16 +132,16 @@ async function fetchSearchResults(params) {
     cast_total: row.cast_total,
     is_in_collection: row.is_in_collection,
     collection_title: row.collection_title,
-    translator_fa: row.translator_fa,
+    translator_fa: row.translator_fa || [],
     is_verified: row.is_verified,
     flag_count: row.flag_count,
     work_edition_count: row.work_edition_count,
     works: {
       id: row.work_id,
-      playwright_fa: row.work_playwright_fa,
+      playwright_fa: row.work_playwright_fa || [],
       original_title: row.work_original_title,
       source_language: row.work_source_language,
-      alternative_titles: row.work_alternative_titles,
+      alternative_titles: row.work_alternative_titles || [],
     },
     edition_tags: row.edition_tags || [],
     external_references: row.external_references || [],
@@ -89,7 +149,7 @@ async function fetchSearchResults(params) {
 
   return {
     results,
-    totalCount: data?.[0]?.total_count || 0,
+    totalCount: rows[0]?.total_count || 0,
   };
 }
 
@@ -97,19 +157,12 @@ export function useSearch() {
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // Search state
-  const [searchTerm, setSearchTerm] = useState('');
-  const [searchScope, setSearchScope] = useState('all');
-
-  // Filter state
-  const [filters, setFilters] = useState(defaultFilters);
-
-  // Pagination
-  const [page, setPage] = useState(1);
-
-  // Track initialization
-  const [initialized, setInitialized] = useState(false);
-  const isInitialized = useRef(false);
+  const [searchTerm, setSearchTerm] = useState<string>('');
+  const [searchScope, setSearchScope] = useState<SearchScope | string>('all');
+  const [filters, setFilters] = useState<SearchFilters>(defaultFilters);
+  const [page, setPage] = useState<number>(1);
+  const [initialized, setInitialized] = useState<boolean>(false);
+  const isInitialized = useRef<boolean>(false);
 
   // ===== INITIALIZE FROM URL PARAMS =====
   useEffect(() => {
@@ -117,13 +170,16 @@ export function useSearch() {
 
     const urlSearch = searchParams.get('q') || '';
     const urlScope = searchParams.get('scope') || 'all';
-    const urlPage = parseInt(searchParams.get('page') || '1');
+    const urlPage = Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1);
+    const rawSourceType = searchParams.get('src') || 'all';
+    const sourceType: SearchFilters['sourceType'] =
+      rawSourceType === 'fa' || rawSourceType === 'translated' ? rawSourceType : 'all';
 
-    const urlFilters = {
+    const urlFilters: SearchFilters = {
       playwrights: searchParams.get('pw')?.split('|').filter(Boolean) || [],
       translators: searchParams.get('tr')?.split('|').filter(Boolean) || [],
       tags: searchParams.get('tags')?.split('|').filter(Boolean) || [],
-      sourceType: searchParams.get('src') || 'all',
+      sourceType,
       yearMin: searchParams.get('ymin') || '',
       yearMax: searchParams.get('ymax') || '',
       status: searchParams.get('status') || 'all',
@@ -143,7 +199,7 @@ export function useSearch() {
     isInitialized.current = true;
   }, [searchParams]);
 
-  // ===== SYNC STATE TO URL (unchanged) =====
+  // ===== SYNC STATE TO URL =====
   useEffect(() => {
     if (!initialized) return;
 
@@ -174,15 +230,10 @@ export function useSearch() {
     return () => clearTimeout(timer);
   }, [searchTerm, searchScope, filters, page, initialized, setSearchParams]);
 
-  // 🆕 Debounce fast-changing inputs so we don't query per keystroke
   const debouncedSearchTerm = useDebouncedValue(searchTerm, 300);
   const debouncedFilters = useDebouncedValue(filters, 300);
 
-  // ===== 🆕 THE QUERY =====
-  const {
-    data,
-    isFetching,
-  } = useQuery({
+  const { data, isFetching } = useQuery({
     queryKey: ['search_editions', debouncedSearchTerm, searchScope, debouncedFilters, page],
     queryFn: () =>
       fetchSearchResults({
@@ -191,8 +242,8 @@ export function useSearch() {
         filters: debouncedFilters,
         page,
       }),
-    enabled: initialized,
-    placeholderData: keepPreviousData, // keep old results visible while new page loads
+    enabled: initialized && Boolean(supabase),
+    placeholderData: keepPreviousData,
     staleTime: 30 * 1000,
   });
 
@@ -200,19 +251,16 @@ export function useSearch() {
   const totalCount = data?.totalCount || 0;
   const loading = isFetching;
 
-  // Reset page on filter / search change (unchanged behavior)
   useEffect(() => {
     if (!initialized) return;
     setPage(1);
   }, [searchTerm, searchScope, filters, initialized]);
 
-  // 🆕 fetchResults now invalidates the cache (used by edit/link/submit flows)
   const fetchResults = () => {
     queryClient.invalidateQueries({ queryKey: ['search_editions'] });
   };
 
-  // Count active filters
-  const activeCount = Object.entries(filters).filter(([key, val]) => {
+  const activeCount = Object.entries(filters).filter(([, val]) => {
     if (Array.isArray(val)) return val.length > 0;
     if (typeof val === 'boolean') return val;
     if (typeof val === 'string') return val !== '' && val !== 'all';
@@ -222,14 +270,19 @@ export function useSearch() {
   const totalPages = Math.max(1, Math.ceil(totalCount / ITEMS_PER_PAGE));
 
   return {
-    // State
-    searchTerm, setSearchTerm,
-    searchScope, setSearchScope,
-    filters, setFilters,
-    results, totalCount, loading,
-    page, setPage, totalPages,
+    searchTerm,
+    setSearchTerm,
+    searchScope,
+    setSearchScope,
+    filters,
+    setFilters,
+    results,
+    totalCount,
+    loading,
+    page,
+    setPage,
+    totalPages,
     activeCount,
-    // Methods
     fetchResults,
     defaultFilters,
   };

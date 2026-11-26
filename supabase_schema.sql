@@ -121,21 +121,22 @@ CREATE OR REPLACE FUNCTION "public"."approve_pending_submission"("submission_id"
     SET "search_path" TO 'public'
     AS $_$
 DECLARE
-  v_submission  RECORD;
-  v_payload     JSONB;
-  v_action_type TEXT;
-  v_edition_id  UUID;
-  v_work_id     UUID;
-  v_field_name  TEXT;
-  v_new_value_text TEXT;
-  v_old_value   TEXT;
-  v_user_id     UUID;
-  v_sql         TEXT;
-  v_ref_record  RECORD;
-  v_tag_label   TEXT;
-  v_taxonomy_id UUID;
-  v_caller_role user_role_enum;
-  v_allowed_fields TEXT[];
+  v_submission       RECORD;
+  v_payload          JSONB;
+  v_action_type      TEXT;
+  v_edition_id       UUID;
+  v_work_id          UUID;
+  v_existing_work_id UUID;
+  v_field_name       TEXT;
+  v_new_value_text   TEXT;
+  v_old_value        TEXT;
+  v_user_id          UUID;
+  v_sql              TEXT;
+  v_ref_record       RECORD;
+  v_tag_label        TEXT;
+  v_taxonomy_id      UUID;
+  v_caller_role      user_role_enum;
+  v_allowed_fields   TEXT[];
 BEGIN
   v_user_id := auth.uid();
   IF v_user_id IS NULL THEN
@@ -151,7 +152,7 @@ BEGIN
   IF NOT FOUND THEN
     RETURN json_build_object('success', false, 'error', 'Submission not found or already processed');
   END IF;
-  
+
   v_payload := v_submission.payload;
   v_action_type := v_submission.action_type::TEXT;
   v_edition_id := v_submission.edition_id;
@@ -160,44 +161,90 @@ BEGIN
 
   -- 🔒 SECURITY: Whitelist of allowed fields for edits
   v_allowed_fields := ARRAY[
-    'title_fa', 'translator_fa', 'publication_status', 'publisher', 
-    'is_in_collection', 'collection_title', 'publication_year_solar', 
-    'publication_year_gregorian', 'original_year', 'isbn', 'page_count', 
-    'cast_men', 'cast_women', 'cast_nonspecific', 'cast_total', 'synopsis'
+    'title_fa', 'translator_fa', 'publication_status', 'publisher',
+    'is_in_collection', 'collection_title', 'publication_year_solar',
+    'publication_year_gregorian', 'original_year', 'isbn', 'page_count',
+    'cast_men', 'cast_women', 'cast_nonspecific', 'cast_total', 'synopsis',
+    'alternative_titles'
   ];
 
   IF v_action_type = 'new_submission' THEN
-    -- ... (Keep existing new_submission logic exactly as is) ...
-    INSERT INTO works (original_title, source_language, playwright_fa)
-    VALUES (v_payload->>'original_title', COALESCE(v_payload->>'source_language', 'fa'), COALESCE((SELECT array_agg(x) FROM jsonb_array_elements_text(v_payload->'playwright_fa') AS x), '{}'))
-    RETURNING id INTO v_work_id;
-    
-    INSERT INTO farsi_editions (work_id, title_fa, translator_fa, publication_status, publisher, is_in_collection, collection_title, publication_year_solar, publication_year_gregorian, original_year, isbn, page_count, cast_men, cast_women, cast_nonspecific, cast_total, synopsis, is_verified, submitter_name, submitter_email)
-    VALUES (v_work_id, v_payload->>'title_fa', COALESCE((SELECT array_agg(x) FROM jsonb_array_elements_text(v_payload->'translator_fa') AS x), '{}'), COALESCE(v_payload->>'publication_status', 'published'), v_payload->>'publisher', COALESCE((v_payload->>'is_in_collection')::BOOLEAN, false), v_payload->>'collection_title', NULLIF(v_payload->>'publication_year_solar', '')::INTEGER, NULLIF(v_payload->>'publication_year_gregorian', '')::INTEGER, NULLIF(v_payload->>'original_year', '')::INTEGER, v_payload->>'isbn', NULLIF(v_payload->>'page_count', '')::INTEGER, NULLIF(v_payload->>'cast_men', '')::INTEGER, NULLIF(v_payload->>'cast_women', '')::INTEGER, NULLIF(v_payload->>'cast_nonspecific', '')::INTEGER, NULLIF(v_payload->>'cast_total', '')::INTEGER, v_payload->>'synopsis', true, v_payload->>'submitter_name', v_payload->>'submitter_email')
+    v_existing_work_id := NULLIF(v_payload->>'existing_work_id', '')::UUID;
+
+    IF v_existing_work_id IS NOT NULL AND EXISTS (SELECT 1 FROM works WHERE id = v_existing_work_id) THEN
+      v_work_id := v_existing_work_id;
+    ELSE
+      INSERT INTO works (original_title, source_language, playwright_fa, alternative_titles)
+      VALUES (
+        v_payload->>'original_title',
+        COALESCE(v_payload->>'source_language', 'fa'),
+        COALESCE((SELECT array_agg(x) FROM jsonb_array_elements_text(v_payload->'playwright_fa') AS x), '{}'),
+        CASE
+          WHEN v_payload ? 'alternative_titles' AND jsonb_typeof(v_payload->'alternative_titles') = 'array'
+          THEN COALESCE((SELECT array_agg(x) FROM jsonb_array_elements_text(v_payload->'alternative_titles') AS x), '{}')
+          ELSE '{}'::TEXT[]
+        END
+      )
+      RETURNING id INTO v_work_id;
+    END IF;
+
+    INSERT INTO farsi_editions (
+      work_id, title_fa, translator_fa, publication_status, publisher,
+      is_in_collection, collection_title, publication_year_solar, publication_year_gregorian,
+      original_year, isbn, page_count, cast_men, cast_women, cast_nonspecific, cast_total,
+      synopsis, is_verified, submitter_name, submitter_email
+    )
+    VALUES (
+      v_work_id,
+      v_payload->>'title_fa',
+      COALESCE((SELECT array_agg(x) FROM jsonb_array_elements_text(v_payload->'translator_fa') AS x), '{}'),
+      COALESCE(v_payload->>'publication_status', 'published'),
+      v_payload->>'publisher',
+      COALESCE((v_payload->>'is_in_collection')::BOOLEAN, false),
+      v_payload->>'collection_title',
+      NULLIF(v_payload->>'publication_year_solar', '')::INTEGER,
+      NULLIF(v_payload->>'publication_year_gregorian', '')::INTEGER,
+      NULLIF(v_payload->>'original_year', '')::INTEGER,
+      v_payload->>'isbn',
+      NULLIF(v_payload->>'page_count', '')::INTEGER,
+      NULLIF(v_payload->>'cast_men', '')::INTEGER,
+      NULLIF(v_payload->>'cast_women', '')::INTEGER,
+      NULLIF(v_payload->>'cast_nonspecific', '')::INTEGER,
+      NULLIF(v_payload->>'cast_total', '')::INTEGER,
+      v_payload->>'synopsis',
+      true,
+      v_payload->>'submitter_name',
+      v_payload->>'submitter_email'
+    )
     RETURNING id INTO v_edition_id;
-    
+
     IF v_payload ? 'external_references' AND jsonb_typeof(v_payload->'external_references') = 'array' THEN
       FOR v_ref_record IN SELECT * FROM jsonb_to_recordset(v_payload->'external_references') AS x(url text, ref_type text) LOOP
         IF v_ref_record.url IS NOT NULL AND v_ref_record.url != '' AND v_ref_record.url ~ '^https?://' THEN
-          INSERT INTO external_references (farsi_edition_id, url, ref_type) VALUES (v_edition_id, v_ref_record.url, COALESCE(v_ref_record.ref_type, 'other'));
+          INSERT INTO external_references (farsi_edition_id, url, ref_type)
+          VALUES (v_edition_id, v_ref_record.url, COALESCE(v_ref_record.ref_type, 'other'));
         END IF;
       END LOOP;
     END IF;
-    
+
     IF v_payload ? 'tags' AND jsonb_typeof(v_payload->'tags') = 'array' THEN
       FOR v_tag_label IN SELECT jsonb_array_elements_text(v_payload->'tags') LOOP
         IF v_tag_label IS NOT NULL AND v_tag_label != '' THEN
           SELECT id INTO v_taxonomy_id FROM taxonomy WHERE label_fa = v_tag_label LIMIT 1;
           IF v_taxonomy_id IS NULL THEN
-            INSERT INTO taxonomy (label_fa, category, is_approved) VALUES (v_tag_label, 'user_tag', false) RETURNING id INTO v_taxonomy_id;
+            INSERT INTO taxonomy (label_fa, category, is_approved)
+            VALUES (v_tag_label, 'user_tag', false)
+            RETURNING id INTO v_taxonomy_id;
           END IF;
-          INSERT INTO edition_tags (farsi_edition_id, taxonomy_id) VALUES (v_edition_id, v_taxonomy_id) ON CONFLICT DO NOTHING;
+          INSERT INTO edition_tags (farsi_edition_id, taxonomy_id)
+          VALUES (v_edition_id, v_taxonomy_id)
+          ON CONFLICT DO NOTHING;
         END IF;
       END LOOP;
     END IF;
 
   ELSIF v_action_type IN ('direct_edit', 'edit_suggestion') THEN
-    
+
     -- 🔒 SECURITY CHECK: Reject unauthorized fields
     IF v_field_name IS NULL OR NOT (v_field_name = ANY(v_allowed_fields)) THEN
       RETURN json_build_object('success', false, 'error', 'Invalid or unauthorized field name');
@@ -206,25 +253,44 @@ BEGIN
     IF v_edition_id IS NULL THEN
       RETURN json_build_object('success', false, 'error', 'Missing edition_id');
     END IF;
-    
-    v_sql := format('SELECT %I::TEXT FROM farsi_editions WHERE id = $1', v_field_name);
-    EXECUTE v_sql INTO v_old_value USING v_edition_id;
-    
-    CASE v_field_name
-      WHEN 'page_count', 'cast_men', 'cast_women', 'cast_nonspecific', 'cast_total', 'publication_year_solar', 'publication_year_gregorian', 'original_year' THEN
-        v_sql := format('UPDATE farsi_editions SET %I = $1::INTEGER WHERE id = $2', v_field_name);
-        EXECUTE v_sql USING NULLIF(v_new_value_text, '')::INTEGER, v_edition_id;
-      WHEN 'is_in_collection', 'is_verified' THEN
-        v_sql := format('UPDATE farsi_editions SET %I = $1::BOOLEAN WHERE id = $2', v_field_name);
-        EXECUTE v_sql USING (v_new_value_text)::BOOLEAN, v_edition_id;
-      WHEN 'translator_fa' THEN
-        v_sql := format('UPDATE farsi_editions SET %I = string_to_array($1, '','') WHERE id = $2', v_field_name);
-        EXECUTE v_sql USING v_new_value_text, v_edition_id;
-      ELSE
-        v_sql := format('UPDATE farsi_editions SET %I = $1 WHERE id = $2', v_field_name);
-        EXECUTE v_sql USING v_new_value_text, v_edition_id;
-    END CASE;
-    
+
+    IF v_field_name = 'alternative_titles' THEN
+      SELECT work_id INTO v_work_id FROM farsi_editions WHERE id = v_edition_id;
+      IF v_work_id IS NULL THEN
+        RETURN json_build_object('success', false, 'error', 'Parent work not found');
+      END IF;
+
+      SELECT alternative_titles::TEXT INTO v_old_value FROM works WHERE id = v_work_id;
+
+      UPDATE works
+      SET alternative_titles = COALESCE(
+        (SELECT array_agg(btrim(val)) FROM unnest(regexp_split_to_array(COALESCE(v_new_value_text, ''), '[,،]')) AS val WHERE btrim(val) <> ''),
+        '{}'::TEXT[]
+      )
+      WHERE id = v_work_id;
+    ELSE
+      v_sql := format('SELECT %I::TEXT FROM farsi_editions WHERE id = $1', v_field_name);
+      EXECUTE v_sql INTO v_old_value USING v_edition_id;
+
+      CASE v_field_name
+        WHEN 'page_count', 'cast_men', 'cast_women', 'cast_nonspecific', 'cast_total', 'publication_year_solar', 'publication_year_gregorian', 'original_year' THEN
+          v_sql := format('UPDATE farsi_editions SET %I = $1::INTEGER WHERE id = $2', v_field_name);
+          EXECUTE v_sql USING NULLIF(v_new_value_text, '')::INTEGER, v_edition_id;
+        WHEN 'is_in_collection', 'is_verified' THEN
+          v_sql := format('UPDATE farsi_editions SET %I = $1::BOOLEAN WHERE id = $2', v_field_name);
+          EXECUTE v_sql USING (v_new_value_text)::BOOLEAN, v_edition_id;
+        WHEN 'translator_fa' THEN
+          v_sql := format(
+            'UPDATE farsi_editions SET %I = COALESCE((SELECT array_agg(btrim(val)) FROM unnest(regexp_split_to_array(COALESCE($1, ''''), ''[,،]'')) AS val WHERE btrim(val) <> ''''), ''{}''::TEXT[]) WHERE id = $2',
+            v_field_name
+          );
+          EXECUTE v_sql USING v_new_value_text, v_edition_id;
+        ELSE
+          v_sql := format('UPDATE farsi_editions SET %I = $1 WHERE id = $2', v_field_name);
+          EXECUTE v_sql USING v_new_value_text, v_edition_id;
+      END CASE;
+    END IF;
+
     INSERT INTO edit_history (edition_id, field_name, old_value, new_value, changed_by, submission_id)
     VALUES (v_edition_id, v_field_name, to_jsonb(v_old_value), to_jsonb(v_new_value_text), v_user_id, submission_id);
 
@@ -243,7 +309,7 @@ BEGIN
     VALUES (v_edition_id, v_submission.submitted_by, COALESCE((v_payload->>'flag_type')::flag_type_enum, 'other'), v_payload->>'description', v_payload->>'field_name', v_payload->'current_value');
     UPDATE farsi_editions SET flag_count = flag_count + 1 WHERE id = v_edition_id;
   END IF;
-  
+
   UPDATE pending_submissions SET status = 'approved', reviewed_by = v_user_id, reviewed_at = now() WHERE id = submission_id;
   RETURN json_build_object('success', true, 'action_type', v_action_type);
 EXCEPTION
@@ -259,6 +325,17 @@ CREATE OR REPLACE FUNCTION "public"."get_edition_full"("p_edition_id" "uuid") RE
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
     AS $$BEGIN
+  -- Guests/contributors may only open VERIFIED editions.
+  -- Moderators/admins keep access to preview pending items.
+  IF get_user_role() NOT IN ('moderator'::user_role_enum, 'admin'::user_role_enum)
+     AND NOT EXISTS (
+       SELECT 1 FROM farsi_editions fe
+       WHERE fe.id = p_edition_id AND fe.is_verified = true
+     )
+  THEN
+    RETURN;
+  END IF;
+
   RETURN QUERY
   SELECT
     e.id AS edition_id,
@@ -418,10 +495,18 @@ ALTER FUNCTION "public"."reject_pending_submission"("submission_id" "uuid", "rea
 
 CREATE OR REPLACE FUNCTION "public"."resolve_flag"("flag_id" "uuid", "resolution" "text") RETURNS json
     LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
     AS $$
 DECLARE
   v_flag RECORD;
 BEGIN
+  IF auth.uid() IS NULL THEN
+    RETURN json_build_object('success', false, 'error', 'Authentication required.');
+  END IF;
+  IF get_user_role() NOT IN ('moderator'::user_role_enum, 'admin'::user_role_enum) THEN
+    RETURN json_build_object('success', false, 'error', 'Insufficient permissions.');
+  END IF;
+
   SELECT * INTO v_flag FROM flags WHERE id = flag_id AND status = 'open';
   
   IF NOT FOUND THEN
@@ -559,6 +644,14 @@ DECLARE
   total BIGINT;
   search_pattern TEXT;
 BEGIN
+  -- Only moderators/admins may request unverified results; everyone
+  -- else is silently downgraded to verified-only mode.
+  IF verified_only = false
+     AND get_user_role() NOT IN ('moderator'::user_role_enum, 'admin'::user_role_enum)
+  THEN
+    verified_only := true;
+  END IF;
+
   offset_val := (page_number - 1) * page_size;
   search_pattern := '%' || search_term || '%';
 
@@ -1540,6 +1633,7 @@ GRANT ALL ON FUNCTION "public"."gtrgm_out"("public"."gtrgm") TO "service_role";
 
 
 REVOKE ALL ON FUNCTION "public"."approve_pending_submission"("submission_id" "uuid") FROM PUBLIC;
+REVOKE ALL ON FUNCTION "public"."approve_pending_submission"("submission_id" "uuid") FROM "anon";
 GRANT ALL ON FUNCTION "public"."approve_pending_submission"("submission_id" "uuid") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."approve_pending_submission"("submission_id" "uuid") TO "service_role";
 
@@ -1672,7 +1766,8 @@ GRANT ALL ON FUNCTION "public"."reject_pending_submission"("submission_id" "uuid
 
 
 
-GRANT ALL ON FUNCTION "public"."resolve_flag"("flag_id" "uuid", "resolution" "text") TO "anon";
+REVOKE ALL ON FUNCTION "public"."resolve_flag"("flag_id" "uuid", "resolution" "text") FROM PUBLIC;
+REVOKE ALL ON FUNCTION "public"."resolve_flag"("flag_id" "uuid", "resolution" "text") FROM "anon";
 GRANT ALL ON FUNCTION "public"."resolve_flag"("flag_id" "uuid", "resolution" "text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."resolve_flag"("flag_id" "uuid", "resolution" "text") TO "service_role";
 
@@ -1684,7 +1779,8 @@ GRANT ALL ON FUNCTION "public"."search_archive"("search_query" "text") TO "servi
 
 
 
-GRANT ALL ON FUNCTION "public"."search_duplicates"("title_query" "text") TO "anon";
+REVOKE ALL ON FUNCTION "public"."search_duplicates"("title_query" "text") FROM PUBLIC;
+REVOKE ALL ON FUNCTION "public"."search_duplicates"("title_query" "text") FROM "anon";
 GRANT ALL ON FUNCTION "public"."search_duplicates"("title_query" "text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."search_duplicates"("title_query" "text") TO "service_role";
 
@@ -1696,7 +1792,8 @@ GRANT ALL ON FUNCTION "public"."search_editions"("search_term" "text", "search_s
 
 
 
-GRANT ALL ON FUNCTION "public"."search_editions_for_linking"("search_term" "text") TO "anon";
+REVOKE ALL ON FUNCTION "public"."search_editions_for_linking"("search_term" "text") FROM PUBLIC;
+REVOKE ALL ON FUNCTION "public"."search_editions_for_linking"("search_term" "text") FROM "anon";
 GRANT ALL ON FUNCTION "public"."search_editions_for_linking"("search_term" "text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."search_editions_for_linking"("search_term" "text") TO "service_role";
 

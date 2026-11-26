@@ -8,7 +8,7 @@ import EditSuggestModal from './EditSuggestModal';
 import DeleteConfirmModal from './DeleteConfirmModal';
 import Pagination from './Pagination';
 
-export default function SearchView({ user }) {
+export default function SearchView({ user, canModerate = false }) {
   const {
     searchTerm, setSearchTerm,
     searchScope, setSearchScope,
@@ -36,6 +36,7 @@ export default function SearchView({ user }) {
           setFilters={setFilters}
           onClearAll={() => setFilters(defaultFilters)}
           activeCount={activeCount}
+          canModerate={canModerate}
         />
       </aside>
 
@@ -79,6 +80,7 @@ export default function SearchView({ user }) {
                 setFilters={setFilters}
                 onClearAll={() => setFilters(defaultFilters)}
                 activeCount={activeCount}
+                canModerate={canModerate}
               />
             </div>
           </details>
@@ -101,6 +103,7 @@ export default function SearchView({ user }) {
       {selectedEdition && (
         <PlayDetailModal
           edition={selectedEdition}
+          canModerate={canModerate}
           onClose={() => setSelectedEdition(null)}
           onEdit={(ed) => setEditModalTarget(ed)}
           onSuggest={(ed) => { setEditTarget(ed); setEditMode('suggest'); }}

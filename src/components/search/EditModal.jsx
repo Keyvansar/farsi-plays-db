@@ -1,12 +1,14 @@
 import React, { useState, useMemo } from 'react';
 import { useForm, FormProvider } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useQueryClient } from '@tanstack/react-query';
 import { editionSchema } from '../../schemas/editionSchema';
 import RequiredFields from '../submit/RequiredFields';
 import OptionalFields from '../submit/OptionalFields';
 import Modal from '../ui/Modal';
-import { supabase } from '../../lib/supabase';  // 🆕 static import
+import { supabase } from '../../lib/supabase';
 import { useCastTotal } from '../../hooks/useCastTotal';
+import { normalizeFarsi } from '../../utils/textUtils';
 import FieldError from '../ui/FieldError';
 import { toast } from 'sonner';
 import {
@@ -42,6 +44,7 @@ const FIELD_LABELS = {
 
 // ===== MAIN COMPONENT =====
 export default function EditModal({ edition, user, onClose, onSubmitted }) {
+  const queryClient = useQueryClient();
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [changes, setChanges] = useState([]);
   const [submitting, setSubmitting] = useState(false);
@@ -185,7 +188,7 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
       await linkEditionToWork(edition.id, targetWorkId);
       toast.success(`نسخه به «${targetTitle}» متصل شد.`);
 
-      // 🛛 FIX: Refresh parent list, then close modal (data is now stale)
+      queryClient.invalidateQueries({ queryKey: ['other_editions'] });
       onSubmitted?.();
       onClose();
     } catch (err) {
@@ -315,9 +318,9 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
             if (arrayFields.includes(change.field)) {
               updatePayload[change.field] = change.newValue === '(خالی)'
                 ? []
-                : change.newValue.split(/[,،]/).map(s => s.trim()).filter(Boolean);
+                : change.newValue.split(/[,،]/).map(s => normalizeFarsi(s)).filter(Boolean);
             } else {
-              updatePayload[change.field] = change.newValue === '(خالی)' ? null : change.newValue;
+              updatePayload[change.field] = change.newValue === '(خالی)' ? null : normalizeFarsi(change.newValue);
             }
 
             const { error: workUpdateError } = await supabase
@@ -337,9 +340,9 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
             } else if (arrayFields.includes(change.field)) {
               updatePayload[change.field] = change.newValue === '(خالی)'
                 ? []
-                : change.newValue.split(/[,،]/).map(s => s.trim()).filter(Boolean);
+                : change.newValue.split(/[,،]/).map(s => normalizeFarsi(s)).filter(Boolean);
             } else {
-              updatePayload[change.field] = change.newValue === '(خالی)' ? null : change.newValue;
+              updatePayload[change.field] = change.newValue === '(خالی)' ? null : normalizeFarsi(change.newValue);
             }
 
             const { error: updateError } = await supabase
@@ -361,10 +364,12 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
       }
 
       toast.success(`${changes.length} تغییر مستقیماً اعمال شد.`);
+      queryClient.invalidateQueries({ queryKey: ['other_editions'] });
 
       setTimeout(() => {
         reset();
         setShowOptional(false);
+        onSubmitted?.();
         onClose();
       }, 1500);
 

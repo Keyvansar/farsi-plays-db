@@ -1,31 +1,32 @@
 import React, { useState } from 'react';
-import { useFormContext, useFieldArray } from 'react-hook-form';
+import { useFormContext, useWatch } from 'react-hook-form';
+import { normalizeFarsi } from '../../utils/textUtils';
 
 export default function TagsSection({ lockedFields = {} }) {
-  const { control, register, getValues } = useFormContext();
+  const { control, setValue } = useFormContext();
   const [inputValue, setInputValue] = useState('');
 
-  const { fields, append, remove } = useFieldArray({
-    control,
-    name: 'tags',
-  });
+  const watchedTags = useWatch({ control, name: 'tags' });
+  const tags = Array.isArray(watchedTags)
+    ? watchedTags.filter((t) => typeof t === 'string' && t.length > 0)
+    : [];
 
-  const isLocked = lockedFields.tags;
-
-  // Get current tag values directly from form state (more reliable than useWatch)
-  const getCurrentTags = () => {
-    const tags = getValues('tags');
-    if (!Array.isArray(tags)) return [];
-    return tags;
-  };
+  const isLocked = !!lockedFields.tags;
 
   const handleAdd = () => {
-    const trimmed = inputValue.trim();
-    const currentTags = getCurrentTags();
-    if (trimmed && !currentTags.some(t => t === trimmed)) {
-      append(trimmed);
+    const normalized = normalizeFarsi(inputValue);
+    if (normalized && !tags.includes(normalized)) {
+      setValue('tags', [...tags, normalized], { shouldDirty: true, shouldValidate: true });
       setInputValue('');
     }
+  };
+
+  const handleRemove = (tagToRemove) => {
+    setValue(
+      'tags',
+      tags.filter((t) => t !== tagToRemove),
+      { shouldDirty: true, shouldValidate: true }
+    );
   };
 
   const handleKeyDown = (e) => {
@@ -33,30 +34,6 @@ export default function TagsSection({ lockedFields = {} }) {
       e.preventDefault();
       handleAdd();
     }
-  };
-
-  // Get display value - use getValues which is always up-to-date
-  const getDisplayValue = (index) => {
-    const tags = getCurrentTags();
-    if (tags[index] && typeof tags[index] === 'string') {
-      return tags[index];
-    }
-    
-    // Fallback: if the field object has character indices, reconstruct
-    const field = fields[index];
-    if (field && typeof field === 'object') {
-      const chars = [];
-      let i = 0;
-      while (field[i] !== undefined) {
-        chars.push(field[i]);
-        i++;
-      }
-      if (chars.length > 0) {
-        return chars.join('');
-      }
-    }
-    
-    return null;
   };
 
   return (
@@ -68,36 +45,26 @@ export default function TagsSection({ lockedFields = {} }) {
 
       {/* Existing Tags */}
       <div className="flex flex-wrap gap-2 mb-3">
-        {fields.map((field, index) => {
-          const displayValue = getDisplayValue(index);
-          
-          if (!displayValue) {
-            return null;
-          }
-          
-          return (
-            <span
-              key={field.id}
-              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-medium ${
-                isLocked
-                  ? 'bg-gray-200 text-gray-600'
-                  : 'bg-indigo-100 text-indigo-800'
-              }`}
-            >
-              <input type="hidden" {...register(`tags.${index}`)} />
-              {displayValue}
-              {!isLocked && (
-                <button
-                  type="button"
-                  onClick={() => remove(index)}
-                  className="text-indigo-400 hover:text-indigo-600 font-bold"
-                >
-                  ✕
-                </button>
-              )}
-            </span>
-          );
-        })}
+        {tags.map((tag) => (
+          <span
+            key={tag}
+            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-medium ${
+              isLocked ? 'bg-gray-200 text-gray-600' : 'bg-indigo-100 text-indigo-800'
+            }`}
+          >
+            {tag}
+            {!isLocked && (
+              <button
+                type="button"
+                onClick={() => handleRemove(tag)}
+                className="text-indigo-400 hover:text-indigo-600 font-bold"
+                aria-label={`حذف برچسب ${tag}`}
+              >
+                ✕
+              </button>
+            )}
+          </span>
+        ))}
       </div>
 
       {/* Add New Tag Input */}

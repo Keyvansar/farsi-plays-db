@@ -53,7 +53,7 @@ export const sanitizeUrl = (urlString: string | null | undefined): string => {
       return url.href;
     }
     return 'about:blank';
-  } catch (err) {
+  } catch {
     // If URL parsing fails, we treat it as an unsafe/invalid URL
     return 'about:blank';
   }

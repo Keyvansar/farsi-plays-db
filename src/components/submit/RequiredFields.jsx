@@ -1,6 +1,7 @@
 import React from 'react';
 import { useFormContext } from 'react-hook-form';
 import FieldError from '../ui/FieldError';
+import { SOURCE_LANGUAGE_OPTIONS } from '../../constants/editionConstants';
 
 const inputClass =
   'w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:ring-0 bg-gray-50 focus:bg-white transition-colors';
@@ -71,13 +72,11 @@ export default function RequiredFields({ isCheckingDuplicate = false, lockedFiel
           aria-describedby="source_language-error"
           className={`${inputClass} ${isLocked('source_language') ? lockedClass : ''}`}
         >
-          <option value="fa">فارسی (تألیفی)</option>
-          <option value="en">انگلیسی</option>
-          <option value="ar">عربی</option>
-          <option value="fr">فرانسوی</option>
-          <option value="de">آلمانی</option>
-          <option value="ru">روسی</option>
-          <option value="other">سایر</option>
+          {SOURCE_LANGUAGE_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
         </select>
         <FieldError id="source_language-error" message={errors.source_language?.message} />
       </div>

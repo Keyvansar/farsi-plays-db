@@ -3,6 +3,7 @@ import { useFormContext } from 'react-hook-form';
 import FieldError from '../ui/FieldError';
 import TagsSection from './TagsSection';
 import ExternalLinksSection from './ExternalLinksSection';
+import { PUBLICATION_STATUS_OPTIONS } from '../../constants/editionConstants';
 
 const inputClass =
   'w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:ring-0 bg-gray-50 focus:bg-white transition-colors';
@@ -35,9 +36,11 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
             aria-describedby="publication_status-error"
             className={`${inputClass} ${isLocked('publication_status') ? lockedClass : ''}`}
           >
-            <option value="published">منتشر شده</option>
-            <option value="unpublished">منتشر نشده</option>
-            <option value="in_press">زیر چاپ</option>
+            {PUBLICATION_STATUS_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
           </select>
           <FieldError id="publication_status-error" message={errors.publication_status?.message} />
         </div>

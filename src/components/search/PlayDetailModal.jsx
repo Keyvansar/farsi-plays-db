@@ -2,7 +2,12 @@ import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../../lib/supabase';
 import Modal from '../ui/Modal';
-import { joinNamesFromArray } from '../../utils/textUtils';
+import { joinNamesFromArray, sanitizeUrl } from '../../utils/textUtils';
+import {
+  EXTERNAL_REF_ICONS,
+  getPublicationStatusLabel,
+  getSourceLanguageLabel,
+} from '../../constants/editionConstants';
 import { toast } from 'sonner';
 import { getEditionFull } from '../submit/submitActions';
 
@@ -29,7 +34,7 @@ async function fetchOtherEditions(workId, editionId) {
   return data || [];
 }
 
-export default function PlayDetailModal({ edition, onClose, onEdit, onSuggest, onFlag, onDelete, onSwitchEdition }) {
+export default function PlayDetailModal({ edition, canModerate = false, onClose, onEdit, onSuggest, onFlag, onDelete, onSwitchEdition }) {
   // 🆕 Which edition card is currently being switched to
   const [switchingId, setSwitchingId] = useState(null);
 
@@ -81,8 +86,8 @@ export default function PlayDetailModal({ edition, onClose, onEdit, onSuggest, o
           <div className="grid grid-cols-2 gap-3 text-sm">
             <div><span className="text-gray-500">نویسنده:</span> <strong>{joinNamesFromArray(work?.playwright_fa) || '—'}</strong></div>
             <div><span className="text-gray-500">مترجم:</span> <strong>{joinNamesFromArray(edition.translator_fa) || '—'}</strong></div>
-            <div><span className="text-gray-500">زبان اصلی:</span> <strong>{work?.source_language === 'fa' ? 'فارسی' : work?.source_language}</strong></div>
-            <div><span className="text-gray-500">وضعیت:</span> <strong>{edition.publication_status}</strong></div>
+            <div><span className="text-gray-500">زبان اصلی:</span> <strong>{getSourceLanguageLabel(work?.source_language)}</strong></div>
+            <div><span className="text-gray-500">وضعیت:</span> <strong>{getPublicationStatusLabel(edition.publication_status)}</strong></div>
           </div>
         </section>
 
@@ -144,13 +149,13 @@ export default function PlayDetailModal({ edition, onClose, onEdit, onSuggest, o
               {refs.map(ref => (
                 <a
                   key={ref.id}
-                  href={ref.url}
+                  href={sanitizeUrl(ref.url)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center gap-2 text-sm text-indigo-600 hover:text-indigo-800 truncate"
                   dir="ltr"
                 >
-                  {ref.ref_type === 'ebook' ? '📖' : ref.ref_type === 'article' ? '📄' : ref.ref_type === 'video' ? '🎬' : '🔗'}
+                  {EXTERNAL_REF_ICONS[ref.ref_type] || '🔗'}
                   {ref.url}
                 </a>
               ))}
@@ -213,12 +218,14 @@ export default function PlayDetailModal({ edition, onClose, onEdit, onSuggest, o
       {/* Action Buttons */}
       <div className="sticky bottom-0 bg-gray-50 border-t border-gray-100 p-4 rounded-b-2xl">
         <div className="flex gap-2">
-          <button
-            onClick={() => { onClose(); onEdit?.(edition); }}
-            className="flex-1 py-2.5 bg-indigo-600 text-white rounded-lg font-medium hover:bg-indigo-700 transition-colors text-sm"
-          >
-            ✏️ ویرایش
-          </button>
+          {canModerate && (
+            <button
+              onClick={() => { onClose(); onEdit?.(edition); }}
+              className="flex-1 py-2.5 bg-indigo-600 text-white rounded-lg font-medium hover:bg-indigo-700 transition-colors text-sm"
+            >
+              ✏️ ویرایش
+            </button>
+          )}
           <button
             onClick={() => { onClose(); onSuggest?.(edition); }}
             className="flex-1 py-2.5 bg-yellow-50 text-yellow-700 border border-yellow-200 rounded-lg font-medium hover:bg-yellow-100 transition-colors text-sm"

@@ -4,6 +4,7 @@ import { BrowserRouter, Routes, Route, Link, Navigate, useLocation, useNavigate 
 import { Toaster, toast } from 'sonner';
 import { supabase, initializationError } from './lib/supabase';
 import { normalizeFarsi } from './utils/textUtils';
+import { useUserRole } from './hooks/useUserRole';
 import ErrorBoundary from './components/ui/ErrorBoundary';
 
 
@@ -30,6 +31,7 @@ function RouteLoader() {
 // ===== MAIN CONTENT COMPONENT =====
 function AppContent() {
   const [user, setUser] = useState(null);
+  const { canModerate, isLoading: roleLoading } = useUserRole(user);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -228,7 +230,7 @@ function AppContent() {
               ✍️ ثبت اثر جدید
             </Link>
 
-            {user && (
+            {user && canModerate && (
               <Link
                 to="/moderate"
                 className={`px-6 py-2.5 rounded-lg font-medium text-sm transition-all shadow-sm ${isActive('/moderate') ? 'bg-green-600 text-white shadow-green-100' : 'bg-green-50 text-green-700 hover:bg-green-100 border border-green-200'}`}
@@ -275,9 +277,20 @@ function AppContent() {
         {/* 🚀 ROUTING LOGIC WITH SUSPENSE */}
         <Suspense fallback={<RouteLoader />}>
           <Routes>
-            <Route path="/" element={<ErrorBoundary><SearchView user={user} /></ErrorBoundary>} />
+            <Route path="/" element={<ErrorBoundary><SearchView user={user} canModerate={canModerate} /></ErrorBoundary>} />
             <Route path="/submit" element={<ErrorBoundary><SubmitView user={user} /></ErrorBoundary>} />
-            <Route path="/moderate" element={user ? <ErrorBoundary><ModerationView /></ErrorBoundary> : <Navigate to="/" replace />} />
+            <Route
+              path="/moderate"
+              element={
+                user && roleLoading ? (
+                  <RouteLoader />
+                ) : user && canModerate ? (
+                  <ErrorBoundary><ModerationView /></ErrorBoundary>
+                ) : (
+                  <Navigate to="/" replace />
+                )
+              }
+            />
             <Route path="/account" element={user ? <ErrorBoundary><AccountView user={user} /></ErrorBoundary> : <Navigate to="/" replace />} />
             <Route path="/reset-password" element={<ErrorBoundary><ResetPasswordView /></ErrorBoundary>} />
             <Route path="/login" element={<ErrorBoundary><LoginForm /></ErrorBoundary>} />

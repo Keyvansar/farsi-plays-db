@@ -2,6 +2,11 @@ import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 import { sanitizeUrl } from '../utils/textUtils';
+import {
+  EXTERNAL_REF_ICONS,
+  getPublicationStatusLabel,
+  getSourceLanguageLabel,
+} from '../constants/editionConstants';
 import { toast } from 'sonner';
 
 const TABS = [
@@ -88,6 +93,8 @@ export default function ModerationView() {
     onSettled: () => {
       // Always refetch to ensure sync with server
       queryClient.invalidateQueries({ queryKey: PENDING_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ['search_editions'] });
+      queryClient.invalidateQueries({ queryKey: ['other_editions'] });
       setProcessingIds(new Set());
     },
   });
@@ -237,14 +244,14 @@ export default function ModerationView() {
           <p className="text-xs font-bold text-indigo-600 mb-2">📌 اطلاعات اصلی</p>
           <Field label="عنوان" value={p.title_fa} />
           <Field label="نویسنده" value={p.playwright_fa} />
-          <Field label="زبان اصلی" value={p.source_language === 'fa' ? 'فارسی (تألیفی)' : p.source_language} />
+          <Field label="زبان اصلی" value={getSourceLanguageLabel(p.source_language)} />
           {p.translator_fa && p.translator_fa.length > 0 && <Field label="مترجم" value={p.translator_fa} />}
           {p.original_title && <Field label="عنوان اصلی" value={p.original_title} dir="ltr" />}
         </div>
 
         <div className="bg-gray-50 rounded-lg p-3 border border-gray-100">
           <p className="text-xs font-bold text-indigo-600 mb-2">📖 نشر</p>
-          <Field label="وضعیت انتشار" value={p.publication_status} />
+          <Field label="وضعیت انتشار" value={getPublicationStatusLabel(p.publication_status)} />
           {p.publisher && <Field label="ناشر" value={p.publisher} />}
           {p.publication_year_solar && <Field label="سال شمسی" value={p.publication_year_solar} />}
           {p.publication_year_gregorian && <Field label="سال میلادی" value={p.publication_year_gregorian} />}
@@ -291,7 +298,7 @@ export default function ModerationView() {
               {p.external_references.map((ref, i) => (
                 <a key={i} href={sanitizeUrl(ref.url)} target="_blank" rel="noopener noreferrer"
                   className="block text-xs text-indigo-600 hover:text-indigo-800 truncate" dir="ltr">
-                  {ref.ref_type === 'ebook' ? '📖' : ref.ref_type === 'article' ? '📄' : '🔗'} {ref.url}
+                  {EXTERNAL_REF_ICONS[ref.ref_type] || '🔗'} {ref.url}
                 </a>
               ))}
             </div>
