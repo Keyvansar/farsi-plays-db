@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { useForm, FormProvider, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 import { editionSchema } from '../schemas/editionSchema';
 import { useCastTotal } from '../hooks/useCastTotal';
 import { useSubmitDraft } from '../hooks/useSubmitDraft';
 import { useDuplicateDetection } from '../hooks/useDuplicateDetection';
+import { useUserRole } from '../hooks/useUserRole';
 import {
   getUserRole,
   buildPayload,
@@ -51,12 +53,15 @@ const EMPTY_FORM_VALUES = {
 };
 
 export default function SubmitView({ user }) {
+  const queryClient = useQueryClient();
+  const { canModerate: roleCanModerate, isLoading: roleLoading } = useUserRole(user);
+
   const methods = useForm({
     resolver: zodResolver(editionSchema),
     defaultValues: EMPTY_FORM_VALUES,
   });
 
-  const { handleSubmit, watch, reset, setValue, getValues, control } = methods;
+  const { handleSubmit, watch, reset, setValue, control } = methods;
 
   // ===== HOOKS =====
   useCastTotal(control, setValue);
@@ -106,7 +111,7 @@ export default function SubmitView({ user }) {
     ) {
       setValue('original_title', titleFa, { shouldDirty: false });
     }
-  }, [sourceLanguage, titleFa, dup.lockedFields.original_title, isOriginalTitleDirty]);
+  }, [sourceLanguage, titleFa, dup.lockedFields.original_title, isOriginalTitleDirty, setValue]);
 
   // ===== MODE CHANGE HANDLER =====
   const handleModeChange = (mode) => {
@@ -212,8 +217,11 @@ export default function SubmitView({ user }) {
 
     try {
       const p = buildPayload(formData);
-      const role = await getUserRole(user);
-      const canModerate = role === 'moderator' || role === 'admin';
+      let canModerate = roleCanModerate;
+      if (user && roleLoading) {
+        const role = await getUserRole(user);
+        canModerate = role === 'moderator' || role === 'admin';
+      }
 
       // NEW EDITION MODE
       if (dup.isNewEdition && dup.selectedMergeTarget) {
@@ -222,6 +230,8 @@ export default function SubmitView({ user }) {
 
         if (canModerate) {
           await insertNewEdition(p, existingWorkId);
+          queryClient.invalidateQueries({ queryKey: ['search_editions'] });
+          queryClient.invalidateQueries({ queryKey: ['other_editions'] });
           toast.success('نسخه جدید با موفقیت ثبت و تایید شد.');
         } else {
           await queueNewEdition(p, existingWorkId, user);
@@ -232,6 +242,8 @@ export default function SubmitView({ user }) {
       } else if (dup.isCompletingDuplicate && dup.selectedMergeTarget) {
         if (canModerate) {
           await updateExisting(p, dup.selectedMergeTarget);
+          queryClient.invalidateQueries({ queryKey: ['search_editions'] });
+          queryClient.invalidateQueries({ queryKey: ['other_editions'] });
           toast.success('اثر موجود با موفقیت تکمیل شد.');
         } else {
           await queueCompletionSuggestions(p, dup.selectedMergeTarget, dup.lockedFields, user);
@@ -241,6 +253,7 @@ export default function SubmitView({ user }) {
         // NEW SUBMISSION MODE
       } else if (canModerate) {
         await insertDirectly(p);
+        queryClient.invalidateQueries({ queryKey: ['search_editions'] });
         toast.success('اثر با موفقیت ثبت و تایید شد.');
       } else {
         const { error: qErr } = await supabase.from('pending_submissions').insert({

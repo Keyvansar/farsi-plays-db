@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import Modal from '../ui/Modal';
+import { toast } from 'sonner';
 
 // Fields that contributors can suggest edits for (must match approve RPC whitelist)
 const SUGGESTABLE_FIELDS = [
   { key: 'title_fa', label: 'عنوان' },
   { key: 'translator_fa', label: 'مترجم' },
+  { key: 'alternative_titles', label: 'نام‌های دیگر' },
   { key: 'publication_status', label: 'وضعیت انتشار' },
   { key: 'publisher', label: 'ناشر' },
   { key: 'collection_title', label: 'عنوان مجموعه' },
@@ -21,7 +23,7 @@ const SUGGESTABLE_FIELDS = [
   { key: 'synopsis', label: 'خلاصه' },
 ];
 
-// NOTE: These values must match your flag_type_enum in the database
+// NOTE: These values must match flag_type_enum in the database
 const FLAG_TYPES = [
   { key: 'wrong_info', label: 'اطلاعات نادرست' },
   { key: 'duplicate', label: 'اثر تکراری' },
@@ -37,16 +39,17 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', onCl
   const [flagType, setFlagType] = useState('wrong_info');
   const [description, setDescription] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [message, setMessage] = useState({ type: '', text: '' });
 
   const isFlag = mode === 'flag';
 
   // Get current value of a field for display
   const getCurrentValue = (fieldKey) => {
     const ed = edition || {};
+    const work = ed.works || {};
     switch (fieldKey) {
       case 'title_fa': return ed.title_fa || '';
       case 'translator_fa': return Array.isArray(ed.translator_fa) ? ed.translator_fa.join('، ') : (ed.translator_fa || '');
+      case 'alternative_titles': return Array.isArray(work.alternative_titles) ? work.alternative_titles.join('، ') : (work.alternative_titles || '');
       case 'publication_status': return ed.publication_status || '';
       case 'publisher': return ed.publisher || '';
       case 'collection_title': return ed.collection_title || '';
@@ -71,7 +74,6 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', onCl
   // ===== SUBMIT =====
   const handleSubmit = async () => {
     setSubmitting(true);
-    setMessage({ type: '', text: '' });
 
     try {
       if (isFlag) {
@@ -87,7 +89,7 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', onCl
           },
         });
         if (error) throw error;
-        setMessage({ type: 'success', text: '✅ گزارش شما برای بررسی ثبت شد. سپاس!' });
+        toast.success('گزارش شما برای بررسی ثبت شد. سپاس!');
       } else {
         const fieldDef = SUGGESTABLE_FIELDS.find(f => f.key === selectedField);
         const { error } = await supabase.from('pending_submissions').insert({
@@ -104,7 +106,7 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', onCl
           },
         });
         if (error) throw error;
-        setMessage({ type: 'success', text: '✅ پیشنهاد شما برای بررسی ثبت شد. سپاس!' });
+        toast.success('پیشنهاد شما برای بررسی ثبت شد. سپاس!');
       }
 
       setTimeout(() => {
@@ -114,7 +116,7 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', onCl
 
     } catch (err) {
       console.error('Suggest/flag submission error:', err);
-      setMessage({ type: 'error', text: `خطا در ثبت: ${err.message}` });
+      toast.error(`خطا در ثبت: ${err.message}`);
     } finally {
       setSubmitting(false);
     }
@@ -128,16 +130,6 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', onCl
       maxWidth="max-w-md"
     >
       <div className="p-6 space-y-4">
-        {/* Messages */}
-        {message.text && (
-          <div className={`p-3 rounded-lg text-sm border ${
-            message.type === 'success' ? 'bg-green-50 text-green-800 border-green-200' :
-            'bg-red-50 text-red-800 border-red-200'
-          }`}>
-            {message.text}
-          </div>
-        )}
-
         {isFlag ? (
           /* ===== FLAG MODE ===== */
           <>

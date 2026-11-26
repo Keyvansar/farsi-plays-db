@@ -1,51 +1,20 @@
 import React, { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 import { normalizeFarsi } from '../utils/textUtils';
+import { useUserRole, USER_ROLE_QUERY_KEY } from '../hooks/useUserRole';
+import { ROLE_LABELS } from '../constants/editionConstants';
 import { toast } from 'sonner';
-
-// 🆕 Query key for user role caching
-const USER_ROLE_QUERY_KEY = (userId) => ['user_role', userId];
-
-// 🆕 Fetch user role function
-async function fetchUserRole(userId) {
-  if (!userId) return 'guest';
-
-  const { data, error } = await supabase
-    .from('user_roles')
-    .select('role')
-    .eq('user_id', userId)
-    .maybeSingle();
-
-  if (error) {
-    console.error('Error fetching user role:', error);
-    return 'guest';
-  }
-
-  return data?.role || 'guest';
-}
 
 export default function AccountView({ user }) {
   const queryClient = useQueryClient();
 
-  // Local form state (kept as-is)
+  // Local form state
   const [displayName, setDisplayName] = useState(user?.user_metadata?.display_name || '');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
 
-  const roleLabels = {
-    guest: 'مهمان',
-    contributor: 'مشارکت‌کننده',
-    moderator: 'ویراستار',
-    admin: 'مدیر',
-  };
-
-  // 🆕 Fetch user role with React Query
-  const { data: userRole = 'guest' } = useQuery({
-    queryKey: USER_ROLE_QUERY_KEY(user?.id),
-    queryFn: () => fetchUserRole(user?.id),
-    enabled: !!user?.id,
-  });
+  const { role: userRole } = useUserRole(user);
 
   // 🆕 Name update mutation
   const updateNameMutation = useMutation({
@@ -132,7 +101,7 @@ export default function AccountView({ user }) {
           </div>
           <div className="flex justify-between py-2 border-b border-gray-100">
             <span className="text-gray-500">نقش:</span>
-            <span className="font-medium text-indigo-600">{roleLabels[userRole] || userRole}</span>
+            <span className="font-medium text-indigo-600">{ROLE_LABELS[userRole] || userRole}</span>
           </div>
           <div className="flex justify-between py-2">
             <span className="text-gray-500">عضویت از:</span>

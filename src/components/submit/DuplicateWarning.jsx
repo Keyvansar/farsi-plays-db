@@ -1,5 +1,6 @@
 import React from 'react';
 import { joinNamesFromArray } from '../../utils/textUtils';
+import { getPublicationStatusLabel } from '../../constants/editionConstants';
 
 export default function DuplicateWarning({
   matches = [],
@@ -81,7 +82,7 @@ export default function DuplicateWarning({
                       <span> | 📅 {match.publication_year_solar}</span>
                     )}
                     {match.publication_status && (
-                      <span> | 📌 {match.publication_status}</span>
+                      <span> | 📌 {getPublicationStatusLabel(match.publication_status)}</span>
                     )}
                   </p>
 

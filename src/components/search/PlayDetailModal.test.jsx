@@ -1,0 +1,122 @@
+import React from 'react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import PlayDetailModal from './PlayDetailModal';
+
+vi.mock('../../lib/supabase', () => {
+  const chain = {
+    select: vi.fn(() => chain),
+    eq: vi.fn(() => chain),
+    neq: vi.fn(() => chain),
+    order: vi.fn(() => chain),
+    limit: vi.fn(() => Promise.resolve({ data: [], error: null })),
+  };
+  return {
+    supabase: {
+      from: vi.fn(() => chain),
+    },
+  };
+});
+
+function renderModal(props) {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: {
+        retry: false,
+      },
+    },
+  });
+
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <PlayDetailModal {...props} />
+    </QueryClientProvider>
+  );
+}
+
+const sampleEdition = {
+  id: 'ed-1',
+  work_id: 'work-1',
+  title_fa: 'هملت',
+  publisher: 'نشر نی',
+  publication_status: 'published',
+  publication_year_solar: 1398,
+  publication_year_gregorian: 2019,
+  page_count: 210,
+  isbn: '978-964-123-456-7',
+  translator_fa: ['بهآذین'],
+  is_verified: true,
+  works: {
+    id: 'work-1',
+    original_title: 'Hamlet',
+    playwright_fa: ['ویلیام شکسپیر'],
+    source_language: 'en',
+  },
+  edition_tags: [{ taxonomy: { label_fa: 'تراژدی' } }],
+  external_references: [
+    { id: 'ref-safe', url: 'https://example.com/hamlet', ref_type: 'review' },
+    { id: 'ref-xss', url: 'javascript:alert(1)', ref_type: 'other' },
+  ],
+};
+
+describe('PlayDetailModal', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('hides direct edit button for non-moderators and renders localized labels', () => {
+    renderModal({
+      edition: sampleEdition,
+      canModerate: false,
+      onClose: vi.fn(),
+      onEdit: vi.fn(),
+      onSuggest: vi.fn(),
+      onFlag: vi.fn(),
+      onDelete: vi.fn(),
+    });
+
+    expect(screen.queryByRole('button', { name: /ویرایش/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /پیشنهاد/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /گزارش/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /حذف/ })).toBeInTheDocument();
+
+    expect(screen.getByText('انگلیسی')).toBeInTheDocument();
+    expect(screen.getByText('منتشر شده')).toBeInTheDocument();
+  });
+
+  it('shows direct edit button for moderators and calls onEdit when clicked', async () => {
+    const onClose = vi.fn();
+    const onEdit = vi.fn();
+
+    renderModal({
+      edition: sampleEdition,
+      canModerate: true,
+      onClose,
+      onEdit,
+      onSuggest: vi.fn(),
+      onFlag: vi.fn(),
+      onDelete: vi.fn(),
+    });
+
+    const editBtn = screen.getByRole('button', { name: /ویرایش/ });
+    expect(editBtn).toBeInTheDocument();
+
+    await userEvent.click(editBtn);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onEdit).toHaveBeenCalledWith(sampleEdition);
+  });
+
+  it('sanitizes unsafe external reference URLs', () => {
+    renderModal({
+      edition: sampleEdition,
+      canModerate: false,
+      onClose: vi.fn(),
+    });
+
+    const links = screen.getAllByRole('link');
+    expect(links[0]).toHaveAttribute('href', 'https://example.com/hamlet');
+    expect(links[1]).toHaveAttribute('href', 'about:blank');
+  });
+});

@@ -1,13 +1,10 @@
-// ===== IMPORTS & DEPENDENCIES =====
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-// ===== CONFIGURATION & CONSTANTS =====
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
-// ===== CORE BUSINESS LOGIC =====
-export let initializationError = null;
-export let supabase = null;
+export let initializationError: string | null = null;
+export let supabase: SupabaseClient | null = null;
 
 if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
   initializationError = 'کلیدهای اتصال به پایگاه داده یافت نشدند.';
@@ -15,6 +12,7 @@ if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
   try {
     supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   } catch (err) {
-    initializationError = 'خطا در مقداردهی اولیه سوپابیس: ' + err.message;
+    const message = err instanceof Error ? err.message : String(err);
+    initializationError = 'خطا در مقداردهی اولیه سوپابیس: ' + message;
   }
 }

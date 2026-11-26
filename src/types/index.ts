@@ -1,65 +1,134 @@
 // ===== Core domain types for the plays database =====
 
+export type PublicationStatus =
+  | 'published'
+  | 'in_press'
+  | 'unpublished'
+  | 'manuscript'
+  | 'digital';
+
+export type SourceLanguage = 'fa' | 'en' | 'ar' | 'fr' | 'de' | 'ru' | 'other';
+
+export type ExternalRefType = 'ebook' | 'article' | 'review' | 'video' | 'other';
+
+export type SearchScope = 'all' | 'title' | 'author' | 'translator' | 'publisher' | 'synopsis';
+
 export interface Work {
-    id: string;
-    original_title: string | null;
-    playwright_fa: string[];
-    source_language: string;
-    alternative_titles: string[];
+  id: string;
+  original_title: string | null;
+  playwright_fa: string[];
+  source_language: string;
+  alternative_titles: string[];
 }
 
 export interface Taxonomy {
-    id: string;
-    label_fa: string;
+  id: string;
+  label_fa: string;
 }
 
 export interface EditionTag {
-    taxonomy_id: string;
-    taxonomy: Taxonomy;
+  taxonomy_id: string;
+  taxonomy: Taxonomy;
 }
 
 export interface ExternalReference {
-    id: string;
-    url: string;
-    ref_type: string;
+  id: string;
+  url: string;
+  ref_type: string;
 }
 
 export interface Edition {
-    id: string;
-    work_id: string;
-    title_fa: string;
-    publisher: string | null;
-    publication_status: string;
-    publication_year_solar: number | null;
-    publication_year_gregorian: number | null;
-    original_year: number | null;
-    page_count: number | null;
-    isbn: string | null;
-    synopsis: string | null;
-    cast_men: number | null;
-    cast_women: number | null;
-    cast_nonspecific: number | null;
-    cast_total: number | null;
-    is_in_collection: boolean;
-    collection_title: string | null;
-    translator_fa: string[];
-    is_verified: boolean;
-    flag_count: number;
-    work_edition_count?: number;
-    works?: Work;
-    edition_tags?: EditionTag[];
-    external_references?: ExternalReference[];
+  id: string;
+  work_id: string;
+  title_fa: string;
+  publisher: string | null;
+  publication_status: string;
+  publication_year_solar: number | null;
+  publication_year_gregorian: number | null;
+  original_year: number | null;
+  page_count: number | null;
+  isbn: string | null;
+  synopsis: string | null;
+  cast_men: number | null;
+  cast_women: number | null;
+  cast_nonspecific: number | null;
+  cast_total: number | null;
+  is_in_collection: boolean;
+  collection_title: string | null;
+  translator_fa: string[];
+  is_verified: boolean;
+  flag_count: number;
+  work_edition_count?: number;
+  works?: Work;
+  edition_tags?: EditionTag[];
+  external_references?: ExternalReference[];
 }
+
+export type DuplicateMatch = Omit<Edition, 'work_id' | 'is_verified' | 'flag_count'> & {
+  work_id?: string;
+  is_verified?: boolean;
+  flag_count?: number;
+};
+
+export type LockedFieldsMap = Partial<Record<string, boolean>>;
 
 export type UserRole = 'guest' | 'contributor' | 'moderator' | 'admin';
 
+export interface SearchFilters {
+  playwrights: string[];
+  translators: string[];
+  sourceType: 'all' | 'fa' | 'translated';
+  yearMin: string;
+  yearMax: string;
+  status: string;
+  tags: string[];
+  castMin: string;
+  castMax: string;
+  verifiedOnly: boolean;
+  hasSynopsis: boolean;
+  inCollection: boolean;
+  hasLinks: boolean;
+}
+
+export interface ExternalReferenceInput {
+  url: string;
+  ref_type: string;
+}
+
+export interface EditionSubmissionPayload {
+  title_fa: string;
+  playwright_fa: string[];
+  source_language: string;
+  translator_fa: string[];
+  publication_status: string;
+  publisher: string | null;
+  is_in_collection: boolean;
+  collection_title: string | null;
+  original_title: string | null;
+  alternative_titles: string[];
+  publication_year_solar: number | null;
+  publication_year_gregorian: number | null;
+  original_year: number | null;
+  isbn: string | null;
+  page_count: number | null;
+  cast_men: number | null;
+  cast_women: number | null;
+  cast_nonspecific: number | null;
+  cast_total: number | null;
+  synopsis: string | null;
+  tags: string[];
+  external_references: ExternalReferenceInput[];
+  submitter_name: string | null;
+  submitter_email: string | null;
+}
+
 export interface PendingSubmission {
-    id: string;
-    action_type: string;
-    edition_id: string | null;
-    field_name: string | null;
-    submitted_by: string | null;
-    payload: Record<string, unknown>;
-    status: string;
-    submitted_at: string;
+  id: string;
+  action_type: string;
+  edition_id: string | null;
+  field_name: string | null;
+  submitted_by: string | null;
+  payload: Record<string, unknown>;
+  status: string;
+  submitted_at: string;
 }

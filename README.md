@@ -48,11 +48,14 @@ Farsi Plays Database is an open-source project aiming to build a comprehensive, 
 
 | لایه | تکنولوژی |
 | --- | --- |
-| Frontend | React 19 + Vite |
+| Frontend | React 19 + Vite 8 |
 | Styling | Tailwind CSS 4 |
-| Forms & Validation | React Hook Form + Zod |
+| Data Fetching & Cache | TanStack React Query 5 |
+| Forms & Validation | React Hook Form + Zod 4 |
 | Routing | React Router DOM 7 |
-| Backend & Database | Supabase (PostgreSQL) |
+| Type Safety | TypeScript (strict core/hooks layer) |
+| Backend & Database | Supabase (PostgreSQL + Auth + RLS) |
+| Testing | Vitest 4 + React Testing Library |
 | Linting | Oxlint |
 | Hosting | Netlify |
 
@@ -60,8 +63,8 @@ Farsi Plays Database is an open-source project aiming to build a comprehensive, 
 
 ### پیش‌نیازها | Prerequisites
 
-- [Node.js](https://nodejs.org/) v20+
-- [npm](https://www.npmjs.com/) or [pnpm](https://pnpm.io/)
+- [Node.js](https://nodejs.org/) v22+
+- [pnpm](https://pnpm.io/) v10+
 - A [Supabase](https://supabase.com/) project (free tier)
 
 ### مراحل نصب | Installation
@@ -72,14 +75,14 @@ git clone https://github.com/Keyvansar/farsi-plays-db.git
 cd farsi-plays-db
 
 # 2. Install dependencies
-npm install
+pnpm install
 
 # 3. Set up environment variables
 cp .env.example .env.local
 # Then fill in your Supabase credentials
 
 # 4. Run the development server
-npm run dev
+pnpm run dev
 ```
 
 ### متغیرهای محیطی | Environment Variables
@@ -134,10 +137,13 @@ The project uses a relational PostgreSQL schema managed via Supabase. Key tables
 3. In **Authentication → URL Configuration**, set the Site URL to your deployed app (e.g. `https://farsiplays.netlify.app`) and add `/reset-password` to the redirect URLs.
 4. In **Authentication → Email Templates**, point the reset link to `{{ .SiteURL }}/reset-password`.
 5. Invite moderators via **Authentication → Users → Invite user**.
-6. Deploy the frontend with an SPA redirect rule so deep links work (already provided in `public/_redirects`):
+6. Deploy the frontend with an SPA redirect rule so deep links work (already configured in `netlify.toml`):
 
-```text
-/*  /index.html  200
+```toml
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
 ```
 
 ## 🤝 مشارکت | Contributing
@@ -163,7 +169,7 @@ We welcome contributions! You can help by:
 ### راهنمای ارسال Pull Request | PR Guidelines
 
 1. Fork the repository and create a feature branch: `git checkout -b feature/my-feature`
-2. Ensure `oxlint` passes: `npm run lint`
+2. Ensure checks pass: `pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build`
 3. Keep components small and focused
 4. Write clear commit messages in English
 5. Link related issues in your PR description
@@ -173,8 +179,9 @@ We welcome contributions! You can help by:
 - [x] Server-side advanced search (PostgreSQL RPC)
 - [x] Moderation dashboard & edit history
 - [x] Accounts, password reset & role management
-- [ ] Automated tests (Vitest + React Testing Library)
-- [ ] Gradual TypeScript migration
+- [x] Automated tests (Vitest + React Testing Library)
+- [x] TypeScript foundation (types, schemas, constants, data & hooks layer)
+- [ ] Complete UI component migration (`.jsx` → `.tsx`)
 - [ ] CSV/JSON export & English UI option
 
 ## 📸 تصاویر | Screenshots

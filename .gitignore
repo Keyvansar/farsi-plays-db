@@ -7,12 +7,17 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# Dependencies & build output
 node_modules
 dist
 dist-ssr
+
+# Local & environment files
+.env
+.env.local
 *.local
 
-# Editor directories and files
+# Editor & OS files
 .vscode/*
 !.vscode/extensions.json
 .idea
@@ -23,12 +28,6 @@ dist-ssr
 *.sln
 *.sw?
 
-# ===== IGNORE PATTERNS (.gitignore) =====
-node_modules
-dist
-.env
-.env.local
-.DS_Store
-supabase/snippets/Untitled query 634.sql
-backups/pre_audit_fixes.sql
-backups/pre_phase123_deploy.sql
+# Local SQL backups & snippets
+backups/*.sql
+supabase/snippets/*.sql

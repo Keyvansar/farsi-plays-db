@@ -17,14 +17,17 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22 # ✅ FIX: Upgraded from 20 to 22 to support newer jsdom/vitest
+          node-version: 22
           cache: 'pnpm'
 
       - name: Install dependencies
-        run: pnpm install
+        run: pnpm install --frozen-lockfile
 
       - name: Lint (Oxlint)
         run: pnpm run lint
+
+      - name: Typecheck
+        run: pnpm run typecheck
 
       - name: Test
         run: pnpm run test

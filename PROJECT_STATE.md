@@ -1,6 +1,6 @@
-# Farsi Plays Database — Project State (2026-08-13)
+# Farsi Plays Database — Project State (2026-11-25)
 
-> Purpose: seed document for a fresh AI chat session. Contains everything needed to continue work without prior context.
+> Purpose: seed document for a fresh AI chat session or developer onboarding. Contains everything needed to continue work without prior context.
 
 ---
 
@@ -17,127 +17,116 @@
 
 | Layer | Tech |
 | --- | --- |
-| Frontend | React 19 + Vite |
-| Styling | Tailwind CSS 4 |
-| Forms/Validation | React Hook Form + Zod |
-| Routing | React Router DOM 7 |
-| Backend/DB | Supabase (PostgreSQL) |
-| Linting | Oxlint (`npm run lint`) |
-| Hosting | Netlify |
+| Frontend | React 19 + Vite 8 (manual vendor chunk splitting) |
+| Styling | Tailwind CSS 4 + self-hosted `IRANSans` `.woff2` |
+| Data Fetching / Cache | TanStack React Query 5 (`staleTime: 30s`, `retry: 1`) |
+| Forms / Validation | React Hook Form 7 + Zod 4 |
+| Routing | React Router DOM 7 (lazy route bundles) |
+| Backend / DB | Supabase (PostgreSQL + Auth + RLS + PL/pgSQL RPCs) |
+| Types / Linting | TypeScript 7 (`strict: true`, `allowJs: true`) + Oxlint |
+| Testing | Vitest 4 + React Testing Library + jsdom |
+| Package Manager & Hosting | pnpm (`pnpm-lock.yaml`) + Netlify (`netlify.toml`) |
 
 ## 3. Repository Structure
 
 ```text
 src/
-├── App.jsx                  # auth state + router + nav layout + ProfileSetupGate (name+password on first login)
-├── main.jsx
-├── lib/supabase.js          # Supabase client (import.meta.env)
-├── schemas/editionSchema.js # SHARED Zod schema (Submit + Edit single source of truth)
+├── App.jsx                         # Auth state, lazy routes, role-gated /moderate, ProfileSetupGate
+├── main.jsx                        # QueryClientProvider setup
+├── vite-env.d.ts                   # Vite import.meta.env type declarations
+├── types/index.ts                  # Shared domain & filter TypeScript interfaces
+├── constants/editionConstants.ts   # Canonical status, language, ref-type, and role labels/options
+├── lib/supabase.ts                 # Typed Supabase client (import.meta.env)
+├── schemas/editionSchema.ts        # Shared Zod schema (Submit + Edit single source of truth)
+├── utils/textUtils.ts              # normalizeFarsi, parseNamesToArray, joinNamesFromArray, sanitizeUrl
 ├── hooks/
-│   ├── useSearch.js         # URL-synced search state + search_editions RPC fetch + pagination
-│   └── useCastTotal.js      # shared cast auto-calculation (men+women+nonspecific)
-├── utils/textUtils.js       # normalizeFarsi, parseNamesToArray (Persian typography handling)
+│   ├── useSearch.ts                # URL-synced search/filters + React Query search_editions RPC
+│   ├── useDuplicateDetection.ts    # React Query duplicate title search + merge/edition mode state
+│   ├── useSubmitDraft.ts           # Debounced localStorage draft persistence
+│   ├── useCastTotal.ts             # Shared cast auto-calculation (men + women + nonspecific)
+│   └── useUserRole.ts              # React Query get_user_role RPC hook ({ role, canModerate, isAdmin })
 └── components/
     ├── LoginForm.jsx
-    ├── SubmitView.jsx       # draft persistence, duplicate detection, role-aware routing
-    ├── ModerationView.jsx   # pending queue, bulk approve/reject via RPC
-    ├── AccountView.jsx      # display name + password change, role display
-    ├── ResetPasswordView.jsx# /reset-password route (Supabase recovery token)
+    ├── SubmitView.jsx              # Draft persistence, duplicate detection, role-aware submission
+    ├── ModerationView.jsx          # Pending queue, optimistic bulk approve/reject via RPC
+    ├── AccountView.jsx             # Profile display, display name + password update
+    ├── ResetPasswordView.jsx       # /reset-password route (Supabase recovery token)
     ├── ui/
-    │   ├── Modal.jsx            # shared modal: focus trap, Escape, aria-modal, backdrop click
-    │   ├── ErrorBoundary.jsx    # class boundary wrapping each route
-    │   ├── FieldError.jsx       # role="alert" error text, aria-describedby wiring
-    │   ├── AutocompleteSelect.jsx # debounced multi-select; CRASH-PROOF: normalizes any option shape
-    │   └── SearchSkeleton.jsx
+    │   ├── Modal.jsx               # Focus trap, Escape, aria-modal, backdrop click
+    │   ├── ErrorBoundary.jsx       # Class error boundary wrapping each route
+    │   ├── FieldError.jsx          # role="alert" error text, aria-describedby wiring
+    │   └── AutocompleteSelect.jsx  # Debounced multi-select autocomplete
     ├── search/
-    │   ├── SearchView.jsx       # pure UI; uses useSearch
-    │   ├── FilterSidebar.jsx    # 3× AutocompleteSelect + scalar filters; NO preloaded options
-    │   ├── SearchResults.jsx / PlayCard.jsx / Pagination.jsx
-    │   ├── PlayDetailModal.jsx
-    │   ├── EditModal.jsx        # moderators: direct apply with confirmation diff
-    │   ├── EditSuggestModal.jsx # mode prop: 'suggest' | 'flag'
-    │   └── DeleteConfirmModal.jsx
+    │   ├── SearchView.jsx          # Search bar, role-aware sidebar & modals
+    │   ├── FilterSidebar.jsx       # RPC-backed autocomplete + scalar/boolean filters
+    │   ├── SearchResults.jsx / PlayCard.jsx / SearchSkeleton.jsx / Pagination.jsx
+    │   ├── PlayDetailModal.jsx     # Full details, sanitized links, other editions switcher, role-gated Edit
+    │   ├── EditModal.jsx           # Moderators: direct edit with diff confirmation + work linking
+    │   ├── EditSuggestModal.jsx    # mode: 'suggest' | 'flag' (Sonner toast feedback)
+    │   └── DeleteConfirmModal.jsx  # Structured delete_suggestion proposals
     └── submit/
-        ├── RequiredFields.jsx   # props: isCheckingDuplicate, lockedFields
-        ├── OptionalFields.jsx   # props: castWarning, lockedFields; contains TagsSection + ExternalLinksSection
-        ├── TagsSection.jsx      # useFieldArray; props: lockedFields
-        ├── ExternalLinksSection.jsx
-        └── DuplicateWarning.jsx # props: matches, selectedMatch, onSelect, isChecking, isCompleting, onChange
+        ├── submitActions.ts        # Typed payload builder, direct writes, queued proposals, linking, getEditionFull
+        ├── RequiredFields.jsx      # Title, playwright, source language, translator
+        ├── OptionalFields.jsx      # Publication status, collection, years, ISBN, cast, tags, links
+        ├── TagsSection.jsx         # Controlled tag list via useWatch/setValue + normalizeFarsi
+        ├── ExternalLinksSection.jsx# Validated http(s) references with lockedFields support
+        └── DuplicateWarning.jsx    # Match picker + complete / new_edition mode selector
 ```
 
-Root files: `README.md` (bilingual, finalized), `LICENSE` (MIT), `.env.example`, `SECURITY.md`, `CONTRIBUTING.md`, `.prettierrc`, `.github/workflows/ci.yml` (oxlint + build), `.github/ISSUE_TEMPLATE/{bug_report,feature_request}.md`, `public/_redirects`, `supabase_schema.sql` (consolidation in progress).
+Root & DB files: `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `EXPANSION_PLAN.md`, `LICENSE` (MIT), `.env.example`, `.prettierrc`, `.oxlintrc.json`, `netlify.toml`, `tsconfig.json`, `vite.config.js`, `.github/workflows/ci.yml` (lint, typecheck, test, build), `supabase/migrations/`, and synced `supabase_schema.sql`.
 
-## 4. Database (Supabase PostgreSQL)
+## 4. Database & Security Model (Supabase PostgreSQL)
 
-### Tables
-`works` (playwright_fa[], source_language, original_title) · `farsi_editions` (work_id FK, title_fa, translator_fa[], publisher, publication_status, years solar/gregorian/original, isbn, page_count, cast_* ints, synopsis, is_verified, flag_count, collection fields) · `taxonomy` (label_fa, category, is_approved) · `edition_tags` (M2M) · `external_references` (url, ref_type) · `pending_submissions` (action_type enum: new_submission | edit_suggestion | flag | delete_suggestion; payload jsonb) · `edit_history` · `flags` · `user_roles` (guest|contributor|moderator|admin) · `contributor_stats`
+### Core Tables
+- `works` (`playwright_fa[]`, `source_language`, `original_title`, `alternative_titles[]`)
+- `farsi_editions` (`work_id` FK, `title_fa`, `translator_fa[]`, `publisher`, `publication_status`, years solar/gregorian/original, `isbn`, `page_count`, `cast_*`, `synopsis`, `is_verified`, `flag_count`, `is_in_collection`, `collection_title`)
+- `taxonomy` (`label_fa`, `category`, `is_approved`) & `edition_tags` (M2M)
+- `external_references` (`url` CHECK `^https?://`, `ref_type`)
+- `pending_submissions` (`action_type`: `new_submission` | `edit_suggestion` | `flag` | `delete_suggestion`; `payload` jsonb)
+- `edit_history`, `flags` (unique index on `(edition_id, user_id, flag_type) WHERE user_id IS NOT NULL`), `user_roles` (`guest` | `contributor` | `moderator` | `admin`), `contributor_stats`
 
-### Constraints / indexes
-- `external_references.url` CHECK `^https?://`
-- Unique index on `flags(edition_id, user_id, flag_type) WHERE user_id IS NOT NULL`
-
-### RPC functions (all SECURITY DEFINER)
-- `search_editions(...)` — full server-side filter + pagination + total_count (text scopes, arrays, tags AND-logic, year/cast ranges, booleans)
-- `search_playwrights(search_term, limit)` / `search_translators(...)` — prefix match on FIRST or LAST name (`ILIKE 'ت%' OR ILIKE '% ت%'`)
-- `search_tags(search_term, limit)` — approved taxonomy only
-- `approve_pending_submission(submission_id)` — strict field whitelist; handles all 4 action types
-- `get_user_role()` — current user's role
+### RPCs (`SECURITY DEFINER` with `SET search_path TO 'public'`) & Permissions
+- `search_editions(...)` — server-side filtering, pagination, `total_count`; forces `verified_only = true` for non-moderators (`20260825141753`).
+- `get_edition_full(p_edition_id)` — full edition + work + tags + links; returns empty for unverified rows unless caller is `moderator`/`admin` (`20260825141753`).
+- `search_playwrights`, `search_translators`, `search_tags` — prefix/approved autocomplete RPCs.
+- `search_duplicates`, `search_editions_for_linking` — restricted to `authenticated` (revoked from `PUBLIC`/`anon`).
+- `get_user_role()` — returns caller's `user_role_enum` (0-argument RPC used by `useUserRole`).
+- `approve_pending_submission(submission_id)` — moderator/admin only; strict field whitelist (`v_allowed_fields` including `alternative_titles` routed to `works`), honors `existing_work_id`, splits comma/Persian-comma arrays (`20261125000000`).
+- `reject_pending_submission(submission_id, reason)` — moderator/admin only.
+- `resolve_flag(flag_id, resolution)` — moderator/admin only (`20260824212103` + `20261125000000` fix).
 
 ### Triggers
-- `handle_new_user` — invited users (invited_at NOT NULL) auto-get `moderator` role; wrapped in EXCEPTION guard
+- `handle_new_user` — invited users (`invited_at IS NOT NULL`) auto-receive `moderator` role in `user_roles`.
+- Farsi normalization and `updated_at` triggers on `works`, `farsi_editions`, and `taxonomy`.
 
-### Security model
-- RLS enabled on all tables; untrusted writes go through `pending_submissions`
-- Invite-only accounts (Supabase dashboard invites)
-- Only anon key in browser; `.env.local` git-ignored
+## 5. React Query Cache Keys
 
-## 5. Auth & Deployment Config (already done)
+- `['search_editions', debouncedSearchTerm, searchScope, debouncedFilters, page]`
+- `['duplicate_detection', normalizedTitle]`
+- `['other_editions', workId, editionId]`
+- `['pending_submissions']`
+- `['user_role', userId]`
 
-- Supabase Auth → URL Configuration: Site URL `https://farsiplays.netlify.app`, redirect includes `/reset-password`
-- Reset-password email template links to `{{ .SiteURL }}/reset-password`
-- Netlify SPA routing via `public/_redirects`: `/*  /index.html  200`
-- First-login gate forces display_name + password (App.jsx ProfileSetupGate)
+Write mutations (`EditModal`, `ModerationView`, `SubmitView`) invalidate `['search_editions']` and `['other_editions']` as appropriate so views stay fresh without manual reloads.
 
-## 6. Key Behaviors (do not regress)
+## 6. Deployment & Pending Operational Notes
 
-- **SubmitView:** localStorage draft (`submission_draft`) with debounce + `skipDraftSave` ref; 10s client cooldown; duplicate detection (normalized title, 800ms debounce); "complete this record" flow = `reset()` pre-fill + `lockedFields` map; moderators insert directly (verified), others queue as `new_submission`; completing duplicate as non-moderator queues per-field `edit_suggestion`s for previously-empty fields
-- **EditModal:** diff confirmation step; works-table fields (playwright_fa, original_title, source_language) routed to `works`; Farsi comma split `/[,،]/` for array fields; tags/links diffed and applied
-- **AutocompleteSelect:** internally normalizes options (string | {name} | {id,label_fa} | {value,label}) — FilterSidebar mapping mistakes can no longer crash the app
-- **Search:** all filtering server-side via `search_editions`; URL params persist filters (q, scope, page, pw, tr, tags, src, ymin/ymax, status, cmin/cmax, ver, syn, col, lnk)
+- **Live migration reminder:** Apply `supabase/migrations/20261125000000_fix_moderation_rpcs.sql` to the remote Supabase instance (`supabase db push` or SQL Editor) before relying on the updated `resolve_flag` / `approve_pending_submission` behavior in production.
+- **Auth config:** Supabase Site URL `https://farsiplays.netlify.app`, redirect includes `/reset-password`; first-login `ProfileSetupGate` in `App.jsx` requires `display_name` + password.
 
-## 7. Completed Work (Phases 1–14) — DO NOT redo
+## 7. Next Priorities (from `EXPANSION_PLAN.md`)
 
-1–7: DB foundation, search UI, duplicate/merge UX, edit/suggest workflow, flag/delete, moderation dashboard, best practices · 8: critical bug fixes (works-table edits, Farsi comma split, merge includes tags/links, URL sanitization) · 9: security round 2 (RPC whitelist, unique flags, trigger guard) · 10: `search_editions` RPC architecture · Extra: accounts/password reset · 11: shared schema/Modal/ErrorBoundary/FieldError/useCastTotal, try/catch, console cleanup · 12: useSearch hook + debounced crash-proof autocomplete · 13: a11y (focus trap, aria-live count, aria-describedby, skeletons) · 14: README/LICENSE/.env.example/SECURITY.md/CONTRIBUTING.md/issue templates/CI/.prettierrc/version 0.1.0
+1. Apply pending SQL migration (`20261125000000_fix_moderation_rpcs.sql`) to live Supabase.
+2. Short-term product expansions: cover images via Supabase Storage, bulk CSV/JSON export, English UI / i18n toggle, and bookstore links.
+3. Optional gradual UI `.jsx` → `.tsx` conversion and Playwright/E2E critical-path coverage.
 
-## 8. Open Items & Roadmap
-
-**Phase 15 — Testing (next):** Vitest + RTL unit tests (`textUtils`, `editionSchema`, `useCastTotal`); component tests (`LoginForm`, `PlayCard`); E2E critical path (search → detail)
-**Phase 16 — Backlog:** gradual TS migration (start `supabase gen types`), React Query, server-side submission rate limit, FTS/pg_trgm indexes, CSV/JSON export, English UI, PWA, cover images (Supabase Storage), contributor analytics, `supabase db dump` schema consolidation, App.jsx/ModerationView split + React.lazy (optional)
-
-## 9. Rules for the AI Assistant
-
-1. When editing code >10 lines, provide the COMPLETE updated file
-2. Treat attached log files as STALE unless the user pastes a fresh error inline in the message body
-3. The AutocompleteSelect `[object Object]` crash is RESOLVED — never re-litigate it
-4. Wrap large markdown deliverables in 4-backtick fences (inner ``` must not break the outer fence)
-5. Persian UI strings inline; keep RTL; keep bilingual section headers in docs
-6. Server-side filtering only (RPCs); never client-side filtering of large arrays
-7. `editionSchema.js` is the single validation source; shared UI lives in `components/ui/`
-
-## 10. Known Quirks / Lessons Learned
-
-- Copying RENDERED markdown from chat strips `#`/`-` markers → always copy from code blocks or use 4-backtick fences
-- Nested triple-backtick fences inside a triple-backtick fence break the outer fence
-- Stale re-attached files cause "ghost memory" confusion → user will state current status explicitly; trust explicit statements over attachments
-- Supabase RPCs returning tables yield arrays of row OBJECTS (`{name}`, `{id,label_fa}`) — always extract fields or normalize
-
-## 11. Quick Commands
+## 8. Quick Commands
 
 ```bash
-npm install && npm run dev     # local dev
-npm run lint                   # oxlint
-npm run build                  # production build
+pnpm install        # install dependencies
+pnpm run dev        # local Vite dev server
+pnpm run lint       # oxlint (0 warnings, 0 errors)
+pnpm run typecheck  # tsc --noEmit
+pnpm run test       # vitest run
+pnpm run build      # production bundle
 ```
-
----
-*End of state document. Continue from Phase 15 (Testing) unless the user specifies otherwise.*
