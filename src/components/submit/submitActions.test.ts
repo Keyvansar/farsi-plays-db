@@ -102,7 +102,7 @@ describe('submitActions', () => {
           id: 'work-1',
           playwright_fa: ['سوفوکل'],
           original_title: 'Oedipus Rex',
-          source_language: 'other',
+          source_language: 'el',
           alternative_titles: [],
         },
       };
@@ -110,7 +110,7 @@ describe('submitActions', () => {
       const payload = buildPayload({
         title_fa: 'ادیپ شهریار',
         playwright_fa: 'سوفوکل',
-        source_language: 'other',
+        source_language: 'el',
         translator_fa: 'شاهرخ مسکوب',
         publisher: 'نشر قطره',
         publication_status: 'published',

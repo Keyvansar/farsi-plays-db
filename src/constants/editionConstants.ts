@@ -34,11 +34,18 @@ export function getPublicationStatusLabel(status: string | null | undefined): st
 export const SOURCE_LANGUAGE_OPTIONS: SelectOption<SourceLanguage>[] = [
   { value: 'fa', label: 'فارسی (تألیفی)' },
   { value: 'en', label: 'انگلیسی' },
-  { value: 'ar', label: 'عربی' },
   { value: 'fr', label: 'فرانسوی' },
-  { value: 'de', label: 'آلمانی' },
+  { value: 'es', label: 'اسپانیایی' },
+  { value: 'el', label: 'یونانی' },
   { value: 'ru', label: 'روسی' },
-  { value: 'other', label: 'سایر' },
+  { value: 'de', label: 'آلمانی' },
+  { value: 'it', label: 'ایتالیایی' },
+  { value: 'ar', label: 'عربی' },
+  { value: 'no', label: 'نروژی' },
+  { value: 'pl', label: 'لهستانی' },
+  { value: 'cs', label: 'چکی' },
+  { value: 'ja', label: 'ژاپنی' },
+  { value: 'la', label: 'لاتین' },
 ];
 
 export const SOURCE_LANGUAGE_LABELS: Record<string, string> = Object.fromEntries(

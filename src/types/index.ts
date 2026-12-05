@@ -11,7 +11,21 @@ export type PublicationStatus =
 
 export type CastAgeGroup = 'child' | 'teen' | 'young_adult' | 'middle_aged' | 'elderly';
 
-export type SourceLanguage = 'fa' | 'en' | 'ar' | 'fr' | 'de' | 'ru' | 'other';
+export type SourceLanguage =
+  | 'fa'
+  | 'en'
+  | 'fr'
+  | 'es'
+  | 'el'
+  | 'ru'
+  | 'de'
+  | 'it'
+  | 'ar'
+  | 'no'
+  | 'pl'
+  | 'cs'
+  | 'ja'
+  | 'la';
 
 export type ExternalRefType = 'ebook' | 'article' | 'review' | 'video' | 'other';
 
