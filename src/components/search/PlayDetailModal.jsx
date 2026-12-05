@@ -83,11 +83,15 @@ export default function PlayDetailModal({
     }
   };
 
+  const modalSubtitle = [work?.original_title, work?.title_en]
+    .filter((v, idx, arr) => Boolean(v) && arr.indexOf(v) === idx)
+    .join(' — ') || null;
+
   return (
     <Modal
       onClose={onClose}
       title={edition.title_fa}
-      subtitle={work?.original_title || null}
+      subtitle={modalSubtitle}
       maxWidth="max-w-2xl"
     >
       <div className="p-6 space-y-6">
@@ -139,6 +143,12 @@ export default function PlayDetailModal({
             </div>
             <div><span className="text-gray-500">زبان اصلی:</span> <strong>{getSourceLanguageLabel(work?.source_language)}</strong></div>
             <div><span className="text-gray-500">وضعیت:</span> <strong>{getPublicationStatusLabel(edition.publication_status)}</strong></div>
+            {work?.playwright_latin?.length > 0 && (
+              <div><span className="text-gray-500">نویسنده (لاتین):</span> <strong dir="ltr">{joinNamesFromArray(work.playwright_latin)}</strong></div>
+            )}
+            {work?.title_en && (
+              <div><span className="text-gray-500">نام انگلیسی / شناخته‌شده:</span> <strong dir="ltr">{work.title_en}</strong></div>
+            )}
           </div>
         </section>
 

@@ -91,7 +91,7 @@ export default function PeopleDirectoryView() {
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder={isTranslator ? 'جستجوی نام مترجم...' : 'جستجوی نام نمایشنامه‌نویس...'}
+            placeholder={isTranslator ? 'جستجوی نام مترجم...' : 'جستجوی نام نویسنده (فارسی یا لاتین)...'}
             className="w-full px-4 py-3 pr-10 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:ring-0 text-sm"
           />
           <span className="absolute right-3 top-3.5 text-gray-400">🔍</span>
@@ -137,6 +137,11 @@ export default function PeopleDirectoryView() {
                   <h3 className="font-bold text-gray-900 group-hover:text-indigo-600 transition-colors truncate">
                     {person.person_name}
                   </h3>
+                  {!isTranslator && person.latin_names?.length > 0 && (
+                    <p className="text-xs text-gray-400 truncate mt-0.5" dir="ltr">
+                      {person.latin_names.join(', ')}
+                    </p>
+                  )}
                   <div className="flex items-center gap-2 mt-1.5 text-xs text-gray-500">
                     <span className="px-2 py-0.5 bg-indigo-50 text-indigo-700 rounded-full font-medium">
                       {person.work_count} اثر

@@ -7,7 +7,23 @@
  */
 export const normalizeFarsi = (str: string | null | undefined): string => {
   if (!str) return '';
-  return str.replace(/ي/g, 'ی').replace(/ك/g, 'ک').trim();
+  return str
+    .replace(/ي/g, 'ی')
+    .replace(/ك/g, 'ک')
+    .replace(/ى/g, 'ی')
+    .replace(/ة/g, 'ه')
+    .replace(/\u200c{2,}/g, '\u200c')
+    .replace(/\s+\u200c|\u200c\s+/g, ' ')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/^[ \t\r\n\u200c]+|[ \t\r\n\u200c]+$/g, '');
+};
+
+/**
+ * Normalizes Latin/English text by trimming and collapsing extra spaces.
+ */
+export const normalizeLatinText = (str: string | null | undefined): string => {
+  if (!str) return '';
+  return str.replace(/[ \t]{2,}/g, ' ').trim();
 };
 
 /**

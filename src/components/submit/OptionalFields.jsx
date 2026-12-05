@@ -110,23 +110,62 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
         )}
       </div>
 
-      {/* ===== Original Title ===== */}
+      {/* ===== Original Title & English Title ===== */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label htmlFor="original_title" className="block text-sm font-semibold text-gray-800 mb-1.5">
+            عنوان اثر به زبان اصلی
+          </label>
+          <input
+            id="original_title"
+            type="text"
+            {...register('original_title')}
+            disabled={isLocked('original_title')}
+            aria-invalid={!!errors.original_title}
+            aria-describedby="original_title-error"
+            className={`${inputClass} ${isLocked('original_title') ? lockedClass : ''}`}
+            placeholder="مثال: Вишнёвый сад / La Cantatrice chauve"
+            dir="auto"
+          />
+          <FieldError id="original_title-error" message={errors.original_title?.message} />
+        </div>
+
+        <div>
+          <label htmlFor="title_en" className="block text-sm font-semibold text-gray-800 mb-1.5">
+            نام انگلیسی / شناخته‌شده
+          </label>
+          <input
+            id="title_en"
+            type="text"
+            {...register('title_en')}
+            disabled={isLocked('title_en')}
+            aria-invalid={!!errors.title_en}
+            aria-describedby="title_en-error"
+            className={`${inputClass} ${isLocked('title_en') ? lockedClass : ''}`}
+            placeholder="مثال: The Cherry Orchard / Hamlet"
+            dir="ltr"
+          />
+          <FieldError id="title_en-error" message={errors.title_en?.message} />
+        </div>
+      </div>
+
+      {/* ===== Playwright Latin Name ===== */}
       <div>
-        <label htmlFor="original_title" className="block text-sm font-semibold text-gray-800 mb-1.5">
-          عنوان اصلی (برای آثار ترجمه‌شده)
+        <label htmlFor="playwright_latin" className="block text-sm font-semibold text-gray-800 mb-1.5">
+          نام نویسنده به حروف لاتین
         </label>
         <input
-          id="original_title"
+          id="playwright_latin"
           type="text"
-          {...register('original_title')}
-          disabled={isLocked('original_title')}
-          aria-invalid={!!errors.original_title}
-          aria-describedby="original_title-error"
-          className={`${inputClass} ${isLocked('original_title') ? lockedClass : ''}`}
-          placeholder="مثال: Hamlet"
+          {...register('playwright_latin')}
+          disabled={isLocked('playwright_latin')}
+          aria-invalid={!!errors.playwright_latin}
+          aria-describedby="playwright_latin-error"
+          className={`${inputClass} ${isLocked('playwright_latin') ? lockedClass : ''}`}
+          placeholder="مثال: Anton Chekhov, William Shakespeare"
           dir="ltr"
         />
-        <FieldError id="original_title-error" message={errors.original_title?.message} />
+        <FieldError id="playwright_latin-error" message={errors.playwright_latin?.message} />
       </div>
 
       {/* ===== 🆕 Alternative Titles ===== */}

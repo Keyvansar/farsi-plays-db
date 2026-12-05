@@ -24,6 +24,8 @@ describe('submitActions', () => {
       const payload = buildPayload({
         title_fa: '  مرگ يزدگرد  ',
         playwright_fa: 'بهرام بيضايي، اكبر رادي',
+        playwright_latin: 'Bahram Beyzaie,  Akbar Radi ',
+        title_en: '  Death of Yazdgerd  ',
         source_language: 'fa',
         translator_fa: 'مترجم تستی',
         alternative_titles: 'دون-کیشوت, دن كيشوت',
@@ -36,6 +38,8 @@ describe('submitActions', () => {
 
       expect(payload.title_fa).toBe('مرگ یزدگرد');
       expect(payload.playwright_fa).toEqual(['بهرام بیضایی', 'اکبر رادی']);
+      expect(payload.playwright_latin).toEqual(['Bahram Beyzaie', 'Akbar Radi']);
+      expect(payload.title_en).toBe('Death of Yazdgerd');
       // Translator is cleared for original Persian ('fa') works
       expect(payload.translator_fa).toEqual([]);
       // Hyphens inside titles must stay intact

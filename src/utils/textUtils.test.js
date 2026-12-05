@@ -53,6 +53,11 @@ describe('normalizeFarsi', () => {
     expect(normalizeFarsi('  متن تست  ')).toBe('متن تست');
   });
 
+  it('collapses extra spaces and duplicate/stray ZWNJ cleanly', () => {
+    expect(normalizeFarsi('درباره‌‌ی   ماندن‌ ')).toBe('درباره‌ی ماندن');
+    expect(normalizeFarsi('‌ گفت‌وگو ‌')).toBe('گفت‌وگو');
+  });
+
   it('returns empty string for falsy input', () => {
     expect(normalizeFarsi(null)).toBe('');
     expect(normalizeFarsi(undefined)).toBe('');

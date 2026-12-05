@@ -167,4 +167,46 @@ describe('mrcParser', () => {
     expect(matches[0].missing_fields).toEqual(['synopsis', 'duration_minutes']);
     expect(matches[0].enrichment.original_year).toBeNull();
   });
+
+  it('matches non-English original_title works via work.title_en', () => {
+    const marcRecords = [
+      {
+        title_en: 'The Government Inspector',
+        author_en: 'Nikolai Gogol',
+        original_year: 2014,
+        synopsis_en: 'A satirical comedy of mistaken identity.',
+        subjects_en: [],
+        notes_en: null,
+        doi_url: null,
+        cast_hint: null,
+        duration_hint: null,
+        source_file: 'nhb.mrc',
+      },
+    ];
+
+    const worksWithEditions = [
+      {
+        id: 'work-gogol',
+        original_title: 'Ревизор',
+        title_en: 'The Government Inspector',
+        playwright_fa: ['نیکلای واسیلیویچ گوگول'],
+        playwright_latin: ['Nikolai Gogol'],
+        farsi_editions: [
+          {
+            id: 'ed-gogol',
+            title_fa: 'بازرس',
+            original_year: null,
+            synopsis: null,
+            duration_minutes: null,
+          },
+        ],
+      },
+    ];
+
+    const matches = matchMarcToWorks(marcRecords, worksWithEditions);
+    expect(matches).toHaveLength(1);
+    expect(matches[0].match_confidence).toBe('exact');
+    expect(matches[0].matched_via_title).toBe('The Government Inspector');
+    expect(matches[0].playwright_latin).toEqual(['Nikolai Gogol']);
+  });
 });

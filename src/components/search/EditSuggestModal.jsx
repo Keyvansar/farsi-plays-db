@@ -7,6 +7,9 @@ import { toast } from 'sonner';
 // Fields that contributors can suggest edits for (must match approve RPC whitelist)
 const SUGGESTABLE_FIELDS = [
   { key: 'title_fa', label: 'عنوان' },
+  { key: 'original_title', label: 'عنوان به زبان اصلی' },
+  { key: 'title_en', label: 'نام انگلیسی / شناخته‌شده' },
+  { key: 'playwright_latin', label: 'نام لاتین نویسنده' },
   { key: 'translator_fa', label: 'مترجم' },
   { key: 'alternative_titles', label: 'نام‌های دیگر' },
   { key: 'publication_status', label: 'وضعیت انتشار' },
@@ -42,6 +45,9 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', onCl
     const work = ed.works || {};
     switch (fieldKey) {
       case 'title_fa': return ed.title_fa || '';
+      case 'original_title': return work.original_title || '';
+      case 'title_en': return work.title_en || '';
+      case 'playwright_latin': return Array.isArray(work.playwright_latin) ? work.playwright_latin.join('، ') : '';
       case 'translator_fa': return Array.isArray(ed.translator_fa) ? ed.translator_fa.join('، ') : (ed.translator_fa || '');
       case 'alternative_titles': return Array.isArray(work.alternative_titles) ? work.alternative_titles.join('، ') : (work.alternative_titles || '');
       case 'publication_status': return ed.publication_status || '';

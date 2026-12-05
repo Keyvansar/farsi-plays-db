@@ -21,9 +21,11 @@ export default function WorkGroupCard({ group, onSelectEdition, onSelectPerson }
       <div className="flex justify-between items-start gap-4 pb-3 border-b border-gray-100">
         <div className="min-w-0">
           <h3 className="text-lg font-bold text-gray-900">{group.primaryTitle}</h3>
-          {group.originalTitle && (
-            <p className="text-xs text-gray-400 mt-0.5" dir="ltr">
-              {group.originalTitle}
+          {(group.originalTitle || group.titleEn) && (
+            <p className="text-xs text-gray-400 mt-0.5" dir="auto">
+              {[group.originalTitle, group.titleEn]
+                .filter((v, idx, arr) => Boolean(v) && arr.indexOf(v) === idx)
+                .join(' — ')}
             </p>
           )}
           <div className="flex items-center gap-1.5 flex-wrap mt-2 text-sm text-gray-600">
@@ -47,6 +49,11 @@ export default function WorkGroupCard({ group, onSelectEdition, onSelectPerson }
               ))
             ) : (
               <span className="text-gray-400">نامشخص</span>
+            )}
+            {group.playwrightsLatin?.length > 0 && (
+              <span className="text-xs text-gray-400" dir="ltr">
+                ({joinNamesFromArray(group.playwrightsLatin)})
+              </span>
             )}
           </div>
         </div>

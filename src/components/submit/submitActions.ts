@@ -1,5 +1,5 @@
 import { supabase } from '../../lib/supabase';
-import { normalizeFarsi } from '../../utils/textUtils';
+import { normalizeFarsi, normalizeLatinText } from '../../utils/textUtils';
 import type { EditionFormData, EditionFormInput } from '../../schemas/editionSchema';
 import type {
   DuplicateMatch,
@@ -30,6 +30,9 @@ const SUGGESTABLE_FIELDS = [
   'duration_minutes',
   'cast_age_groups',
   'synopsis',
+  'original_title',
+  'title_en',
+  'playwright_latin',
   'alternative_titles',
 ] as const;
 
@@ -61,6 +64,19 @@ const normalizeOptionalText = (val: string | null | undefined): string | null =>
   return normalized || null;
 };
 
+const splitAndNormalizeLatinList = (str: string | null | undefined): string[] => {
+  if (!str) return [];
+  return str
+    .split(/[,،]/)
+    .map((s) => normalizeLatinText(s))
+    .filter(Boolean);
+};
+
+const normalizeOptionalLatin = (val: string | null | undefined): string | null => {
+  const normalized = normalizeLatinText(val);
+  return normalized || null;
+};
+
 /**
  * Get the current user's role from the database.
  */
@@ -82,6 +98,7 @@ export const buildPayload = (
   return {
     title_fa: normalizeFarsi(formData.title_fa),
     playwright_fa: splitAndNormalizeCommaList(formData.playwright_fa),
+    playwright_latin: splitAndNormalizeLatinList(formData.playwright_latin),
     source_language: sourceLanguage,
     translator_fa:
       sourceLanguage !== 'fa' ? splitAndNormalizeCommaList(formData.translator_fa) : [],
@@ -90,6 +107,7 @@ export const buildPayload = (
     is_in_collection: isInCollection,
     collection_title: isInCollection ? normalizeOptionalText(formData.collection_title) : null,
     original_title: normalizeOptionalText(formData.original_title),
+    title_en: normalizeOptionalLatin(formData.title_en),
     alternative_titles: splitAndNormalizeCommaList(formData.alternative_titles),
     publication_year_solar: parseNullableInt(formData.publication_year_solar),
     publication_year_gregorian: parseNullableInt(formData.publication_year_gregorian),
@@ -169,8 +187,10 @@ export const insertDirectly = async (p: EditionSubmissionPayload): Promise<strin
     .from('works')
     .insert({
       original_title: p.original_title,
+      title_en: p.title_en,
       source_language: p.source_language,
       playwright_fa: p.playwright_fa,
+      playwright_latin: p.playwright_latin,
       alternative_titles: p.alternative_titles,
     })
     .select('id')
@@ -287,7 +307,9 @@ export const updateExisting = async (
       .from('works')
       .update({
         playwright_fa: p.playwright_fa,
+        playwright_latin: p.playwright_latin,
         original_title: p.original_title,
+        title_en: p.title_en,
         source_language: p.source_language,
         alternative_titles: p.alternative_titles,
       })
@@ -410,6 +432,12 @@ export const queueCompletionSuggestions = async (
         return Array.isArray(ed.cast_age_groups) ? ed.cast_age_groups.join('، ') : '';
       case 'synopsis':
         return ed.synopsis || '';
+      case 'original_title':
+        return work?.original_title || '';
+      case 'title_en':
+        return work?.title_en || '';
+      case 'playwright_latin':
+        return Array.isArray(work?.playwright_latin) ? work.playwright_latin.join('، ') : '';
       case 'alternative_titles':
         return Array.isArray(work?.alternative_titles)
           ? work.alternative_titles.join('، ')
@@ -455,6 +483,12 @@ export const queueCompletionSuggestions = async (
         return p.cast_age_groups.join('، ');
       case 'synopsis':
         return p.synopsis || '';
+      case 'original_title':
+        return p.original_title || '';
+      case 'title_en':
+        return p.title_en || '';
+      case 'playwright_latin':
+        return p.playwright_latin.join('، ');
       case 'alternative_titles':
         return p.alternative_titles.join('، ');
       default:
@@ -503,7 +537,9 @@ interface LinkSearchRpcRow {
   publication_year_solar: number | null;
   work_id: string;
   work_original_title: string | null;
+  work_title_en?: string | null;
   work_playwright_fa: string[] | null;
+  work_playwright_latin?: string[] | null;
   work_source_language: string;
   work_alternative_titles: string[] | null;
 }
@@ -517,7 +553,9 @@ export interface WorkLinkSearchResult {
   works: {
     id: string;
     original_title: string | null;
+    title_en: string | null;
     playwright_fa: string[];
+    playwright_latin: string[];
     source_language: string;
     alternative_titles: string[];
   };
@@ -547,7 +585,9 @@ export const searchWorksForLinking = async (
     works: {
       id: row.work_id,
       original_title: row.work_original_title,
+      title_en: row.work_title_en ?? null,
       playwright_fa: row.work_playwright_fa || [],
+      playwright_latin: row.work_playwright_latin || [],
       source_language: row.work_source_language,
       alternative_titles: row.work_alternative_titles || [],
     },
@@ -579,7 +619,9 @@ interface GetEditionFullRpcRow {
   work_edition_count: number;
   work_id: string;
   work_playwright_fa: string[] | null;
+  work_playwright_latin?: string[] | null;
   work_original_title: string | null;
+  work_title_en?: string | null;
   work_source_language: string;
   work_alternative_titles: string[] | null;
   edition_tags: EditionTag[] | null;
@@ -628,7 +670,9 @@ export const getEditionFull = async (editionId: string): Promise<Edition | null>
     works: {
       id: row.work_id,
       playwright_fa: row.work_playwright_fa || [],
+      playwright_latin: row.work_playwright_latin || [],
       original_title: row.work_original_title,
+      title_en: row.work_title_en ?? null,
       source_language: row.work_source_language,
       alternative_titles: row.work_alternative_titles || [],
     },

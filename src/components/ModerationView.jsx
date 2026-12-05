@@ -246,9 +246,11 @@ export default function ModerationView() {
           <p className="text-xs font-bold text-indigo-600 mb-2">📌 اطلاعات اصلی</p>
           <Field label="عنوان" value={p.title_fa} />
           <Field label="نویسنده" value={p.playwright_fa} />
+          {p.playwright_latin && p.playwright_latin.length > 0 && <Field label="نام لاتین نویسنده" value={p.playwright_latin} dir="ltr" />}
           <Field label="زبان اصلی" value={getSourceLanguageLabel(p.source_language)} />
           {p.translator_fa && p.translator_fa.length > 0 && <Field label="مترجم" value={p.translator_fa} />}
-          {p.original_title && <Field label="عنوان اصلی" value={p.original_title} dir="ltr" />}
+          {p.original_title && <Field label="عنوان به زبان اصلی" value={p.original_title} dir="auto" />}
+          {p.title_en && <Field label="نام انگلیسی / شناخته‌شده" value={p.title_en} dir="ltr" />}
         </div>
 
         <div className="bg-gray-50 rounded-lg p-3 border border-gray-100">

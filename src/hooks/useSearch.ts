@@ -70,7 +70,9 @@ interface SearchEditionRpcRow {
   work_edition_count: number;
   work_id: string;
   work_playwright_fa: string[] | null;
+  work_playwright_latin?: string[] | null;
   work_original_title: string | null;
+  work_title_en?: string | null;
   work_source_language: string;
   work_alternative_titles: string[] | null;
   edition_tags: EditionTag[] | null;
@@ -163,7 +165,9 @@ async function fetchSearchResults(params: SearchQueryParams): Promise<SearchResu
     works: {
       id: row.work_id,
       playwright_fa: row.work_playwright_fa || [],
+      playwright_latin: row.work_playwright_latin || [],
       original_title: row.work_original_title,
+      title_en: row.work_title_en ?? null,
       source_language: row.work_source_language,
       alternative_titles: row.work_alternative_titles || [],
     },

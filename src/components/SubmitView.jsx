@@ -27,6 +27,7 @@ import { toast } from 'sonner';
 const EMPTY_FORM_VALUES = {
   title_fa: '',
   playwright_fa: '',
+  playwright_latin: '',
   source_language: 'fa',
   translator_fa: '',
   publication_status: 'published',
@@ -34,6 +35,7 @@ const EMPTY_FORM_VALUES = {
   is_in_collection: false,
   collection_title: '',
   original_title: '',
+  title_en: '',
   alternative_titles: '',
   publication_year_solar: '',
   publication_year_gregorian: '',
@@ -132,9 +134,11 @@ export default function SubmitView({ user }) {
       const locks = {
         title_fa: !!ed.title_fa,
         playwright_fa: !!(work.playwright_fa && work.playwright_fa.length > 0),
+        playwright_latin: !!(work.playwright_latin && work.playwright_latin.length > 0),
         translator_fa: !!(ed.translator_fa && ed.translator_fa.length > 0),
         source_language: !!work.source_language,
         original_title: !!work.original_title,
+        title_en: !!work.title_en,
         alternative_titles: !!(work.alternative_titles && work.alternative_titles.length > 0),
         publisher: !!ed.publisher,
         publication_year_solar: !!ed.publication_year_solar,
@@ -161,6 +165,7 @@ export default function SubmitView({ user }) {
       reset({
         title_fa: ed.title_fa || '',
         playwright_fa: work.playwright_fa?.join(', ') || '',
+        playwright_latin: work.playwright_latin?.join(', ') || '',
         source_language: work.source_language || 'fa',
         translator_fa: ed.translator_fa?.join(', ') || '',
         publication_status: ed.publication_status || 'published',
@@ -168,6 +173,7 @@ export default function SubmitView({ user }) {
         is_in_collection: ed.is_in_collection || false,
         collection_title: ed.collection_title || '',
         original_title: work.original_title || '',
+        title_en: work.title_en || '',
         alternative_titles: work.alternative_titles?.join('، ') || '',
         publication_year_solar: ed.publication_year_solar?.toString() || '',
         publication_year_gregorian: ed.publication_year_gregorian?.toString() || '',
@@ -198,8 +204,10 @@ export default function SubmitView({ user }) {
       reset({
         ...EMPTY_FORM_VALUES,
         playwright_fa: work.playwright_fa?.join(', ') || '',
+        playwright_latin: work.playwright_latin?.join(', ') || '',
         source_language: work.source_language || 'fa',
         original_title: work.original_title || '',
+        title_en: work.title_en || '',
         alternative_titles: work.alternative_titles?.join('، ') || '',
       });
       setTimeout(() => draft.unblockSave(), 1200);

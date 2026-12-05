@@ -263,17 +263,30 @@ export function matchMarcToWorks(marcRecords, worksWithEditions) {
   const matches = [];
 
   for (const work of worksWithEditions) {
-    if (!work.original_title || !work.original_title.trim()) continue;
+    const candidateTitles = [work.title_en, work.original_title]
+      .map((t) => (typeof t === 'string' ? t.trim() : ''))
+      .filter((t, i, arr) => Boolean(t) && arr.indexOf(t) === i);
+    if (candidateTitles.length === 0) continue;
 
-    const exactKey = normalizeEnglishTitle(work.original_title, { stripLeadingArticle: false });
-    const articleKey = normalizeEnglishTitle(work.original_title, { stripLeadingArticle: true });
-
-    let marc = exactIndex.get(exactKey);
+    let marc = null;
     let match_confidence = 'exact';
+    let matchedTitle = candidateTitles[0];
 
-    if (!marc && articleKey) {
-      marc = articleIndex.get(articleKey);
-      match_confidence = 'article_normalized';
+    for (const candidate of candidateTitles) {
+      const exactKey = normalizeEnglishTitle(candidate, { stripLeadingArticle: false });
+      const articleKey = normalizeEnglishTitle(candidate, { stripLeadingArticle: true });
+
+      if (exactKey && exactIndex.has(exactKey)) {
+        marc = exactIndex.get(exactKey);
+        match_confidence = 'exact';
+        matchedTitle = candidate;
+        break;
+      }
+      if (!marc && articleKey && articleIndex.has(articleKey)) {
+        marc = articleIndex.get(articleKey);
+        match_confidence = 'article_normalized';
+        matchedTitle = candidate;
+      }
     }
 
     if (!marc) continue;
@@ -303,7 +316,10 @@ export function matchMarcToWorks(marcRecords, worksWithEditions) {
         edition_id: ed.id,
         title_fa: ed.title_fa,
         playwright_fa: work.playwright_fa || [],
-        db_original_title: work.original_title,
+        playwright_latin: work.playwright_latin || [],
+        db_original_title: work.original_title || null,
+        db_title_en: work.title_en || null,
+        matched_via_title: matchedTitle,
         missing_fields,
         marc: {
           title_en: marc.title_en,
