@@ -35,7 +35,17 @@ async function fetchOtherEditions(workId, editionId) {
   return data || [];
 }
 
-export default function PlayDetailModal({ edition, canModerate = false, onClose, onEdit, onSuggest, onFlag, onDelete, onSwitchEdition }) {
+export default function PlayDetailModal({
+  edition,
+  canModerate = false,
+  onClose,
+  onEdit,
+  onSuggest,
+  onFlag,
+  onDelete,
+  onSwitchEdition,
+  onSelectPerson,
+}) {
   // 🆕 Which edition card is currently being switched to
   const [switchingId, setSwitchingId] = useState(null);
 
@@ -85,8 +95,48 @@ export default function PlayDetailModal({ edition, canModerate = false, onClose,
         <section>
           <h3 className="text-sm font-bold text-indigo-600 mb-3">📌 اطلاعات اصلی</h3>
           <div className="grid grid-cols-2 gap-3 text-sm">
-            <div><span className="text-gray-500">نویسنده:</span> <strong>{joinNamesFromArray(work?.playwright_fa) || '—'}</strong></div>
-            <div><span className="text-gray-500">مترجم:</span> <strong>{joinNamesFromArray(edition.translator_fa) || '—'}</strong></div>
+            <div>
+              <span className="text-gray-500">نویسنده:</span>{' '}
+              {work?.playwright_fa?.length > 0 && onSelectPerson ? (
+                <span className="inline-flex flex-wrap gap-1">
+                  {work.playwright_fa.map((pw, idx) => (
+                    <React.Fragment key={pw}>
+                      {idx > 0 && <span className="text-gray-400">،</span>}
+                      <button
+                        type="button"
+                        onClick={() => { onClose(); onSelectPerson('playwright', pw); }}
+                        className="font-bold text-indigo-700 hover:underline"
+                      >
+                        {pw}
+                      </button>
+                    </React.Fragment>
+                  ))}
+                </span>
+              ) : (
+                <strong>{joinNamesFromArray(work?.playwright_fa) || '—'}</strong>
+              )}
+            </div>
+            <div>
+              <span className="text-gray-500">مترجم:</span>{' '}
+              {edition.translator_fa?.length > 0 && onSelectPerson ? (
+                <span className="inline-flex flex-wrap gap-1">
+                  {edition.translator_fa.map((tr, idx) => (
+                    <React.Fragment key={tr}>
+                      {idx > 0 && <span className="text-gray-400">،</span>}
+                      <button
+                        type="button"
+                        onClick={() => { onClose(); onSelectPerson('translator', tr); }}
+                        className="font-bold text-indigo-700 hover:underline"
+                      >
+                        {tr}
+                      </button>
+                    </React.Fragment>
+                  ))}
+                </span>
+              ) : (
+                <strong>{joinNamesFromArray(edition.translator_fa) || '—'}</strong>
+              )}
+            </div>
             <div><span className="text-gray-500">زبان اصلی:</span> <strong>{getSourceLanguageLabel(work?.source_language)}</strong></div>
             <div><span className="text-gray-500">وضعیت:</span> <strong>{getPublicationStatusLabel(edition.publication_status)}</strong></div>
           </div>

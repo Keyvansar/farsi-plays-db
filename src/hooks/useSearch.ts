@@ -22,6 +22,16 @@ export const defaultFilters: SearchFilters = {
   tags: [],
   castMin: '',
   castMax: '',
+  castWomenMin: '',
+  castWomenMax: '',
+  castMenMin: '',
+  castMenMax: '',
+  castNonspecificMin: '',
+  castNonspecificMax: '',
+  monologueOnly: false,
+  durationMin: '',
+  durationMax: '',
+  ageGroups: [],
   verifiedOnly: false,
   hasSynopsis: false,
   inCollection: false,
@@ -105,6 +115,16 @@ async function fetchSearchResults(params: SearchQueryParams): Promise<SearchResu
     tags: params.filters.tags,
     cast_min: parseOptionalInt(params.filters.castMin),
     cast_max: parseOptionalInt(params.filters.castMax),
+    cast_women_min: parseOptionalInt(params.filters.castWomenMin),
+    cast_women_max: parseOptionalInt(params.filters.castWomenMax),
+    cast_men_min: parseOptionalInt(params.filters.castMenMin),
+    cast_men_max: parseOptionalInt(params.filters.castMenMax),
+    cast_nonspecific_min: parseOptionalInt(params.filters.castNonspecificMin),
+    cast_nonspecific_max: parseOptionalInt(params.filters.castNonspecificMax),
+    monologue_only: params.filters.monologueOnly,
+    duration_min: parseOptionalInt(params.filters.durationMin),
+    duration_max: parseOptionalInt(params.filters.durationMax),
+    age_groups: params.filters.ageGroups,
     verified_only: params.filters.verifiedOnly,
     has_synopsis: params.filters.hasSynopsis,
     in_collection: params.filters.inCollection,
@@ -189,6 +209,16 @@ export function useSearch() {
       status: searchParams.get('status') || 'all',
       castMin: searchParams.get('cmin') || '',
       castMax: searchParams.get('cmax') || '',
+      castWomenMin: searchParams.get('cwmin') || '',
+      castWomenMax: searchParams.get('cwmax') || '',
+      castMenMin: searchParams.get('cmmin') || '',
+      castMenMax: searchParams.get('cmmax') || '',
+      castNonspecificMin: searchParams.get('cnmin') || '',
+      castNonspecificMax: searchParams.get('cnmax') || '',
+      monologueOnly: searchParams.get('mono') === '1',
+      durationMin: searchParams.get('dmin') || '',
+      durationMax: searchParams.get('dmax') || '',
+      ageGroups: searchParams.get('ages')?.split('|').filter(Boolean) || [],
       verifiedOnly: searchParams.get('ver') === '1',
       hasSynopsis: searchParams.get('syn') === '1',
       inCollection: searchParams.get('col') === '1',
@@ -223,6 +253,16 @@ export function useSearch() {
       if (filters.status !== 'all') params.set('status', filters.status);
       if (filters.castMin) params.set('cmin', filters.castMin);
       if (filters.castMax) params.set('cmax', filters.castMax);
+      if (filters.castWomenMin) params.set('cwmin', filters.castWomenMin);
+      if (filters.castWomenMax) params.set('cwmax', filters.castWomenMax);
+      if (filters.castMenMin) params.set('cmmin', filters.castMenMin);
+      if (filters.castMenMax) params.set('cmmax', filters.castMenMax);
+      if (filters.castNonspecificMin) params.set('cnmin', filters.castNonspecificMin);
+      if (filters.castNonspecificMax) params.set('cnmax', filters.castNonspecificMax);
+      if (filters.monologueOnly) params.set('mono', '1');
+      if (filters.durationMin) params.set('dmin', filters.durationMin);
+      if (filters.durationMax) params.set('dmax', filters.durationMax);
+      if (filters.ageGroups.length > 0) params.set('ages', filters.ageGroups.join('|'));
       if (filters.verifiedOnly) params.set('ver', '1');
       if (filters.hasSynopsis) params.set('syn', '1');
       if (filters.inCollection) params.set('col', '1');

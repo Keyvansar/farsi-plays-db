@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useSearch } from '../../hooks/useSearch';
 import FilterSidebar from './FilterSidebar';
 import SearchResults from './SearchResults';
@@ -20,12 +21,19 @@ export default function SearchView({ user, canModerate = false }) {
     defaultFilters,
   } = useSearch();
 
-  // Modal states (kept local to the view)
+  // Modal & view mode states (kept local to the view)
+  const navigate = useNavigate();
+  const [viewMode, setViewMode] = useState('editions');
   const [selectedEdition, setSelectedEdition] = useState(null);
   const [editModalTarget, setEditModalTarget] = useState(null);
   const [editTarget, setEditTarget] = useState(null);
   const [editMode, setEditMode] = useState('edit');
   const [deleteTarget, setDeleteTarget] = useState(null);
+
+  const handleSelectPerson = (role, name) => {
+    setSelectedEdition(null);
+    navigate(`/${role}/${encodeURIComponent(name)}`);
+  };
 
   return (
     <div className="flex gap-6" dir="rtl">
@@ -86,13 +94,46 @@ export default function SearchView({ user, canModerate = false }) {
           </details>
         </div>
 
-        {/* Results Count (announced to screen readers) */}
-        <p className="text-sm text-gray-500 mb-4" role="status" aria-live="polite">
-          {loading ? 'در حال جستجو...' : `${totalCount} اثر یافت شد`}
-        </p>
+        {/* Results Count + View Mode Toggle */}
+        <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
+          <p className="text-sm text-gray-500" role="status" aria-live="polite">
+            {loading ? 'در حال جستجو...' : `${totalCount} نسخه یافت شد`}
+          </p>
+
+          <div className="inline-flex bg-white border border-gray-200 p-1 rounded-xl">
+            <button
+              type="button"
+              onClick={() => setViewMode('editions')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                viewMode === 'editions'
+                  ? 'bg-indigo-600 text-white'
+                  : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              📖 فهرست نسخه‌ها
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('works')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                viewMode === 'works'
+                  ? 'bg-indigo-600 text-white'
+                  : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              📚 گروه‌بندی بر اساس اثر
+            </button>
+          </div>
+        </div>
 
         {/* Results */}
-        <SearchResults results={results} loading={loading} onCardClick={setSelectedEdition} />
+        <SearchResults
+          results={results}
+          loading={loading}
+          viewMode={viewMode}
+          onCardClick={setSelectedEdition}
+          onSelectPerson={handleSelectPerson}
+        />
 
         {/* Pagination */}
         <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
@@ -111,6 +152,7 @@ export default function SearchView({ user, canModerate = false }) {
           onDelete={(ed) => setDeleteTarget(ed)}
           // 🆕 NEW: Switch to another edition of the same work
           onSwitchEdition={(ed) => setSelectedEdition(ed)}
+          onSelectPerson={handleSelectPerson}
         />
       )}
 

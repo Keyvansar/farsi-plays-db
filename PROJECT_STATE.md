@@ -1,4 +1,4 @@
-# Farsi Plays Database — Project State (2026-11-25)
+# Farsi Plays Database — Project State (2026-12-05)
 
 > Purpose: seed document for a fresh AI chat session or developer onboarding. Contains everything needed to continue work without prior context.
 
@@ -111,15 +111,15 @@ Write mutations (`EditModal`, `ModerationView`, `SubmitView`) invalidate `['sear
 
 ## 6. Deployment & Operational Notes
 
-- **Migrations:** All 5 migrations (through `20261126000000_align_flag_type_and_search_paths.sql`) are applied and synced on remote Supabase (`fznjnpbomymaufuskeyt`).
+- **Migrations:** All 7 migrations (through `20261205120000_sprint2_discovery_filters_and_people.sql`) are applied and synced on remote Supabase (`fznjnpbomymaufuskeyt`).
 - **Auth config:** Supabase Site URL `https://farsiplays.netlify.app`, redirect includes `/reset-password`; first-login `ProfileSetupGate` in `App.jsx` requires `display_name` + password.
 
 ## 7. Next Priorities (see `ROADMAP.md`)
 
-1. Apply `supabase/migrations/20261205000000_phase1_enrichment_fields.sql` (`supabase db push`) once remote Supabase connectivity is available, and commit/push Sprint 1 changes.
-2. Run the local DramaOnline enrichment workflow (`pnpm run mrc:match` → `pnpm run mrc:translate` → review `backups/mrc-translated.json` → `pnpm run mrc:apply -- --execute`) to enrich existing translated plays.
-3. **Sprint 2:** Upgrade Phase 1 discovery UX (gender-specific cast filters, monologue preset, work-grouped editions view, playwright/translator pages).
-4. **Sprints 3–4:** Server-side rate limiting, 3-flag auto-hide, open contributor signup, Phase 2 (`productions`), and Phase 3 (unproduced scripts + privacy-preserving script/staging request relay).
+1. **Completed — Sprint 1:** `duration_minutes`, `cast_age_groups`, `unofficial`/`online` statuses, local DramaOnline `.mrc` CLI (`scripts/mrc-enrich.mjs`), and first batch of 6 enriched editions applied.
+2. **Completed — Sprint 2:** Gender-specific cast filters (`cast_women`, `cast_men`, `cast_nonspecific`), quick monologue toggle, duration & age-group filters, work-grouped editions view (`WorkGroupCard`), and Playwright/Translator directory & profile pages (`/people`, `/playwright/:name`, `/translator/:name`).
+3. **Sprint 3:** Server-side rate limiting, open contributor signup with email verification, unverified badges for Phase 2/3, 3-flag auto-hide, and Phase 2 (`productions` table + staged unpublished plays).
+4. **Sprint 4:** Phase 3 (unproduced scripts with mandatory synopsis + sample excerpt upload + privacy-preserving study/staging request relay across all phases).
 
 ## 8. Quick Commands
 

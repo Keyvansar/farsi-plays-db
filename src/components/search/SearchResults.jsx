@@ -1,8 +1,21 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import PlayCard from './PlayCard';
+import WorkGroupCard from './WorkGroupCard';
 import SearchSkeleton from './SearchSkeleton';
+import { groupEditionsByWork } from '../../utils/groupEditionsByWork';
 
-export default function SearchResults({ results, loading, onCardClick }) {
+export default function SearchResults({
+  results,
+  loading,
+  onCardClick,
+  viewMode = 'editions',
+  onSelectPerson,
+}) {
+  const workGroups = useMemo(
+    () => (viewMode === 'works' ? groupEditionsByWork(results || []) : []),
+    [results, viewMode]
+  );
+
   // Skeleton loaders while fetching
   if (loading) {
     return <SearchSkeleton count={5} />;
@@ -21,7 +34,22 @@ export default function SearchResults({ results, loading, onCardClick }) {
     );
   }
 
-  // Results
+  if (viewMode === 'works') {
+    return (
+      <div className="space-y-4">
+        {workGroups.map((group) => (
+          <WorkGroupCard
+            key={group.workId}
+            group={group}
+            onSelectEdition={onCardClick}
+            onSelectPerson={onSelectPerson}
+          />
+        ))}
+      </div>
+    );
+  }
+
+  // Editions list
   return (
     <div className="space-y-4">
       {results.map((edition) => (
