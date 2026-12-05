@@ -111,7 +111,7 @@ Write mutations (`EditModal`, `ModerationView`, `SubmitView`) invalidate `['sear
 
 ## 6. Deployment & Operational Notes
 
-- **Migrations:** All 7 migrations (through `20261205120000_sprint2_discovery_filters_and_people.sql`) are applied and synced on remote Supabase (`fznjnpbomymaufuskeyt`).
+- **Migrations:** All 8 migrations (through `20261205140000_work_title_en_and_playwright_latin.sql`) are applied and synced on remote Supabase (`fznjnpbomymaufuskeyt`).
 - **Auth config:** Supabase Site URL `https://farsiplays.netlify.app`, redirect includes `/reset-password`; first-login `ProfileSetupGate` in `App.jsx` requires `display_name` + password.
 
 ## 7. Next Priorities (see `ROADMAP.md`)

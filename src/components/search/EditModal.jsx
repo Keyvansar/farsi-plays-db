@@ -8,7 +8,7 @@ import OptionalFields from '../submit/OptionalFields';
 import Modal from '../ui/Modal';
 import { supabase } from '../../lib/supabase';
 import { useCastTotal } from '../../hooks/useCastTotal';
-import { normalizeFarsi } from '../../utils/textUtils';
+import { normalizeFarsi, normalizeLatinText } from '../../utils/textUtils';
 import { getCastAgeGroupLabel } from '../../constants/editionConstants';
 import FieldError from '../ui/FieldError';
 import { toast } from 'sonner';
@@ -21,13 +21,15 @@ import {
 const FIELD_LABELS = {
   title_fa: 'عنوان',
   playwright_fa: 'نویسنده',
+  playwright_latin: 'نام لاتین نویسنده',
   source_language: 'زبان اصلی',
   translator_fa: 'مترجم',
   publication_status: 'وضعیت انتشار',
   publisher: 'ناشر',
   is_in_collection: 'بخشی از مجموعه',
   collection_title: 'عنوان مجموعه',
-  original_title: 'عنوان اصلی',
+  original_title: 'عنوان به زبان اصلی',
+  title_en: 'نام انگلیسی / شناخته‌شده',
   alternative_titles: 'نام‌های دیگر',
   publication_year_solar: 'سال شمسی',
   publication_year_gregorian: 'سال میلادی',
@@ -69,6 +71,7 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
     return {
       title_fa: ed.title_fa || '',
       playwright_fa: work.playwright_fa?.join(', ') || '',
+      playwright_latin: work.playwright_latin?.join(', ') || '',
       source_language: work.source_language || 'fa',
       translator_fa: Array.isArray(ed.translator_fa) ? ed.translator_fa.join('، ') : (ed.translator_fa || ''),
       publication_status: ed.publication_status || 'published',
@@ -76,6 +79,7 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
       is_in_collection: ed.is_in_collection || false,
       collection_title: ed.collection_title || '',
       original_title: work.original_title || '',
+      title_en: work.title_en || '',
       alternative_titles: Array.isArray(work.alternative_titles) ? work.alternative_titles.join('، ') : (work.alternative_titles || ''),
       publication_year_solar: ed.publication_year_solar?.toString() || '',
       publication_year_gregorian: ed.publication_year_gregorian?.toString() || '',
@@ -320,10 +324,11 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
           });
 
         } else {
-          const worksTableFields = ['playwright_fa', 'original_title', 'source_language', 'alternative_titles'];
+          const worksTableFields = ['playwright_fa', 'playwright_latin', 'original_title', 'title_en', 'source_language', 'alternative_titles'];
           const isWorksField = worksTableFields.includes(change.field);
 
-          const arrayFields = ['translator_fa', 'playwright_fa', 'alternative_titles'];
+          const arrayFields = ['translator_fa', 'playwright_fa', 'playwright_latin', 'alternative_titles'];
+          const latinFields = ['playwright_latin', 'title_en'];
           const intFields = ['page_count', 'cast_men', 'cast_women', 'cast_nonspecific', 'cast_total', 'duration_minutes', 'publication_year_solar', 'publication_year_gregorian', 'original_year'];
           const boolFields = ['is_in_collection', 'is_verified'];
 
@@ -331,13 +336,15 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
             const workId = edition.works?.id;
             if (!workId) continue;
 
+            const normalizeValue = (v) => latinFields.includes(change.field) ? normalizeLatinText(v) : normalizeFarsi(v);
+
             const updatePayload = {};
             if (arrayFields.includes(change.field)) {
               updatePayload[change.field] = change.newValue === '(خالی)'
                 ? []
-                : change.newValue.split(/[,،]/).map(s => normalizeFarsi(s)).filter(Boolean);
+                : change.newValue.split(/[,،]/).map(s => normalizeValue(s)).filter(Boolean);
             } else {
-              updatePayload[change.field] = change.newValue === '(خالی)' ? null : normalizeFarsi(change.newValue);
+              updatePayload[change.field] = change.newValue === '(خالی)' ? null : normalizeValue(change.newValue);
             }
 
             const { error: workUpdateError } = await supabase

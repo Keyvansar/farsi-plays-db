@@ -168,7 +168,9 @@ BEGIN
     'is_in_collection', 'collection_title', 'publication_year_solar',
     'publication_year_gregorian', 'original_year', 'isbn', 'page_count',
     'cast_men', 'cast_women', 'cast_nonspecific', 'cast_total',
-    'duration_minutes', 'cast_age_groups', 'synopsis', 'alternative_titles'
+    'duration_minutes', 'cast_age_groups', 'synopsis',
+    'original_title', 'title_en', 'playwright_fa', 'playwright_latin',
+    'source_language', 'alternative_titles'
   ];
 
   IF v_action_type = 'new_submission' THEN
@@ -177,11 +179,17 @@ BEGIN
     IF v_existing_work_id IS NOT NULL AND EXISTS (SELECT 1 FROM works WHERE id = v_existing_work_id) THEN
       v_work_id := v_existing_work_id;
     ELSE
-      INSERT INTO works (original_title, source_language, playwright_fa, alternative_titles)
+      INSERT INTO works (original_title, title_en, source_language, playwright_fa, playwright_latin, alternative_titles)
       VALUES (
         v_payload->>'original_title',
+        v_payload->>'title_en',
         COALESCE(v_payload->>'source_language', 'fa'),
         COALESCE((SELECT array_agg(x) FROM jsonb_array_elements_text(v_payload->'playwright_fa') AS x), '{}'),
+        CASE
+          WHEN v_payload ? 'playwright_latin' AND jsonb_typeof(v_payload->'playwright_latin') = 'array'
+          THEN COALESCE((SELECT array_agg(x) FROM jsonb_array_elements_text(v_payload->'playwright_latin') AS x), '{}')
+          ELSE '{}'::TEXT[]
+        END,
         CASE
           WHEN v_payload ? 'alternative_titles' AND jsonb_typeof(v_payload->'alternative_titles') = 'array'
           THEN COALESCE((SELECT array_agg(x) FROM jsonb_array_elements_text(v_payload->'alternative_titles') AS x), '{}')
@@ -263,20 +271,25 @@ BEGIN
       RETURN json_build_object('success', false, 'error', 'Missing edition_id');
     END IF;
 
-    IF v_field_name = 'alternative_titles' THEN
+    IF v_field_name IN ('original_title', 'title_en', 'playwright_fa', 'playwright_latin', 'source_language', 'alternative_titles') THEN
       SELECT work_id INTO v_work_id FROM farsi_editions WHERE id = v_edition_id;
       IF v_work_id IS NULL THEN
         RETURN json_build_object('success', false, 'error', 'Parent work not found');
       END IF;
 
-      SELECT alternative_titles::TEXT INTO v_old_value FROM works WHERE id = v_work_id;
+      v_sql := format('SELECT %I::TEXT FROM works WHERE id = $1', v_field_name);
+      EXECUTE v_sql INTO v_old_value USING v_work_id;
 
-      UPDATE works
-      SET alternative_titles = COALESCE(
-        (SELECT array_agg(btrim(val)) FROM unnest(regexp_split_to_array(COALESCE(v_new_value_text, ''), '[,،]')) AS val WHERE btrim(val) <> ''),
-        '{}'::TEXT[]
-      )
-      WHERE id = v_work_id;
+      IF v_field_name IN ('playwright_fa', 'playwright_latin', 'alternative_titles') THEN
+        v_sql := format(
+          'UPDATE works SET %I = COALESCE((SELECT array_agg(btrim(val)) FROM unnest(regexp_split_to_array(COALESCE($1, ''''), ''[,،]'')) AS val WHERE btrim(val) <> ''''), ''{}''::TEXT[]) WHERE id = $2',
+          v_field_name
+        );
+        EXECUTE v_sql USING v_new_value_text, v_work_id;
+      ELSE
+        v_sql := format('UPDATE works SET %I = NULLIF(btrim($1), '''') WHERE id = $2', v_field_name);
+        EXECUTE v_sql USING v_new_value_text, v_work_id;
+      END IF;
     ELSE
       v_sql := format('SELECT %I::TEXT FROM farsi_editions WHERE id = $1', v_field_name);
       EXECUTE v_sql INTO v_old_value USING v_edition_id;
@@ -330,7 +343,7 @@ $_$;
 ALTER FUNCTION "public"."approve_pending_submission"("submission_id" "uuid") OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."get_edition_full"("p_edition_id" "uuid") RETURNS TABLE("edition_id" "uuid", "title_fa" "text", "publisher" "text", "publication_status" "text", "publication_year_solar" integer, "publication_year_gregorian" integer, "original_year" integer, "page_count" integer, "isbn" "text", "synopsis" "text", "cast_men" integer, "cast_women" integer, "cast_nonspecific" integer, "cast_total" integer, "duration_minutes" integer, "cast_age_groups" "text"[], "is_in_collection" boolean, "collection_title" "text", "translator_fa" "text"[], "is_verified" boolean, "flag_count" integer, "work_id" "uuid", "work_playwright_fa" "text"[], "work_original_title" "text", "work_source_language" "text", "work_alternative_titles" "text"[], "work_edition_count" bigint, "edition_tags" json, "external_references" json)
+CREATE OR REPLACE FUNCTION "public"."get_edition_full"("p_edition_id" "uuid") RETURNS TABLE("edition_id" "uuid", "title_fa" "text", "publisher" "text", "publication_status" "text", "publication_year_solar" integer, "publication_year_gregorian" integer, "original_year" integer, "page_count" integer, "isbn" "text", "synopsis" "text", "cast_men" integer, "cast_women" integer, "cast_nonspecific" integer, "cast_total" integer, "duration_minutes" integer, "cast_age_groups" "text"[], "is_in_collection" boolean, "collection_title" "text", "translator_fa" "text"[], "is_verified" boolean, "flag_count" integer, "work_id" "uuid", "work_playwright_fa" "text"[], "work_playwright_latin" "text"[], "work_original_title" "text", "work_title_en" "text", "work_source_language" "text", "work_alternative_titles" "text"[], "work_edition_count" bigint, "edition_tags" json, "external_references" json)
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
     AS $$BEGIN
@@ -370,7 +383,9 @@ CREATE OR REPLACE FUNCTION "public"."get_edition_full"("p_edition_id" "uuid") RE
     e.flag_count,
     w.id AS work_id,
     w.playwright_fa AS work_playwright_fa,
+    COALESCE(w.playwright_latin, '{}'::text[]) AS work_playwright_latin,
     w.original_title AS work_original_title,
+    w.title_en AS work_title_en,
     w.source_language AS work_source_language,
     w.alternative_titles AS work_alternative_titles,
     (SELECT COUNT(*) FROM farsi_editions fe2 WHERE fe2.work_id = w.id) AS work_edition_count,
@@ -454,17 +469,34 @@ CREATE OR REPLACE FUNCTION "public"."normalize_farsi_text"("input_text" "text") 
     LANGUAGE "sql" IMMUTABLE
     SET "search_path" TO 'public'
     AS $$
-  SELECT
-    translate(
-      translate(
-        translate(
-          COALESCE(input_text, ''),
-          'ي', 'ی'  -- فقط ي عربی به ی فارسی تبدیل می‌شود
+  SELECT NULLIF(
+    btrim(
+      regexp_replace(
+        regexp_replace(
+          regexp_replace(
+            translate(
+              translate(
+                translate(
+                  translate(
+                    COALESCE(input_text, ''),
+                    'ي', 'ی'
+                  ),
+                  'ك', 'ک'
+                ),
+                'ة', 'ه'
+              ),
+              'ى', 'ی'
+            ),
+            chr(8204) || '{2,}', chr(8204), 'g'
+          ),
+          '(\s+' || chr(8204) || '|' || chr(8204) || '\s+)', ' ', 'g'
         ),
-        'ك', 'ک'
+        ' {2,}', ' ', 'g'
       ),
-      'ة', 'ه'
-    );
+      chr(8204) || E' \t\r\n'
+    ),
+    ''
+  );
 $$;
 
 
@@ -581,7 +613,7 @@ $$;
 ALTER FUNCTION "public"."search_archive"("search_query" "text") OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."search_duplicates"("title_query" "text") RETURNS TABLE("id" "uuid", "title_fa" "text", "publisher" "text", "publication_status" "text", "publication_year_solar" integer, "publication_year_gregorian" integer, "original_year" integer, "page_count" integer, "isbn" "text", "synopsis" "text", "cast_men" integer, "cast_women" integer, "cast_nonspecific" integer, "cast_total" integer, "is_in_collection" boolean, "collection_title" "text", "translator_fa" "text"[], "work_id" "uuid", "work_playwright_fa" "text"[], "work_original_title" "text", "work_source_language" "text", "work_alternative_titles" "text"[], "edition_tags" json, "external_references" json, "created_at" timestamp with time zone)
+CREATE OR REPLACE FUNCTION "public"."search_duplicates"("title_query" "text") RETURNS TABLE("id" "uuid", "title_fa" "text", "publisher" "text", "publication_status" "text", "publication_year_solar" integer, "publication_year_gregorian" integer, "original_year" integer, "page_count" integer, "isbn" "text", "synopsis" "text", "cast_men" integer, "cast_women" integer, "cast_nonspecific" integer, "cast_total" integer, "is_in_collection" boolean, "collection_title" "text", "translator_fa" "text"[], "work_id" "uuid", "work_playwright_fa" "text"[], "work_playwright_latin" "text"[], "work_original_title" "text", "work_title_en" "text", "work_source_language" "text", "work_alternative_titles" "text"[], "edition_tags" json, "external_references" json, "created_at" timestamp with time zone)
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
     AS $$
@@ -607,7 +639,9 @@ BEGIN
     fe.translator_fa,
     w.id AS work_id,
     w.playwright_fa AS work_playwright_fa,
+    COALESCE(w.playwright_latin, '{}'::text[]) AS work_playwright_latin,
     w.original_title AS work_original_title,
+    w.title_en AS work_title_en,
     w.source_language AS work_source_language,
     w.alternative_titles AS work_alternative_titles,
     (
@@ -632,11 +666,9 @@ BEGIN
   FROM farsi_editions fe
   INNER JOIN works w ON w.id = fe.work_id
   WHERE
-    -- Search in title_fa (normalized)
     normalize_farsi_text(fe.title_fa) ILIKE '%' || normalize_farsi_text(title_query) || '%'
-    -- Search in original_title (case-insensitive, not normalized)
     OR w.original_title ILIKE '%' || title_query || '%'
-    -- Search in alternative_titles array (normalized)
+    OR w.title_en ILIKE '%' || title_query || '%'
     OR EXISTS (
       SELECT 1 FROM unnest(w.alternative_titles) AS alt
       WHERE normalize_farsi_text(alt) ILIKE '%' || normalize_farsi_text(title_query) || '%'
@@ -650,7 +682,7 @@ $$;
 ALTER FUNCTION "public"."search_duplicates"("title_query" "text") OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."search_editions"("search_term" "text" DEFAULT ''::"text", "search_scope" "text" DEFAULT 'all'::"text", "playwrights" "text"[] DEFAULT '{}'::"text"[], "translators" "text"[] DEFAULT '{}'::"text"[], "source_type" "text" DEFAULT 'all'::"text", "year_min" integer DEFAULT NULL::integer, "year_max" integer DEFAULT NULL::integer, "status" "text" DEFAULT 'all'::"text", "tags" "uuid"[] DEFAULT '{}'::"uuid"[], "cast_min" integer DEFAULT NULL::integer, "cast_max" integer DEFAULT NULL::integer, "verified_only" boolean DEFAULT false, "has_synopsis" boolean DEFAULT false, "in_collection" boolean DEFAULT false, "has_links" boolean DEFAULT false, "page_number" integer DEFAULT 1, "page_size" integer DEFAULT 20, "cast_women_min" integer DEFAULT NULL::integer, "cast_women_max" integer DEFAULT NULL::integer, "cast_men_min" integer DEFAULT NULL::integer, "cast_men_max" integer DEFAULT NULL::integer, "cast_nonspecific_min" integer DEFAULT NULL::integer, "cast_nonspecific_max" integer DEFAULT NULL::integer, "monologue_only" boolean DEFAULT false, "duration_min" integer DEFAULT NULL::integer, "duration_max" integer DEFAULT NULL::integer, "age_groups" "text"[] DEFAULT '{}'::"text"[]) RETURNS TABLE("edition_id" "uuid", "title_fa" "text", "publisher" "text", "publication_status" "text", "publication_year_solar" integer, "publication_year_gregorian" integer, "original_year" integer, "page_count" integer, "isbn" "text", "synopsis" "text", "cast_men" integer, "cast_women" integer, "cast_nonspecific" integer, "cast_total" integer, "duration_minutes" integer, "cast_age_groups" "text"[], "is_in_collection" boolean, "collection_title" "text", "translator_fa" "text"[], "is_verified" boolean, "flag_count" integer, "work_id" "uuid", "work_playwright_fa" "text"[], "work_original_title" "text", "work_source_language" "text", "work_alternative_titles" "text"[], "work_edition_count" bigint, "edition_tags" json, "external_references" json, "total_count" bigint)
+CREATE OR REPLACE FUNCTION "public"."search_editions"("search_term" "text" DEFAULT ''::"text", "search_scope" "text" DEFAULT 'all'::"text", "playwrights" "text"[] DEFAULT '{}'::"text"[], "translators" "text"[] DEFAULT '{}'::"text"[], "source_type" "text" DEFAULT 'all'::"text", "year_min" integer DEFAULT NULL::integer, "year_max" integer DEFAULT NULL::integer, "status" "text" DEFAULT 'all'::"text", "tags" "uuid"[] DEFAULT '{}'::"uuid"[], "cast_min" integer DEFAULT NULL::integer, "cast_max" integer DEFAULT NULL::integer, "verified_only" boolean DEFAULT false, "has_synopsis" boolean DEFAULT false, "in_collection" boolean DEFAULT false, "has_links" boolean DEFAULT false, "page_number" integer DEFAULT 1, "page_size" integer DEFAULT 20, "cast_women_min" integer DEFAULT NULL::integer, "cast_women_max" integer DEFAULT NULL::integer, "cast_men_min" integer DEFAULT NULL::integer, "cast_men_max" integer DEFAULT NULL::integer, "cast_nonspecific_min" integer DEFAULT NULL::integer, "cast_nonspecific_max" integer DEFAULT NULL::integer, "monologue_only" boolean DEFAULT false, "duration_min" integer DEFAULT NULL::integer, "duration_max" integer DEFAULT NULL::integer, "age_groups" "text"[] DEFAULT '{}'::"text"[]) RETURNS TABLE("edition_id" "uuid", "title_fa" "text", "publisher" "text", "publication_status" "text", "publication_year_solar" integer, "publication_year_gregorian" integer, "original_year" integer, "page_count" integer, "isbn" "text", "synopsis" "text", "cast_men" integer, "cast_women" integer, "cast_nonspecific" integer, "cast_total" integer, "duration_minutes" integer, "cast_age_groups" "text"[], "is_in_collection" boolean, "collection_title" "text", "translator_fa" "text"[], "is_verified" boolean, "flag_count" integer, "work_id" "uuid", "work_playwright_fa" "text"[], "work_playwright_latin" "text"[], "work_original_title" "text", "work_title_en" "text", "work_source_language" "text", "work_alternative_titles" "text"[], "work_edition_count" bigint, "edition_tags" json, "external_references" json, "total_count" bigint)
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
     AS $$
@@ -716,28 +748,34 @@ BEGIN
       search_term = '' OR
       (search_scope = 'title' AND (
         e.title_fa ILIKE search_pattern OR 
+        w.original_title ILIKE search_pattern OR
+        w.title_en ILIKE search_pattern OR
         EXISTS (SELECT 1 FROM unnest(w.alternative_titles) AS alt WHERE alt ILIKE search_pattern)
       )) OR
       (search_scope = 'publisher' AND e.publisher ILIKE search_pattern) OR
       (search_scope = 'synopsis' AND e.synopsis ILIKE search_pattern) OR
-      (search_scope = 'author' AND EXISTS (
-        SELECT 1 FROM unnest(w.playwright_fa) AS pw WHERE pw ILIKE search_pattern
+      (search_scope = 'author' AND (
+        EXISTS (SELECT 1 FROM unnest(w.playwright_fa) AS pw WHERE pw ILIKE search_pattern) OR
+        EXISTS (SELECT 1 FROM unnest(COALESCE(w.playwright_latin, '{}'::text[])) AS pl WHERE pl ILIKE search_pattern)
       )) OR
       (search_scope = 'translator' AND EXISTS (
         SELECT 1 FROM unnest(e.translator_fa) AS tr WHERE tr ILIKE search_pattern
       )) OR
       (search_scope = 'all' AND (
         e.title_fa ILIKE search_pattern OR
+        w.original_title ILIKE search_pattern OR
+        w.title_en ILIKE search_pattern OR
         EXISTS (SELECT 1 FROM unnest(w.alternative_titles) AS alt WHERE alt ILIKE search_pattern) OR
         e.publisher ILIKE search_pattern OR
         e.synopsis ILIKE search_pattern OR
         e.collection_title ILIKE search_pattern OR
         EXISTS (SELECT 1 FROM unnest(w.playwright_fa) AS pw WHERE pw ILIKE search_pattern) OR
+        EXISTS (SELECT 1 FROM unnest(COALESCE(w.playwright_latin, '{}'::text[])) AS pl WHERE pl ILIKE search_pattern) OR
         EXISTS (SELECT 1 FROM unnest(e.translator_fa) AS tr WHERE tr ILIKE search_pattern)
       ))
     )
 
-    AND (array_length(playwrights, 1) IS NULL OR w.playwright_fa && playwrights)
+    AND (array_length(playwrights, 1) IS NULL OR w.playwright_fa && playwrights OR COALESCE(w.playwright_latin, '{}'::text[]) && playwrights)
     AND (array_length(translators, 1) IS NULL OR e.translator_fa && translators)
     AND (
       array_length(tags, 1) IS NULL OR
@@ -760,10 +798,11 @@ BEGIN
 
   paginated AS (
     SELECT fe.*, w.id as w_id, w.playwright_fa as w_playwright_fa,
-           w.original_title as w_original_title, w.source_language as w_source_language,
-           w.alternative_titles as w_alternative_titles,
+           COALESCE(w.playwright_latin, '{}'::text[]) as w_playwright_latin,
+           w.original_title as w_original_title, w.title_en as w_title_en,
+           w.source_language as w_source_language, w.alternative_titles as w_alternative_titles,
            -- 🆕 Count all editions for this work
-           (SELECT COUNT(*) FROM farsi_editions fe2 WHERE fe2.work_id = w.id) as w_edition_count
+           (SELECT COUNT(*) FROM farsi_editions fe2 WHERE fe2.work_id = w.id AND (NOT verified_only OR fe2.is_verified = true)) as w_edition_count
     FROM filtered_editions fe
     INNER JOIN works w ON w.id = fe.work_id
     ORDER BY fe.created_at DESC
@@ -794,7 +833,9 @@ BEGIN
     p.flag_count,
     p.w_id as work_id,
     p.w_playwright_fa,
+    p.w_playwright_latin,
     p.w_original_title,
+    p.w_title_en,
     p.w_source_language,
     p.w_alternative_titles,
     p.w_edition_count,  -- 🆕 NEW FIELD
@@ -825,7 +866,7 @@ $$;
 ALTER FUNCTION "public"."search_editions"("search_term" "text", "search_scope" "text", "playwrights" "text"[], "translators" "text"[], "source_type" "text", "year_min" integer, "year_max" integer, "status" "text", "tags" "uuid"[], "cast_min" integer, "cast_max" integer, "verified_only" boolean, "has_synopsis" boolean, "in_collection" boolean, "has_links" boolean, "page_number" integer, "page_size" integer, "cast_women_min" integer, "cast_women_max" integer, "cast_men_min" integer, "cast_men_max" integer, "cast_nonspecific_min" integer, "cast_nonspecific_max" integer, "monologue_only" boolean, "duration_min" integer, "duration_max" integer, "age_groups" "text"[]) OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."list_people_directory"("p_role" "text" DEFAULT 'playwright'::"text", "p_search" "text" DEFAULT ''::"text", "p_limit" integer DEFAULT 200) RETURNS TABLE("person_name" "text", "work_count" bigint, "edition_count" bigint)
+CREATE OR REPLACE FUNCTION "public"."list_people_directory"("p_role" "text" DEFAULT 'playwright'::"text", "p_search" "text" DEFAULT ''::"text", "p_limit" integer DEFAULT 200) RETURNS TABLE("person_name" "text", "latin_names" "text"[], "work_count" bigint, "edition_count" bigint)
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
     AS $$
@@ -840,6 +881,7 @@ BEGIN
     RETURN QUERY
     SELECT
       btrim(tr) AS person_name,
+      '{}'::text[] AS latin_names,
       COUNT(DISTINCT e.work_id) AS work_count,
       COUNT(DISTINCT e.id) AS edition_count
     FROM farsi_editions e
@@ -853,16 +895,30 @@ BEGIN
   ELSE
     RETURN QUERY
     SELECT
-      btrim(pw) AS person_name,
+      btrim(pw.name) AS person_name,
+      COALESCE(
+        array_agg(DISTINCT btrim(pl.name)) FILTER (WHERE btrim(COALESCE(pl.name, '')) <> ''),
+        '{}'::text[]
+      ) AS latin_names,
       COUNT(DISTINCT w.id) AS work_count,
       COUNT(DISTINCT e.id) AS edition_count
     FROM works w
     INNER JOIN farsi_editions e ON e.work_id = w.id
-    CROSS JOIN LATERAL unnest(COALESCE(w.playwright_fa, '{}'::text[])) AS pw
-    WHERE btrim(pw) <> ''
+    CROSS JOIN LATERAL unnest(COALESCE(w.playwright_fa, '{}'::text[])) WITH ORDINALITY AS pw(name, ord)
+    LEFT JOIN LATERAL unnest(COALESCE(w.playwright_latin, '{}'::text[])) WITH ORDINALITY AS pl(name, ord)
+      ON pl.ord = pw.ord OR array_length(w.playwright_fa, 1) = 1
+    WHERE btrim(pw.name) <> ''
       AND (NOT v_verified_only OR e.is_verified = true)
-      AND (btrim(COALESCE(p_search, '')) = '' OR btrim(pw) ILIKE v_pattern)
-    GROUP BY btrim(pw)
+      AND (
+        btrim(COALESCE(p_search, '')) = ''
+        OR btrim(pw.name) ILIKE v_pattern
+        OR EXISTS (
+          SELECT 1
+          FROM unnest(COALESCE(w.playwright_latin, '{}'::text[])) AS pl_s
+          WHERE btrim(pl_s) ILIKE v_pattern
+        )
+      )
+    GROUP BY btrim(pw.name)
     ORDER BY edition_count DESC, person_name ASC
     LIMIT GREATEST(1, LEAST(COALESCE(p_limit, 200), 500));
   END IF;
@@ -873,7 +929,7 @@ $$;
 ALTER FUNCTION "public"."list_people_directory"("p_role" "text", "p_search" "text", "p_limit" integer) OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."search_editions_for_linking"("search_term" "text") RETURNS TABLE("edition_id" "uuid", "title_fa" "text", "translator_fa" "text"[], "publisher" "text", "publication_year_solar" integer, "work_id" "uuid", "work_original_title" "text", "work_playwright_fa" "text"[], "work_source_language" "text", "work_alternative_titles" "text"[])
+CREATE OR REPLACE FUNCTION "public"."search_editions_for_linking"("search_term" "text") RETURNS TABLE("edition_id" "uuid", "title_fa" "text", "translator_fa" "text"[], "publisher" "text", "publication_year_solar" integer, "work_id" "uuid", "work_original_title" "text", "work_title_en" "text", "work_playwright_fa" "text"[], "work_playwright_latin" "text"[], "work_source_language" "text", "work_alternative_titles" "text"[])
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
     AS $$
@@ -887,7 +943,9 @@ BEGIN
     fe.publication_year_solar,
     w.id AS work_id,
     w.original_title AS work_original_title,
+    w.title_en AS work_title_en,
     w.playwright_fa AS work_playwright_fa,
+    COALESCE(w.playwright_latin, '{}'::text[]) AS work_playwright_latin,
     w.source_language AS work_source_language,
     w.alternative_titles AS work_alternative_titles
   FROM farsi_editions fe
@@ -895,6 +953,7 @@ BEGIN
   WHERE
     fe.title_fa ILIKE '%' || search_term || '%'
     OR w.original_title ILIKE '%' || search_term || '%'
+    OR w.title_en ILIKE '%' || search_term || '%'
     OR EXISTS (
       SELECT 1 FROM unnest(w.alternative_titles) AS alt
       WHERE alt ILIKE '%' || search_term || '%'
@@ -902,6 +961,10 @@ BEGIN
     OR EXISTS (
       SELECT 1 FROM unnest(w.playwright_fa) AS pw
       WHERE pw ILIKE '%' || search_term || '%'
+    )
+    OR EXISTS (
+      SELECT 1 FROM unnest(COALESCE(w.playwright_latin, '{}'::text[])) AS pl
+      WHERE pl ILIKE '%' || search_term || '%'
     )
   ORDER BY fe.title_fa
   LIMIT 8;
@@ -980,12 +1043,15 @@ CREATE OR REPLACE FUNCTION "public"."trg_normalize_farsi_editions"() RETURNS "tr
     SET "search_path" TO 'public'
     AS $$
 BEGIN
-  NEW.title_fa := normalize_farsi_text(NEW.title_fa);
+  NEW.title_fa := COALESCE(normalize_farsi_text(NEW.title_fa), btrim(NEW.title_fa));
   NEW.publisher := normalize_farsi_text(NEW.publisher);
   NEW.collection_title := normalize_farsi_text(NEW.collection_title);
   IF NEW.translator_fa IS NOT NULL THEN
-    NEW.translator_fa := ARRAY(
-      SELECT normalize_farsi_text(unnest(NEW.translator_fa))
+    NEW.translator_fa := COALESCE(
+      (SELECT array_agg(v) FROM (
+        SELECT normalize_farsi_text(x) AS v FROM unnest(NEW.translator_fa) AS x
+      ) s WHERE v IS NOT NULL AND v <> ''),
+      '{}'::text[]
     );
   END IF;
   RETURN NEW;
@@ -1016,10 +1082,35 @@ CREATE OR REPLACE FUNCTION "public"."trg_normalize_works"() RETURNS "trigger"
     SET "search_path" TO 'public'
     AS $$
 BEGIN
-  NEW.original_title := normalize_farsi_text(NEW.original_title);
+  IF NEW.original_title IS NOT NULL THEN
+    NEW.original_title := NULLIF(btrim(regexp_replace(normalize_farsi_text(NEW.original_title), ' {2,}', ' ', 'g')), '');
+  END IF;
+  IF NEW.title_en IS NOT NULL THEN
+    NEW.title_en := NULLIF(btrim(regexp_replace(NEW.title_en, ' {2,}', ' ', 'g')), '');
+  END IF;
   IF NEW.playwright_fa IS NOT NULL THEN
-    NEW.playwright_fa := ARRAY(
-      SELECT normalize_farsi_text(unnest(NEW.playwright_fa))
+    NEW.playwright_fa := COALESCE(
+      (SELECT array_agg(v) FROM (
+        SELECT normalize_farsi_text(x) AS v FROM unnest(NEW.playwright_fa) AS x
+      ) s WHERE v IS NOT NULL AND v <> ''),
+      '{}'::text[]
+    );
+  END IF;
+  IF NEW.playwright_latin IS NOT NULL THEN
+    NEW.playwright_latin := COALESCE(
+      (SELECT array_agg(v) FROM (
+        SELECT NULLIF(btrim(regexp_replace(x, ' {2,}', ' ', 'g')), '') AS v
+        FROM unnest(NEW.playwright_latin) AS x
+      ) s WHERE v IS NOT NULL),
+      '{}'::text[]
+    );
+  END IF;
+  IF NEW.alternative_titles IS NOT NULL THEN
+    NEW.alternative_titles := COALESCE(
+      (SELECT array_agg(v) FROM (
+        SELECT normalize_farsi_text(x) AS v FROM unnest(NEW.alternative_titles) AS x
+      ) s WHERE v IS NOT NULL AND v <> ''),
+      '{}'::text[]
     );
   END IF;
   RETURN NEW;
@@ -1223,8 +1314,10 @@ ALTER TABLE "public"."user_roles" OWNER TO "postgres";
 CREATE TABLE IF NOT EXISTS "public"."works" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "original_title" "text",
+    "title_en" "text",
     "source_language" "text" DEFAULT 'fa'::"text",
     "playwright_fa" "text"[] DEFAULT '{}'::"text"[],
+    "playwright_latin" "text"[] DEFAULT '{}'::"text"[],
     "created_at" timestamp with time zone DEFAULT "now"(),
     "updated_at" timestamp with time zone DEFAULT "now"(),
     "alternative_titles" "text"[] DEFAULT '{}'::"text"[]
@@ -1386,6 +1479,14 @@ CREATE UNIQUE INDEX "idx_unique_user_flag" ON "public"."flags" USING "btree" ("e
 
 
 CREATE INDEX "idx_works_playwright" ON "public"."works" USING "gin" ("playwright_fa");
+
+
+
+CREATE INDEX "idx_works_playwright_latin" ON "public"."works" USING "gin" ("playwright_latin");
+
+
+
+CREATE INDEX "idx_works_title_en" ON "public"."works" USING "btree" ("title_en");
 
 
 

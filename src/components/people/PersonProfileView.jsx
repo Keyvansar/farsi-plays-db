@@ -51,7 +51,9 @@ async function fetchPersonEditions(role, personName) {
     works: {
       id: row.work_id,
       playwright_fa: row.work_playwright_fa || [],
+      playwright_latin: row.work_playwright_latin || [],
       original_title: row.work_original_title,
+      title_en: row.work_title_en ?? null,
       source_language: row.work_source_language,
       alternative_titles: row.work_alternative_titles || [],
     },
@@ -90,6 +92,18 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
   const results = useMemo(() => data?.results || [], [data]);
   const totalCount = data?.totalCount || 0;
   const distinctWorksCount = useMemo(() => groupEditionsByWork(results).length, [results]);
+  const latinNames = useMemo(() => {
+    if (isTranslator) return [];
+    const set = new Set();
+    for (const ed of results) {
+      const pws = ed.works?.playwright_fa || [];
+      const lats = ed.works?.playwright_latin || [];
+      const idx = pws.indexOf(personName);
+      if (idx !== -1 && lats[idx]) set.add(lats[idx]);
+      else if (pws.length === 1 && lats[0]) set.add(lats[0]);
+    }
+    return [...set];
+  }, [results, isTranslator, personName]);
 
   const refreshProfile = () => {
     queryClient.invalidateQueries({ queryKey: ['person_profile', role, personName] });
@@ -129,6 +143,11 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
               {isTranslator ? '🔄 مترجم' : '✍️ نمایشنامه‌نویس'}
             </span>
             <h2 className="text-2xl sm:text-3xl font-extrabold text-gray-900">{personName}</h2>
+            {latinNames.length > 0 && (
+              <p className="text-sm text-gray-500 mt-1" dir="ltr">
+                {latinNames.join(', ')}
+              </p>
+            )}
             {!isLoading && (
               <div className="flex flex-wrap items-center gap-3 mt-3 text-sm text-gray-600">
                 <span className="px-3 py-1 bg-purple-50 text-purple-700 rounded-lg font-semibold">

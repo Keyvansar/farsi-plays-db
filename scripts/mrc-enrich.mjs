@@ -112,7 +112,7 @@ async function fetchWorksFromSupabase() {
   }
 
   const select = encodeURIComponent(
-    'id,original_title,playwright_fa,source_language,farsi_editions(id,title_fa,original_year,synopsis,duration_minutes,cast_age_groups)'
+    'id,original_title,title_en,playwright_fa,playwright_latin,source_language,farsi_editions(id,title_fa,original_year,synopsis,duration_minutes,cast_age_groups)'
   );
   const res = await fetch(`${url}/rest/v1/works?select=${select}&limit=5000`, {
     headers: {

@@ -32,7 +32,9 @@ export type SearchScope = 'all' | 'title' | 'author' | 'translator' | 'publisher
 export interface Work {
   id: string;
   original_title: string | null;
+  title_en?: string | null;
   playwright_fa: string[];
+  playwright_latin?: string[];
   source_language: string;
   alternative_titles: string[];
 }
@@ -126,6 +128,7 @@ export interface ExternalReferenceInput {
 export interface EditionSubmissionPayload {
   title_fa: string;
   playwright_fa: string[];
+  playwright_latin: string[];
   source_language: string;
   translator_fa: string[];
   publication_status: string;
@@ -133,6 +136,7 @@ export interface EditionSubmissionPayload {
   is_in_collection: boolean;
   collection_title: string | null;
   original_title: string | null;
+  title_en: string | null;
   alternative_titles: string[];
   publication_year_solar: number | null;
   publication_year_gregorian: number | null;

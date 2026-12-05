@@ -4,6 +4,7 @@ import { z } from 'zod';
 export const editionSchema = z.object({
   title_fa: z.string().min(3, 'عنوان باید حداقل ۳ حرف باشد'),
   playwright_fa: z.string().min(3, 'نام نویسنده الزامی است'),
+  playwright_latin: z.string().optional().default(''),
   source_language: z.string().default('fa'),
   translator_fa: z.string().optional().default(''),
   publication_status: z.string().default('published'),
@@ -11,6 +12,7 @@ export const editionSchema = z.object({
   is_in_collection: z.boolean().default(false),
   collection_title: z.string().optional().default(''),
   original_title: z.string().optional().default(''),
+  title_en: z.string().optional().default(''),
   alternative_titles: z.string().optional().default(''), // نام‌های دیگر
   publication_year_solar: z.string().optional().default(''),
   publication_year_gregorian: z.string().optional().default(''),

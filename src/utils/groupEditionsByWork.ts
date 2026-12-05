@@ -4,7 +4,9 @@ export interface WorkGroup {
   workId: string;
   primaryTitle: string;
   originalTitle: string | null;
+  titleEn: string | null;
   playwrights: string[];
+  playwrightsLatin: string[];
   sourceLanguage: string;
   totalWorkEditions: number;
   editions: Edition[];
@@ -33,7 +35,9 @@ export function groupEditionsByWork(editions: Edition[]): WorkGroup[] {
       workId,
       primaryTitle: edition.title_fa,
       originalTitle: edition.works?.original_title || null,
+      titleEn: edition.works?.title_en || null,
       playwrights: edition.works?.playwright_fa || [],
+      playwrightsLatin: edition.works?.playwright_latin || [],
       sourceLanguage: edition.works?.source_language || 'fa',
       totalWorkEditions: Math.max(edition.work_edition_count || 1, 1),
       editions: [edition],

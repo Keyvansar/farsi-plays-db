@@ -33,7 +33,7 @@ async function fetchDuplicateMatches(titleQuery: string): Promise<DuplicateMatch
       is_in_collection,
       collection_title,
       translator_fa,
-      works!inner(id, playwright_fa, original_title, source_language, alternative_titles),
+      works!inner(id, playwright_fa, playwright_latin, original_title, title_en, source_language, alternative_titles),
       edition_tags(taxonomy_id, taxonomy(id, label_fa)),
       external_references(id, url, ref_type)
     `)
