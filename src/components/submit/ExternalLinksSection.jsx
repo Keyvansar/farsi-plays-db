@@ -42,10 +42,13 @@ export default function ExternalLinksSection({ lockedFields = {} }) {
 
   return (
     <div className="bg-white p-4 rounded-xl border border-gray-200">
-      <h3 className="text-sm font-bold text-gray-700 mb-3">
+      <h3 className="text-sm font-bold text-gray-700 mb-1">
         🔗 لینک‌های خارجی (کتاب الکترونیک، مقاله و...)
         {isLocked && <span className="text-xs text-gray-400 mr-2 font-normal">(موجود)</span>}
       </h3>
+      <p className="text-xs text-gray-500 mb-3">
+        فقط لینک‌های رسمی (وب‌سایت رسمی نویسنده، ناشر یا کتابخانه) مجاز است؛ برای چاپ غیررسمی لینک فایل ثبت نکنید.
+      </p>
 
       {/* Existing References */}
       {fields.length > 0 && (

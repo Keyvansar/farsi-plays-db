@@ -9,7 +9,11 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "mrc:scan": "node scripts/mrc-enrich.mjs scan",
+    "mrc:match": "node scripts/mrc-enrich.mjs match",
+    "mrc:translate": "node scripts/mrc-enrich.mjs translate",
+    "mrc:apply": "node scripts/mrc-enrich.mjs apply"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.7.1",

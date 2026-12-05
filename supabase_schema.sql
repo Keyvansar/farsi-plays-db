@@ -88,7 +88,10 @@ CREATE TYPE "public"."flag_type_enum" AS ENUM (
     'wrong_year',
     'duplicate',
     'inappropriate_content',
-    'other'
+    'other',
+    'wrong_info',
+    'spam',
+    'copyright'
 );
 
 
@@ -164,8 +167,8 @@ BEGIN
     'title_fa', 'translator_fa', 'publication_status', 'publisher',
     'is_in_collection', 'collection_title', 'publication_year_solar',
     'publication_year_gregorian', 'original_year', 'isbn', 'page_count',
-    'cast_men', 'cast_women', 'cast_nonspecific', 'cast_total', 'synopsis',
-    'alternative_titles'
+    'cast_men', 'cast_women', 'cast_nonspecific', 'cast_total',
+    'duration_minutes', 'cast_age_groups', 'synopsis', 'alternative_titles'
   ];
 
   IF v_action_type = 'new_submission' THEN
@@ -192,7 +195,7 @@ BEGIN
       work_id, title_fa, translator_fa, publication_status, publisher,
       is_in_collection, collection_title, publication_year_solar, publication_year_gregorian,
       original_year, isbn, page_count, cast_men, cast_women, cast_nonspecific, cast_total,
-      synopsis, is_verified, submitter_name, submitter_email
+      duration_minutes, cast_age_groups, synopsis, is_verified, submitter_name, submitter_email
     )
     VALUES (
       v_work_id,
@@ -211,6 +214,12 @@ BEGIN
       NULLIF(v_payload->>'cast_women', '')::INTEGER,
       NULLIF(v_payload->>'cast_nonspecific', '')::INTEGER,
       NULLIF(v_payload->>'cast_total', '')::INTEGER,
+      NULLIF(v_payload->>'duration_minutes', '')::INTEGER,
+      CASE
+        WHEN v_payload ? 'cast_age_groups' AND jsonb_typeof(v_payload->'cast_age_groups') = 'array'
+        THEN COALESCE((SELECT array_agg(x) FROM jsonb_array_elements_text(v_payload->'cast_age_groups') AS x), '{}')
+        ELSE '{}'::TEXT[]
+      END,
       v_payload->>'synopsis',
       true,
       v_payload->>'submitter_name',
@@ -273,13 +282,13 @@ BEGIN
       EXECUTE v_sql INTO v_old_value USING v_edition_id;
 
       CASE v_field_name
-        WHEN 'page_count', 'cast_men', 'cast_women', 'cast_nonspecific', 'cast_total', 'publication_year_solar', 'publication_year_gregorian', 'original_year' THEN
+        WHEN 'page_count', 'cast_men', 'cast_women', 'cast_nonspecific', 'cast_total', 'duration_minutes', 'publication_year_solar', 'publication_year_gregorian', 'original_year' THEN
           v_sql := format('UPDATE farsi_editions SET %I = $1::INTEGER WHERE id = $2', v_field_name);
           EXECUTE v_sql USING NULLIF(v_new_value_text, '')::INTEGER, v_edition_id;
         WHEN 'is_in_collection', 'is_verified' THEN
           v_sql := format('UPDATE farsi_editions SET %I = $1::BOOLEAN WHERE id = $2', v_field_name);
           EXECUTE v_sql USING (v_new_value_text)::BOOLEAN, v_edition_id;
-        WHEN 'translator_fa' THEN
+        WHEN 'translator_fa', 'cast_age_groups' THEN
           v_sql := format(
             'UPDATE farsi_editions SET %I = COALESCE((SELECT array_agg(btrim(val)) FROM unnest(regexp_split_to_array(COALESCE($1, ''''), ''[,،]'')) AS val WHERE btrim(val) <> ''''), ''{}''::TEXT[]) WHERE id = $2',
             v_field_name
@@ -321,7 +330,7 @@ $_$;
 ALTER FUNCTION "public"."approve_pending_submission"("submission_id" "uuid") OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."get_edition_full"("p_edition_id" "uuid") RETURNS TABLE("edition_id" "uuid", "title_fa" "text", "publisher" "text", "publication_status" "text", "publication_year_solar" integer, "publication_year_gregorian" integer, "original_year" integer, "page_count" integer, "isbn" "text", "synopsis" "text", "cast_men" integer, "cast_women" integer, "cast_nonspecific" integer, "cast_total" integer, "is_in_collection" boolean, "collection_title" "text", "translator_fa" "text"[], "is_verified" boolean, "flag_count" integer, "work_id" "uuid", "work_playwright_fa" "text"[], "work_original_title" "text", "work_source_language" "text", "work_alternative_titles" "text"[], "work_edition_count" bigint, "edition_tags" json, "external_references" json)
+CREATE OR REPLACE FUNCTION "public"."get_edition_full"("p_edition_id" "uuid") RETURNS TABLE("edition_id" "uuid", "title_fa" "text", "publisher" "text", "publication_status" "text", "publication_year_solar" integer, "publication_year_gregorian" integer, "original_year" integer, "page_count" integer, "isbn" "text", "synopsis" "text", "cast_men" integer, "cast_women" integer, "cast_nonspecific" integer, "cast_total" integer, "duration_minutes" integer, "cast_age_groups" "text"[], "is_in_collection" boolean, "collection_title" "text", "translator_fa" "text"[], "is_verified" boolean, "flag_count" integer, "work_id" "uuid", "work_playwright_fa" "text"[], "work_original_title" "text", "work_source_language" "text", "work_alternative_titles" "text"[], "work_edition_count" bigint, "edition_tags" json, "external_references" json)
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
     AS $$BEGIN
@@ -352,6 +361,8 @@ CREATE OR REPLACE FUNCTION "public"."get_edition_full"("p_edition_id" "uuid") RE
     e.cast_women,
     e.cast_nonspecific,
     e.cast_total,
+    e.duration_minutes,
+    COALESCE(e.cast_age_groups, '{}'::text[]) AS cast_age_groups,
     e.is_in_collection,
     e.collection_title,
     e.translator_fa,
@@ -392,6 +403,7 @@ ALTER FUNCTION "public"."get_edition_full"("p_edition_id" "uuid") OWNER TO "post
 
 CREATE OR REPLACE FUNCTION "public"."get_user_role"() RETURNS "public"."user_role_enum"
     LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
     AS $$
   SELECT COALESCE(
     (SELECT role FROM user_roles WHERE user_id = auth.uid()),
@@ -429,6 +441,7 @@ ALTER FUNCTION "public"."handle_new_user"() OWNER TO "postgres";
 
 CREATE OR REPLACE FUNCTION "public"."immutable_array_to_string"("arr" "text"[], "sep" "text") RETURNS "text"
     LANGUAGE "sql" IMMUTABLE STRICT
+    SET "search_path" TO 'public'
     AS $$
     SELECT array_to_string(arr, sep);
 $$;
@@ -439,6 +452,7 @@ ALTER FUNCTION "public"."immutable_array_to_string"("arr" "text"[], "sep" "text"
 
 CREATE OR REPLACE FUNCTION "public"."normalize_farsi_text"("input_text" "text") RETURNS "text"
     LANGUAGE "sql" IMMUTABLE
+    SET "search_path" TO 'public'
     AS $$
   SELECT
     translate(
@@ -529,6 +543,7 @@ ALTER FUNCTION "public"."resolve_flag"("flag_id" "uuid", "resolution" "text") OW
 
 CREATE OR REPLACE FUNCTION "public"."search_archive"("search_query" "text") RETURNS TABLE("id" "uuid", "work_id" "uuid", "title_fa" "text", "translator_fa" "text"[], "publisher" "text", "publication_year_solar" integer, "publication_year_gregorian" integer, "isbn" "text", "page_count" integer, "cast_men" integer, "cast_women" integer, "cast_nonspecific" integer, "cast_total" integer, "synopsis" "text", "is_verified" boolean, "created_at" timestamp with time zone, "updated_at" timestamp with time zone, "is_in_collection" boolean, "collection_title" "text", "works" "jsonb")
     LANGUAGE "plpgsql"
+    SET "search_path" TO 'public'
     AS $$
 BEGIN
     RETURN QUERY
@@ -635,7 +650,7 @@ $$;
 ALTER FUNCTION "public"."search_duplicates"("title_query" "text") OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."search_editions"("search_term" "text" DEFAULT ''::"text", "search_scope" "text" DEFAULT 'all'::"text", "playwrights" "text"[] DEFAULT '{}'::"text"[], "translators" "text"[] DEFAULT '{}'::"text"[], "source_type" "text" DEFAULT 'all'::"text", "year_min" integer DEFAULT NULL::integer, "year_max" integer DEFAULT NULL::integer, "status" "text" DEFAULT 'all'::"text", "tags" "uuid"[] DEFAULT '{}'::"uuid"[], "cast_min" integer DEFAULT NULL::integer, "cast_max" integer DEFAULT NULL::integer, "verified_only" boolean DEFAULT false, "has_synopsis" boolean DEFAULT false, "in_collection" boolean DEFAULT false, "has_links" boolean DEFAULT false, "page_number" integer DEFAULT 1, "page_size" integer DEFAULT 20) RETURNS TABLE("edition_id" "uuid", "title_fa" "text", "publisher" "text", "publication_status" "text", "publication_year_solar" integer, "publication_year_gregorian" integer, "original_year" integer, "page_count" integer, "isbn" "text", "synopsis" "text", "cast_men" integer, "cast_women" integer, "cast_nonspecific" integer, "cast_total" integer, "is_in_collection" boolean, "collection_title" "text", "translator_fa" "text"[], "is_verified" boolean, "flag_count" integer, "work_id" "uuid", "work_playwright_fa" "text"[], "work_original_title" "text", "work_source_language" "text", "work_alternative_titles" "text"[], "work_edition_count" bigint, "edition_tags" json, "external_references" json, "total_count" bigint)
+CREATE OR REPLACE FUNCTION "public"."search_editions"("search_term" "text" DEFAULT ''::"text", "search_scope" "text" DEFAULT 'all'::"text", "playwrights" "text"[] DEFAULT '{}'::"text"[], "translators" "text"[] DEFAULT '{}'::"text"[], "source_type" "text" DEFAULT 'all'::"text", "year_min" integer DEFAULT NULL::integer, "year_max" integer DEFAULT NULL::integer, "status" "text" DEFAULT 'all'::"text", "tags" "uuid"[] DEFAULT '{}'::"uuid"[], "cast_min" integer DEFAULT NULL::integer, "cast_max" integer DEFAULT NULL::integer, "verified_only" boolean DEFAULT false, "has_synopsis" boolean DEFAULT false, "in_collection" boolean DEFAULT false, "has_links" boolean DEFAULT false, "page_number" integer DEFAULT 1, "page_size" integer DEFAULT 20) RETURNS TABLE("edition_id" "uuid", "title_fa" "text", "publisher" "text", "publication_status" "text", "publication_year_solar" integer, "publication_year_gregorian" integer, "original_year" integer, "page_count" integer, "isbn" "text", "synopsis" "text", "cast_men" integer, "cast_women" integer, "cast_nonspecific" integer, "cast_total" integer, "duration_minutes" integer, "cast_age_groups" "text"[], "is_in_collection" boolean, "collection_title" "text", "translator_fa" "text"[], "is_verified" boolean, "flag_count" integer, "work_id" "uuid", "work_playwright_fa" "text"[], "work_original_title" "text", "work_source_language" "text", "work_alternative_titles" "text"[], "work_edition_count" bigint, "edition_tags" json, "external_references" json, "total_count" bigint)
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
     AS $$
@@ -746,6 +761,8 @@ BEGIN
     p.cast_women,
     p.cast_nonspecific,
     p.cast_total,
+    p.duration_minutes,
+    COALESCE(p.cast_age_groups, '{}'::text[]) AS cast_age_groups,
     p.is_in_collection,
     p.collection_title,
     p.translator_fa,
@@ -888,6 +905,7 @@ ALTER FUNCTION "public"."search_translators"("search_term" "text", "limit_val" i
 
 CREATE OR REPLACE FUNCTION "public"."trg_normalize_farsi_editions"() RETURNS "trigger"
     LANGUAGE "plpgsql"
+    SET "search_path" TO 'public'
     AS $$
 BEGIN
   NEW.title_fa := normalize_farsi_text(NEW.title_fa);
@@ -908,6 +926,7 @@ ALTER FUNCTION "public"."trg_normalize_farsi_editions"() OWNER TO "postgres";
 
 CREATE OR REPLACE FUNCTION "public"."trg_normalize_taxonomy"() RETURNS "trigger"
     LANGUAGE "plpgsql"
+    SET "search_path" TO 'public'
     AS $$
 BEGIN
   NEW.label_fa   := normalize_farsi_text(NEW.label_fa);
@@ -922,6 +941,7 @@ ALTER FUNCTION "public"."trg_normalize_taxonomy"() OWNER TO "postgres";
 
 CREATE OR REPLACE FUNCTION "public"."trg_normalize_works"() RETURNS "trigger"
     LANGUAGE "plpgsql"
+    SET "search_path" TO 'public'
     AS $$
 BEGIN
   NEW.original_title := normalize_farsi_text(NEW.original_title);
@@ -940,6 +960,7 @@ ALTER FUNCTION "public"."trg_normalize_works"() OWNER TO "postgres";
 
 CREATE OR REPLACE FUNCTION "public"."update_updated_at"() RETURNS "trigger"
     LANGUAGE "plpgsql"
+    SET "search_path" TO 'public'
     AS $$
 BEGIN
   NEW.updated_at = now();
@@ -953,6 +974,7 @@ ALTER FUNCTION "public"."update_updated_at"() OWNER TO "postgres";
 
 CREATE OR REPLACE FUNCTION "public"."validate_translator_requirement"() RETURNS "trigger"
     LANGUAGE "plpgsql"
+    SET "search_path" TO 'public'
     AS $$
 DECLARE
     lang text;
@@ -1047,13 +1069,16 @@ CREATE TABLE IF NOT EXISTS "public"."farsi_editions" (
     "cast_women" integer,
     "cast_nonspecific" integer,
     "cast_total" integer,
+    "duration_minutes" integer,
+    "cast_age_groups" "text"[] DEFAULT '{}'::"text"[],
     "synopsis" "text",
     "is_verified" boolean DEFAULT false,
     "flag_count" integer DEFAULT 0,
     "submitter_name" "text",
     "submitter_email" "text",
     "created_at" timestamp with time zone DEFAULT "now"(),
-    "updated_at" timestamp with time zone DEFAULT "now"()
+    "updated_at" timestamp with time zone DEFAULT "now"(),
+    CONSTRAINT "farsi_editions_duration_minutes_positive" CHECK ((("duration_minutes" IS NULL) OR ("duration_minutes" > 0)))
 );
 
 
@@ -1221,6 +1246,14 @@ CREATE INDEX "idx_editions_verified" ON "public"."farsi_editions" USING "btree" 
 
 
 CREATE INDEX "idx_editions_year_solar" ON "public"."farsi_editions" USING "btree" ("publication_year_solar");
+
+
+
+CREATE INDEX "idx_editions_duration" ON "public"."farsi_editions" USING "btree" ("duration_minutes");
+
+
+
+CREATE INDEX "idx_editions_age_groups" ON "public"."farsi_editions" USING "gin" ("cast_age_groups");
 
 
 

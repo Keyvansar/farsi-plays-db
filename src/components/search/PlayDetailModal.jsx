@@ -5,6 +5,7 @@ import Modal from '../ui/Modal';
 import { joinNamesFromArray, sanitizeUrl } from '../../utils/textUtils';
 import {
   EXTERNAL_REF_ICONS,
+  getCastAgeGroupLabel,
   getPublicationStatusLabel,
   getSourceLanguageLabel,
 } from '../../constants/editionConstants';
@@ -106,9 +107,9 @@ export default function PlayDetailModal({ edition, canModerate = false, onClose,
           </div>
         </section>
 
-        {/* Cast */}
+        {/* Cast & Performance Info */}
         <section>
-          <h3 className="text-sm font-bold text-indigo-600 mb-3">🎭 بازیگران</h3>
+          <h3 className="text-sm font-bold text-indigo-600 mb-3">🎭 بازیگران و اجرا</h3>
           {edition.cast_total ? (
             <div className="flex gap-4 text-sm flex-wrap">
               <span>مرد: <strong>{edition.cast_men || 0}</strong></span>
@@ -117,7 +118,26 @@ export default function PlayDetailModal({ edition, canModerate = false, onClose,
               <span>مجموع: <strong>{edition.cast_total}</strong></span>
             </div>
           ) : (
-            <p className="text-sm text-gray-500">نامشخص</p>
+            <p className="text-sm text-gray-500">تعداد بازیگران: نامشخص</p>
+          )}
+          {edition.duration_minutes && (
+            <p className="text-sm text-gray-700 mt-2">
+              <span className="text-gray-500">زمان تقریبی اجرا:</span>{' '}
+              <strong>{edition.duration_minutes} دقیقه</strong>
+            </p>
+          )}
+          {Array.isArray(edition.cast_age_groups) && edition.cast_age_groups.length > 0 && (
+            <div className="flex items-center gap-2 flex-wrap mt-2">
+              <span className="text-sm text-gray-500">رده‌های سنی:</span>
+              {edition.cast_age_groups.map((group) => (
+                <span
+                  key={group}
+                  className="px-2.5 py-0.5 bg-teal-50 text-teal-700 border border-teal-100 rounded-full text-xs font-medium"
+                >
+                  {getCastAgeGroupLabel(group)}
+                </span>
+              ))}
+            </div>
           )}
         </section>
 

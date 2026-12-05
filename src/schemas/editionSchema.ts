@@ -22,6 +22,20 @@ export const editionSchema = z.object({
   cast_nonspecific: z.string().optional().default(''),
   cast_total: z.string().optional().default(''),
   cast_unknown: z.boolean().default(false),
+  duration_minutes: z
+    .string()
+    .optional()
+    .default('')
+    .refine(
+      (val) => {
+        if (!val || val.trim() === '') return true;
+        if (!/^\d+$/.test(val.trim())) return false;
+        const num = parseInt(val.trim(), 10);
+        return num >= 1 && num <= 1440;
+      },
+      { message: 'زمان اجرا باید عدد مثبت (به دقیقه) باشد' }
+    ),
+  cast_age_groups: z.array(z.string()).default([]),
   synopsis: z.string().optional().default(''),
   tags: z.array(z.string()).default([]),
   external_references: z.array(z.object({

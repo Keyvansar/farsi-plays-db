@@ -28,6 +28,7 @@ dist-ssr
 *.sln
 *.sw?
 
-# Local SQL backups & snippets
+# Local SQL backups, workbooks & snippets
 backups/*.sql
+backups/*.json
 supabase/snippets/*.sql

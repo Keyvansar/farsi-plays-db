@@ -4,6 +4,8 @@ import { supabase } from '../lib/supabase';
 import { sanitizeUrl } from '../utils/textUtils';
 import {
   EXTERNAL_REF_ICONS,
+  getCastAgeGroupLabel,
+  getFlagTypeLabel,
   getPublicationStatusLabel,
   getSourceLanguageLabel,
 } from '../constants/editionConstants';
@@ -209,7 +211,7 @@ export default function ModerationView() {
       return (
         <div className="mt-3 p-4 bg-red-50 rounded-lg border border-red-100">
           <p className="text-sm font-bold text-red-800 mb-2">🚩 گزارش خطا</p>
-          <Field label="نوع خطا" value={p.flag_type || 'سایر'} />
+          <Field label="نوع خطا" value={getFlagTypeLabel(p.flag_type || 'other')} />
           {p.description && <Field label="توضیحات" value={p.description} />}
           {p.field_name && <Field label="فیلد مربوطه" value={p.field_name} />}
           {p.current_value && <Field label="مقدار فعلی" value={String(p.current_value)} />}
@@ -261,15 +263,21 @@ export default function ModerationView() {
           {p.is_in_collection && <Field label="مجموعه" value={p.collection_title || 'بله'} />}
         </div>
 
-        {(p.cast_men || p.cast_women || p.cast_nonspecific || p.cast_total) && (
+        {(p.cast_men || p.cast_women || p.cast_nonspecific || p.cast_total || p.duration_minutes || p.cast_age_groups?.length > 0) && (
           <div className="bg-gray-50 rounded-lg p-3 border border-gray-100">
-            <p className="text-xs font-bold text-indigo-600 mb-2">🎭 بازیگران</p>
+            <p className="text-xs font-bold text-indigo-600 mb-2">🎭 بازیگران و اجرا</p>
             <div className="flex gap-4 text-sm flex-wrap">
               {p.cast_men != null && <span>مرد: <strong>{p.cast_men}</strong></span>}
               {p.cast_women != null && <span>زن: <strong>{p.cast_women}</strong></span>}
               {p.cast_nonspecific != null && <span>نامشخص: <strong>{p.cast_nonspecific}</strong></span>}
               {p.cast_total != null && <span>مجموع: <strong>{p.cast_total}</strong></span>}
+              {p.duration_minutes != null && <span>زمان اجرا: <strong>{p.duration_minutes} دقیقه</strong></span>}
             </div>
+            {p.cast_age_groups?.length > 0 && (
+              <div className="mt-2">
+                <Field label="رده‌های سنی" value={p.cast_age_groups.map(getCastAgeGroupLabel)} />
+              </div>
+            )}
           </div>
         )}
 

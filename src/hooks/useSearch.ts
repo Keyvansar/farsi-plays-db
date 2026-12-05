@@ -50,6 +50,8 @@ interface SearchEditionRpcRow {
   cast_women: number | null;
   cast_nonspecific: number | null;
   cast_total: number | null;
+  duration_minutes?: number | null;
+  cast_age_groups?: string[] | null;
   is_in_collection: boolean;
   collection_title: string | null;
   translator_fa: string[] | null;
@@ -130,6 +132,8 @@ async function fetchSearchResults(params: SearchQueryParams): Promise<SearchResu
     cast_women: row.cast_women,
     cast_nonspecific: row.cast_nonspecific,
     cast_total: row.cast_total,
+    duration_minutes: row.duration_minutes ?? null,
+    cast_age_groups: row.cast_age_groups || [],
     is_in_collection: row.is_in_collection,
     collection_title: row.collection_title,
     translator_fa: row.translator_fa || [],

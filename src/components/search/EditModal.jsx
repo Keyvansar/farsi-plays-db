@@ -9,6 +9,7 @@ import Modal from '../ui/Modal';
 import { supabase } from '../../lib/supabase';
 import { useCastTotal } from '../../hooks/useCastTotal';
 import { normalizeFarsi } from '../../utils/textUtils';
+import { getCastAgeGroupLabel } from '../../constants/editionConstants';
 import FieldError from '../ui/FieldError';
 import { toast } from 'sonner';
 import {
@@ -37,6 +38,8 @@ const FIELD_LABELS = {
   cast_women: 'بازیگر زن',
   cast_nonspecific: 'بازیگر نامشخص',
   cast_total: 'مجموع بازیگران',
+  duration_minutes: 'زمان اجرا (دقیقه)',
+  cast_age_groups: 'رده‌های سنی شخصیت‌ها',
   synopsis: 'خلاصه',
   tags: 'برچسب‌ها',
   external_references: 'لینک‌های خارجی',
@@ -84,6 +87,8 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
       cast_nonspecific: ed.cast_nonspecific?.toString() || '',
       cast_total: ed.cast_total?.toString() || '',
       cast_unknown: !ed.cast_total && !ed.cast_men && !ed.cast_women,
+      duration_minutes: ed.duration_minutes?.toString() || '',
+      cast_age_groups: Array.isArray(ed.cast_age_groups) ? ed.cast_age_groups : [],
       synopsis: ed.synopsis || '',
       tags: editionTags,
       external_references: editionRefs,
@@ -106,7 +111,7 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
     const diffs = [];
 
     Object.keys(FIELD_LABELS).forEach(key => {
-      if (key === 'tags' || key === 'external_references') return;
+      if (key === 'tags' || key === 'external_references' || key === 'cast_age_groups') return;
 
       const oldVal = String(originalValues[key] || '').trim();
       const newVal = String(formData[key] || '').trim();
@@ -119,6 +124,18 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
         });
       }
     });
+
+    const oldAges = [...(originalValues.cast_age_groups || [])].sort();
+    const newAges = [...(formData.cast_age_groups || [])].filter(Boolean).sort();
+    if (oldAges.join('|') !== newAges.join('|')) {
+      diffs.push({
+        field: 'cast_age_groups',
+        label: FIELD_LABELS.cast_age_groups,
+        oldValue: oldAges.map(getCastAgeGroupLabel).join('، ') || '(خالی)',
+        newValue: newAges.map(getCastAgeGroupLabel).join('، ') || '(خالی)',
+        newRawValues: newAges,
+      });
+    }
 
     const oldTags = originalValues.tags || [];
     const newTags = (formData.tags || []).filter(t => t);
@@ -307,7 +324,7 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
           const isWorksField = worksTableFields.includes(change.field);
 
           const arrayFields = ['translator_fa', 'playwright_fa', 'alternative_titles'];
-          const intFields = ['page_count', 'cast_men', 'cast_women', 'cast_nonspecific', 'cast_total', 'publication_year_solar', 'publication_year_gregorian', 'original_year'];
+          const intFields = ['page_count', 'cast_men', 'cast_women', 'cast_nonspecific', 'cast_total', 'duration_minutes', 'publication_year_solar', 'publication_year_gregorian', 'original_year'];
           const boolFields = ['is_in_collection', 'is_verified'];
 
           if (isWorksField) {
@@ -333,7 +350,9 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
           } else {
             const updatePayload = {};
 
-            if (intFields.includes(change.field)) {
+            if (change.field === 'cast_age_groups') {
+              updatePayload.cast_age_groups = change.newRawValues || [];
+            } else if (intFields.includes(change.field)) {
               updatePayload[change.field] = change.newValue === '(خالی)' ? null : parseInt(change.newValue);
             } else if (boolFields.includes(change.field)) {
               updatePayload[change.field] = change.newValue === 'true' || change.newValue === 'بله';
