@@ -52,21 +52,25 @@ describe('submitActions', () => {
         playwright_fa: 'ویلیام شکسپیر',
         source_language: 'en',
         translator_fa: 'محمود اعتمادزاده، مسعود فرزاد',
-        publication_status: 'in_press',
+        publication_status: 'unofficial',
         is_in_collection: false,
         collection_title: 'باید پاک شود',
         publication_year_solar: '1402',
         page_count: '240',
         cast_unknown: true,
         cast_total: '15',
+        duration_minutes: '90',
+        cast_age_groups: ['young_adult', 'elderly'],
       });
 
       expect(payload.translator_fa).toEqual(['محمود اعتمادزاده', 'مسعود فرزاد']);
-      expect(payload.publication_status).toBe('in_press');
+      expect(payload.publication_status).toBe('unofficial');
       expect(payload.collection_title).toBeNull();
       expect(payload.publication_year_solar).toBe(1402);
       expect(payload.page_count).toBe(240);
       expect(payload.cast_total).toBeNull();
+      expect(payload.duration_minutes).toBe(90);
+      expect(payload.cast_age_groups).toEqual(['young_adult', 'elderly']);
     });
   });
 

@@ -1,4 +1,11 @@
-import type { ExternalRefType, PublicationStatus, SourceLanguage, UserRole } from '../types';
+import type {
+  CastAgeGroup,
+  ExternalRefType,
+  FlagType,
+  PublicationStatus,
+  SourceLanguage,
+  UserRole,
+} from '../types';
 
 export interface SelectOption<T extends string = string> {
   value: T;
@@ -8,6 +15,8 @@ export interface SelectOption<T extends string = string> {
 export const PUBLICATION_STATUS_OPTIONS: SelectOption<PublicationStatus>[] = [
   { value: 'published', label: 'منتشر شده' },
   { value: 'in_press', label: 'زیر چاپ' },
+  { value: 'unofficial', label: 'چاپ غیررسمی' },
+  { value: 'online', label: 'انتشار آنلاین' },
   { value: 'unpublished', label: 'منتشر نشده' },
   { value: 'manuscript', label: 'نسخه خطی' },
   { value: 'digital', label: 'دیجیتال' },
@@ -71,3 +80,42 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   moderator: 'ویراستار',
   admin: 'مدیر',
 };
+
+export const FLAG_TYPE_OPTIONS: SelectOption<FlagType>[] = [
+  { value: 'wrong_info', label: 'اطلاعات نادرست' },
+  { value: 'wrong_title', label: 'عنوان نادرست' },
+  { value: 'wrong_author', label: 'نویسنده نادرست' },
+  { value: 'wrong_translator', label: 'مترجم نادرست' },
+  { value: 'wrong_year', label: 'سال نادرست' },
+  { value: 'duplicate', label: 'اثر تکراری' },
+  { value: 'spam', label: 'اسپم' },
+  { value: 'copyright', label: 'نقض حق نشر' },
+  { value: 'inappropriate_content', label: 'محتوای نامناسب' },
+  { value: 'other', label: 'سایر' },
+];
+
+export const FLAG_TYPE_LABELS: Record<string, string> = Object.fromEntries(
+  FLAG_TYPE_OPTIONS.map((opt) => [opt.value, opt.label])
+);
+
+export function getFlagTypeLabel(flagType: string | null | undefined): string {
+  if (!flagType) return 'سایر';
+  return FLAG_TYPE_LABELS[flagType] || flagType;
+}
+
+export const CAST_AGE_GROUP_OPTIONS: SelectOption<CastAgeGroup>[] = [
+  { value: 'child', label: 'کودک' },
+  { value: 'teen', label: 'نوجوان' },
+  { value: 'young_adult', label: 'جوان' },
+  { value: 'middle_aged', label: 'میانسال' },
+  { value: 'elderly', label: 'سالمند' },
+];
+
+export const CAST_AGE_GROUP_LABELS: Record<string, string> = Object.fromEntries(
+  CAST_AGE_GROUP_OPTIONS.map((opt) => [opt.value, opt.label])
+);
+
+export function getCastAgeGroupLabel(group: string | null | undefined): string {
+  if (!group) return '';
+  return CAST_AGE_GROUP_LABELS[group] || group;
+}

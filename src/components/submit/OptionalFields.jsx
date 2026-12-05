@@ -1,9 +1,12 @@
 import React from 'react';
-import { useFormContext } from 'react-hook-form';
+import { useFormContext, useWatch } from 'react-hook-form';
 import FieldError from '../ui/FieldError';
 import TagsSection from './TagsSection';
 import ExternalLinksSection from './ExternalLinksSection';
-import { PUBLICATION_STATUS_OPTIONS } from '../../constants/editionConstants';
+import {
+  CAST_AGE_GROUP_OPTIONS,
+  PUBLICATION_STATUS_OPTIONS,
+} from '../../constants/editionConstants';
 
 const inputClass =
   'w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:ring-0 bg-gray-50 focus:bg-white transition-colors';
@@ -13,12 +16,24 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
   const {
     register,
     watch,
+    control,
+    setValue,
     formState: { errors },
   } = useFormContext();
 
   const isInCollection = watch('is_in_collection');
   const castUnknown = watch('cast_unknown');
+  const watchedAgeGroups = useWatch({ control, name: 'cast_age_groups' });
+  const selectedAgeGroups = Array.isArray(watchedAgeGroups) ? watchedAgeGroups : [];
   const isLocked = (name) => !!lockedFields[name];
+
+  const toggleAgeGroup = (groupValue) => {
+    if (isLocked('cast_age_groups')) return;
+    const next = selectedAgeGroups.includes(groupValue)
+      ? selectedAgeGroups.filter((g) => g !== groupValue)
+      : [...selectedAgeGroups, groupValue];
+    setValue('cast_age_groups', next, { shouldDirty: true, shouldValidate: true });
+  };
 
   return (
     <div className="space-y-5 bg-gray-50/50 border border-gray-100 rounded-xl p-4">
@@ -314,6 +329,58 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
             ⚠️ {castWarning}
           </p>
         )}
+      </div>
+
+      {/* ===== Duration & Cast Age Groups ===== */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label htmlFor="duration_minutes" className="block text-sm font-semibold text-gray-800 mb-1.5">
+            زمان تقریبی اجرا (دقیقه)
+          </label>
+          <input
+            id="duration_minutes"
+            type="number"
+            min={1}
+            max={1440}
+            {...register('duration_minutes')}
+            disabled={isLocked('duration_minutes')}
+            aria-invalid={!!errors.duration_minutes}
+            aria-describedby="duration_minutes-error"
+            className={`${inputClass} ${isLocked('duration_minutes') ? lockedClass : ''}`}
+            placeholder="مثال: 75"
+          />
+          <FieldError id="duration_minutes-error" message={errors.duration_minutes?.message} />
+        </div>
+
+        <div>
+          <p className="text-sm font-semibold text-gray-800 mb-1.5">
+            رده‌های سنی شخصیت‌ها
+            {isLocked('cast_age_groups') && (
+              <span className="text-xs text-gray-400 mr-2 font-normal">(موجود)</span>
+            )}
+          </p>
+          <div className="flex flex-wrap gap-2 pt-1">
+            {CAST_AGE_GROUP_OPTIONS.map((opt) => {
+              const checked = selectedAgeGroups.includes(opt.value);
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  disabled={isLocked('cast_age_groups')}
+                  onClick={() => toggleAgeGroup(opt.value)}
+                  aria-pressed={checked}
+                  className={`px-3 py-2 rounded-xl text-xs font-medium border transition-colors ${
+                    checked
+                      ? 'bg-indigo-600 text-white border-indigo-600'
+                      : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-100'
+                  } ${isLocked('cast_age_groups') ? 'opacity-60 cursor-not-allowed' : ''}`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </div>
 
       {/* ===== Tags ===== */}

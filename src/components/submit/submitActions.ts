@@ -27,6 +27,8 @@ const SUGGESTABLE_FIELDS = [
   'cast_women',
   'cast_nonspecific',
   'cast_total',
+  'duration_minutes',
+  'cast_age_groups',
   'synopsis',
   'alternative_titles',
 ] as const;
@@ -98,6 +100,8 @@ export const buildPayload = (
     cast_women: parseNullableInt(formData.cast_women),
     cast_nonspecific: parseNullableInt(formData.cast_nonspecific),
     cast_total: formData.cast_unknown ? null : parseNullableInt(formData.cast_total),
+    duration_minutes: parseNullableInt(formData.duration_minutes),
+    cast_age_groups: (formData.cast_age_groups || []).filter(Boolean),
     synopsis: normalizeOptionalText(formData.synopsis),
     tags: (formData.tags || []).map((t) => normalizeFarsi(t)).filter(Boolean),
     external_references: (formData.external_references || [])
@@ -192,6 +196,8 @@ export const insertDirectly = async (p: EditionSubmissionPayload): Promise<strin
       cast_women: p.cast_women,
       cast_nonspecific: p.cast_nonspecific,
       cast_total: p.cast_total,
+      duration_minutes: p.duration_minutes,
+      cast_age_groups: p.cast_age_groups,
       synopsis: p.synopsis,
       is_verified: true,
     })
@@ -231,6 +237,8 @@ export const insertNewEdition = async (
       cast_women: p.cast_women,
       cast_nonspecific: p.cast_nonspecific,
       cast_total: p.cast_total,
+      duration_minutes: p.duration_minutes,
+      cast_age_groups: p.cast_age_groups,
       synopsis: p.synopsis,
       is_verified: true,
     })
@@ -305,6 +313,8 @@ export const updateExisting = async (
       cast_women: p.cast_women,
       cast_nonspecific: p.cast_nonspecific,
       cast_total: p.cast_total,
+      duration_minutes: p.duration_minutes,
+      cast_age_groups: p.cast_age_groups,
       synopsis: p.synopsis,
     })
     .eq('id', ed.id);
@@ -394,6 +404,10 @@ export const queueCompletionSuggestions = async (
         return ed.cast_nonspecific?.toString() || '';
       case 'cast_total':
         return ed.cast_total?.toString() || '';
+      case 'duration_minutes':
+        return ed.duration_minutes?.toString() || '';
+      case 'cast_age_groups':
+        return Array.isArray(ed.cast_age_groups) ? ed.cast_age_groups.join('، ') : '';
       case 'synopsis':
         return ed.synopsis || '';
       case 'alternative_titles':
@@ -435,6 +449,10 @@ export const queueCompletionSuggestions = async (
         return p.cast_nonspecific?.toString() || '';
       case 'cast_total':
         return p.cast_total?.toString() || '';
+      case 'duration_minutes':
+        return p.duration_minutes?.toString() || '';
+      case 'cast_age_groups':
+        return p.cast_age_groups.join('، ');
       case 'synopsis':
         return p.synopsis || '';
       case 'alternative_titles':
@@ -551,6 +569,8 @@ interface GetEditionFullRpcRow {
   cast_women: number | null;
   cast_nonspecific: number | null;
   cast_total: number | null;
+  duration_minutes?: number | null;
+  cast_age_groups?: string[] | null;
   is_in_collection: boolean;
   collection_title: string | null;
   translator_fa: string[] | null;
@@ -597,6 +617,8 @@ export const getEditionFull = async (editionId: string): Promise<Edition | null>
     cast_women: row.cast_women,
     cast_nonspecific: row.cast_nonspecific,
     cast_total: row.cast_total,
+    duration_minutes: row.duration_minutes ?? null,
+    cast_age_groups: row.cast_age_groups || [],
     is_in_collection: row.is_in_collection,
     collection_title: row.collection_title,
     translator_fa: row.translator_fa || [],

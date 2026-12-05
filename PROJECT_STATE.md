@@ -73,7 +73,7 @@ src/
         └── DuplicateWarning.jsx    # Match picker + complete / new_edition mode selector
 ```
 
-Root & DB files: `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `EXPANSION_PLAN.md`, `LICENSE` (MIT), `.env.example`, `.prettierrc`, `.oxlintrc.json`, `netlify.toml`, `tsconfig.json`, `vite.config.js`, `.github/workflows/ci.yml` (lint, typecheck, test, build), `supabase/migrations/`, and synced `supabase_schema.sql`.
+Root & DB files: `README.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `SECURITY.md`, `LICENSE` (MIT), `.env.example`, `.prettierrc`, `.oxlintrc.json`, `netlify.toml`, `tsconfig.json`, `vite.config.js`, `.github/workflows/ci.yml` (lint, typecheck, test, build), `supabase/migrations/`, and synced `supabase_schema.sql`.
 
 ## 4. Database & Security Model (Supabase PostgreSQL)
 
@@ -109,16 +109,17 @@ Root & DB files: `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `EXPANSION_PLAN.
 
 Write mutations (`EditModal`, `ModerationView`, `SubmitView`) invalidate `['search_editions']` and `['other_editions']` as appropriate so views stay fresh without manual reloads.
 
-## 6. Deployment & Pending Operational Notes
+## 6. Deployment & Operational Notes
 
-- **Live migration reminder:** Apply `supabase/migrations/20261125000000_fix_moderation_rpcs.sql` to the remote Supabase instance (`supabase db push` or SQL Editor) before relying on the updated `resolve_flag` / `approve_pending_submission` behavior in production.
+- **Migrations:** All 5 migrations (through `20261126000000_align_flag_type_and_search_paths.sql`) are applied and synced on remote Supabase (`fznjnpbomymaufuskeyt`).
 - **Auth config:** Supabase Site URL `https://farsiplays.netlify.app`, redirect includes `/reset-password`; first-login `ProfileSetupGate` in `App.jsx` requires `display_name` + password.
 
-## 7. Next Priorities (from `EXPANSION_PLAN.md`)
+## 7. Next Priorities (see `ROADMAP.md`)
 
-1. Apply pending SQL migration (`20261125000000_fix_moderation_rpcs.sql`) to live Supabase.
-2. Short-term product expansions: cover images via Supabase Storage, bulk CSV/JSON export, English UI / i18n toggle, and bookstore links.
-3. Optional gradual UI `.jsx` → `.tsx` conversion and Playwright/E2E critical-path coverage.
+1. Apply `supabase/migrations/20261205000000_phase1_enrichment_fields.sql` (`supabase db push`) once remote Supabase connectivity is available, and commit/push Sprint 1 changes.
+2. Run the local DramaOnline enrichment workflow (`pnpm run mrc:match` → `pnpm run mrc:translate` → review `backups/mrc-translated.json` → `pnpm run mrc:apply -- --execute`) to enrich existing translated plays.
+3. **Sprint 2:** Upgrade Phase 1 discovery UX (gender-specific cast filters, monologue preset, work-grouped editions view, playwright/translator pages).
+4. **Sprints 3–4:** Server-side rate limiting, 3-flag auto-hide, open contributor signup, Phase 2 (`productions`), and Phase 3 (unproduced scripts + privacy-preserving script/staging request relay).
 
 ## 8. Quick Commands
 

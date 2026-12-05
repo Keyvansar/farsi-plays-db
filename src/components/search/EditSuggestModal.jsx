@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import Modal from '../ui/Modal';
+import { FLAG_TYPE_OPTIONS } from '../../constants/editionConstants';
 import { toast } from 'sonner';
 
 // Fields that contributors can suggest edits for (must match approve RPC whitelist)
@@ -20,16 +21,9 @@ const SUGGESTABLE_FIELDS = [
   { key: 'cast_women', label: 'بازیگر زن' },
   { key: 'cast_nonspecific', label: 'بازیگر نامشخص' },
   { key: 'cast_total', label: 'مجموع بازیگران' },
+  { key: 'duration_minutes', label: 'زمان اجرا (دقیقه)' },
+  { key: 'cast_age_groups', label: 'رده‌های سنی شخصیت‌ها' },
   { key: 'synopsis', label: 'خلاصه' },
-];
-
-// NOTE: These values must match flag_type_enum in the database
-const FLAG_TYPES = [
-  { key: 'wrong_info', label: 'اطلاعات نادرست' },
-  { key: 'duplicate', label: 'اثر تکراری' },
-  { key: 'spam', label: 'اسپم' },
-  { key: 'copyright', label: 'نقض حق نشر' },
-  { key: 'other', label: 'سایر' },
 ];
 
 export default function EditSuggestModal({ edition, user, mode = 'suggest', onClose, onSubmitted }) {
@@ -62,6 +56,8 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', onCl
       case 'cast_women': return ed.cast_women?.toString() || '';
       case 'cast_nonspecific': return ed.cast_nonspecific?.toString() || '';
       case 'cast_total': return ed.cast_total?.toString() || '';
+      case 'duration_minutes': return ed.duration_minutes?.toString() || '';
+      case 'cast_age_groups': return Array.isArray(ed.cast_age_groups) ? ed.cast_age_groups.join('، ') : '';
       case 'synopsis': return ed.synopsis || '';
       default: return '';
     }
@@ -140,8 +136,8 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', onCl
                 onChange={(e) => setFlagType(e.target.value)}
                 className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:ring-0 bg-white"
               >
-                {FLAG_TYPES.map(t => (
-                  <option key={t.key} value={t.key}>{t.label}</option>
+                {FLAG_TYPE_OPTIONS.map(t => (
+                  <option key={t.value} value={t.value}>{t.label}</option>
                 ))}
               </select>
             </div>

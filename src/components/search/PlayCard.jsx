@@ -99,6 +99,11 @@ export default function PlayCard({ edition, onClick }) {
             {edition.page_count} صفحه
           </span>
         )}
+        {edition.duration_minutes && (
+          <span className="px-2 py-1 bg-teal-50 text-teal-700 border border-teal-100 rounded-md">
+            ⏱️ {edition.duration_minutes} دقیقه
+          </span>
+        )}
       </div>
 
       {/* Tags */}

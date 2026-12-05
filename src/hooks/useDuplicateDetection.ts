@@ -28,6 +28,8 @@ async function fetchDuplicateMatches(titleQuery: string): Promise<DuplicateMatch
       cast_women,
       cast_nonspecific,
       cast_total,
+      duration_minutes,
+      cast_age_groups,
       is_in_collection,
       collection_title,
       translator_fa,

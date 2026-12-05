@@ -72,4 +72,22 @@ describe('editionSchema', () => {
         const result = editionSchema.safeParse(invalidLinks);
         expect(result.success).toBe(false);
     });
+
+    it('accepts valid positive duration_minutes and cast_age_groups', () => {
+        const valid = {
+            ...validPersianPlay,
+            duration_minutes: '75',
+            cast_age_groups: ['young_adult', 'middle_aged'],
+        };
+        const result = editionSchema.safeParse(valid);
+        expect(result.success).toBe(true);
+        expect(result.data.duration_minutes).toBe('75');
+        expect(result.data.cast_age_groups).toEqual(['young_adult', 'middle_aged']);
+    });
+
+    it('rejects non-positive or non-numeric duration_minutes', () => {
+        expect(editionSchema.safeParse({ ...validPersianPlay, duration_minutes: '0' }).success).toBe(false);
+        expect(editionSchema.safeParse({ ...validPersianPlay, duration_minutes: '-10' }).success).toBe(false);
+        expect(editionSchema.safeParse({ ...validPersianPlay, duration_minutes: 'abc' }).success).toBe(false);
+    });
 });

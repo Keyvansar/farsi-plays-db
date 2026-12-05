@@ -5,11 +5,27 @@ export type PublicationStatus =
   | 'in_press'
   | 'unpublished'
   | 'manuscript'
-  | 'digital';
+  | 'digital'
+  | 'unofficial'
+  | 'online';
+
+export type CastAgeGroup = 'child' | 'teen' | 'young_adult' | 'middle_aged' | 'elderly';
 
 export type SourceLanguage = 'fa' | 'en' | 'ar' | 'fr' | 'de' | 'ru' | 'other';
 
 export type ExternalRefType = 'ebook' | 'article' | 'review' | 'video' | 'other';
+
+export type FlagType =
+  | 'wrong_info'
+  | 'wrong_title'
+  | 'wrong_author'
+  | 'wrong_translator'
+  | 'wrong_year'
+  | 'duplicate'
+  | 'spam'
+  | 'copyright'
+  | 'inappropriate_content'
+  | 'other';
 
 export type SearchScope = 'all' | 'title' | 'author' | 'translator' | 'publisher' | 'synopsis';
 
@@ -53,6 +69,8 @@ export interface Edition {
   cast_women: number | null;
   cast_nonspecific: number | null;
   cast_total: number | null;
+  duration_minutes?: number | null;
+  cast_age_groups?: string[];
   is_in_collection: boolean;
   collection_title: string | null;
   translator_fa: string[];
@@ -115,6 +133,8 @@ export interface EditionSubmissionPayload {
   cast_women: number | null;
   cast_nonspecific: number | null;
   cast_total: number | null;
+  duration_minutes: number | null;
+  cast_age_groups: string[];
   synopsis: string | null;
   tags: string[];
   external_references: ExternalReferenceInput[];
