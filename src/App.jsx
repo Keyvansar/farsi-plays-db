@@ -10,6 +10,8 @@ import ErrorBoundary from './components/ui/ErrorBoundary';
 
 // ===== 🚀 LAZY IMPORTS (loaded on demand) =====
 const SearchView = lazy(() => import('./components/search/SearchView'));  // 🆕
+const PeopleDirectoryView = lazy(() => import('./components/people/PeopleDirectoryView'));
+const PersonProfileView = lazy(() => import('./components/people/PersonProfileView'));
 const SubmitView = lazy(() => import('./components/SubmitView'));
 const ModerationView = lazy(() => import('./components/ModerationView'));
 const AccountView = lazy(() => import('./components/AccountView'));
@@ -224,6 +226,13 @@ function AppContent() {
             </Link>
 
             <Link
+              to="/people"
+              className={`px-6 py-2.5 rounded-lg font-medium text-sm transition-all shadow-sm ${location.pathname.startsWith('/people') || location.pathname.startsWith('/playwright') || location.pathname.startsWith('/translator') ? 'bg-indigo-600 text-white shadow-indigo-100' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}
+            >
+              🎭 نویسندگان و مترجمان
+            </Link>
+
+            <Link
               to="/submit"
               className={`px-6 py-2.5 rounded-lg font-medium text-sm transition-all shadow-sm ${isActive('/submit') ? 'bg-indigo-600 text-white shadow-indigo-100' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}
             >
@@ -278,6 +287,9 @@ function AppContent() {
         <Suspense fallback={<RouteLoader />}>
           <Routes>
             <Route path="/" element={<ErrorBoundary><SearchView user={user} canModerate={canModerate} /></ErrorBoundary>} />
+            <Route path="/people" element={<ErrorBoundary><PeopleDirectoryView /></ErrorBoundary>} />
+            <Route path="/playwright/:name" element={<ErrorBoundary><PersonProfileView role="playwright" user={user} canModerate={canModerate} /></ErrorBoundary>} />
+            <Route path="/translator/:name" element={<ErrorBoundary><PersonProfileView role="translator" user={user} canModerate={canModerate} /></ErrorBoundary>} />
             <Route path="/submit" element={<ErrorBoundary><SubmitView user={user} /></ErrorBoundary>} />
             <Route
               path="/moderate"

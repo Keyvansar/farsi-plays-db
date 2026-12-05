@@ -650,13 +650,12 @@ $$;
 ALTER FUNCTION "public"."search_duplicates"("title_query" "text") OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."search_editions"("search_term" "text" DEFAULT ''::"text", "search_scope" "text" DEFAULT 'all'::"text", "playwrights" "text"[] DEFAULT '{}'::"text"[], "translators" "text"[] DEFAULT '{}'::"text"[], "source_type" "text" DEFAULT 'all'::"text", "year_min" integer DEFAULT NULL::integer, "year_max" integer DEFAULT NULL::integer, "status" "text" DEFAULT 'all'::"text", "tags" "uuid"[] DEFAULT '{}'::"uuid"[], "cast_min" integer DEFAULT NULL::integer, "cast_max" integer DEFAULT NULL::integer, "verified_only" boolean DEFAULT false, "has_synopsis" boolean DEFAULT false, "in_collection" boolean DEFAULT false, "has_links" boolean DEFAULT false, "page_number" integer DEFAULT 1, "page_size" integer DEFAULT 20) RETURNS TABLE("edition_id" "uuid", "title_fa" "text", "publisher" "text", "publication_status" "text", "publication_year_solar" integer, "publication_year_gregorian" integer, "original_year" integer, "page_count" integer, "isbn" "text", "synopsis" "text", "cast_men" integer, "cast_women" integer, "cast_nonspecific" integer, "cast_total" integer, "duration_minutes" integer, "cast_age_groups" "text"[], "is_in_collection" boolean, "collection_title" "text", "translator_fa" "text"[], "is_verified" boolean, "flag_count" integer, "work_id" "uuid", "work_playwright_fa" "text"[], "work_original_title" "text", "work_source_language" "text", "work_alternative_titles" "text"[], "work_edition_count" bigint, "edition_tags" json, "external_references" json, "total_count" bigint)
+CREATE OR REPLACE FUNCTION "public"."search_editions"("search_term" "text" DEFAULT ''::"text", "search_scope" "text" DEFAULT 'all'::"text", "playwrights" "text"[] DEFAULT '{}'::"text"[], "translators" "text"[] DEFAULT '{}'::"text"[], "source_type" "text" DEFAULT 'all'::"text", "year_min" integer DEFAULT NULL::integer, "year_max" integer DEFAULT NULL::integer, "status" "text" DEFAULT 'all'::"text", "tags" "uuid"[] DEFAULT '{}'::"uuid"[], "cast_min" integer DEFAULT NULL::integer, "cast_max" integer DEFAULT NULL::integer, "verified_only" boolean DEFAULT false, "has_synopsis" boolean DEFAULT false, "in_collection" boolean DEFAULT false, "has_links" boolean DEFAULT false, "page_number" integer DEFAULT 1, "page_size" integer DEFAULT 20, "cast_women_min" integer DEFAULT NULL::integer, "cast_women_max" integer DEFAULT NULL::integer, "cast_men_min" integer DEFAULT NULL::integer, "cast_men_max" integer DEFAULT NULL::integer, "cast_nonspecific_min" integer DEFAULT NULL::integer, "cast_nonspecific_max" integer DEFAULT NULL::integer, "monologue_only" boolean DEFAULT false, "duration_min" integer DEFAULT NULL::integer, "duration_max" integer DEFAULT NULL::integer, "age_groups" "text"[] DEFAULT '{}'::"text"[]) RETURNS TABLE("edition_id" "uuid", "title_fa" "text", "publisher" "text", "publication_status" "text", "publication_year_solar" integer, "publication_year_gregorian" integer, "original_year" integer, "page_count" integer, "isbn" "text", "synopsis" "text", "cast_men" integer, "cast_women" integer, "cast_nonspecific" integer, "cast_total" integer, "duration_minutes" integer, "cast_age_groups" "text"[], "is_in_collection" boolean, "collection_title" "text", "translator_fa" "text"[], "is_verified" boolean, "flag_count" integer, "work_id" "uuid", "work_playwright_fa" "text"[], "work_original_title" "text", "work_source_language" "text", "work_alternative_titles" "text"[], "work_edition_count" bigint, "edition_tags" json, "external_references" json, "total_count" bigint)
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
     AS $$
 DECLARE
   offset_val INTEGER;
-  total BIGINT;
   search_pattern TEXT;
 BEGIN
   -- Only moderators/admins may request unverified results; everyone
@@ -684,6 +683,31 @@ BEGIN
     AND (year_max IS NULL OR e.publication_year_solar <= year_max)
     AND (cast_min IS NULL OR e.cast_total >= cast_min)
     AND (cast_max IS NULL OR e.cast_total <= cast_max)
+    AND (cast_women_min IS NULL OR (COALESCE(e.cast_women, 0) >= cast_women_min AND (e.cast_women IS NOT NULL OR e.cast_total IS NOT NULL)))
+    AND (cast_women_max IS NULL OR (COALESCE(e.cast_women, 0) <= cast_women_max AND (e.cast_women IS NOT NULL OR e.cast_total IS NOT NULL)))
+    AND (cast_men_min IS NULL OR (COALESCE(e.cast_men, 0) >= cast_men_min AND (e.cast_men IS NOT NULL OR e.cast_total IS NOT NULL)))
+    AND (cast_men_max IS NULL OR (COALESCE(e.cast_men, 0) <= cast_men_max AND (e.cast_men IS NOT NULL OR e.cast_total IS NOT NULL)))
+    AND (cast_nonspecific_min IS NULL OR (COALESCE(e.cast_nonspecific, 0) >= cast_nonspecific_min AND (e.cast_nonspecific IS NOT NULL OR e.cast_total IS NOT NULL)))
+    AND (cast_nonspecific_max IS NULL OR (COALESCE(e.cast_nonspecific, 0) <= cast_nonspecific_max AND (e.cast_nonspecific IS NOT NULL OR e.cast_total IS NOT NULL)))
+    AND (NOT monologue_only OR (
+      e.cast_total = 1
+      OR EXISTS (
+        SELECT 1
+        FROM edition_tags et_m
+        INNER JOIN taxonomy t_m ON t_m.id = et_m.taxonomy_id
+        WHERE et_m.farsi_edition_id = e.id
+          AND (
+            t_m.label_fa ILIKE '%مونولوگ%'
+            OR t_m.label_fa ILIKE '%تک‌گویی%'
+            OR t_m.label_fa ILIKE '%تک گویی%'
+            OR t_m.label_fa ILIKE '%تک‌نفره%'
+            OR t_m.label_fa ILIKE '%تک نفره%'
+          )
+      )
+    ))
+    AND (duration_min IS NULL OR e.duration_minutes >= duration_min)
+    AND (duration_max IS NULL OR e.duration_minutes <= duration_max)
+    AND (array_length(age_groups, 1) IS NULL OR COALESCE(e.cast_age_groups, '{}'::text[]) && age_groups)
     AND (source_type = 'all' OR
          (source_type = 'fa' AND w.source_language = 'fa') OR
          (source_type = 'translated' AND w.source_language != 'fa'))
@@ -798,7 +822,55 @@ END;
 $$;
 
 
-ALTER FUNCTION "public"."search_editions"("search_term" "text", "search_scope" "text", "playwrights" "text"[], "translators" "text"[], "source_type" "text", "year_min" integer, "year_max" integer, "status" "text", "tags" "uuid"[], "cast_min" integer, "cast_max" integer, "verified_only" boolean, "has_synopsis" boolean, "in_collection" boolean, "has_links" boolean, "page_number" integer, "page_size" integer) OWNER TO "postgres";
+ALTER FUNCTION "public"."search_editions"("search_term" "text", "search_scope" "text", "playwrights" "text"[], "translators" "text"[], "source_type" "text", "year_min" integer, "year_max" integer, "status" "text", "tags" "uuid"[], "cast_min" integer, "cast_max" integer, "verified_only" boolean, "has_synopsis" boolean, "in_collection" boolean, "has_links" boolean, "page_number" integer, "page_size" integer, "cast_women_min" integer, "cast_women_max" integer, "cast_men_min" integer, "cast_men_max" integer, "cast_nonspecific_min" integer, "cast_nonspecific_max" integer, "monologue_only" boolean, "duration_min" integer, "duration_max" integer, "age_groups" "text"[]) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."list_people_directory"("p_role" "text" DEFAULT 'playwright'::"text", "p_search" "text" DEFAULT ''::"text", "p_limit" integer DEFAULT 200) RETURNS TABLE("person_name" "text", "work_count" bigint, "edition_count" bigint)
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE
+  v_verified_only boolean;
+  v_pattern text;
+BEGIN
+  v_verified_only := get_user_role() NOT IN ('moderator'::user_role_enum, 'admin'::user_role_enum);
+  v_pattern := '%' || btrim(COALESCE(p_search, '')) || '%';
+
+  IF p_role = 'translator' THEN
+    RETURN QUERY
+    SELECT
+      btrim(tr) AS person_name,
+      COUNT(DISTINCT e.work_id) AS work_count,
+      COUNT(DISTINCT e.id) AS edition_count
+    FROM farsi_editions e
+    CROSS JOIN LATERAL unnest(COALESCE(e.translator_fa, '{}'::text[])) AS tr
+    WHERE btrim(tr) <> ''
+      AND (NOT v_verified_only OR e.is_verified = true)
+      AND (btrim(COALESCE(p_search, '')) = '' OR btrim(tr) ILIKE v_pattern)
+    GROUP BY btrim(tr)
+    ORDER BY edition_count DESC, person_name ASC
+    LIMIT GREATEST(1, LEAST(COALESCE(p_limit, 200), 500));
+  ELSE
+    RETURN QUERY
+    SELECT
+      btrim(pw) AS person_name,
+      COUNT(DISTINCT w.id) AS work_count,
+      COUNT(DISTINCT e.id) AS edition_count
+    FROM works w
+    INNER JOIN farsi_editions e ON e.work_id = w.id
+    CROSS JOIN LATERAL unnest(COALESCE(w.playwright_fa, '{}'::text[])) AS pw
+    WHERE btrim(pw) <> ''
+      AND (NOT v_verified_only OR e.is_verified = true)
+      AND (btrim(COALESCE(p_search, '')) = '' OR btrim(pw) ILIKE v_pattern)
+    GROUP BY btrim(pw)
+    ORDER BY edition_count DESC, person_name ASC
+    LIMIT GREATEST(1, LEAST(COALESCE(p_limit, 200), 500));
+  END IF;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."list_people_directory"("p_role" "text", "p_search" "text", "p_limit" integer) OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."search_editions_for_linking"("search_term" "text") RETURNS TABLE("edition_id" "uuid", "title_fa" "text", "translator_fa" "text"[], "publisher" "text", "publication_year_solar" integer, "work_id" "uuid", "work_original_title" "text", "work_playwright_fa" "text"[], "work_source_language" "text", "work_alternative_titles" "text"[])
@@ -1254,6 +1326,18 @@ CREATE INDEX "idx_editions_duration" ON "public"."farsi_editions" USING "btree" 
 
 
 CREATE INDEX "idx_editions_age_groups" ON "public"."farsi_editions" USING "gin" ("cast_age_groups");
+
+
+
+CREATE INDEX "idx_editions_cast_women" ON "public"."farsi_editions" USING "btree" ("cast_women");
+
+
+
+CREATE INDEX "idx_editions_cast_men" ON "public"."farsi_editions" USING "btree" ("cast_men");
+
+
+
+CREATE INDEX "idx_editions_cast_nonspecific" ON "public"."farsi_editions" USING "btree" ("cast_nonspecific");
 
 
 

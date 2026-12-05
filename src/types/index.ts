@@ -102,6 +102,16 @@ export interface SearchFilters {
   tags: string[];
   castMin: string;
   castMax: string;
+  castWomenMin: string;
+  castWomenMax: string;
+  castMenMin: string;
+  castMenMax: string;
+  castNonspecificMin: string;
+  castNonspecificMax: string;
+  monologueOnly: boolean;
+  durationMin: string;
+  durationMax: string;
+  ageGroups: string[];
   verifiedOnly: boolean;
   hasSynopsis: boolean;
   inCollection: boolean;

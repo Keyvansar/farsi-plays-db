@@ -104,6 +104,23 @@ export default function PlayCard({ edition, onClick }) {
             ⏱️ {edition.duration_minutes} دقیقه
           </span>
         )}
+        {edition.cast_total > 0 && (
+          <span className="px-2 py-1 bg-indigo-50 text-indigo-700 border border-indigo-100 rounded-md">
+            {edition.cast_total === 1
+              ? '🎭 مونولوگ'
+              : `🎭 ${edition.cast_total} بازیگر${
+                  edition.cast_women || edition.cast_men
+                    ? ` (${[
+                        edition.cast_women ? `${edition.cast_women} زن` : null,
+                        edition.cast_men ? `${edition.cast_men} مرد` : null,
+                        edition.cast_nonspecific ? `${edition.cast_nonspecific} نامشخص` : null,
+                      ]
+                        .filter(Boolean)
+                        .join('، ')})`
+                    : ''
+                }`}
+          </span>
+        )}
       </div>
 
       {/* Tags */}
