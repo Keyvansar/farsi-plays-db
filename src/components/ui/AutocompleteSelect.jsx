@@ -103,12 +103,12 @@ export default function AutocompleteSelect({
   const availableOptions = options.filter(opt => !selectedValues.includes(opt.value));
 
   return (
-    <div className="mb-4" dir="rtl">
+    <div className="mb-4">
       {label && (
-        <label className="block text-sm font-semibold text-gray-800 mb-1.5">
+        <label className="block text-sm font-semibold text-ink mb-1.5">
           {label}
           {selectedValues.length > 0 && (
-            <span className="mr-1 text-xs text-indigo-600 font-normal">
+            <span className="ms-1 text-xs text-accent font-normal tabular-nums">
               ({selectedValues.length})
             </span>
           )}
@@ -118,8 +118,8 @@ export default function AutocompleteSelect({
       <div ref={containerRef} className="relative">
         {/* Selected Chips + Input Container */}
         <div
-          className={`min-h-[44px] w-full px-3 py-2 border-2 rounded-xl bg-white focus-within:border-indigo-500 transition-colors cursor-text ${
-            isOpen ? 'border-indigo-500' : 'border-gray-200'
+          className={`min-h-[44px] w-full px-3 py-1.5 border rounded-lg bg-surface focus-within:border-accent transition-colors duration-150 cursor-text ${
+            isOpen ? 'border-accent' : 'border-border-strong'
           }`}
           onClick={() => inputRef.current?.focus()}
         >
@@ -130,19 +130,19 @@ export default function AutocompleteSelect({
               return (
                 <span
                   key={val}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 bg-indigo-100 text-indigo-800 rounded-full text-xs font-medium"
+                  className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-accent-soft text-accent rounded-full text-xs font-medium"
                 >
-                  {displayLabel}
+                  <bdi>{displayLabel}</bdi>
                   <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       removeChip(val);
                     }}
-                    className="text-indigo-400 hover:text-indigo-600 font-bold leading-none"
+                    className="text-accent hover:opacity-75 font-bold leading-none cursor-pointer"
                     aria-label={`حذف ${displayLabel}`}
                   >
-                    ✕
+                    ×
                   </button>
                 </span>
               );
@@ -150,12 +150,13 @@ export default function AutocompleteSelect({
             <input
               ref={inputRef}
               type="text"
+              dir="rtl"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               onFocus={handleFocus}
               onKeyDown={handleKeyDown}
               placeholder={selectedValues.length === 0 ? placeholder : ''}
-              className="flex-1 min-w-[80px] outline-none bg-transparent text-sm py-1"
+              className="flex-1 min-w-[80px] outline-none bg-transparent text-sm text-ink text-start placeholder:text-ink-muted py-1"
               aria-label={label}
               autoComplete="off"
             />
@@ -164,13 +165,13 @@ export default function AutocompleteSelect({
 
         {/* Dropdown */}
         {isOpen && (
-          <div className="absolute z-20 mt-1 w-full bg-white border border-gray-200 rounded-xl shadow-lg max-h-64 overflow-y-auto">
+          <div className="absolute z-20 mt-1 w-full bg-overlay border border-border rounded-xl shadow-lg max-h-64 overflow-y-auto">
             {loading ? (
-              <div className="p-3 text-sm text-gray-500 text-center">
+              <div className="p-3 text-sm text-ink-muted text-center">
                 {loadingText}
               </div>
             ) : availableOptions.length === 0 ? (
-              <div className="p-3 text-sm text-gray-500 text-center">
+              <div className="p-3 text-sm text-ink-muted text-center">
                 {emptyText}
               </div>
             ) : (
@@ -180,13 +181,13 @@ export default function AutocompleteSelect({
                   type="button"
                   onClick={() => toggleSelect(opt.value)}
                   onMouseEnter={() => setHighlightIndex(index)}
-                  className={`w-full text-right px-3 py-2 text-sm transition-colors ${
+                  className={`w-full text-start px-3 py-2 text-sm transition-colors duration-150 cursor-pointer ${
                     index === highlightIndex
-                      ? 'bg-indigo-50 text-indigo-900'
-                      : 'hover:bg-gray-50 text-gray-700'
+                      ? 'bg-accent-soft text-accent font-medium'
+                      : 'hover:bg-subtle text-ink'
                   }`}
                 >
-                  {opt.label}
+                  <bdi>{opt.label}</bdi>
                 </button>
               ))
             )}

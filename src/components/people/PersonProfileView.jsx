@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { BookOpen, Layers } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import SearchResults from '../search/SearchResults';
 import PlayDetailModal from '../search/PlayDetailModal';
@@ -122,39 +123,39 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
   return (
     <div className="space-y-6" dir="rtl">
       {/* Breadcrumb */}
-      <div className="flex items-center gap-2 text-sm text-gray-500">
-        <Link to="/" className="hover:text-indigo-600">صفحه اصلی</Link>
+      <div className="flex items-center gap-2 text-sm text-ink-muted">
+        <Link to="/" className="hover:text-accent">صفحه اصلی</Link>
         <span>/</span>
         <Link
           to={isTranslator ? '/people?tab=translator' : '/people'}
-          className="hover:text-indigo-600"
+          className="hover:text-accent"
         >
           {isTranslator ? 'مترجمان' : 'نمایشنامه‌نویسان'}
         </Link>
         <span>/</span>
-        <span className="text-gray-900 font-semibold">{personName}</span>
+        <span className="text-ink font-semibold">{personName}</span>
       </div>
 
       {/* Profile Header */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+      <div className="bg-surface rounded-xl shadow-sm border border-border p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <span className="inline-block text-xs font-bold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100 mb-2">
-              {isTranslator ? '🔄 مترجم' : '✍️ نمایشنامه‌نویس'}
+            <span className="inline-block text-xs font-bold px-2.5 py-1 rounded-full bg-accent-soft text-accent border border-indigo-100 mb-2">
+              {isTranslator ? 'مترجم' : 'نمایشنامه‌نویس'}
             </span>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-gray-900">{personName}</h2>
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-ink">{personName}</h2>
             {latinNames.length > 0 && (
-              <p className="text-sm text-gray-500 mt-1" dir="ltr">
+              <p className="text-sm text-ink-muted mt-1" dir="ltr">
                 {latinNames.join(', ')}
               </p>
             )}
             {!isLoading && (
-              <div className="flex flex-wrap items-center gap-3 mt-3 text-sm text-gray-600">
-                <span className="px-3 py-1 bg-purple-50 text-purple-700 rounded-lg font-semibold">
-                  📚 {distinctWorksCount} اثر متمایز
+              <div className="flex flex-wrap items-center gap-3 mt-3 text-sm text-ink-muted">
+                <span className="px-3 py-1 bg-accent-soft text-accent rounded-lg font-semibold">
+                  {distinctWorksCount} اثر متمایز
                 </span>
-                <span className="px-3 py-1 bg-gray-100 text-gray-700 rounded-lg font-semibold">
-                  📖 {totalCount} نسخه / ترجمه ثبت‌شده
+                <span className="px-3 py-1 bg-subtle text-ink rounded-lg font-semibold">
+                  {totalCount} نسخه / ترجمه ثبت‌شده
                 </span>
               </div>
             )}
@@ -163,23 +164,23 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <Link
               to={advancedSearchUrl}
-              className="px-4 py-2.5 rounded-xl text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition-colors"
+              className="px-4 py-2.5 rounded-xl text-xs font-bold bg-accent-soft text-accent hover:bg-accent-soft border border-border transition-colors"
             >
-              🔍 فیلتر پیشرفته روی این آثار
+              فیلتر پیشرفته روی این آثار
             </Link>
           </div>
         </div>
       </div>
 
       {error && (
-        <div className="p-4 bg-red-50 text-red-700 border border-red-200 rounded-xl text-sm">
+        <div className="p-4 bg-danger-soft text-danger border border-border rounded-xl text-sm">
           خطا در بارگذاری آثار. لطفاً دوباره تلاش کنید.
         </div>
       )}
 
       {/* View Mode Bar */}
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <p className="text-sm text-gray-500">
+        <p className="text-sm text-ink-muted">
           {isLoading
             ? 'در حال بارگذاری آثار...'
             : viewMode === 'works'
@@ -187,28 +188,30 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
               : `نمایش ${results.length} نسخه`}
         </p>
 
-        <div className="inline-flex bg-white border border-gray-200 p-1 rounded-xl">
+        <div className="inline-flex bg-surface border border-border-strong p-1 rounded-xl gap-1">
           <button
             type="button"
             onClick={() => setViewMode('works')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
               viewMode === 'works'
-                ? 'bg-indigo-600 text-white'
-                : 'text-gray-600 hover:text-gray-900'
+                ? 'bg-accent text-accent-fg'
+                : 'text-ink-muted hover:text-ink'
             }`}
           >
-            📚 گروه‌بندی بر اساس اثر
+            <Layers className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+            <span>گروه‌بندی بر اساس اثر</span>
           </button>
           <button
             type="button"
             onClick={() => setViewMode('editions')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
               viewMode === 'editions'
-                ? 'bg-indigo-600 text-white'
-                : 'text-gray-600 hover:text-gray-900'
+                ? 'bg-accent text-accent-fg'
+                : 'text-ink-muted hover:text-ink'
             }`}
           >
-            📖 فهرست نسخه‌ها
+            <BookOpen className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+            <span>فهرست نسخه‌ها</span>
           </button>
         </div>
       </div>

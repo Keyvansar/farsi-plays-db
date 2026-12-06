@@ -42,9 +42,8 @@ describe('LoginForm', () => {
         render(<LoginForm />);
         expect(screen.getByText('ورود همکاران')).toBeInTheDocument();
 
-        // Querying by placeholder since the component doesn't use <label> tags
-        expect(screen.getByPlaceholderText('ایمیل')).toBeInTheDocument();
-        expect(screen.getByPlaceholderText('رمز عبور')).toBeInTheDocument();
+        expect(screen.getByLabelText('ایمیل')).toBeInTheDocument();
+        expect(screen.getByLabelText('رمز عبور')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'ورود' })).toBeInTheDocument();
     });
 
@@ -52,8 +51,8 @@ describe('LoginForm', () => {
         supabase.auth.signInWithPassword.mockResolvedValue({ data: {}, error: null });
         render(<LoginForm />);
 
-        await userEvent.type(screen.getByPlaceholderText('ایمیل'), 'test@example.com');
-        await userEvent.type(screen.getByPlaceholderText('رمز عبور'), 'password123');
+        await userEvent.type(screen.getByLabelText('ایمیل'), 'test@example.com');
+        await userEvent.type(screen.getByLabelText('رمز عبور'), 'password123');
 
         const submitButton = screen.getByRole('button', { name: 'ورود' });
         await userEvent.click(submitButton);
@@ -70,8 +69,8 @@ describe('LoginForm', () => {
         supabase.auth.signInWithPassword.mockResolvedValue({ data: {}, error: null });
         render(<LoginForm />);
 
-        await userEvent.type(screen.getByPlaceholderText('ایمیل'), 'test@example.com');
-        await userEvent.type(screen.getByPlaceholderText('رمز عبور'), 'password123');
+        await userEvent.type(screen.getByLabelText('ایمیل'), 'test@example.com');
+        await userEvent.type(screen.getByLabelText('رمز عبور'), 'password123');
 
         await userEvent.click(screen.getByRole('button', { name: 'ورود' }));
 
@@ -87,8 +86,8 @@ describe('LoginForm', () => {
         });
         render(<LoginForm />);
 
-        await userEvent.type(screen.getByPlaceholderText('ایمیل'), 'test@example.com');
-        await userEvent.type(screen.getByPlaceholderText('رمز عبور'), 'wrongpassword');
+        await userEvent.type(screen.getByLabelText('ایمیل'), 'test@example.com');
+        await userEvent.type(screen.getByLabelText('رمز عبور'), 'wrongpassword');
 
         await userEvent.click(screen.getByRole('button', { name: 'ورود' }));
 
@@ -104,8 +103,8 @@ describe('LoginForm', () => {
         });
         render(<LoginForm />);
 
-        await userEvent.type(screen.getByPlaceholderText('ایمیل'), 'test@example.com');
-        await userEvent.type(screen.getByPlaceholderText('رمز عبور'), 'password123');
+        await userEvent.type(screen.getByLabelText('ایمیل'), 'test@example.com');
+        await userEvent.type(screen.getByLabelText('رمز عبور'), 'password123');
 
         await userEvent.click(screen.getByRole('button', { name: 'ورود' }));
 

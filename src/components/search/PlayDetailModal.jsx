@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { ExternalLink } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import Modal from '../ui/Modal';
 import { joinNamesFromArray, sanitizeUrl } from '../../utils/textUtils';
 import {
-  EXTERNAL_REF_ICONS,
   getCastAgeGroupLabel,
   getPublicationStatusLabel,
   getSourceLanguageLabel,
@@ -97,102 +97,102 @@ export default function PlayDetailModal({
       <div className="p-6 space-y-6">
         {/* Basic Info */}
         <section>
-          <h3 className="text-sm font-bold text-indigo-600 mb-3">📌 اطلاعات اصلی</h3>
-          <div className="grid grid-cols-2 gap-3 text-sm">
+          <h3 className="text-sm font-bold text-accent mb-3">اطلاعات اصلی</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
             <div>
-              <span className="text-gray-500">نویسنده:</span>{' '}
+              <span className="text-ink-muted">نویسنده:</span>{' '}
               {work?.playwright_fa?.length > 0 && onSelectPerson ? (
                 <span className="inline-flex flex-wrap gap-1">
                   {work.playwright_fa.map((pw, idx) => (
                     <React.Fragment key={pw}>
-                      {idx > 0 && <span className="text-gray-400">،</span>}
+                      {idx > 0 && <span className="text-ink-muted">،</span>}
                       <button
                         type="button"
                         onClick={() => { onClose(); onSelectPerson('playwright', pw); }}
-                        className="font-bold text-indigo-700 hover:underline"
+                        className="font-bold text-accent hover:underline cursor-pointer"
                       >
-                        {pw}
+                        <bdi>{pw}</bdi>
                       </button>
                     </React.Fragment>
                   ))}
                 </span>
               ) : (
-                <strong>{joinNamesFromArray(work?.playwright_fa) || '—'}</strong>
+                <strong className="text-ink"><bdi>{joinNamesFromArray(work?.playwright_fa) || '—'}</bdi></strong>
               )}
             </div>
             <div>
-              <span className="text-gray-500">مترجم:</span>{' '}
+              <span className="text-ink-muted">مترجم:</span>{' '}
               {edition.translator_fa?.length > 0 && onSelectPerson ? (
                 <span className="inline-flex flex-wrap gap-1">
                   {edition.translator_fa.map((tr, idx) => (
                     <React.Fragment key={tr}>
-                      {idx > 0 && <span className="text-gray-400">،</span>}
+                      {idx > 0 && <span className="text-ink-muted">،</span>}
                       <button
                         type="button"
                         onClick={() => { onClose(); onSelectPerson('translator', tr); }}
-                        className="font-bold text-indigo-700 hover:underline"
+                        className="font-bold text-accent hover:underline cursor-pointer"
                       >
-                        {tr}
+                        <bdi>{tr}</bdi>
                       </button>
                     </React.Fragment>
                   ))}
                 </span>
               ) : (
-                <strong>{joinNamesFromArray(edition.translator_fa) || '—'}</strong>
+                <strong className="text-ink"><bdi>{joinNamesFromArray(edition.translator_fa) || '—'}</bdi></strong>
               )}
             </div>
-            <div><span className="text-gray-500">زبان اصلی:</span> <strong>{getSourceLanguageLabel(work?.source_language)}</strong></div>
-            <div><span className="text-gray-500">وضعیت:</span> <strong>{getPublicationStatusLabel(edition.publication_status)}</strong></div>
+            <div><span className="text-ink-muted">زبان اصلی:</span> <strong className="text-ink">{getSourceLanguageLabel(work?.source_language)}</strong></div>
+            <div><span className="text-ink-muted">وضعیت:</span> <strong className="text-ink">{getPublicationStatusLabel(edition.publication_status)}</strong></div>
             {work?.playwright_latin?.length > 0 && (
-              <div><span className="text-gray-500">نویسنده (لاتین):</span> <strong dir="ltr">{joinNamesFromArray(work.playwright_latin)}</strong></div>
+              <div><span className="text-ink-muted">نویسنده (لاتین):</span> <strong className="text-ink" dir="ltr">{joinNamesFromArray(work.playwright_latin)}</strong></div>
             )}
             {work?.title_en && (
-              <div><span className="text-gray-500">نام انگلیسی / شناخته‌شده:</span> <strong dir="ltr">{work.title_en}</strong></div>
+              <div><span className="text-ink-muted">نام انگلیسی / شناخته‌شده:</span> <strong className="text-ink" dir="ltr">{work.title_en}</strong></div>
             )}
           </div>
         </section>
 
         {/* Publication */}
-        <section>
-          <h3 className="text-sm font-bold text-indigo-600 mb-3">📖 نشر</h3>
-          <div className="grid grid-cols-2 gap-3 text-sm">
-            <div><span className="text-gray-500">ناشر:</span> <strong>{edition.publisher || '—'}</strong></div>
-            <div><span className="text-gray-500">سال شمسی:</span> <strong>{edition.publication_year_solar || '—'}</strong></div>
-            <div><span className="text-gray-500">سال میلادی:</span> <strong>{edition.publication_year_gregorian || '—'}</strong></div>
-            <div><span className="text-gray-500">شابک:</span> <strong dir="ltr">{edition.isbn || '—'}</strong></div>
-            <div><span className="text-gray-500">صفحات:</span> <strong>{edition.page_count || '—'}</strong></div>
+        <section className="pt-4 border-t border-border">
+          <h3 className="text-sm font-bold text-accent mb-3">نشر</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm tabular-nums">
+            <div><span className="text-ink-muted">ناشر:</span> <strong className="text-ink"><bdi>{edition.publisher || '—'}</bdi></strong></div>
+            <div><span className="text-ink-muted">سال شمسی:</span> <strong className="text-ink">{edition.publication_year_solar || '—'}</strong></div>
+            <div><span className="text-ink-muted">سال میلادی:</span> <strong className="text-ink" dir="ltr">{edition.publication_year_gregorian || '—'}</strong></div>
+            <div><span className="text-ink-muted">شابک:</span> <strong className="text-ink" dir="ltr">{edition.isbn || '—'}</strong></div>
+            <div><span className="text-ink-muted">صفحات:</span> <strong className="text-ink">{edition.page_count || '—'}</strong></div>
             {edition.collection_title && (
-              <div><span className="text-gray-500">مجموعه:</span> <strong>{edition.collection_title}</strong></div>
+              <div><span className="text-ink-muted">مجموعه:</span> <strong className="text-ink"><bdi>{edition.collection_title}</bdi></strong></div>
             )}
           </div>
         </section>
 
         {/* Cast & Performance Info */}
-        <section>
-          <h3 className="text-sm font-bold text-indigo-600 mb-3">🎭 بازیگران و اجرا</h3>
+        <section className="pt-4 border-t border-border">
+          <h3 className="text-sm font-bold text-accent mb-3">بازیگران و اجرا</h3>
           {edition.cast_total ? (
-            <div className="flex gap-4 text-sm flex-wrap">
+            <div className="flex gap-4 text-sm flex-wrap text-ink tabular-nums">
               <span>مرد: <strong>{edition.cast_men || 0}</strong></span>
               <span>زن: <strong>{edition.cast_women || 0}</strong></span>
               <span>نامشخص: <strong>{edition.cast_nonspecific || 0}</strong></span>
               <span>مجموع: <strong>{edition.cast_total}</strong></span>
             </div>
           ) : (
-            <p className="text-sm text-gray-500">تعداد بازیگران: نامشخص</p>
+            <p className="text-sm text-ink-muted">تعداد بازیگران: نامشخص</p>
           )}
           {edition.duration_minutes && (
-            <p className="text-sm text-gray-700 mt-2">
-              <span className="text-gray-500">زمان تقریبی اجرا:</span>{' '}
+            <p className="text-sm text-ink mt-2 tabular-nums">
+              <span className="text-ink-muted">زمان تقریبی اجرا:</span>{' '}
               <strong>{edition.duration_minutes} دقیقه</strong>
             </p>
           )}
           {Array.isArray(edition.cast_age_groups) && edition.cast_age_groups.length > 0 && (
             <div className="flex items-center gap-2 flex-wrap mt-2">
-              <span className="text-sm text-gray-500">رده‌های سنی:</span>
+              <span className="text-sm text-ink-muted">رده‌های سنی:</span>
               {edition.cast_age_groups.map((group) => (
                 <span
                   key={group}
-                  className="px-2.5 py-0.5 bg-teal-50 text-teal-700 border border-teal-100 rounded-full text-xs font-medium"
+                  className="px-2.5 py-0.5 bg-accent-soft text-accent rounded-full text-xs font-semibold"
                 >
                   {getCastAgeGroupLabel(group)}
                 </span>
@@ -203,19 +203,19 @@ export default function PlayDetailModal({
 
         {/* Synopsis */}
         {edition.synopsis && (
-          <section>
-            <h3 className="text-sm font-bold text-indigo-600 mb-3">📝 خلاصه</h3>
-            <p className="text-sm text-gray-700 leading-relaxed">{edition.synopsis}</p>
+          <section className="pt-4 border-t border-border">
+            <h3 className="text-sm font-bold text-accent mb-3">خلاصه</h3>
+            <p className="text-sm text-ink max-w-[66ch]"><bdi>{edition.synopsis}</bdi></p>
           </section>
         )}
 
         {/* Tags */}
         {tags.length > 0 && (
-          <section>
-            <h3 className="text-sm font-bold text-indigo-600 mb-3">🏷️ برچسب‌ها</h3>
+          <section className="pt-4 border-t border-border">
+            <h3 className="text-sm font-bold text-accent mb-3">برچسب‌ها</h3>
             <div className="flex flex-wrap gap-2">
               {tags.map(tag => (
-                <span key={tag} className="px-3 py-1 bg-indigo-50 text-indigo-700 rounded-full text-sm">{tag}</span>
+                <span key={tag} className="px-3 py-1 bg-subtle text-ink rounded-full text-xs font-medium"><bdi>{tag}</bdi></span>
               ))}
             </div>
           </section>
@@ -223,8 +223,8 @@ export default function PlayDetailModal({
 
         {/* External References */}
         {refs.length > 0 && (
-          <section>
-            <h3 className="text-sm font-bold text-indigo-600 mb-3">🔗 لینک‌های خارجی</h3>
+          <section className="pt-4 border-t border-border">
+            <h3 className="text-sm font-bold text-accent mb-3">لینک‌های خارجی</h3>
             <div className="space-y-2">
               {refs.map(ref => (
                 <a
@@ -232,11 +232,11 @@ export default function PlayDetailModal({
                   href={sanitizeUrl(ref.url)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-2 text-sm text-indigo-600 hover:text-indigo-800 truncate"
+                  className="flex items-center gap-2 text-sm text-accent hover:underline truncate"
                   dir="ltr"
                 >
-                  {EXTERNAL_REF_ICONS[ref.ref_type] || '🔗'}
-                  {ref.url}
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span className="truncate">{ref.url}</span>
                 </a>
               ))}
             </div>
@@ -245,16 +245,16 @@ export default function PlayDetailModal({
 
         {/* Other Editions Section */}
         {(otherEditions.length > 0 || loadingEditions) && (
-          <section>
-            <h3 className="text-sm font-bold text-indigo-600 mb-3">
-              📚 نسخه‌های دیگر این اثر
+          <section className="pt-4 border-t border-border">
+            <h3 className="text-sm font-bold text-accent mb-3">
+              نسخه‌های دیگر این اثر
               {otherEditions.length > 0 && (
-                <span className="mr-2 text-xs font-normal text-gray-400">({otherEditions.length} نسخه)</span>
+                <span className="ms-2 text-xs font-normal text-ink-muted">({otherEditions.length} نسخه)</span>
               )}
             </h3>
 
             {loadingEditions ? (
-              <p className="text-sm text-gray-400">در حال بارگذاری...</p>
+              <p className="text-sm text-ink-muted">در حال بارگذاری...</p>
             ) : (
               <div className="space-y-2">
                 {otherEditions.map(ed => (
@@ -263,27 +263,27 @@ export default function PlayDetailModal({
                     type="button"
                     onClick={() => handleSwitchEdition(ed)}
                     disabled={switchingId === ed.id}
-                    className="w-full text-right p-3 rounded-lg border-2 border-gray-100 hover:border-indigo-300 hover:bg-indigo-50/50 transition-all group disabled:opacity-50"
+                    className="w-full text-start p-3 rounded-lg border border-border hover:border-accent hover:bg-subtle transition-colors duration-150 group disabled:opacity-50 cursor-pointer"
                   >
                     <div className="flex justify-between items-start gap-3">
                       <div className="min-w-0">
-                        <p className="text-sm font-bold text-gray-900 group-hover:text-indigo-600 transition-colors">
-                          📖 {ed.title_fa}
+                        <p className="text-sm font-bold text-ink group-hover:text-accent transition-colors">
+                          {ed.title_fa}
                         </p>
-                        <p className="text-xs text-gray-500 mt-1">
+                        <p className="text-xs text-ink-muted mt-1">
                           {ed.translator_fa?.length > 0 && (
-                            <span>🔄 {joinNamesFromArray(ed.translator_fa)} | </span>
+                            <span>{joinNamesFromArray(ed.translator_fa)} | </span>
                           )}
-                          {ed.publisher && <span>🏢 {ed.publisher}</span>}
-                          {ed.publication_year_solar && <span> | 📅 {ed.publication_year_solar}</span>}
+                          {ed.publisher && <span>{ed.publisher}</span>}
+                          {ed.publication_year_solar && <span> | {ed.publication_year_solar}</span>}
                         </p>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
                         {ed.is_verified && (
-                          <span className="text-green-600 text-xs" title="تایید شده">✅</span>
+                          <span className="text-success text-xs font-semibold">تایید شده</span>
                         )}
-                        <span className="text-xs text-indigo-400 group-hover:text-indigo-600">
-                          {switchingId === ed.id ? '⏳ ...' : 'مشاهده ←'}
+                        <span className="text-xs text-accent group-hover:text-accent">
+                          {switchingId === ed.id ? '...' : 'مشاهده ←'}
                         </span>
                       </div>
                     </div>
@@ -296,33 +296,37 @@ export default function PlayDetailModal({
       </div>
 
       {/* Action Buttons */}
-      <div className="sticky bottom-0 bg-gray-50 border-t border-gray-100 p-4 rounded-b-2xl">
+      <div className="sticky bottom-0 bg-elevated border-t border-border p-4">
         <div className="flex gap-2">
           {canModerate && (
             <button
+              type="button"
               onClick={() => { onClose(); onEdit?.(edition); }}
-              className="flex-1 py-2.5 bg-indigo-600 text-white rounded-lg font-medium hover:bg-indigo-700 transition-colors text-sm"
+              className="flex-1 min-h-[40px] py-2 bg-accent text-accent-fg rounded-lg font-semibold hover:bg-accent-hover transition-colors duration-150 text-sm cursor-pointer"
             >
-              ✏️ ویرایش
+              ویرایش
             </button>
           )}
           <button
+            type="button"
             onClick={() => { onClose(); onSuggest?.(edition); }}
-            className="flex-1 py-2.5 bg-yellow-50 text-yellow-700 border border-yellow-200 rounded-lg font-medium hover:bg-yellow-100 transition-colors text-sm"
+            className="flex-1 min-h-[40px] py-2 bg-warning-soft text-warning border border-border rounded-lg font-semibold hover:opacity-90 transition-opacity duration-150 text-sm cursor-pointer"
           >
-            💡 پیشنهاد
+            پیشنهاد
           </button>
           <button
+            type="button"
             onClick={() => { onClose(); onFlag?.(edition); }}
-            className="flex-1 py-2.5 bg-red-50 text-red-600 border border-red-200 rounded-lg font-medium hover:bg-red-100 transition-colors text-sm"
+            className="flex-1 min-h-[40px] py-2 bg-danger-soft text-danger border border-border rounded-lg font-semibold hover:opacity-90 transition-opacity duration-150 text-sm cursor-pointer"
           >
-            🚩 گزارش
+            گزارش
           </button>
           <button
+            type="button"
             onClick={() => { onClose(); onDelete?.(edition); }}
-            className="flex-1 py-2.5 bg-gray-100 text-gray-600 border border-gray-200 rounded-lg font-medium hover:bg-gray-200 transition-colors text-sm"
+            className="flex-1 min-h-[40px] py-2 bg-subtle text-ink-muted border border-border rounded-lg font-semibold hover:text-ink transition-colors duration-150 text-sm cursor-pointer"
           >
-            🗑️ حذف
+            حذف
           </button>
         </div>
       </div>

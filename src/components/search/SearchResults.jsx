@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { AlertCircle, RotateCcw, SearchX } from 'lucide-react';
 import PlayCard from './PlayCard';
 import WorkGroupCard from './WorkGroupCard';
 import SearchSkeleton from './SearchSkeleton';
@@ -7,6 +8,10 @@ import { groupEditionsByWork } from '../../utils/groupEditionsByWork';
 export default function SearchResults({
   results,
   loading,
+  error = false,
+  onRetry,
+  onResetFilters,
+  hasActiveFilters = false,
   onCardClick,
   viewMode = 'editions',
   onSelectPerson,
@@ -16,20 +21,60 @@ export default function SearchResults({
     [results, viewMode]
   );
 
-  // Skeleton loaders while fetching
+  // Loading state (layout-matched skeleton)
   if (loading) {
     return <SearchSkeleton count={5} />;
   }
 
-  // Empty state
+  // Error state (preserves user search & filters with actionable retry)
+  if (error) {
+    return (
+      <div
+        role="alert"
+        className="surface-card rounded-xl p-8 text-center space-y-3"
+      >
+        <div className="w-11 h-11 rounded-full bg-danger-soft text-danger inline-flex items-center justify-center mx-auto">
+          <AlertCircle className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
+        </div>
+        <h3 className="text-base font-bold text-ink">خطا در دریافت نتایج جست‌وجو</h3>
+        <p className="text-sm text-ink-muted max-w-md mx-auto">
+          ارتباط با پایگاه داده برقرار نشد. فیلترها و عبارت جست‌وجوی شما حفظ شده است.
+        </p>
+        {onRetry && (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-sm font-semibold transition-colors duration-150 cursor-pointer"
+          >
+            <RotateCcw className="w-4 h-4 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
+            <span>تلاش مجدد</span>
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  // Empty state (calm explanation + clear filter-reset CTA)
   if (!results || results.length === 0) {
     return (
-      <div className="bg-white rounded-xl border border-gray-100 p-12 text-center">
-        <div className="text-5xl mb-4">🔍</div>
-        <h3 className="text-lg font-bold text-gray-900 mb-2">نتیجه‌ای یافت نشد</h3>
-        <p className="text-sm text-gray-500">
-          فیلترها را تغییر دهید یا عبارت جستجوی دیگری امتحان کنید.
+      <div className="surface-card rounded-xl p-10 text-center space-y-3">
+        <div className="w-12 h-12 rounded-full bg-subtle text-ink-muted inline-flex items-center justify-center mx-auto">
+          <SearchX className="w-6 h-6" strokeWidth={1.5} aria-hidden="true" />
+        </div>
+        <h3 className="text-base font-bold text-ink">نتیجه‌ای یافت نشد</h3>
+        <p className="text-sm text-ink-muted max-w-md mx-auto">
+          با عبارت جست‌وجو یا فیلترهای فعلی نمایشنامه‌ای پیدا نشد.
         </p>
+        {hasActiveFilters && onResetFilters && (
+          <button
+            type="button"
+            onClick={onResetFilters}
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-lg bg-accent-soft text-accent text-sm font-semibold hover:opacity-90 transition-opacity duration-150 cursor-pointer"
+          >
+            <RotateCcw className="w-4 h-4 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
+            <span>پاک کردن فیلترها و نمایش همه</span>
+          </button>
+        )}
       </div>
     );
   }
@@ -49,7 +94,6 @@ export default function SearchResults({
     );
   }
 
-  // Editions list
   return (
     <div className="space-y-4">
       {results.map((edition) => (

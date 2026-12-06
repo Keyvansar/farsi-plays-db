@@ -1,7 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import { ChevronRight, Feather, Languages, RotateCcw, Search, SearchX, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { formatPersianNumber, mirrorHorizontalInRTL } from '../../utils/bilingual';
 
 function useDebounced(value, delay = 250) {
   const [debounced, setDebounced] = useState(value);
@@ -23,19 +25,37 @@ async function fetchPeopleDirectory(role, search) {
   return data || [];
 }
 
+const ROLE_TABS = [
+  { id: 'playwright', label: 'نمایشنامه‌نویسان', Icon: Feather },
+  { id: 'translator', label: 'مترجمان', Icon: Languages },
+];
+
 export default function PeopleDirectoryView() {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTab = searchParams.get('tab') === 'translator' ? 'translator' : 'playwright';
   const [role, setRole] = useState(initialTab);
   const [searchTerm, setSearchTerm] = useState('');
   const debouncedSearch = useDebounced(searchTerm, 250);
+  const tabRefs = useRef([]);
 
   const handleTabChange = (nextRole) => {
     setRole(nextRole);
     setSearchParams(nextRole === 'translator' ? { tab: 'translator' } : {}, { replace: true });
   };
 
-  const { data: people = [], isLoading, error } = useQuery({
+  const handleTabKeyDown = (e, idx) => {
+    const action = mirrorHorizontalInRTL(e.key, e.currentTarget);
+    if (!action) return;
+    e.preventDefault();
+    const nextIdx =
+      action === 'next'
+        ? (idx + 1) % ROLE_TABS.length
+        : (idx - 1 + ROLE_TABS.length) % ROLE_TABS.length;
+    handleTabChange(ROLE_TABS[nextIdx].id);
+    tabRefs.current[nextIdx]?.focus();
+  };
+
+  const { data: people = [], isLoading, error, refetch } = useQuery({
     queryKey: ['people_directory', role, debouncedSearch],
     queryFn: () => fetchPeopleDirectory(role, debouncedSearch),
     staleTime: 60 * 1000,
@@ -44,84 +64,145 @@ export default function PeopleDirectoryView() {
   const isTranslator = role === 'translator';
 
   return (
-    <div className="space-y-6" dir="rtl">
+    <main className="space-y-6">
       {/* Header & Tabs */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+      <div className="surface-card rounded-xl p-5 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
           <div>
-            <h2 className="text-2xl font-extrabold text-gray-900">
-              {isTranslator ? '🔄 فهرست مترجمان' : '✍️ فهرست نمایشنامه‌نویسان'}
-            </h2>
-            <p className="text-sm text-gray-500 mt-1">
+            <h1 className="text-xl sm:text-2xl font-bold text-ink">
+              {isTranslator ? 'فهرست مترجمان' : 'فهرست نمایشنامه‌نویسان'}
+            </h1>
+            <p className="text-sm text-ink-muted mt-1">
               {isTranslator
                 ? 'مرور و جست‌وجوی مترجمان نمایشنامه‌های فارسی و مشاهدهٔ فهرست ترجمه‌های هر مترجم'
                 : 'مرور و جست‌وجوی نمایشنامه‌نویسان ایرانی و جهان و مقایسهٔ همهٔ آثار و ترجمه‌های هر نویسنده'}
             </p>
           </div>
 
-          <div className="flex bg-gray-100 p-1 rounded-xl shrink-0">
-            <button
-              type="button"
-              onClick={() => handleTabChange('playwright')}
-              className={`px-4 py-2 rounded-lg text-sm font-bold transition-all ${
-                !isTranslator
-                  ? 'bg-white text-indigo-700 shadow-sm'
-                  : 'text-gray-600 hover:text-gray-900'
-              }`}
-            >
-              ✍️ نمایشنامه‌نویسان
-            </button>
-            <button
-              type="button"
-              onClick={() => handleTabChange('translator')}
-              className={`px-4 py-2 rounded-lg text-sm font-bold transition-all ${
-                isTranslator
-                  ? 'bg-white text-indigo-700 shadow-sm'
-                  : 'text-gray-600 hover:text-gray-900'
-              }`}
-            >
-              🔄 مترجمان
-            </button>
+          <div
+            role="tablist"
+            aria-label="فهرست اشخاص"
+            className="inline-flex bg-subtle border border-border p-1 rounded-xl gap-1 shrink-0"
+          >
+            {ROLE_TABS.map(({ id, label, Icon }, idx) => {
+              const active = role === id;
+              return (
+                <button
+                  key={id}
+                  ref={(el) => { tabRefs.current[idx] = el; }}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  tabIndex={active ? 0 : -1}
+                  onClick={() => handleTabChange(id)}
+                  onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                  className={`inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-colors duration-150 cursor-pointer ${
+                    active
+                      ? 'bg-accent text-accent-fg'
+                      : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
         {/* Search Input */}
-        <div className="relative">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            refetch();
+          }}
+          className="flex items-center gap-1 p-1 border border-border-strong rounded-xl bg-surface focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/25 transition-colors duration-150"
+        >
+          <label htmlFor="people-search" className="sr-only">
+            {isTranslator ? 'جست‌وجوی نام مترجم' : 'جست‌وجوی نام نمایشنامه‌نویس'}
+          </label>
           <input
+            id="people-search"
             type="text"
+            dir="rtl"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder={isTranslator ? 'جستجوی نام مترجم...' : 'جستجوی نام نویسنده (فارسی یا لاتین)...'}
-            className="w-full px-4 py-3 pr-10 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:ring-0 text-sm"
+            placeholder={isTranslator ? 'جست‌وجوی نام مترجم…' : 'جست‌وجوی نام نویسنده (فارسی یا لاتین)…'}
+            className="flex-1 min-w-0 h-9 ps-3 pe-1 bg-transparent text-ink text-start placeholder:text-ink-muted text-sm focus:outline-none focus-visible:outline-none"
           />
-          <span className="absolute right-3 top-3.5 text-gray-400">🔍</span>
-        </div>
+          {searchTerm && (
+            <>
+              <button
+                type="button"
+                onClick={() => setSearchTerm('')}
+                aria-label="پاک کردن عبارت جست‌وجو"
+                title="پاک کردن"
+                className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-subtle transition-colors duration-150 shrink-0 cursor-pointer"
+              >
+                <X className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+              </button>
+              <span className="h-4 w-px bg-border shrink-0" aria-hidden="true" />
+            </>
+          )}
+          <button
+            type="submit"
+            aria-label="انجام جست‌وجو"
+            title="جست‌وجو"
+            className={`w-9 h-9 inline-flex items-center justify-center rounded-lg transition-colors duration-150 shrink-0 cursor-pointer ${
+              searchTerm
+                ? 'bg-accent hover:bg-accent-hover text-accent-fg'
+                : 'text-ink-muted hover:text-accent hover:bg-accent-soft'
+            }`}
+          >
+            <Search className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        </form>
       </div>
 
       {/* Results Count */}
-      <p className="text-sm text-gray-500" role="status" aria-live="polite">
+      <p className="text-sm text-ink-muted tabular-nums" role="status" aria-live="polite">
         {isLoading
-          ? 'در حال بارگذاری فهرست...'
-          : `${people.length} ${isTranslator ? 'مترجم' : 'نمایشنامه‌نویس'} یافت شد`}
+          ? 'در حال بارگذاری فهرست…'
+          : `${formatPersianNumber(people.length)} ${isTranslator ? 'مترجم' : 'نمایشنامه‌نویس'} یافت شد`}
       </p>
 
       {error && (
-        <div className="p-4 bg-red-50 text-red-700 border border-red-200 rounded-xl text-sm">
-          خطا در بارگذاری فهرست. لطفاً دوباره تلاش کنید.
+        <div role="alert" className="surface-card p-5 rounded-xl flex items-center justify-between gap-4 border-danger">
+          <p className="text-sm text-danger">خطا در بارگذاری فهرست. لطفاً دوباره تلاش کنید.</p>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent text-accent-fg text-xs font-semibold cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
+            <span>تلاش مجدد</span>
+          </button>
         </div>
       )}
 
       {/* Grid */}
       {isLoading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" aria-hidden="true">
           {Array.from({ length: 9 }).map((_, idx) => (
-            <div key={idx} className="h-24 bg-white rounded-xl border border-gray-100 animate-pulse p-4" />
+            <div key={idx} className="h-24 surface-card rounded-xl animate-pulse p-4" />
           ))}
         </div>
       ) : people.length === 0 ? (
-        <div className="bg-white rounded-xl border border-gray-100 p-12 text-center">
-          <div className="text-4xl mb-3">🔍</div>
-          <p className="text-gray-600 font-medium">موردی یافت نشد.</p>
+        <div className="surface-card rounded-xl p-10 text-center space-y-3">
+          <div className="w-11 h-11 rounded-full bg-subtle text-ink-muted inline-flex items-center justify-center mx-auto">
+            <SearchX className="w-5 h-5" strokeWidth={1.5} aria-hidden="true" />
+          </div>
+          <p className="text-sm text-ink-muted font-medium">موردی با این نام یافت نشد.</p>
+          {searchTerm && (
+            <button
+              type="button"
+              onClick={() => setSearchTerm('')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-accent-soft text-accent text-xs font-semibold cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
+              <span>پاک کردن جست‌وجو</span>
+            </button>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -131,32 +212,36 @@ export default function PeopleDirectoryView() {
               <Link
                 key={person.person_name}
                 to={targetUrl}
-                className="group bg-white p-4 rounded-xl border-2 border-gray-100 hover:border-indigo-300 hover:shadow-md transition-all flex items-center justify-between gap-3"
+                className="group surface-card surface-card-interactive p-4 rounded-xl flex items-center justify-between gap-3"
               >
                 <div className="min-w-0">
-                  <h3 className="font-bold text-gray-900 group-hover:text-indigo-600 transition-colors truncate">
-                    {person.person_name}
-                  </h3>
+                  <h2 className="font-bold text-ink group-hover:text-accent transition-colors duration-150 truncate">
+                    <bdi>{person.person_name}</bdi>
+                  </h2>
                   {!isTranslator && person.latin_names?.length > 0 && (
-                    <p className="text-xs text-gray-400 truncate mt-0.5" dir="ltr">
+                    <p className="text-xs text-ink-muted truncate mt-0.5" dir="ltr">
                       {person.latin_names.join(', ')}
                     </p>
                   )}
-                  <div className="flex items-center gap-2 mt-1.5 text-xs text-gray-500">
-                    <span className="px-2 py-0.5 bg-indigo-50 text-indigo-700 rounded-full font-medium">
-                      {person.work_count} اثر
+                  <div className="flex items-center gap-2 mt-2 text-xs tabular-nums">
+                    <span className="px-2 py-0.5 bg-accent-soft text-accent rounded-full font-semibold">
+                      {formatPersianNumber(person.work_count)} اثر
                     </span>
-                    <span className="px-2 py-0.5 bg-gray-100 text-gray-600 rounded-full font-medium">
-                      {person.edition_count} نسخه
+                    <span className="px-2 py-0.5 bg-subtle text-ink-muted rounded-full font-medium">
+                      {formatPersianNumber(person.edition_count)} نسخه
                     </span>
                   </div>
                 </div>
-                <span className="text-indigo-400 group-hover:text-indigo-600 text-sm shrink-0">←</span>
+                <ChevronRight
+                  className="w-4 h-4 text-ink-muted group-hover:text-accent icon-mirror shrink-0 transition-colors duration-150"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
               </Link>
             );
           })}
         </div>
       )}
-    </div>
+    </main>
   );
 }

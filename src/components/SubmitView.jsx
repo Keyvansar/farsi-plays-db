@@ -111,7 +111,7 @@ export default function SubmitView({ user }) {
       sourceLanguage === 'fa' &&
       titleFa &&
       !dup.lockedFields.original_title &&
-      !isOriginalTitleDirty // 🆕 Only auto-fill if user hasn't manually edited
+      !isOriginalTitleDirty // Only auto-fill if user hasn't manually edited
     ) {
       setValue('original_title', titleFa, { shouldDirty: false });
     }
@@ -306,10 +306,10 @@ export default function SubmitView({ user }) {
   };
 
   return (
-    <div className="max-w-3xl mx-auto" dir="rtl">
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sm:p-8">
-        <h2 className="text-2xl font-bold text-gray-900 mb-2">✍️ ثبت اثر جدید</h2>
-        <p className="text-sm text-gray-500 mb-6">
+    <main className="max-w-3xl mx-auto" dir="rtl">
+      <div className="bg-surface rounded-2xl shadow-sm border border-border p-6 sm:p-8">
+        <h1 className="text-2xl font-bold text-ink mb-2">ثبت اثر جدید</h1>
+        <p className="text-sm text-ink-muted mb-6">
           {user
             ? 'اطلاعات اثر را وارد کنید. فیلدهای ستاره‌دار الزامی هستند.'
             : 'شما به عنوان مهمان ثبت می‌کنید؛ اثر پس از بررسی ویراستاران منتشر خواهد شد.'}
@@ -333,20 +333,20 @@ export default function SubmitView({ user }) {
 
             {/* 🆕 Visual indicator: new edition linking */}
             {dup.isNewEdition && dup.selectedMergeTarget && (
-              <div className="p-4 bg-green-50 border-2 border-green-200 rounded-xl">
+              <div className="p-4 bg-success-soft border-2 border-border rounded-xl">
                 <div className="flex items-start gap-3">
-                  <span className="text-xl">📚</span>
+                  
                   <div>
-                    <p className="text-sm font-bold text-green-800">
+                    <p className="text-sm font-bold text-success">
                       این نسخه به اثر زیر متصل خواهد شد:
                     </p>
-                    <p className="text-sm text-green-700 mt-1">
+                    <p className="text-sm text-success mt-1">
                       «{dup.selectedMergeTarget.title_fa}»
                       {dup.selectedMergeTarget.works?.playwright_fa?.length > 0 && (
                         <span> — {dup.selectedMergeTarget.works.playwright_fa.join('، ')}</span>
                       )}
                     </p>
-                    <p className="text-xs text-green-600 mt-1">
+                    <p className="text-xs text-success mt-1">
                       اطلاعات نویسنده و زبان اصلی از اثر موجود کپی شده است.
                       فقط اطلاعات نسخه جدید (مترجم، ناشر، سال و...) را وارد کنید.
                     </p>
@@ -357,14 +357,14 @@ export default function SubmitView({ user }) {
 
             {/* 🆕 Visual indicator: complete mode */}
             {dup.isCompletingDuplicate && dup.selectedMergeTarget && (
-              <div className="p-4 bg-blue-50 border-2 border-blue-200 rounded-xl">
+              <div className="p-4 bg-accent-soft border-2 border-border rounded-xl">
                 <div className="flex items-start gap-3">
-                  <span className="text-xl">🔧</span>
+                  
                   <div>
-                    <p className="text-sm font-bold text-blue-800">
+                    <p className="text-sm font-bold text-accent">
                       در حال تکمیل رکورد: «{dup.selectedMergeTarget.title_fa}»
                     </p>
-                    <p className="text-xs text-blue-600 mt-1">
+                    <p className="text-xs text-accent mt-1">
                       فیلدهای پُر شده قفل هستند. فقط فیلدهای خالی را تکمیل کنید.
                     </p>
                   </div>
@@ -377,7 +377,7 @@ export default function SubmitView({ user }) {
             <button
               type="button"
               onClick={() => setShowOptional(!showOptional)}
-              className="w-full py-2 px-4 bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded-xl text-sm font-medium text-gray-600 transition-all"
+              className="w-full py-2 px-4 bg-subtle hover:bg-accent-soft border border-border rounded-xl text-sm font-medium text-ink-muted hover:text-ink transition-colors duration-150 cursor-pointer"
             >
               {showOptional ? '▲ بستن فیلدهای اختیاری' : '▼ فیلدهای اختیاری'}
             </button>
@@ -385,12 +385,12 @@ export default function SubmitView({ user }) {
             {showOptional && <OptionalFields castWarning={castWarning} lockedFields={dup.lockedFields} />}
 
             <div>
-              <label className="block text-sm font-semibold text-gray-800 mb-1.5">خلاصه اثر</label>
+              <label className="block text-sm font-semibold text-ink mb-1.5">خلاصه اثر</label>
               <textarea
                 {...methods.register('synopsis')}
                 rows={4}
                 disabled={!!dup.lockedFields.synopsis}
-                className={`w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:ring-0 bg-gray-50 focus:bg-white ${dup.lockedFields.synopsis ? 'bg-gray-100 text-gray-500' : ''}`}
+                className={`w-full px-4 py-3 border-2 border-border-strong rounded-xl focus:border-accent focus:ring-0 bg-surface focus:bg-surface text-ink placeholder:text-ink-muted ${dup.lockedFields.synopsis ? 'bg-subtle text-ink-muted' : ''}`}
                 placeholder="خلاصه‌ای از داستان..."
               />
               <FieldError id="synopsis-error" message={methods.formState.errors.synopsis?.message} />
@@ -398,22 +398,22 @@ export default function SubmitView({ user }) {
 
             {/* Guest attribution */}
             {!user && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-yellow-50 border border-yellow-200 rounded-xl">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-warning-soft border border-border rounded-xl">
                 <div>
-                  <label className="block text-sm font-semibold text-gray-800 mb-1.5">نام شما (اختیاری)</label>
+                  <label className="block text-sm font-semibold text-ink mb-1.5">نام شما (اختیاری)</label>
                   <input
                     type="text"
                     {...methods.register('submitter_name')}
-                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:ring-0"
+                    className="w-full px-4 py-3 border-2 border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-0"
                     placeholder="نام و نام خانوادگی"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-semibold text-gray-800 mb-1.5">ایمیل شما (اختیاری)</label>
+                  <label className="block text-sm font-semibold text-ink mb-1.5">ایمیل شما (اختیاری)</label>
                   <input
                     type="email"
                     {...methods.register('submitter_email')}
-                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:ring-0"
+                    className="w-full px-4 py-3 border-2 border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-0"
                     placeholder="example@email.com"
                     dir="ltr"
                   />
@@ -422,31 +422,31 @@ export default function SubmitView({ user }) {
             )}
 
             {/* Actions */}
-            <div className="flex gap-3 pt-4 border-t border-gray-100">
+            <div className="flex gap-3 pt-4 border-t border-border">
               <button
                 type="button"
                 onClick={handleClearForm}
-                className="flex-1 py-3 bg-gray-100 text-gray-700 rounded-xl font-medium hover:bg-gray-200 transition-colors"
+                className="flex-1 py-3 bg-subtle text-ink rounded-xl font-medium hover:bg-subtle transition-colors"
               >
-                🧹 پاک کردن فرم
+                پاک کردن فرم
               </button>
               <button
                 type="submit"
                 disabled={submitting || dup.isCheckingDuplicate}
-                className="flex-1 py-3 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+                className="flex-1 py-3 bg-accent text-accent-fg rounded-xl font-bold hover:bg-accent-hover disabled:opacity-50 transition-colors"
               >
                 {submitting
-                  ? '⏳ در حال ثبت...'
+                  ? 'در حال ثبت...'
                   : dup.isCompletingDuplicate
-                    ? '✅ تکمیل اثر موجود'
+                    ? 'تکمیل اثر موجود'
                     : dup.isNewEdition
-                      ? '📚 ثبت نسخه جدید'
-                      : '📤 ثبت اثر'}
+                      ? 'ثبت نسخه جدید'
+                      : 'ثبت اثر'}
               </button>
             </div>
           </form>
         </FormProvider>
       </div>
-    </div>
+    </main>
   );
 }

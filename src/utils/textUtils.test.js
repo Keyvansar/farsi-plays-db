@@ -30,8 +30,8 @@ describe('parseNamesToArray', () => {
   });
 
   it('normalizes Arabic characters to Persian', () => {
-    expect(parseNamesToArray('علي نصيريان، بهرام بيضايي')).toEqual(['علی نصیریان', 'بهرام بیضایی']);
-    expect(parseNamesToArray('اکبر رادي')).toEqual(['اکبر رادی']);
+    expect(parseNamesToArray('عل\u064A نص\u064Aر\u064Aان، بهرام ب\u064Aضا\u064A\u064A')).toEqual(['علی نصیریان', 'بهرام بیضایی']);
+    expect(parseNamesToArray('اکبر راد\u064A')).toEqual(['اکبر رادی']);
   });
 
   it('trims whitespace and ignores empty parts', () => {
@@ -45,8 +45,8 @@ describe('parseNamesToArray', () => {
 
 describe('normalizeFarsi', () => {
   it('converts Arabic ye and kaf to Persian equivalents', () => {
-    expect(normalizeFarsi('علي نصيريان')).toBe('علی نصیریان');
-    expect(normalizeFarsi('اكبر رادي')).toBe('اکبر رادی');
+    expect(normalizeFarsi('عل\u064A نص\u064Aر\u064Aان')).toBe('علی نصیریان');
+    expect(normalizeFarsi('ا\u0643بر راد\u064A')).toBe('اکبر رادی');
   });
 
   it('trims whitespace from both ends', () => {

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useFormContext, useFieldArray } from 'react-hook-form';
+import { ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   EXTERNAL_REF_SHORT_LABELS,
@@ -41,12 +42,12 @@ export default function ExternalLinksSection({ lockedFields = {} }) {
   };
 
   return (
-    <div className="bg-white p-4 rounded-xl border border-gray-200">
-      <h3 className="text-sm font-bold text-gray-700 mb-1">
-        🔗 لینک‌های خارجی (کتاب الکترونیک، مقاله و...)
-        {isLocked && <span className="text-xs text-gray-400 mr-2 font-normal">(موجود)</span>}
+    <div className="bg-surface p-4 rounded-xl border border-border-strong">
+      <h3 className="text-sm font-bold text-ink mb-1">
+        لینک‌های خارجی (کتاب الکترونیک، مقاله و...)
+        {isLocked && <span className="text-xs text-ink-muted ms-2 font-normal">(موجود)</span>}
       </h3>
-      <p className="text-xs text-gray-500 mb-3">
+      <p className="text-xs text-ink-muted mb-3">
         فقط لینک‌های رسمی (وب‌سایت رسمی نویسنده، ناشر یا کتابخانه) مجاز است؛ برای چاپ غیررسمی لینک فایل ثبت نکنید.
       </p>
 
@@ -54,18 +55,19 @@ export default function ExternalLinksSection({ lockedFields = {} }) {
       {fields.length > 0 && (
         <div className="space-y-2 mb-3">
           {fields.map((field, index) => (
-            <div key={field.id} className="flex items-center gap-2 bg-gray-50 p-2 rounded-lg">
-              <span className="text-xs bg-indigo-100 text-indigo-700 px-2 py-1 rounded">
+            <div key={field.id} className="flex items-center gap-2 bg-subtle p-2 rounded-lg">
+              <span className="text-xs bg-accent-soft text-accent px-2 py-1 rounded">
                 {EXTERNAL_REF_SHORT_LABELS[field.ref_type] || EXTERNAL_REF_SHORT_LABELS.other}
               </span>
-              <span className="flex-1 text-sm text-gray-700 truncate" dir="ltr">
-                {field.url}
+              <span className="flex-1 text-sm text-ink truncate inline-flex items-center gap-1.5" dir="ltr">
+                <ExternalLink className="w-3.5 h-3.5 text-ink-muted shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span className="truncate">{field.url}</span>
               </span>
               {!isLocked && (
                 <button
                   type="button"
                   onClick={() => remove(index)}
-                  className="text-red-500 hover:text-red-700 text-sm font-bold"
+                  className="text-danger hover:text-danger text-sm font-bold"
                   aria-label="حذف لینک"
                 >
                   ✕
@@ -82,7 +84,7 @@ export default function ExternalLinksSection({ lockedFields = {} }) {
           <select
             value={newLink.ref_type}
             onChange={(e) => setNewLink({ ...newLink, ref_type: e.target.value })}
-            className="px-3 py-2 border rounded-lg text-sm bg-white"
+            className="px-3 py-2 border border-border-strong rounded-lg text-sm bg-surface text-ink"
           >
             {EXTERNAL_REF_TYPE_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -100,7 +102,7 @@ export default function ExternalLinksSection({ lockedFields = {} }) {
                 addExternalLink();
               }
             }}
-            className="flex-1 px-3 py-2 border rounded-lg text-sm"
+            className="flex-1 px-3 py-2 border border-border-strong rounded-lg text-sm bg-surface text-ink placeholder:text-ink-muted focus:border-accent"
             placeholder="https://example.com"
             dir="ltr"
             pattern="https?://.*"
@@ -109,7 +111,7 @@ export default function ExternalLinksSection({ lockedFields = {} }) {
           <button
             type="button"
             onClick={addExternalLink}
-            className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition-colors"
+            className="px-4 py-2 bg-accent text-accent-fg rounded-lg text-sm font-medium hover:bg-accent-hover transition-colors"
           >
             افزودن
           </button>

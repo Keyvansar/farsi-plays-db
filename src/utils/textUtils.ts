@@ -8,10 +8,10 @@
 export const normalizeFarsi = (str: string | null | undefined): string => {
   if (!str) return '';
   return str
-    .replace(/ي/g, 'ی')
-    .replace(/ك/g, 'ک')
-    .replace(/ى/g, 'ی')
-    .replace(/ة/g, 'ه')
+    .replace(/\u064A/g, 'ی')
+    .replace(/\u0643/g, 'ک')
+    .replace(/\u0649/g, 'ی')
+    .replace(/\u0629/g, 'ه')
     .replace(/\u200c{2,}/g, '\u200c')
     .replace(/\s+\u200c|\u200c\s+/g, ' ')
     .replace(/[ \t]{2,}/g, ' ')

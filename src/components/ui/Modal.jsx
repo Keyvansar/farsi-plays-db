@@ -1,4 +1,5 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
+import { X } from 'lucide-react';
 
 export default function Modal({
   onClose,
@@ -7,103 +8,94 @@ export default function Modal({
   children,
   maxWidth = 'max-w-3xl',
   headerActions = null,
+  hideClose = false,
 }) {
-  const modalRef = useRef(null);
+  const dialogRef = useRef(null);
   const previouslyFocused = useRef(null);
+  const titleId = useId();
 
-  // Focus trap + Escape + focus restore
   useEffect(() => {
     previouslyFocused.current = document.activeElement;
+    const dialog = dialogRef.current;
 
-    const getFocusable = () =>
-      modalRef.current
-        ? Array.from(
-          modalRef.current.querySelectorAll(
-            'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-          )
-        ).filter((el) => !el.disabled)
-        : [];
-
-    // Focus the first focusable element on open
-    const focusables = getFocusable();
-    if (focusables.length > 0) {
-      focusables[0].focus();
-    } else {
-      modalRef.current?.focus();
+    if (dialog) {
+      if (typeof dialog.showModal === 'function' && !dialog.open) {
+        try {
+          dialog.showModal();
+        } catch {
+          dialog.setAttribute('open', '');
+        }
+      } else if (!dialog.open) {
+        dialog.setAttribute('open', '');
+      }
     }
 
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !hideClose) {
+        e.preventDefault();
         onClose();
-        return;
-      }
-
-      if (e.key !== 'Tab') return;
-
-      const els = getFocusable();
-      if (els.length === 0) return;
-      const first = els[0];
-      const last = els[els.length - 1];
-
-      // Trap Tab / Shift+Tab inside the modal
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
       }
     };
 
     document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
-      // Return focus to the element that opened the modal
-      previouslyFocused.current?.focus();
+      if (dialog && typeof dialog.close === 'function' && dialog.open) {
+        dialog.close();
+      }
+      previouslyFocused.current?.focus?.();
     };
-  }, [onClose]);
+  }, [onClose, hideClose]);
+
+  const handleBackdropClick = (e) => {
+    if (!hideClose && e.target === dialogRef.current) {
+      onClose();
+    }
+  };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      dir="rtl"
-      role="dialog"
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={titleId}
       aria-modal="true"
-      aria-label={title}
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!hideClose) onClose();
+      }}
+      onClick={handleBackdropClick}
+      className={`app-dialog rounded-2xl ${maxWidth} w-full overflow-hidden`}
     >
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-        onClick={onClose}
-      ></div>
-
-      {/* Modal Container */}
-      <div
-        ref={modalRef}
-        tabIndex={-1}
-        className={`relative bg-white rounded-2xl shadow-2xl ${maxWidth} w-full max-h-[90vh] overflow-y-auto outline-none`}
-      >
-        {/* Header */}
-        <div className="sticky top-0 bg-white border-b border-gray-100 p-5 flex justify-between items-center rounded-t-2xl z-10">
-          <div>
-            <h2 className="text-xl font-bold text-gray-900">{title}</h2>
-            {subtitle && <p className="text-sm text-gray-500 mt-1">{subtitle}</p>}
+      <div className="max-h-[90dvh] overflow-y-auto bg-overlay text-ink">
+        {/* Sticky Header */}
+        <div className="sticky top-0 bg-overlay border-b border-border px-5 py-4 flex justify-between items-center gap-3 z-10">
+          <div className="min-w-0">
+            <h2 id={titleId} className="text-lg font-bold text-ink truncate">
+              <bdi>{title}</bdi>
+            </h2>
+            {subtitle && (
+              <p className="text-sm text-ink-muted mt-0.5">
+                <bdi>{subtitle}</bdi>
+              </p>
+            )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             {headerActions}
-            <button
-              onClick={onClose}
-              className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-gray-100 text-gray-400 hover:text-gray-600 text-xl"
-              aria-label="بستن"
-            >
-              ✕
-            </button>
+            {!hideClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-10 h-10 inline-flex items-center justify-center rounded-lg hover:bg-subtle text-ink-muted hover:text-ink transition-colors duration-150 cursor-pointer"
+                aria-label="بستن"
+              >
+                <X className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            )}
           </div>
         </div>
 
         {/* Body */}
         {children}
       </div>
-    </div>
+    </dialog>
   );
 }

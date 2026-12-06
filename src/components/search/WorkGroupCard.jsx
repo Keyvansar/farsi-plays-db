@@ -1,57 +1,74 @@
-import React from 'react';
+import React, { useState } from 'react';
+import {
+  BookCopy,
+  CheckCircle2,
+  Clock,
+  Feather,
+  Globe,
+  Hourglass,
+  Languages,
+  Users,
+} from 'lucide-react';
 import { joinNamesFromArray } from '../../utils/textUtils';
+import { formatPersianNumber, formatPersianYear } from '../../utils/bilingual';
 import { getSourceLanguageLabel } from '../../constants/editionConstants';
 
-function formatCastChip(edition) {
-  if (!edition.cast_total) return null;
-  if (edition.cast_total === 1) return '🎭 مونولوگ (۱ نفر)';
-  const parts = [];
-  if (edition.cast_women) parts.push(`${edition.cast_women} زن`);
-  if (edition.cast_men) parts.push(`${edition.cast_men} مرد`);
-  if (edition.cast_nonspecific) parts.push(`${edition.cast_nonspecific} نامشخص`);
-  return parts.length > 0 ? `🎭 ${edition.cast_total} نفر (${parts.join('، ')})` : `🎭 ${edition.cast_total} نفر`;
-}
-
 export default function WorkGroupCard({ group, onSelectEdition, onSelectPerson }) {
+  const [langExpanded, setLangExpanded] = useState(false);
+  const [expandedCastIds, setExpandedCastIds] = useState({});
   const isTranslated = group.sourceLanguage && group.sourceLanguage !== 'fa';
+  const sourceLangLabel = getSourceLanguageLabel(group.sourceLanguage);
+
+  const toggleCast = (id) => {
+    setExpandedCastIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
   return (
-    <div className="bg-white rounded-xl border-2 border-gray-100 hover:border-indigo-200 transition-colors p-5">
+    <article className="surface-card rounded-xl p-5">
       {/* Work Header */}
-      <div className="flex justify-between items-start gap-4 pb-3 border-b border-gray-100">
+      <div className="flex justify-between items-start gap-4 pb-3 border-b border-border">
         <div className="min-w-0">
-          <h3 className="text-lg font-bold text-gray-900">{group.primaryTitle}</h3>
+          <h3 className="text-lg font-bold text-ink">
+            <bdi>{group.primaryTitle}</bdi>
+          </h3>
           {(group.originalTitle || group.titleEn) && (
-            <p className="text-xs text-gray-400 mt-0.5" dir="auto">
+            <p className="text-xs text-ink-muted mt-0.5" dir="auto">
               {[group.originalTitle, group.titleEn]
                 .filter((v, idx, arr) => Boolean(v) && arr.indexOf(v) === idx)
-                .join(' — ')}
+                .map((t, idx) => (
+                  <React.Fragment key={t}>
+                    {idx > 0 && ' — '}
+                    <bdi>{t}</bdi>
+                  </React.Fragment>
+                ))}
             </p>
           )}
-          <div className="flex items-center gap-1.5 flex-wrap mt-2 text-sm text-gray-600">
-            <span className="text-gray-400">✍️</span>
+          <div className="flex items-center gap-1.5 flex-wrap mt-2 text-sm text-ink-muted">
+            <Feather className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             {group.playwrights.length > 0 ? (
               group.playwrights.map((pw, idx) => (
                 <React.Fragment key={pw}>
-                  {idx > 0 && <span className="text-gray-400">،</span>}
+                  {idx > 0 && <span>،</span>}
                   {onSelectPerson ? (
                     <button
                       type="button"
                       onClick={() => onSelectPerson('playwright', pw)}
-                      className="font-medium text-indigo-700 hover:text-indigo-900 hover:underline"
+                      className="font-medium text-accent hover:underline cursor-pointer"
                     >
-                      {pw}
+                      <bdi>{pw}</bdi>
                     </button>
                   ) : (
-                    <span className="font-medium">{pw}</span>
+                    <span className="font-medium text-ink">
+                      <bdi>{pw}</bdi>
+                    </span>
                   )}
                 </React.Fragment>
               ))
             ) : (
-              <span className="text-gray-400">نامشخص</span>
+              <span>نامشخص</span>
             )}
             {group.playwrightsLatin?.length > 0 && (
-              <span className="text-xs text-gray-400" dir="ltr">
+              <span className="text-xs text-ink-muted" dir="ltr">
                 ({joinNamesFromArray(group.playwrightsLatin)})
               </span>
             )}
@@ -59,110 +76,151 @@ export default function WorkGroupCard({ group, onSelectEdition, onSelectPerson }
         </div>
 
         <div className="flex flex-col items-end gap-1.5 shrink-0">
-          <span
-            className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
-              isTranslated
-                ? 'bg-sky-50 text-sky-700 border-sky-200'
-                : 'bg-violet-50 text-violet-700 border-violet-200'
-            }`}
-          >
-            {isTranslated ? `ترجمه (${getSourceLanguageLabel(group.sourceLanguage)})` : 'تألیفی'}
-          </span>
-          <span className="text-[11px] font-bold px-2.5 py-0.5 bg-purple-50 text-purple-700 rounded-full border border-purple-200">
-            📚 {group.totalWorkEditions} نسخه
+          {isTranslated ? (
+            <button
+              type="button"
+              aria-expanded={langExpanded}
+              onClick={() => setLangExpanded((prev) => !prev)}
+              className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-accent-soft text-accent hover:opacity-90 transition-opacity duration-150 cursor-pointer"
+            >
+              <Globe className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>ترجمه</span>
+              {langExpanded && (
+                <span className="border-s border-border ps-1.5 font-normal">
+                  {sourceLangLabel}
+                </span>
+              )}
+            </button>
+          ) : (
+            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-subtle text-ink-muted">
+              تألیفی
+            </span>
+          )}
+          <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 bg-subtle text-ink-muted rounded-full tabular-nums">
+            <BookCopy className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />
+            {formatPersianNumber(group.totalWorkEditions)} نسخه
           </span>
         </div>
       </div>
 
       {/* Editions List */}
-      <div className="divide-y divide-gray-100 mt-2">
+      <div className="divide-y divide-border mt-2">
         {group.editions.map((edition) => {
-          const castChip = formatCastChip(edition);
+          const translators = edition.translator_fa || [];
+          const breakdown = [
+            edition.cast_women ? `${formatPersianNumber(edition.cast_women)} زن` : null,
+            edition.cast_men ? `${formatPersianNumber(edition.cast_men)} مرد` : null,
+            edition.cast_nonspecific ? `${formatPersianNumber(edition.cast_nonspecific)} نامشخص` : null,
+          ].filter(Boolean);
+          const hasBreakdown = edition.cast_total > 1 && breakdown.length > 0;
+          const castExpanded = Boolean(expandedCastIds[edition.id]);
+          const statusText = edition.is_verified ? 'تایید شده' : 'در انتظار تایید';
+
           return (
             <div
               key={edition.id}
-              className="py-3 first:pt-2 last:pb-0 flex items-start justify-between gap-3"
+              className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
             >
-              <div className="min-w-0 flex-1 space-y-1.5">
-                <button
-                  type="button"
-                  onClick={() => onSelectEdition(edition)}
-                  className="text-right font-semibold text-sm text-gray-900 hover:text-indigo-600 transition-colors block"
-                >
-                  📖 {edition.title_fa}
-                </button>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => onSelectEdition(edition)}
+                    className="text-start font-semibold text-sm text-ink hover:text-accent transition-colors duration-150 cursor-pointer"
+                  >
+                    <bdi>{edition.title_fa}</bdi>
+                  </button>
+                  <span
+                    className={`relative group/status inline-flex items-center justify-center w-5 h-5 rounded-full ${
+                      edition.is_verified
+                        ? 'bg-success-soft text-success'
+                        : 'bg-warning-soft text-warning'
+                    }`}
+                    title={statusText}
+                    aria-label={statusText}
+                  >
+                    {edition.is_verified ? (
+                      <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
+                    ) : (
+                      <Hourglass className="w-3 h-3" strokeWidth={2} aria-hidden="true" />
+                    )}
+                    <span
+                      role="tooltip"
+                      className="pointer-events-none opacity-0 group-hover/status:opacity-100 transition-opacity duration-150 absolute bottom-full mb-1 inset-s-0 whitespace-nowrap px-2 py-0.5 rounded-md bg-overlay border border-border text-ink text-xs font-medium shadow-sm z-20"
+                    >
+                      {statusText}
+                    </span>
+                  </span>
+                </div>
 
-                <div className="flex flex-wrap items-center gap-2 text-xs text-gray-600">
-                  {edition.translator_fa?.length > 0 && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-ink-muted tabular-nums">
+                  {translators.length > 0 && (
                     <span className="inline-flex items-center gap-1">
-                      <span>🔄</span>
-                      {onSelectPerson ? (
-                        edition.translator_fa.map((tr, i) => (
-                          <React.Fragment key={tr}>
-                            {i > 0 && <span>،</span>}
-                            <button
-                              type="button"
-                              onClick={() => onSelectPerson('translator', tr)}
-                              className="text-indigo-600 hover:underline font-medium"
-                            >
-                              {tr}
-                            </button>
-                          </React.Fragment>
-                        ))
-                      ) : (
-                        <span>{joinNamesFromArray(edition.translator_fa)}</span>
-                      )}
+                      <Languages className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />
+                      ترجمه: <bdi>{joinNamesFromArray(translators)}</bdi>
                     </span>
                   )}
                   {edition.publisher && (
-                    <span className="px-2 py-0.5 bg-slate-100 text-slate-700 rounded">
-                      {edition.publisher}
+                    <span>
+                      <bdi>{edition.publisher}</bdi>
                     </span>
                   )}
                   {edition.publication_year_solar && (
-                    <span className="px-2 py-0.5 bg-orange-50 text-orange-700 rounded">
-                      {edition.publication_year_solar}
-                    </span>
+                    <span>{formatPersianYear(edition.publication_year_solar)}</span>
                   )}
                   {edition.duration_minutes && (
-                    <span className="px-2 py-0.5 bg-teal-50 text-teal-700 rounded">
-                      ⏱️ {edition.duration_minutes} دقیقه
+                    <span className="inline-flex items-center gap-1">
+                      <Clock className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />
+                      {formatPersianNumber(edition.duration_minutes)} دقیقه
                     </span>
                   )}
-                  {castChip && (
-                    <span className="px-2 py-0.5 bg-indigo-50 text-indigo-700 rounded">
-                      {castChip}
-                    </span>
-                  )}
+                  {edition.cast_total > 0 &&
+                    (hasBreakdown ? (
+                      <button
+                        type="button"
+                        aria-expanded={castExpanded}
+                        onClick={() => toggleCast(edition.id)}
+                        className="inline-flex items-center gap-1 text-accent font-medium hover:underline cursor-pointer"
+                      >
+                        <Users className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />
+                        <span>{formatPersianNumber(edition.cast_total)} بازیگر</span>
+                        {castExpanded && (
+                          <span className="border-s border-border ps-1.5 font-normal">
+                            {breakdown.join('، ')}
+                          </span>
+                        )}
+                      </button>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-accent font-medium">
+                        <Users className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />
+                        <span>
+                          {edition.cast_total === 1
+                            ? 'مونولوگ'
+                            : `${formatPersianNumber(edition.cast_total)} بازیگر`}
+                        </span>
+                      </span>
+                    ))}
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => onSelectEdition(edition)}
-                className="shrink-0 px-3 py-1.5 text-xs font-medium text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition-colors"
-              >
-                جزئیات ←
-              </button>
+              {translators.length > 0 && onSelectPerson && (
+                <div className="flex flex-wrap gap-1.5 shrink-0">
+                  {translators.map((tr) => (
+                    <button
+                      key={tr}
+                      type="button"
+                      onClick={() => onSelectPerson('translator', tr)}
+                      className="text-xs px-2.5 py-1 rounded-md bg-subtle hover:bg-accent-soft text-ink-muted hover:text-accent transition-colors duration-150 cursor-pointer"
+                    >
+                      <bdi>{tr}</bdi>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           );
         })}
       </div>
-
-      {group.totalWorkEditions > group.editions.length && (
-        <div className="mt-3 pt-2 border-t border-gray-100 flex justify-between items-center text-xs text-gray-500">
-          <span>
-            {group.totalWorkEditions - group.editions.length} نسخهٔ دیگر از این اثر در پایگاه ثبت شده است.
-          </span>
-          <button
-            type="button"
-            onClick={() => onSelectEdition(group.editions[0])}
-            className="text-indigo-600 hover:text-indigo-800 font-medium"
-          >
-            مشاهدهٔ همهٔ نسخه‌ها ←
-          </button>
-        </div>
-      )}
-    </div>
+    </article>
   );
 }

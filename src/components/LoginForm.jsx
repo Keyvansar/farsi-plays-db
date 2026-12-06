@@ -11,6 +11,7 @@ function LoginForm() {
 
   const handleLogin = async (e) => {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
 
     const { error } = await supabase.auth.signInWithPassword({
@@ -33,58 +34,58 @@ function LoginForm() {
   };
 
   return (
-    <div className="max-w-md mx-auto bg-white p-8 rounded-xl shadow-md border border-gray-100">
-      <h2 className="text-xl font-bold text-gray-900 mb-2 text-center">ورود همکاران</h2>
-      <p className="text-sm text-gray-500 mb-6 text-center">
+    <main className="max-w-md mx-auto surface-card p-6 sm:p-8 rounded-2xl">
+      <h1 className="text-xl font-bold text-ink mb-2 text-center">ورود همکاران</h1>
+      <p className="text-sm text-ink-muted mb-6 text-center">
         برای ثبت مستقیم آثار وارد شوید.
         <br />
         بدون حساب کاربری نیز می‌توانید اثر پیشنهاد دهید.
       </p>
 
-      {/* The inline error block has been removed since we now use Sonner toasts */}
-
       <form onSubmit={handleLogin} className="space-y-4">
         <div>
-          <label htmlFor="login-email" className="sr-only">
+          <label htmlFor="login-email" className="block text-sm font-semibold text-ink mb-1.5">
             ایمیل
           </label>
           <input
             id="login-email"
             type="email"
-            placeholder="ایمیل"
+            autoComplete="email"
+            placeholder="name@example.com"
             dir="ltr"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:ring-0 transition-colors text-left"
+            className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted focus:border-accent transition-colors duration-150 text-start"
           />
         </div>
 
         <div>
-          <label htmlFor="login-password" className="sr-only">
+          <label htmlFor="login-password" className="block text-sm font-semibold text-ink mb-1.5">
             رمز عبور
           </label>
           <input
             id="login-password"
             type="password"
-            placeholder="رمز عبور"
+            autoComplete="current-password"
+            placeholder="••••••••"
             dir="ltr"
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:ring-0 transition-colors text-left"
+            className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted focus:border-accent transition-colors duration-150 text-start"
           />
         </div>
 
         <button
           type="submit"
-          disabled={loading}
-          className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl transition-all disabled:opacity-50"
+          aria-busy={loading}
+          className="w-full min-h-[44px] py-2.5 bg-accent hover:bg-accent-hover text-accent-fg font-semibold rounded-lg transition-colors duration-150 cursor-pointer"
         >
-          {loading ? 'در حال ورود...' : 'ورود'}
+          {loading ? 'در حال ورود…' : 'ورود'}
         </button>
       </form>
-    </div>
+    </main>
   );
 }
 

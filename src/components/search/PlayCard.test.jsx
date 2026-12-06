@@ -46,7 +46,7 @@ describe('PlayCard', () => {
     it('renders translation badge if source_language is NOT fa', () => {
         const translatedEdition = { ...mockEdition, works: { ...mockEdition.works, source_language: 'en' } };
         render(<PlayCard edition={translatedEdition} onClick={vi.fn()} />);
-        expect(screen.getByText('ترجمه')).toBeInTheDocument();
+        expect(screen.getByText(/ترجمه/)).toBeInTheDocument();
     });
 
     it('has accessible button role and is focusable via keyboard', () => {

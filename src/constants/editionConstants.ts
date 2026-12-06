@@ -58,27 +58,27 @@ export function getSourceLanguageLabel(lang: string | null | undefined): string 
 }
 
 export const EXTERNAL_REF_TYPE_OPTIONS: SelectOption<ExternalRefType>[] = [
-  { value: 'ebook', label: '📖 کتاب الکترونیک' },
-  { value: 'article', label: '📄 مقاله' },
-  { value: 'review', label: '⭐ نقد و بررسی' },
-  { value: 'video', label: '🎬 ویدیو' },
-  { value: 'other', label: '🔗 سایر' },
+  { value: 'ebook', label: 'کتاب الکترونیک' },
+  { value: 'article', label: 'مقاله' },
+  { value: 'review', label: 'نقد و بررسی' },
+  { value: 'video', label: 'ویدیو' },
+  { value: 'other', label: 'سایر' },
 ];
 
 export const EXTERNAL_REF_ICONS: Record<string, string> = {
-  ebook: '📖',
-  article: '📄',
-  review: '⭐',
-  video: '🎬',
-  other: '🔗',
+  ebook: '',
+  article: '',
+  review: '',
+  video: '',
+  other: '',
 };
 
 export const EXTERNAL_REF_SHORT_LABELS: Record<string, string> = {
-  ebook: '📖 کتاب',
-  article: '📄 مقاله',
-  review: '⭐ نقد',
-  video: '🎬 ویدیو',
-  other: '🔗 لینک',
+  ebook: 'کتاب',
+  article: 'مقاله',
+  review: 'نقد',
+  video: 'ویدیو',
+  other: 'لینک',
 };
 
 export const ROLE_LABELS: Record<UserRole, string> = {

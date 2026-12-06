@@ -2,14 +2,26 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Toaster, toast } from 'sonner';
+import {
+  ClipboardCheck,
+  LogIn,
+  LogOut,
+  Moon,
+  PlusCircle,
+  Search,
+  Sun,
+  User,
+  Users,
+} from 'lucide-react';
 import { supabase, initializationError } from './lib/supabase';
 import { normalizeFarsi } from './utils/textUtils';
+import { applyTheme, getPreferredTheme } from './utils/theme';
 import { useUserRole } from './hooks/useUserRole';
 import ErrorBoundary from './components/ui/ErrorBoundary';
+import Modal from './components/ui/Modal';
 
-
-// ===== 🚀 LAZY IMPORTS (loaded on demand) =====
-const SearchView = lazy(() => import('./components/search/SearchView'));  // 🆕
+// ===== LAZY IMPORTS (loaded on demand) =====
+const SearchView = lazy(() => import('./components/search/SearchView'));
 const PeopleDirectoryView = lazy(() => import('./components/people/PeopleDirectoryView'));
 const PersonProfileView = lazy(() => import('./components/people/PersonProfileView'));
 const SubmitView = lazy(() => import('./components/SubmitView'));
@@ -21,10 +33,10 @@ const LoginForm = lazy(() => import('./components/LoginForm'));
 // ===== ROUTE LOADING FALLBACK =====
 function RouteLoader() {
   return (
-    <div className="flex items-center justify-center py-20">
+    <div className="flex items-center justify-center py-20" role="status" aria-live="polite">
       <div className="flex flex-col items-center gap-3">
-        <div className="w-10 h-10 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin"></div>
-        <p className="text-sm text-gray-500">در حال بارگذاری...</p>
+        <div className="w-9 h-9 border-3 border-border border-t-accent rounded-full animate-spin" />
+        <p className="text-sm text-ink-muted">در حال بارگذاری…</p>
       </div>
     </div>
   );
@@ -33,6 +45,7 @@ function RouteLoader() {
 // ===== MAIN CONTENT COMPONENT =====
 function AppContent() {
   const [user, setUser] = useState(null);
+  const [theme, setTheme] = useState(() => getPreferredTheme());
   const { canModerate, isLoading: roleLoading } = useUserRole(user);
   const location = useLocation();
   const navigate = useNavigate();
@@ -52,7 +65,7 @@ function AppContent() {
       setUser(session?.user ?? null);
     });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null);
       if (!session?.user && window.location.pathname === '/moderate') {
         navigate('/');
@@ -62,6 +75,12 @@ function AppContent() {
     return () => subscription?.unsubscribe?.();
   }, [navigate]);
 
+  const handleToggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    applyTheme(next, true);
+  };
+
   // ===== PROFILE SETUP HANDLER =====
   const handleProfileSetup = async (e) => {
     e.preventDefault();
@@ -70,7 +89,7 @@ function AppContent() {
     const normalizedName = normalizeFarsi(setupName);
 
     if (normalizedName.length < 3) {
-      setProfileSetupError('لطفاً نام و نام خانوادگی خود را به صورت کامل وارد کنید.');
+      setProfileSetupError('لطفاً نام و نام خانوادگی خود را به‌صورت کامل وارد کنید.');
       return;
     }
 
@@ -87,20 +106,17 @@ function AppContent() {
     setIsUpdatingProfile(true);
 
     try {
-      // Step 1: Set the password
       const { error: pwError } = await supabase.auth.updateUser({
-        password: setupPassword
+        password: setupPassword,
       });
       if (pwError) throw pwError;
 
-      // Step 2: Set the display name
       const { error: nameError } = await supabase.auth.updateUser({
-        data: { display_name: normalizedName }
+        data: { display_name: normalizedName },
       });
       if (nameError) throw nameError;
 
       toast.success('اطلاعات با موفقیت ذخیره شد. به سامانه خوش آمدید!');
-
     } catch (err) {
       console.error('Error during profile setup:', err);
       const errorMsg = 'خطا در ثبت اطلاعات. لطفاً دوباره تلاش کنید.';
@@ -112,178 +128,251 @@ function AppContent() {
   };
 
   const needsProfileSetup = user && !user.user_metadata?.display_name;
-
-  // Helper to style active navigation links
   const isActive = (path) => location.pathname === path;
+  const isPeopleActive =
+    location.pathname.startsWith('/people') ||
+    location.pathname.startsWith('/playwright') ||
+    location.pathname.startsWith('/translator');
+
+  const navLinkClass = (active) =>
+    `inline-flex items-center gap-1.5 min-h-[40px] ps-2.5 pe-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-150 ${
+      active
+        ? 'bg-accent-soft text-accent font-semibold'
+        : 'text-ink-muted hover:text-ink hover:bg-subtle'
+    }`;
 
   return (
-    <div className="min-h-screen bg-gray-50 py-8 px-4 sm:px-6 lg:px-8 font-sans" dir="rtl">
+    <div className="min-h-screen bg-canvas text-ink font-sans">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:inset-s-4 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-accent focus:text-accent-fg focus:text-sm focus:font-semibold"
+      >
+        پرش به محتوای اصلی
+      </a>
 
       <Toaster
         dir="rtl"
+        theme={theme}
         position="bottom-center"
         richColors
         closeButton
         toastOptions={{
-          style: { fontFamily: 'IRANSans, ui-sans-serif, system-ui, sans-serif' }
+          style: { fontFamily: 'var(--font-sans)' },
         }}
       />
 
-      {/* 🚀 MANDATORY PROFILE SETUP GATE */}
+      {/* MANDATORY PROFILE SETUP GATE */}
       {needsProfileSetup && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/60 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-8 animate-fadeIn border border-gray-100">
-            <div className="text-center mb-6">
-              <div className="w-16 h-16 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl">
-                👋
-              </div>
-              <h2 className="text-2xl font-bold text-gray-900 mb-2">خوش آمدید!</h2>
-              <p className="text-sm text-gray-500">
-                برای ادامه فعالیت در سامانه، لطفاً اطلاعات زیر را تکمیل کنید. این نام در سوابق ثبت آثار شما نمایش داده خواهد شد.
-              </p>
-            </div>
+        <Modal
+          onClose={() => {}}
+          title="تکمیل حساب کاربری"
+          subtitle="نام شما در سوابق ثبت و ویرایش آثار نمایش داده خواهد شد."
+          maxWidth="max-w-md"
+          hideClose
+        >
+          <div className="p-6">
             {profileSetupError && (
-              <div className="p-3 mb-4 bg-red-50 text-red-700 rounded-lg text-sm text-center border border-red-100">
+              <div
+                role="alert"
+                className="p-3 mb-4 bg-danger-soft text-danger rounded-lg text-sm border border-border"
+              >
                 {profileSetupError}
               </div>
             )}
             <form onSubmit={handleProfileSetup} className="space-y-4">
               <div>
-                <label className="block text-sm font-semibold text-gray-800 mb-1.5">
-                  نام و نام خانوادگی <span className="text-red-500">*</span>
+                <label htmlFor="setup-name" className="block text-sm font-semibold text-ink mb-1.5">
+                  نام و نام خانوادگی <span className="text-danger">*</span>
                 </label>
                 <input
+                  id="setup-name"
                   type="text"
+                  autoComplete="name"
                   required
                   value={setupName}
                   onChange={(e) => setSetupName(e.target.value)}
-                  className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:ring-0 transition-colors bg-gray-50 focus:bg-white text-lg"
+                  className="w-full px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface text-ink focus:border-accent transition-colors"
                   placeholder="مثال: بهرام بیضایی"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-800 mb-1.5">
-                  تنظیم رمز عبور <span className="text-red-500">*</span>
+                <label htmlFor="setup-password" className="block text-sm font-semibold text-ink mb-1.5">
+                  تنظیم رمز عبور <span className="text-danger">*</span>
                 </label>
                 <input
+                  id="setup-password"
                   type="password"
+                  autoComplete="new-password"
                   required
                   minLength={6}
                   value={setupPassword}
                   onChange={(e) => setSetupPassword(e.target.value)}
-                  className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:ring-0 transition-colors bg-gray-50 focus:bg-white"
+                  className="w-full px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface text-ink focus:border-accent transition-colors"
                   placeholder="حداقل ۶ کاراکتر"
                   dir="ltr"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-800 mb-1.5">
-                  تکرار رمز عبور <span className="text-red-500">*</span>
+                <label htmlFor="setup-password-confirm" className="block text-sm font-semibold text-ink mb-1.5">
+                  تکرار رمز عبور <span className="text-danger">*</span>
                 </label>
                 <input
+                  id="setup-password-confirm"
                   type="password"
+                  autoComplete="new-password"
                   required
                   minLength={6}
                   value={setupPasswordConfirm}
                   onChange={(e) => setSetupPasswordConfirm(e.target.value)}
-                  className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:ring-0 transition-colors bg-gray-50 focus:bg-white"
-                  placeholder="رمز عبور را دوباره وارد کنید"
+                  className="w-full px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface text-ink focus:border-accent transition-colors"
+                  placeholder="تکرار رمز عبور"
                   dir="ltr"
                 />
               </div>
 
               <button
                 type="submit"
-                disabled={isUpdatingProfile}
-                className="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl transition-all disabled:opacity-50 shadow-md shadow-indigo-200"
+                aria-busy={isUpdatingProfile}
+                className="w-full min-h-[44px] py-2.5 bg-accent hover:bg-accent-hover text-accent-fg font-semibold rounded-lg transition-colors duration-150 cursor-pointer"
               >
-                {isUpdatingProfile ? 'در حال ثبت...' : 'ذخیره و ورود به سامانه'}
+                {isUpdatingProfile ? 'در حال ثبت…' : 'ذخیره و ورود به سامانه'}
               </button>
             </form>
           </div>
-        </div>
+        </Modal>
       )}
 
-      <div className="max-w-6xl mx-auto">
-        <header className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 mb-8 text-center relative overflow-hidden">
-          {user && (
-            <div className="absolute top-0 left-0 right-0 h-1 bg-green-500"></div>
-          )}
-          <h1 className="text-3xl font-extrabold text-gray-900 mb-2">بانک اطلاعات نمایشنامه‌های فارسی</h1>
-          <p className="text-sm text-gray-600 mb-6">
-            سامانه جامع، متن‌باز و پژوهشی برای ثبت و جستجوی متون نمایشی
-          </p>
+      {/* COMPACT STICKY TOP BAR (56-64px, Tier-2 Elevated Surface) */}
+      <header className="sticky top-0 z-30 bg-elevated border-b border-border">
+        {user && (
+          <div className="h-0.5 w-full bg-success" aria-hidden="true" />
+        )}
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 min-h-[60px] py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          {/* Brand */}
+          <Link
+            to="/"
+            className="inline-flex items-center text-ink hover:text-accent transition-colors duration-150 shrink-0"
+          >
+            <span className="font-bold text-base tracking-normal">
+              بانک اطلاعات نمایشنامه‌های فارسی
+            </span>
+          </Link>
 
-          {/* NAVIGATION LINKS */}
-          <div className="flex justify-center gap-3 flex-wrap">
+          {/* Primary Navigation (4-5 flat destinations) */}
+          <nav aria-label="ناوبری اصلی" className="flex items-center gap-1 flex-wrap">
             <Link
               to="/"
-              className={`px-6 py-2.5 rounded-lg font-medium text-sm transition-all shadow-sm ${isActive('/') ? 'bg-indigo-600 text-white shadow-indigo-100' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}
+              aria-current={isActive('/') ? 'page' : undefined}
+              className={navLinkClass(isActive('/'))}
             >
-              🔍 جستجو
+              <Search className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>جست‌وجو</span>
             </Link>
 
             <Link
               to="/people"
-              className={`px-6 py-2.5 rounded-lg font-medium text-sm transition-all shadow-sm ${location.pathname.startsWith('/people') || location.pathname.startsWith('/playwright') || location.pathname.startsWith('/translator') ? 'bg-indigo-600 text-white shadow-indigo-100' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}
+              aria-current={isPeopleActive ? 'page' : undefined}
+              className={navLinkClass(isPeopleActive)}
             >
-              🎭 نویسندگان و مترجمان
+              <Users className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>نویسندگان و مترجمان</span>
             </Link>
 
             <Link
               to="/submit"
-              className={`px-6 py-2.5 rounded-lg font-medium text-sm transition-all shadow-sm ${isActive('/submit') ? 'bg-indigo-600 text-white shadow-indigo-100' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}
+              aria-current={isActive('/submit') ? 'page' : undefined}
+              className={navLinkClass(isActive('/submit'))}
             >
-              ✍️ ثبت اثر جدید
+              <PlusCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>ثبت اثر جدید</span>
             </Link>
 
             {user && canModerate && (
               <Link
                 to="/moderate"
-                className={`px-6 py-2.5 rounded-lg font-medium text-sm transition-all shadow-sm ${isActive('/moderate') ? 'bg-green-600 text-white shadow-green-100' : 'bg-green-50 text-green-700 hover:bg-green-100 border border-green-200'}`}
+                aria-current={isActive('/moderate') ? 'page' : undefined}
+                className={`inline-flex items-center gap-1.5 min-h-[40px] ps-2.5 pe-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-150 ${
+                  isActive('/moderate')
+                    ? 'bg-success-soft text-success font-semibold'
+                    : 'text-success hover:bg-success-soft'
+                }`}
               >
-                📋 کارتابل بررسی
+                <ClipboardCheck className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>کارتابل بررسی</span>
               </Link>
             )}
+          </nav>
+
+          {/* Utilities anchored at inline-end */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleToggleTheme}
+              aria-label={theme === 'dark' ? 'تغییر به حالت روشن' : 'تغییر به حالت تاریک'}
+              title={theme === 'dark' ? 'حالت روشن' : 'حالت تاریک'}
+              className="w-10 h-10 inline-flex items-center justify-center rounded-lg border border-border bg-surface text-ink-muted hover:text-ink hover:border-border-strong transition-colors duration-150 cursor-pointer"
+            >
+              {theme === 'dark' ? (
+                <Sun className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+              ) : (
+                <Moon className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+              )}
+            </button>
 
             {!user ? (
               <Link
                 to="/login"
-                className={`px-6 py-2.5 rounded-lg font-medium text-sm transition-all shadow-sm ${isActive('/login') ? 'bg-gray-800 text-white shadow-gray-200' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}
+                aria-current={isActive('/login') ? 'page' : undefined}
+                className={`inline-flex items-center gap-1.5 min-h-[40px] ps-3 pe-3.5 py-1.5 rounded-lg text-sm font-semibold transition-colors duration-150 ${
+                  isActive('/login')
+                    ? 'bg-accent text-accent-fg'
+                    : 'border border-border bg-surface text-ink hover:border-border-strong'
+                }`}
               >
-                🔑 ورود همکاران
+                <LogIn className="w-4 h-4 shrink-0 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
+                <span>ورود همکاران</span>
               </Link>
             ) : (
-              <>
+              <div className="flex items-center gap-1.5">
                 <Link
                   to="/account"
-                  className={`px-6 py-2.5 rounded-lg font-medium text-sm transition-all shadow-sm ${isActive('/account') ? 'bg-indigo-600 text-white shadow-indigo-100' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}
+                  aria-current={isActive('/account') ? 'page' : undefined}
+                  className={navLinkClass(isActive('/account'))}
                 >
-                  👤 حساب کاربری
+                  <User className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span className="max-w-[120px] truncate">
+                    <bdi>{user.user_metadata?.display_name || user.email?.split('@')[0] || 'حساب کاربری'}</bdi>
+                  </span>
                 </Link>
                 <button
+                  type="button"
                   onClick={() => supabase.auth.signOut()}
-                  className="px-6 py-2.5 rounded-lg font-medium text-sm bg-red-50 text-red-700 hover:bg-red-100 transition-all shadow-sm flex items-center gap-2"
+                  aria-label="خروج از حساب کاربری"
+                  title="خروج"
+                  className="inline-flex items-center gap-1 min-h-[40px] px-2.5 py-1.5 rounded-lg text-sm font-medium bg-danger-soft text-danger hover:opacity-90 transition-opacity duration-150 cursor-pointer"
                 >
-                  <span>خروج</span>
-                  <span className="font-bold border-r border-red-200 pr-2">
-                    {user.user_metadata?.display_name || user.email?.split('@')[0] || 'کاربر'}
-                  </span>
+                  <LogOut className="w-4 h-4 shrink-0 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
+                  <span className="hidden sm:inline">خروج</span>
                 </button>
-              </>
+              </div>
             )}
           </div>
-        </header>
+        </div>
+      </header>
 
+      {/* PAGE CONTENT (Opens directly on the characteristic artifact) */}
+      <div id="main-content" className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
         {initializationError && (
-          <div className="p-4 mb-6 rounded-lg text-sm bg-red-50 text-red-800 border border-red-200">
+          <div
+            role="alert"
+            className="p-4 mb-6 rounded-xl text-sm bg-danger-soft text-danger border border-border"
+          >
             {initializationError}
           </div>
         )}
 
-        {/* 🚀 ROUTING LOGIC WITH SUSPENSE */}
         <Suspense fallback={<RouteLoader />}>
           <Routes>
             <Route path="/" element={<ErrorBoundary><SearchView user={user} canModerate={canModerate} /></ErrorBoundary>} />
@@ -308,7 +397,6 @@ function AppContent() {
             <Route path="/login" element={<ErrorBoundary><LoginForm /></ErrorBoundary>} />
           </Routes>
         </Suspense>
-
       </div>
     </div>
   );

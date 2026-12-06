@@ -127,7 +127,7 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', onCl
   return (
     <Modal
       onClose={onClose}
-      title={isFlag ? '🚩 گزارش خطا' : '💡 پیشنهاد ویرایش'}
+      title={isFlag ? 'گزارش خطا' : 'پیشنهاد ویرایش'}
       subtitle={edition?.title_fa}
       maxWidth="max-w-md"
     >
@@ -136,11 +136,11 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', onCl
           /* ===== FLAG MODE ===== */
           <>
             <div>
-              <label className="block text-sm font-semibold text-gray-800 mb-1.5">نوع خطا</label>
+              <label className="block text-sm font-semibold text-ink mb-1.5">نوع خطا</label>
               <select
                 value={flagType}
                 onChange={(e) => setFlagType(e.target.value)}
-                className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:ring-0 bg-white"
+                className="w-full px-4 py-3 border-2 border-border-strong rounded-xl focus:border-accent focus:ring-0 bg-surface"
               >
                 {FLAG_TYPE_OPTIONS.map(t => (
                   <option key={t.value} value={t.value}>{t.label}</option>
@@ -149,14 +149,14 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', onCl
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-gray-800 mb-1.5">
-                توضیحات <span className="text-red-500">*</span>
+              <label className="block text-sm font-semibold text-ink mb-1.5">
+                توضیحات <span className="text-danger">*</span>
               </label>
               <textarea
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 rows={4}
-                className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:ring-0 bg-gray-50 focus:bg-white"
+                className="w-full px-4 py-3 border-2 border-border-strong rounded-xl focus:border-accent focus:ring-0 bg-surface focus:bg-surface text-ink placeholder:text-ink-muted"
                 placeholder="لطفاً خطای مشاهده شده را شرح دهید..."
               />
             </div>
@@ -165,13 +165,13 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', onCl
           /* ===== SUGGEST MODE ===== */
           <>
             <div>
-              <label className="block text-sm font-semibold text-gray-800 mb-1.5">
-                فیلد مورد نظر <span className="text-red-500">*</span>
+              <label className="block text-sm font-semibold text-ink mb-1.5">
+                فیلد مورد نظر <span className="text-danger">*</span>
               </label>
               <select
                 value={selectedField}
                 onChange={(e) => setSelectedField(e.target.value)}
-                className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:ring-0 bg-white"
+                className="w-full px-4 py-3 border-2 border-border-strong rounded-xl focus:border-accent focus:ring-0 bg-surface"
               >
                 <option value="">انتخاب کنید...</option>
                 {SUGGESTABLE_FIELDS.map(f => (
@@ -181,24 +181,24 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', onCl
             </div>
 
             {selectedField && (
-              <div className="p-3 bg-gray-50 rounded-lg border border-gray-100">
-                <p className="text-xs text-gray-500 mb-1">مقدار فعلی:</p>
-                <p className="text-sm text-gray-800 break-words">
+              <div className="p-3 bg-subtle rounded-lg border border-border">
+                <p className="text-xs text-ink-muted mb-1">مقدار فعلی:</p>
+                <p className="text-sm text-ink break-words">
                   {getCurrentValue(selectedField) || '(خالی)'}
                 </p>
               </div>
             )}
 
             <div>
-              <label className="block text-sm font-semibold text-gray-800 mb-1.5">
-                مقدار پیشنهادی <span className="text-red-500">*</span>
+              <label className="block text-sm font-semibold text-ink mb-1.5">
+                مقدار پیشنهادی <span className="text-danger">*</span>
               </label>
               {selectedField === 'synopsis' ? (
                 <textarea
                   value={newValue}
                   onChange={(e) => setNewValue(e.target.value)}
                   rows={4}
-                  className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:ring-0 bg-gray-50 focus:bg-white"
+                  className="w-full px-4 py-3 border-2 border-border-strong rounded-xl focus:border-accent focus:ring-0 bg-surface focus:bg-surface text-ink placeholder:text-ink-muted"
                   placeholder="مقدار جدید را وارد کنید..."
                 />
               ) : (
@@ -206,21 +206,21 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', onCl
                   type="text"
                   value={newValue}
                   onChange={(e) => setNewValue(e.target.value)}
-                  className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:ring-0 bg-gray-50 focus:bg-white"
+                  className="w-full px-4 py-3 border-2 border-border-strong rounded-xl focus:border-accent focus:ring-0 bg-surface focus:bg-surface text-ink placeholder:text-ink-muted"
                   placeholder="مقدار جدید را وارد کنید..."
                 />
               )}
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-gray-800 mb-1.5">
+              <label className="block text-sm font-semibold text-ink mb-1.5">
                 یادداشت (اختیاری)
               </label>
               <input
                 type="text"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:ring-0 bg-gray-50 focus:bg-white"
+                className="w-full px-4 py-3 border-2 border-border-strong rounded-xl focus:border-accent focus:ring-0 bg-surface focus:bg-surface text-ink placeholder:text-ink-muted"
                 placeholder="توضیح یا منبع برای این پیشنهاد..."
               />
             </div>
@@ -232,7 +232,7 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', onCl
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 py-3 bg-gray-100 text-gray-700 rounded-xl font-medium hover:bg-gray-200 transition-colors"
+            className="flex-1 py-3 bg-subtle text-ink rounded-xl font-medium hover:bg-subtle transition-colors"
           >
             انصراف
           </button>
@@ -241,10 +241,10 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', onCl
             onClick={handleSubmit}
             disabled={!canSubmit || submitting}
             className={`flex-1 py-3 rounded-xl font-bold text-white disabled:opacity-50 transition-colors ${
-              isFlag ? 'bg-red-600 hover:bg-red-700' : 'bg-indigo-600 hover:bg-indigo-700'
+              isFlag ? 'bg-red-600 hover:bg-red-700' : 'bg-accent hover:bg-accent-hover'
             }`}
           >
-            {submitting ? '⏳ در حال ثبت...' : (isFlag ? '🚩 ثبت گزارش' : '💡 ثبت پیشنهاد')}
+            {submitting ? 'در حال ثبت...' : (isFlag ? 'ثبت گزارش' : 'ثبت پیشنهاد')}
           </button>
         </div>
       </div>
