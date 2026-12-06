@@ -22,14 +22,14 @@ describe('submitActions', () => {
   describe('buildPayload', () => {
     it('normalizes Arabic characters, splits comma lists, and preserves hyphens', () => {
       const payload = buildPayload({
-        title_fa: '  مرگ يزدگرد  ',
-        playwright_fa: 'بهرام بيضايي، اكبر رادي',
+        title_fa: '  مرگ \u064Aزدگرد  ',
+        playwright_fa: 'بهرام ب\u064Aضا\u064A\u064A، ا\u0643بر راد\u064A',
         playwright_latin: 'Bahram Beyzaie,  Akbar Radi ',
         title_en: '  Death of Yazdgerd  ',
         source_language: 'fa',
         translator_fa: 'مترجم تستی',
-        alternative_titles: 'دون-کیشوت, دن كيشوت',
-        tags: [' تراژدي ', 'كلاسيك', ''],
+        alternative_titles: ['دون-کیشوت', 'دن \u0643\u064Aشوت'].join(', '),
+        tags: [' تراژد\u064A ', '\u0643لاس\u064A\u0643', ''],
         external_references: [
           { url: ' https://example.com/play ', ref_type: 'ebook' },
           { url: '', ref_type: 'other' },

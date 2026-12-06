@@ -88,23 +88,23 @@ export default function AccountView({ user }) {
 
   return (
     <div className="max-w-2xl mx-auto space-y-6" dir="rtl">
-      <h2 className="text-2xl font-bold text-gray-900">👤 حساب کاربری</h2>
+      <h2 className="text-2xl font-bold text-ink">حساب کاربری</h2>
 
       {/* Profile Info Card */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-        <h3 className="text-lg font-bold text-gray-900 mb-4">اطلاعات حساب</h3>
+      <div className="bg-surface rounded-xl shadow-sm border border-border p-6">
+        <h3 className="text-lg font-bold text-ink mb-4">اطلاعات حساب</h3>
 
         <div className="space-y-3 text-sm">
-          <div className="flex justify-between py-2 border-b border-gray-100">
-            <span className="text-gray-500">ایمیل:</span>
+          <div className="flex justify-between py-2 border-b border-border">
+            <span className="text-ink-muted">ایمیل:</span>
             <span className="font-medium" dir="ltr">{user?.email}</span>
           </div>
-          <div className="flex justify-between py-2 border-b border-gray-100">
-            <span className="text-gray-500">نقش:</span>
-            <span className="font-medium text-indigo-600">{ROLE_LABELS[userRole] || userRole}</span>
+          <div className="flex justify-between py-2 border-b border-border">
+            <span className="text-ink-muted">نقش:</span>
+            <span className="font-medium text-accent">{ROLE_LABELS[userRole] || userRole}</span>
           </div>
           <div className="flex justify-between py-2">
-            <span className="text-gray-500">عضویت از:</span>
+            <span className="text-ink-muted">عضویت از:</span>
             <span className="font-medium">
               {user?.created_at ? new Date(user.created_at).toLocaleDateString('fa-IR') : '—'}
             </span>
@@ -113,46 +113,46 @@ export default function AccountView({ user }) {
       </div>
 
       {/* Display Name Update */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-        <h3 className="text-lg font-bold text-gray-900 mb-4">✏️ تغییر نام نمایشی</h3>
+      <div className="bg-surface rounded-xl shadow-sm border border-border p-6">
+        <h3 className="text-lg font-bold text-ink mb-4">تغییر نام نمایشی</h3>
 
         <form onSubmit={handleUpdateName} className="space-y-4">
           <div>
-            <label className="block text-sm font-semibold text-gray-800 mb-1.5">
+            <label className="block text-sm font-semibold text-ink mb-1.5">
               نام و نام خانوادگی
             </label>
             <input
               type="text"
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:ring-0"
+              className="w-full px-4 py-3 border-2 border-border-strong rounded-xl focus:border-accent focus:ring-0"
               placeholder="مثال: بهرام بیضایی"
             />
           </div>
           <button
             type="submit"
             disabled={updateNameMutation.isPending}
-            className="w-full py-3 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+            className="w-full py-3 bg-accent text-accent-fg rounded-xl font-bold hover:bg-accent-hover disabled:opacity-50 transition-colors"
           >
-            {updateNameMutation.isPending ? '⏳ در حال ذخیره...' : '💾 ذخیره نام'}
+            {updateNameMutation.isPending ? 'در حال ذخیره...' : 'ذخیره نام'}
           </button>
         </form>
       </div>
 
       {/* Password Change */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-        <h3 className="text-lg font-bold text-gray-900 mb-4">🔒 تغییر رمز عبور</h3>
+      <div className="bg-surface rounded-xl shadow-sm border border-border p-6">
+        <h3 className="text-lg font-bold text-ink mb-4">تغییر رمز عبور</h3>
 
         <form onSubmit={handleUpdatePassword} className="space-y-4">
           <div>
-            <label className="block text-sm font-semibold text-gray-800 mb-1.5">
+            <label className="block text-sm font-semibold text-ink mb-1.5">
               رمز عبور جدید
             </label>
             <input
               type="password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:ring-0"
+              className="w-full px-4 py-3 border-2 border-border-strong rounded-xl focus:border-accent focus:ring-0"
               placeholder="حداقل ۶ کاراکتر"
               dir="ltr"
               required
@@ -160,14 +160,14 @@ export default function AccountView({ user }) {
             />
           </div>
           <div>
-            <label className="block text-sm font-semibold text-gray-800 mb-1.5">
+            <label className="block text-sm font-semibold text-ink mb-1.5">
               تکرار رمز عبور جدید
             </label>
             <input
               type="password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:ring-0"
+              className="w-full px-4 py-3 border-2 border-border-strong rounded-xl focus:border-accent focus:ring-0"
               placeholder="رمز عبور جدید را دوباره وارد کنید"
               dir="ltr"
               required
@@ -177,20 +177,20 @@ export default function AccountView({ user }) {
           <button
             type="submit"
             disabled={updatePasswordMutation.isPending}
-            className="w-full py-3 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+            className="w-full py-3 bg-accent text-accent-fg rounded-xl font-bold hover:bg-accent-hover disabled:opacity-50 transition-colors"
           >
-            {updatePasswordMutation.isPending ? '⏳ در حال تغییر...' : '🔒 تغییر رمز عبور'}
+            {updatePasswordMutation.isPending ? 'در حال تغییر...' : 'تغییر رمز عبور'}
           </button>
         </form>
       </div>
 
       {/* Sign Out */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+      <div className="bg-surface rounded-xl shadow-sm border border-border p-6">
         <button
           onClick={() => supabase.auth.signOut()}
-          className="w-full py-3 bg-red-50 text-red-600 border border-red-200 rounded-xl font-bold hover:bg-red-100 transition-colors"
+          className="w-full py-3 bg-danger-soft text-danger border border-border rounded-xl font-bold hover:bg-danger-soft transition-colors"
         >
-          🚪 خروج از حساب
+          خروج از حساب
         </button>
       </div>
     </div>

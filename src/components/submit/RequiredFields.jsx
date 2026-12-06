@@ -4,8 +4,8 @@ import FieldError from '../ui/FieldError';
 import { SOURCE_LANGUAGE_OPTIONS } from '../../constants/editionConstants';
 
 const inputClass =
-  'w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:ring-0 bg-gray-50 focus:bg-white transition-colors';
-const lockedClass = 'bg-gray-100 text-gray-500 cursor-not-allowed';
+  'w-full px-4 py-3 border-2 border-border-strong rounded-xl focus:border-accent focus:ring-0 bg-surface focus:bg-surface text-ink placeholder:text-ink-muted transition-colors';
+const lockedClass = 'bg-subtle text-ink-muted cursor-not-allowed';
 
 export default function RequiredFields({ isCheckingDuplicate = false, lockedFields = {} }) {
   const {
@@ -22,8 +22,8 @@ export default function RequiredFields({ isCheckingDuplicate = false, lockedFiel
     <div className="space-y-5">
       {/* ===== Title ===== */}
       <div>
-        <label htmlFor="title_fa" className="block text-sm font-semibold text-gray-800 mb-1.5">
-          عنوان نمایشنامه <span className="text-red-500">*</span>
+        <label htmlFor="title_fa" className="block text-sm font-semibold text-ink mb-1.5">
+          عنوان نمایشنامه <span className="text-danger">*</span>
         </label>
         <input
           id="title_fa"
@@ -37,14 +37,14 @@ export default function RequiredFields({ isCheckingDuplicate = false, lockedFiel
         />
         <FieldError id="title_fa-error" message={errors.title_fa?.message} />
         {isCheckingDuplicate && (
-          <p className="mt-1 text-xs text-blue-600">⏳ در حال بررسی موارد تکراری...</p>
+          <p className="mt-1 text-xs text-accent">در حال بررسی موارد تکراری...</p>
         )}
       </div>
 
       {/* ===== Playwright ===== */}
       <div>
-        <label htmlFor="playwright_fa" className="block text-sm font-semibold text-gray-800 mb-1.5">
-          نویسنده / نمایشنامه‌نویس <span className="text-red-500">*</span>
+        <label htmlFor="playwright_fa" className="block text-sm font-semibold text-ink mb-1.5">
+          نویسنده / نمایشنامه‌نویس <span className="text-danger">*</span>
         </label>
         <input
           id="playwright_fa"
@@ -61,7 +61,7 @@ export default function RequiredFields({ isCheckingDuplicate = false, lockedFiel
 
       {/* ===== Source Language ===== */}
       <div>
-        <label htmlFor="source_language" className="block text-sm font-semibold text-gray-800 mb-1.5">
+        <label htmlFor="source_language" className="block text-sm font-semibold text-ink mb-1.5">
           زبان اصلی اثر
         </label>
         <select
@@ -83,8 +83,8 @@ export default function RequiredFields({ isCheckingDuplicate = false, lockedFiel
 
       {/* ===== Translator ===== */}
       <div>
-        <label htmlFor="translator_fa" className="block text-sm font-semibold text-gray-800 mb-1.5">
-          مترجم {isTranslated && <span className="text-red-500">*</span>}
+        <label htmlFor="translator_fa" className="block text-sm font-semibold text-ink mb-1.5">
+          مترجم {isTranslated && <span className="text-danger">*</span>}
         </label>
         <input
           id="translator_fa"

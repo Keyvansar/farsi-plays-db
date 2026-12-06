@@ -1,5 +1,6 @@
 import React from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
+import { AlertTriangle } from 'lucide-react';
 import FieldError from '../ui/FieldError';
 import TagsSection from './TagsSection';
 import ExternalLinksSection from './ExternalLinksSection';
@@ -9,8 +10,8 @@ import {
 } from '../../constants/editionConstants';
 
 const inputClass =
-  'w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:ring-0 bg-gray-50 focus:bg-white transition-colors';
-const lockedClass = 'bg-gray-100 text-gray-500 cursor-not-allowed';
+  'w-full px-4 py-3 border-2 border-border-strong rounded-xl focus:border-accent focus:ring-0 bg-surface focus:bg-surface text-ink placeholder:text-ink-muted transition-colors';
+const lockedClass = 'bg-subtle text-ink-muted cursor-not-allowed';
 
 export default function OptionalFields({ castWarning = '', lockedFields = {} }) {
   const {
@@ -36,11 +37,11 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
   };
 
   return (
-    <div className="space-y-5 bg-gray-50/50 border border-gray-100 rounded-xl p-4">
+    <div className="space-y-5 bg-subtle/50 border border-border rounded-xl p-4">
       {/* ===== Publication ===== */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label htmlFor="publication_status" className="block text-sm font-semibold text-gray-800 mb-1.5">
+          <label htmlFor="publication_status" className="block text-sm font-semibold text-ink mb-1.5">
             وضعیت انتشار
           </label>
           <select
@@ -61,7 +62,7 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
         </div>
 
         <div>
-          <label htmlFor="publisher" className="block text-sm font-semibold text-gray-800 mb-1.5">
+          <label htmlFor="publisher" className="block text-sm font-semibold text-ink mb-1.5">
             ناشر
           </label>
           <input
@@ -85,14 +86,14 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
             type="checkbox"
             {...register('is_in_collection')}
             disabled={isLocked('is_in_collection')}
-            className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500"
+            className="w-4 h-4 rounded text-accent focus:ring-accent"
           />
-          <span className="text-sm font-semibold text-gray-800">این اثر بخشی از یک مجموعه است</span>
+          <span className="text-sm font-semibold text-ink">این اثر بخشی از یک مجموعه است</span>
         </label>
 
         {isInCollection && (
           <div>
-            <label htmlFor="collection_title" className="block text-sm font-semibold text-gray-800 mb-1.5">
+            <label htmlFor="collection_title" className="block text-sm font-semibold text-ink mb-1.5">
               عنوان مجموعه
             </label>
             <input
@@ -113,7 +114,7 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
       {/* ===== Original Title & English Title ===== */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label htmlFor="original_title" className="block text-sm font-semibold text-gray-800 mb-1.5">
+          <label htmlFor="original_title" className="block text-sm font-semibold text-ink mb-1.5">
             عنوان اثر به زبان اصلی
           </label>
           <input
@@ -124,14 +125,14 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
             aria-invalid={!!errors.original_title}
             aria-describedby="original_title-error"
             className={`${inputClass} ${isLocked('original_title') ? lockedClass : ''}`}
-            placeholder="مثال: Вишнёвый сад / La Cantatrice chauve"
+            placeholder="Вишнёвый сад / Hamlet"
             dir="auto"
           />
           <FieldError id="original_title-error" message={errors.original_title?.message} />
         </div>
 
         <div>
-          <label htmlFor="title_en" className="block text-sm font-semibold text-gray-800 mb-1.5">
+          <label htmlFor="title_en" className="block text-sm font-semibold text-ink mb-1.5">
             نام انگلیسی / شناخته‌شده
           </label>
           <input
@@ -142,7 +143,7 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
             aria-invalid={!!errors.title_en}
             aria-describedby="title_en-error"
             className={`${inputClass} ${isLocked('title_en') ? lockedClass : ''}`}
-            placeholder="مثال: The Cherry Orchard / Hamlet"
+            placeholder="The Cherry Orchard / Hamlet"
             dir="ltr"
           />
           <FieldError id="title_en-error" message={errors.title_en?.message} />
@@ -151,7 +152,7 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
 
       {/* ===== Playwright Latin Name ===== */}
       <div>
-        <label htmlFor="playwright_latin" className="block text-sm font-semibold text-gray-800 mb-1.5">
+        <label htmlFor="playwright_latin" className="block text-sm font-semibold text-ink mb-1.5">
           نام نویسنده به حروف لاتین
         </label>
         <input
@@ -162,7 +163,7 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
           aria-invalid={!!errors.playwright_latin}
           aria-describedby="playwright_latin-error"
           className={`${inputClass} ${isLocked('playwright_latin') ? lockedClass : ''}`}
-          placeholder="مثال: Anton Chekhov, William Shakespeare"
+          placeholder="Anton Chekhov, William Shakespeare"
           dir="ltr"
         />
         <FieldError id="playwright_latin-error" message={errors.playwright_latin?.message} />
@@ -170,7 +171,7 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
 
       {/* ===== 🆕 Alternative Titles ===== */}
       <div>
-        <label htmlFor="alternative_titles" className="block text-sm font-semibold text-gray-800 mb-1.5">
+        <label htmlFor="alternative_titles" className="block text-sm font-semibold text-ink mb-1.5">
           نام‌های دیگر (معادل‌ها و ضبط‌های مختلف)
         </label>
         <input
@@ -184,7 +185,7 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
           placeholder="مثال: ادیپوس شهریار، اودیپ شهریار"
         />
         <FieldError id="alternative_titles-error" message={errors.alternative_titles?.message} />
-        <p className="text-xs text-gray-400 mt-1.5">
+        <p className="text-xs text-ink-muted mt-1.5">
           نام‌های جایگزین یا املای‌های مختلف را با کاما (،) جدا کنید. این نام‌ها در جستجو نیز لحاظ می‌شوند.
         </p>
       </div>
@@ -192,7 +193,7 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
       {/* ===== Years ===== */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div>
-          <label htmlFor="publication_year_solar" className="block text-sm font-semibold text-gray-800 mb-1.5">
+          <label htmlFor="publication_year_solar" className="block text-sm font-semibold text-ink mb-1.5">
             سال انتشار (شمسی)
           </label>
           <input
@@ -209,7 +210,7 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
         </div>
 
         <div>
-          <label htmlFor="publication_year_gregorian" className="block text-sm font-semibold text-gray-800 mb-1.5">
+          <label htmlFor="publication_year_gregorian" className="block text-sm font-semibold text-ink mb-1.5">
             سال انتشار (میلادی)
           </label>
           <input
@@ -220,14 +221,14 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
             aria-invalid={!!errors.publication_year_gregorian}
             aria-describedby="publication_year_gregorian-error"
             className={`${inputClass} ${isLocked('publication_year_gregorian') ? lockedClass : ''}`}
-            placeholder="مثال: 2023"
+            placeholder="2023"
             dir="ltr"
           />
           <FieldError id="publication_year_gregorian-error" message={errors.publication_year_gregorian?.message} />
         </div>
 
         <div>
-          <label htmlFor="original_year" className="block text-sm font-semibold text-gray-800 mb-1.5">
+          <label htmlFor="original_year" className="block text-sm font-semibold text-ink mb-1.5">
             سال نگارش اثر اصلی
           </label>
           <input
@@ -238,7 +239,7 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
             aria-invalid={!!errors.original_year}
             aria-describedby="original_year-error"
             className={`${inputClass} ${isLocked('original_year') ? lockedClass : ''}`}
-            placeholder="مثال: 1899"
+            placeholder="1899"
             dir="ltr"
           />
           <FieldError id="original_year-error" message={errors.original_year?.message} />
@@ -248,7 +249,7 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
       {/* ===== ISBN / Pages ===== */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label htmlFor="isbn" className="block text-sm font-semibold text-gray-800 mb-1.5">
+          <label htmlFor="isbn" className="block text-sm font-semibold text-ink mb-1.5">
             شابک (ISBN)
           </label>
           <input
@@ -259,14 +260,14 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
             aria-invalid={!!errors.isbn}
             aria-describedby="isbn-error"
             className={`${inputClass} ${isLocked('isbn') ? lockedClass : ''}`}
-            placeholder="مثال: 978-600-123-456-7"
+            placeholder="978-600-123-456-7"
             dir="ltr"
           />
           <FieldError id="isbn-error" message={errors.isbn?.message} />
         </div>
 
         <div>
-          <label htmlFor="page_count" className="block text-sm font-semibold text-gray-800 mb-1.5">
+          <label htmlFor="page_count" className="block text-sm font-semibold text-ink mb-1.5">
             تعداد صفحات
           </label>
           <input
@@ -285,21 +286,21 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
 
       {/* ===== Cast ===== */}
       <div>
-        <p className="text-sm font-semibold text-gray-800 mb-2">بازیگران</p>
+        <p className="text-sm font-semibold text-ink mb-2">بازیگران</p>
 
         <label className="flex items-center gap-2 cursor-pointer mb-3">
           <input
             type="checkbox"
             {...register('cast_unknown')}
             disabled={isLocked('cast_unknown')}
-            className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500"
+            className="w-4 h-4 rounded text-accent focus:ring-accent"
           />
-          <span className="text-sm text-gray-700">تعداد بازیگران نامشخص است</span>
+          <span className="text-sm text-ink">تعداد بازیگران نامشخص است</span>
         </label>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div>
-            <label htmlFor="cast_men" className="block text-xs font-medium text-gray-600 mb-1">
+            <label htmlFor="cast_men" className="block text-xs font-medium text-ink-muted mb-1">
               مرد
             </label>
             <input
@@ -315,7 +316,7 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
           </div>
 
           <div>
-            <label htmlFor="cast_women" className="block text-xs font-medium text-gray-600 mb-1">
+            <label htmlFor="cast_women" className="block text-xs font-medium text-ink-muted mb-1">
               زن
             </label>
             <input
@@ -331,7 +332,7 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
           </div>
 
           <div>
-            <label htmlFor="cast_nonspecific" className="block text-xs font-medium text-gray-600 mb-1">
+            <label htmlFor="cast_nonspecific" className="block text-xs font-medium text-ink-muted mb-1">
               نامشخص
             </label>
             <input
@@ -347,7 +348,7 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
           </div>
 
           <div>
-            <label htmlFor="cast_total" className="block text-xs font-medium text-gray-600 mb-1">
+            <label htmlFor="cast_total" className="block text-xs font-medium text-ink-muted mb-1">
               مجموع (خودکار)
             </label>
             <input
@@ -364,8 +365,9 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
         </div>
 
         {castWarning && (
-          <p role="alert" className="mt-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2">
-            ⚠️ {castWarning}
+          <p role="alert" className="mt-2 text-xs text-warning bg-warning-soft border border-border rounded-lg p-2 flex items-center gap-1.5">
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>{castWarning}</span>
           </p>
         )}
       </div>
@@ -373,7 +375,7 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
       {/* ===== Duration & Cast Age Groups ===== */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label htmlFor="duration_minutes" className="block text-sm font-semibold text-gray-800 mb-1.5">
+          <label htmlFor="duration_minutes" className="block text-sm font-semibold text-ink mb-1.5">
             زمان تقریبی اجرا (دقیقه)
           </label>
           <input
@@ -392,10 +394,10 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
         </div>
 
         <div>
-          <p className="text-sm font-semibold text-gray-800 mb-1.5">
+          <p className="text-sm font-semibold text-ink mb-1.5">
             رده‌های سنی شخصیت‌ها
             {isLocked('cast_age_groups') && (
-              <span className="text-xs text-gray-400 mr-2 font-normal">(موجود)</span>
+              <span className="text-xs text-ink-muted ms-2 font-normal">(موجود)</span>
             )}
           </p>
           <div className="flex flex-wrap gap-2 pt-1">
@@ -410,8 +412,8 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
                   aria-pressed={checked}
                   className={`px-3 py-2 rounded-xl text-xs font-medium border transition-colors ${
                     checked
-                      ? 'bg-indigo-600 text-white border-indigo-600'
-                      : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-100'
+                      ? 'bg-accent text-accent-fg border-indigo-600'
+                      : 'bg-surface text-ink border-border-strong hover:bg-subtle'
                   } ${isLocked('cast_age_groups') ? 'opacity-60 cursor-not-allowed' : ''}`}
                 >
                   {opt.label}

@@ -4,10 +4,10 @@ import Modal from '../ui/Modal';
 import { toast } from 'sonner';
 
 const DELETE_REASONS = [
-  { key: 'duplicate', label: 'تکراری', icon: '📑' },
-  { key: 'spam', label: 'اسپم', icon: '🚫' },
-  { key: 'fake', label: 'جعلی', icon: '⚠️' },
-  { key: 'other', label: 'دلایل دیگر', icon: '📝' },
+  { key: 'duplicate', label: 'تکراری', icon: '' },
+  { key: 'spam', label: 'اسپم', icon: '' },
+  { key: 'fake', label: 'جعلی', icon: '' },
+  { key: 'other', label: 'دلایل دیگر', icon: '' },
 ];
 
 export default function DeleteConfirmModal({ edition, user, onClose, onSubmitted }) {
@@ -61,12 +61,12 @@ export default function DeleteConfirmModal({ edition, user, onClose, onSubmitted
   return (
     <Modal
       onClose={onClose}
-      title="🗑️ پیشنهاد حذف اثر"
+      title="پیشنهاد حذف اثر"
       subtitle={edition?.title_fa}
       maxWidth="max-w-md"
     >
       <div className="p-6 space-y-4">
-        <p className="text-sm text-gray-600">
+        <p className="text-sm text-ink-muted">
           این اثر برای حذف پیشنهاد خواهد شد و پس از بررسی توسط ویراستاران، تصمیم نهایی گرفته می‌شود.
         </p>
 
@@ -74,25 +74,25 @@ export default function DeleteConfirmModal({ edition, user, onClose, onSubmitted
 
         {/* Reason Checkboxes */}
         <div>
-          <label className="block text-sm font-semibold text-gray-800 mb-2">
-            دلیل پیشنهاد حذف <span className="text-red-500">*</span>
+          <label className="block text-sm font-semibold text-ink mb-2">
+            دلیل پیشنهاد حذف <span className="text-danger">*</span>
           </label>
           <div className="space-y-2">
             {DELETE_REASONS.map(r => (
               <label
                 key={r.key}
                 className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${reasons.includes(r.key)
-                    ? 'bg-red-50 border-red-200'
-                    : 'bg-gray-50 border-gray-200 hover:bg-gray-100'
+                    ? 'bg-danger-soft border-border'
+                    : 'bg-subtle border-border-strong hover:bg-subtle'
                   }`}
               >
                 <input
                   type="checkbox"
                   checked={reasons.includes(r.key)}
                   onChange={() => toggleReason(r.key)}
-                  className="w-4 h-4 rounded text-red-600 focus:ring-red-500"
+                  className="w-4 h-4 rounded text-danger focus:ring-red-500"
                 />
-                <span className="text-sm font-medium text-gray-800">
+                <span className="text-sm font-medium text-ink">
                   {r.icon} {r.label}
                 </span>
               </label>
@@ -103,14 +103,14 @@ export default function DeleteConfirmModal({ edition, user, onClose, onSubmitted
         {/* Other Reason Text */}
         {needsOtherText && (
           <div>
-            <label className="block text-sm font-semibold text-gray-800 mb-1.5">
-              توضیح دلیل <span className="text-red-500">*</span>
+            <label className="block text-sm font-semibold text-ink mb-1.5">
+              توضیح دلیل <span className="text-danger">*</span>
             </label>
             <textarea
               value={otherReason}
               onChange={(e) => setOtherReason(e.target.value)}
               rows={3}
-              className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-red-500 focus:ring-0 bg-gray-50 focus:bg-white"
+              className="w-full px-4 py-3 border-2 border-border-strong rounded-xl focus:border-red-500 focus:ring-0 bg-surface focus:bg-surface text-ink placeholder:text-ink-muted"
               placeholder="لطفاً دلیل حذف را شرح دهید..."
             />
           </div>
@@ -121,7 +121,7 @@ export default function DeleteConfirmModal({ edition, user, onClose, onSubmitted
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 py-3 bg-gray-100 text-gray-700 rounded-xl font-medium hover:bg-gray-200 transition-colors"
+            className="flex-1 py-3 bg-subtle text-ink rounded-xl font-medium hover:bg-subtle transition-colors"
           >
             انصراف
           </button>
@@ -131,7 +131,7 @@ export default function DeleteConfirmModal({ edition, user, onClose, onSubmitted
             disabled={!canSubmit || submitting}
             className="flex-1 py-3 bg-red-600 text-white rounded-xl font-bold hover:bg-red-700 disabled:opacity-50 transition-colors"
           >
-            {submitting ? '⏳ در حال ثبت...' : '🗑️ ثبت پیشنهاد حذف'}
+            {submitting ? 'در حال ثبت...' : 'ثبت پیشنهاد حذف'}
           </button>
         </div>
       </div>

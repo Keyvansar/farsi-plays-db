@@ -38,9 +38,9 @@ export default function TagsSection({ lockedFields = {} }) {
 
   return (
     <div>
-      <label className="block text-sm font-semibold text-gray-800 mb-1.5">
+      <label className="block text-sm font-semibold text-ink mb-1.5">
         برچسب‌ها
-        {isLocked && <span className="text-xs text-gray-400 mr-2">(موجود)</span>}
+        {isLocked && <span className="text-xs text-ink-muted ms-2">(موجود)</span>}
       </label>
 
       {/* Existing Tags */}
@@ -49,7 +49,7 @@ export default function TagsSection({ lockedFields = {} }) {
           <span
             key={tag}
             className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-medium ${
-              isLocked ? 'bg-gray-200 text-gray-600' : 'bg-indigo-100 text-indigo-800'
+              isLocked ? 'bg-subtle text-ink-muted' : 'bg-accent-soft text-accent'
             }`}
           >
             {tag}
@@ -57,7 +57,7 @@ export default function TagsSection({ lockedFields = {} }) {
               <button
                 type="button"
                 onClick={() => handleRemove(tag)}
-                className="text-indigo-400 hover:text-indigo-600 font-bold"
+                className="text-accent hover:text-accent font-bold"
                 aria-label={`حذف برچسب ${tag}`}
               >
                 ✕
@@ -76,12 +76,12 @@ export default function TagsSection({ lockedFields = {} }) {
             onChange={(e) => setInputValue(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="برچسب جدید تایپ کنید و Enter بزنید..."
-            className="flex-1 px-3 py-2 border-2 border-gray-200 rounded-lg text-sm focus:border-indigo-500 focus:ring-0"
+            className="flex-1 px-3 py-2 border-2 border-border-strong rounded-lg text-sm bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-0"
           />
           <button
             type="button"
             onClick={handleAdd}
-            className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition-colors"
+            className="px-4 py-2 bg-accent text-accent-fg rounded-lg text-sm font-medium hover:bg-accent-hover transition-colors"
           >
             افزودن
           </button>

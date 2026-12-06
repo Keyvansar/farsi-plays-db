@@ -1,39 +1,61 @@
 import React from 'react';
+import { SlidersHorizontal } from 'lucide-react';
 import AutocompleteSelect from '../ui/AutocompleteSelect';
 import { supabase } from '../../lib/supabase';
+import { formatPersianNumber, parseFlexibleDigits } from '../../utils/bilingual';
 import {
   CAST_AGE_GROUP_OPTIONS,
   PUBLICATION_STATUS_OPTIONS,
 } from '../../constants/editionConstants';
 
+const DURATION_PRESETS = [
+  { label: 'کوتاه (تا ۳۰ دقیقه)', min: '', max: '30' },
+  { label: 'متوسط (۳۰ تا ۶۰)', min: '30', max: '60' },
+  { label: 'بلند (بیش از ۹۰)', min: '90', max: '' },
+];
+
+const numInputClass =
+  'w-full min-h-[38px] px-2.5 py-1.5 border border-border-strong rounded-lg text-sm text-center bg-surface text-ink placeholder:text-ink-muted tabular-nums focus:border-accent';
+
 export default function FilterSidebar({
-  filters, setFilters,
-  onClearAll, activeCount,
+  filters,
+  setFilters,
+  onClearAll,
+  activeCount,
   canModerate = false,
+  embedded = false,
 }) {
-  const updateFilter = (key, value) => setFilters(prev => ({ ...prev, [key]: value }));
+  const updateFilter = (key, value) => setFilters((prev) => ({ ...prev, [key]: value }));
+
+  const updateNumericFilter = (key, raw) => {
+    const cleaned = parseFlexibleDigits(raw).replace(/[^\d]/g, '');
+    updateFilter(key, cleaned);
+  };
 
   const toggleAgeGroup = (groupValue) => {
-    setFilters(prev => {
+    setFilters((prev) => {
       const current = prev.ageGroups || [];
       const next = current.includes(groupValue)
-        ? current.filter(g => g !== groupValue)
+        ? current.filter((g) => g !== groupValue)
         : [...current, groupValue];
       return { ...prev, ageGroups: next };
     });
   };
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 p-5 space-y-5">
-      <div className="flex justify-between items-center">
-        <h3 className="font-bold text-gray-900">🔧 فیلترها</h3>
+    <div className={embedded ? 'space-y-5' : 'surface-card rounded-xl p-5 space-y-5'}>
+      <div className="flex justify-between items-center gap-2">
+        <h2 className="font-bold text-sm text-ink inline-flex items-center gap-1.5">
+          <SlidersHorizontal className="w-4 h-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
+          <span>فیلترها</span>
+        </h2>
         {activeCount > 0 && (
           <button
             type="button"
             onClick={onClearAll}
-            className="text-xs text-red-500 hover:text-red-700 font-medium"
+            className="text-xs text-danger hover:underline font-semibold cursor-pointer tabular-nums"
           >
-            پاک کردن همه ({activeCount})
+            پاک کردن همه ({formatPersianNumber(activeCount)})
           </button>
         )}
       </div>
@@ -44,18 +66,18 @@ export default function FilterSidebar({
           type="button"
           onClick={() => updateFilter('monologueOnly', !filters.monologueOnly)}
           aria-pressed={filters.monologueOnly}
-          className={`w-full py-2.5 px-3 rounded-xl text-xs font-bold border transition-all flex items-center justify-between ${
+          className={`w-full min-h-[40px] py-2 px-3 rounded-lg text-xs font-semibold border transition-colors duration-150 flex items-center justify-between cursor-pointer ${
             filters.monologueOnly
-              ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
-              : 'bg-indigo-50/60 text-indigo-700 border-indigo-200 hover:bg-indigo-50'
+              ? 'bg-accent text-accent-fg border-accent'
+              : 'bg-accent-soft text-accent border-border hover:border-accent'
           }`}
         >
-          <span>🎭 فقط مونولوگ‌ها (تک‌نفره)</span>
-          <span className="text-[11px]">{filters.monologueOnly ? 'فعال ✓' : 'خاموش'}</span>
+          <span>فقط مونولوگ‌ها (تک‌نفره)</span>
+          <span>{filters.monologueOnly ? 'فعال' : 'خاموش'}</span>
         </button>
       </div>
 
-      {/* ===== Writers ===== */}
+      {/* Writers */}
       <AutocompleteSelect
         label="نویسندگان"
         selectedValues={filters.playwrights}
@@ -67,10 +89,10 @@ export default function FilterSidebar({
           });
           return (data || []).map(({ name }) => ({ value: name, label: name }));
         }}
-        placeholder="نام نویسنده..."
+        placeholder="نام نویسنده…"
       />
 
-      {/* ===== Translators ===== */}
+      {/* Translators */}
       <AutocompleteSelect
         label="مترجمان"
         selectedValues={filters.translators}
@@ -82,179 +104,169 @@ export default function FilterSidebar({
           });
           return (data || []).map(({ name }) => ({ value: name, label: name }));
         }}
-        placeholder="نام مترجم..."
+        placeholder="نام مترجم…"
       />
 
-      {/* Source Language */}
-      <div>
-        <label className="block text-sm font-semibold text-gray-700 mb-1.5">نوع اثر</label>
-        <div className="flex gap-2">
+      {/* Source Type */}
+      <fieldset className="space-y-1.5">
+        <legend className="block text-sm font-semibold text-ink mb-1.5">نوع اثر</legend>
+        <div className="flex gap-1.5">
           {[
             { value: 'all', label: 'همه' },
             { value: 'fa', label: 'تألیفی' },
             { value: 'translated', label: 'ترجمه' },
-          ].map(opt => (
+          ].map((opt) => (
             <button
               key={opt.value}
               type="button"
+              aria-pressed={filters.sourceType === opt.value}
               onClick={() => updateFilter('sourceType', opt.value)}
-              className={`flex-1 py-2 rounded-lg text-xs font-medium border transition-colors ${
+              className={`flex-1 min-h-[36px] py-1.5 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
                 filters.sourceType === opt.value
-                  ? 'bg-indigo-600 text-white border-indigo-600'
-                  : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                  ? 'bg-accent text-accent-fg border-accent'
+                  : 'bg-surface text-ink-muted border-border hover:border-border-strong hover:text-ink'
               }`}
             >
               {opt.label}
             </button>
           ))}
         </div>
-      </div>
+      </fieldset>
 
       {/* Cast Size (Total + Gender Breakdown) */}
-      <div className="space-y-3 pt-1 border-t border-gray-100">
-        <label className="block text-sm font-semibold text-gray-700">تعداد بازیگران</label>
+      <div className="pt-4 border-t border-border">
+      <fieldset className="space-y-3">
+        <legend className="block text-sm font-semibold text-ink mb-2">تعداد بازیگران</legend>
 
-        {/* Total Cast */}
         <div>
-          <span className="block text-xs text-gray-500 mb-1">کل بازیگران</span>
+          <span className="block text-xs text-ink-muted mb-1">کل بازیگران</span>
           <div className="flex items-center gap-2">
             <input
-              type="number"
-              min="0"
-              placeholder="حداقل"
+              type="text"
+              inputMode="numeric"
+              dir="ltr"
+              aria-label="حداقل کل بازیگران"
+              placeholder="از"
               value={filters.castMin}
-              onChange={(e) => updateFilter('castMin', e.target.value)}
-              className="w-full px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs text-center"
+              onChange={(e) => updateNumericFilter('castMin', e.target.value)}
+              className={numInputClass}
             />
-            <span className="text-gray-400">—</span>
+            <span className="text-ink-muted">—</span>
             <input
-              type="number"
-              min="0"
-              placeholder="حداکثر"
+              type="text"
+              inputMode="numeric"
+              dir="ltr"
+              aria-label="حداکثر کل بازیگران"
+              placeholder="تا"
               value={filters.castMax}
-              onChange={(e) => updateFilter('castMax', e.target.value)}
-              className="w-full px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs text-center"
+              onChange={(e) => updateNumericFilter('castMax', e.target.value)}
+              className={numInputClass}
             />
           </div>
         </div>
 
-        {/* Women Cast */}
-        <div>
-          <span className="block text-xs text-gray-500 mb-1">شخصیت‌های زن</span>
-          <div className="flex items-center gap-2">
-            <input
-              type="number"
-              min="0"
-              placeholder="حداقل"
-              value={filters.castWomenMin}
-              onChange={(e) => updateFilter('castWomenMin', e.target.value)}
-              className="w-full px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs text-center"
-            />
-            <span className="text-gray-400">—</span>
-            <input
-              type="number"
-              min="0"
-              placeholder="حداکثر"
-              value={filters.castWomenMax}
-              onChange={(e) => updateFilter('castWomenMax', e.target.value)}
-              className="w-full px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs text-center"
-            />
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <span className="block text-xs text-ink-muted mb-1">بازیگر زن</span>
+            <div className="flex items-center gap-1">
+              <input
+                type="text"
+                inputMode="numeric"
+                dir="ltr"
+                aria-label="حداقل بازیگر زن"
+                placeholder="از"
+                value={filters.castWomenMin}
+                onChange={(e) => updateNumericFilter('castWomenMin', e.target.value)}
+                className={numInputClass}
+              />
+              <input
+                type="text"
+                inputMode="numeric"
+                dir="ltr"
+                aria-label="حداکثر بازیگر زن"
+                placeholder="تا"
+                value={filters.castWomenMax}
+                onChange={(e) => updateNumericFilter('castWomenMax', e.target.value)}
+                className={numInputClass}
+              />
+            </div>
           </div>
-        </div>
 
-        {/* Men Cast */}
-        <div>
-          <span className="block text-xs text-gray-500 mb-1">شخصیت‌های مرد</span>
-          <div className="flex items-center gap-2">
-            <input
-              type="number"
-              min="0"
-              placeholder="حداقل"
-              value={filters.castMenMin}
-              onChange={(e) => updateFilter('castMenMin', e.target.value)}
-              className="w-full px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs text-center"
-            />
-            <span className="text-gray-400">—</span>
-            <input
-              type="number"
-              min="0"
-              placeholder="حداکثر"
-              value={filters.castMenMax}
-              onChange={(e) => updateFilter('castMenMax', e.target.value)}
-              className="w-full px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs text-center"
-            />
+          <div>
+            <span className="block text-xs text-ink-muted mb-1">بازیگر مرد</span>
+            <div className="flex items-center gap-1">
+              <input
+                type="text"
+                inputMode="numeric"
+                dir="ltr"
+                aria-label="حداقل بازیگر مرد"
+                placeholder="از"
+                value={filters.castMenMin}
+                onChange={(e) => updateNumericFilter('castMenMin', e.target.value)}
+                className={numInputClass}
+              />
+              <input
+                type="text"
+                inputMode="numeric"
+                dir="ltr"
+                aria-label="حداکثر بازیگر مرد"
+                placeholder="تا"
+                value={filters.castMenMax}
+                onChange={(e) => updateNumericFilter('castMenMax', e.target.value)}
+                className={numInputClass}
+              />
+            </div>
           </div>
         </div>
-
-        {/* Nonspecific Cast */}
-        <div>
-          <span className="block text-xs text-gray-500 mb-1">جنسیت نامشخص</span>
-          <div className="flex items-center gap-2">
-            <input
-              type="number"
-              min="0"
-              placeholder="حداقل"
-              value={filters.castNonspecificMin}
-              onChange={(e) => updateFilter('castNonspecificMin', e.target.value)}
-              className="w-full px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs text-center"
-            />
-            <span className="text-gray-400">—</span>
-            <input
-              type="number"
-              min="0"
-              placeholder="حداکثر"
-              value={filters.castNonspecificMax}
-              onChange={(e) => updateFilter('castNonspecificMax', e.target.value)}
-              className="w-full px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs text-center"
-            />
-          </div>
-        </div>
+      </fieldset>
       </div>
 
-      {/* Performance Duration */}
-      <div className="pt-1 border-t border-gray-100">
-        <label className="block text-sm font-semibold text-gray-700 mb-1.5">زمان تقریبی اجرا (دقیقه)</label>
-        <div className="flex items-center gap-2 mb-2">
+      {/* Duration */}
+      <div className="pt-4 border-t border-border">
+      <fieldset className="space-y-2">
+        <legend className="block text-sm font-semibold text-ink mb-2">زمان اجرا (دقیقه)</legend>
+        <div className="flex items-center gap-2">
           <input
-            type="number"
-            min="1"
+            type="text"
+            inputMode="numeric"
+            dir="ltr"
+            aria-label="حداقل زمان اجرا"
             placeholder="از"
             value={filters.durationMin}
-            onChange={(e) => updateFilter('durationMin', e.target.value)}
-            className="w-full px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs text-center"
+            onChange={(e) => updateNumericFilter('durationMin', e.target.value)}
+            className={numInputClass}
           />
-          <span className="text-gray-400">—</span>
+          <span className="text-ink-muted">—</span>
           <input
-            type="number"
-            min="1"
+            type="text"
+            inputMode="numeric"
+            dir="ltr"
+            aria-label="حداکثر زمان اجرا"
             placeholder="تا"
             value={filters.durationMax}
-            onChange={(e) => updateFilter('durationMax', e.target.value)}
-            className="w-full px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs text-center"
+            onChange={(e) => updateNumericFilter('durationMax', e.target.value)}
+            className={numInputClass}
           />
         </div>
-        <div className="flex gap-1.5 flex-wrap">
-          {[
-            { label: 'کوتاه (≤۳۰)', min: '', max: '30' },
-            { label: 'متوسط (۳۰-۹۰)', min: '30', max: '90' },
-            { label: 'بلند (۹۰+)', min: '90', max: '' },
-          ].map(preset => {
+        <div className="flex flex-wrap gap-1.5">
+          {DURATION_PRESETS.map((preset) => {
             const active = filters.durationMin === preset.min && filters.durationMax === preset.max;
             return (
               <button
                 key={preset.label}
                 type="button"
+                aria-pressed={active}
                 onClick={() =>
-                  setFilters(prev =>
+                  setFilters((prev) =>
                     active
                       ? { ...prev, durationMin: '', durationMax: '' }
                       : { ...prev, durationMin: preset.min, durationMax: preset.max }
                   )
                 }
-                className={`px-2 py-1 rounded-md text-[11px] font-medium border transition-colors ${
+                className={`px-2 py-1 rounded-md text-xs font-medium border transition-colors duration-150 cursor-pointer ${
                   active
-                    ? 'bg-teal-600 text-white border-teal-600'
-                    : 'bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100'
+                    ? 'bg-accent text-accent-fg border-accent'
+                    : 'bg-subtle text-ink-muted border-border hover:text-ink'
                 }`}
               >
                 {preset.label}
@@ -262,13 +274,15 @@ export default function FilterSidebar({
             );
           })}
         </div>
+      </fieldset>
       </div>
 
       {/* Cast Age Groups */}
-      <div className="pt-1 border-t border-gray-100">
-        <label className="block text-sm font-semibold text-gray-700 mb-1.5">ردهٔ سنی شخصیت‌ها</label>
+      <div className="pt-4 border-t border-border">
+      <fieldset>
+        <legend className="block text-sm font-semibold text-ink mb-2">ردهٔ سنی شخصیت‌ها</legend>
         <div className="flex flex-wrap gap-1.5">
-          {CAST_AGE_GROUP_OPTIONS.map(opt => {
+          {CAST_AGE_GROUP_OPTIONS.map((opt) => {
             const active = (filters.ageGroups || []).includes(opt.value);
             return (
               <button
@@ -276,10 +290,10 @@ export default function FilterSidebar({
                 type="button"
                 onClick={() => toggleAgeGroup(opt.value)}
                 aria-pressed={active}
-                className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
+                className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-150 cursor-pointer ${
                   active
-                    ? 'bg-teal-600 text-white border-teal-600'
-                    : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                    ? 'bg-accent text-accent-fg border-accent'
+                    : 'bg-surface text-ink-muted border-border hover:border-border-strong hover:text-ink'
                 }`}
               >
                 {opt.label}
@@ -287,46 +301,60 @@ export default function FilterSidebar({
             );
           })}
         </div>
+      </fieldset>
       </div>
 
       {/* Year Range */}
-      <div className="pt-1 border-t border-gray-100">
-        <label className="block text-sm font-semibold text-gray-700 mb-1.5">سال انتشار (شمسی)</label>
+      <div className="pt-4 border-t border-border">
+      <fieldset>
+        <legend className="block text-sm font-semibold text-ink mb-2">سال انتشار (شمسی)</legend>
         <div className="flex items-center gap-2">
           <input
-            type="number"
+            type="text"
+            inputMode="numeric"
+            dir="ltr"
+            aria-label="از سال شمسی"
             placeholder="از"
             value={filters.yearMin}
-            onChange={(e) => updateFilter('yearMin', e.target.value)}
-            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm text-center"
+            onChange={(e) => updateNumericFilter('yearMin', e.target.value)}
+            className={numInputClass}
           />
-          <span className="text-gray-400">—</span>
+          <span className="text-ink-muted">—</span>
           <input
-            type="number"
+            type="text"
+            inputMode="numeric"
+            dir="ltr"
+            aria-label="تا سال شمسی"
             placeholder="تا"
             value={filters.yearMax}
-            onChange={(e) => updateFilter('yearMax', e.target.value)}
-            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm text-center"
+            onChange={(e) => updateNumericFilter('yearMax', e.target.value)}
+            className={numInputClass}
           />
         </div>
+      </fieldset>
       </div>
 
       {/* Publication Status */}
       <div>
-        <label className="block text-sm font-semibold text-gray-700 mb-1.5">وضعیت انتشار</label>
+        <label htmlFor="filter-pub-status" className="block text-sm font-semibold text-ink mb-1.5">
+          وضعیت انتشار
+        </label>
         <select
+          id="filter-pub-status"
           value={filters.status}
           onChange={(e) => updateFilter('status', e.target.value)}
-          className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white"
+          className="w-full min-h-[40px] px-3 py-2 border border-border-strong rounded-lg text-sm bg-surface text-ink focus:border-accent"
         >
           <option value="all">همه</option>
-          {PUBLICATION_STATUS_OPTIONS.map(opt => (
-            <option key={opt.value} value={opt.value}>{opt.label}</option>
+          {PUBLICATION_STATUS_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
           ))}
         </select>
       </div>
 
-      {/* ===== Tags ===== */}
+      {/* Tags */}
       <AutocompleteSelect
         label="برچسب‌ها"
         selectedValues={filters.tags}
@@ -338,28 +366,29 @@ export default function FilterSidebar({
           });
           return (data || []).map(({ id, label_fa }) => ({ value: id, label: label_fa }));
         }}
-        placeholder="جستجوی برچسب..."
+        placeholder="جست‌وجوی برچسب…"
       />
 
       {/* Boolean Toggles */}
-      <div className="space-y-2 pt-1 border-t border-gray-100">
+      <fieldset className="space-y-2 pt-3 border-t border-border">
+        <legend className="sr-only">فیلترهای تکمیلی</legend>
         {[
           ...(canModerate ? [{ key: 'verifiedOnly', label: 'فقط تایید شده‌ها' }] : []),
           { key: 'hasSynopsis', label: 'دارای خلاصه' },
           { key: 'inCollection', label: 'بخشی از مجموعه' },
           { key: 'hasLinks', label: 'دارای لینک خارجی' },
-        ].map(toggle => (
-          <label key={toggle.key} className="flex items-center gap-2 cursor-pointer text-sm">
+        ].map((toggle) => (
+          <label key={toggle.key} className="flex items-center gap-2 cursor-pointer text-sm text-ink">
             <input
               type="checkbox"
               checked={filters[toggle.key]}
               onChange={(e) => updateFilter(toggle.key, e.target.checked)}
-              className="rounded text-indigo-600"
+              className="w-4 h-4 rounded accent-accent cursor-pointer"
             />
             <span>{toggle.label}</span>
           </label>
         ))}
-      </div>
+      </fieldset>
     </div>
   );
 }

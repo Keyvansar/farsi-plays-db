@@ -29,7 +29,7 @@ export function useSubmitDraft(
       try {
         const parsed = JSON.parse(draft) as Partial<EditionFormData>;
         reset({ ...emptyFormValues, ...parsed });
-        toast.info('📄 پیش‌نویس قبلی بازیابی شد.');
+        toast.info('پیش‌نویس قبلی بازیابی شد.');
       } catch {
         localStorage.removeItem(DRAFT_KEY);
       }

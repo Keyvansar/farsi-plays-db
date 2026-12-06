@@ -72,20 +72,20 @@ export default function ResetPasswordView() {
   if (isChecking) {
     return (
       <div className="flex justify-center items-center min-h-[400px]">
-        <p className="text-gray-500">در حال بررسی لینک بازیابی...</p>
+        <p className="text-ink-muted">در حال بررسی لینک بازیابی...</p>
       </div>
     );
   }
 
   return (
     <div className="max-w-md mx-auto" dir="rtl">
-      <div className="bg-white rounded-2xl shadow-lg p-8">
+      <div className="bg-surface rounded-2xl shadow-lg p-8">
         <div className="text-center mb-6">
-          <div className="w-16 h-16 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl">
-            🔒
+          <div className="w-16 h-16 bg-accent-soft text-accent rounded-full flex items-center justify-center mx-auto mb-4 text-3xl">
+            
           </div>
-          <h2 className="text-2xl font-bold text-gray-900">بازیابی رمز عبور</h2>
-          <p className="text-sm text-gray-500 mt-2">
+          <h2 className="text-2xl font-bold text-ink">بازیابی رمز عبور</h2>
+          <p className="text-sm text-ink-muted mt-2">
             رمز عبور جدید خود را وارد کنید
           </p>
         </div>
@@ -93,12 +93,12 @@ export default function ResetPasswordView() {
         {!isValidSession ? (
           <div className="text-center space-y-4">
             {/* Kept as a persistent inline message for broken/expired links */}
-            <div className="p-3 rounded-lg text-sm border bg-red-50 text-red-800 border-red-200">
+            <div className="p-3 rounded-lg text-sm border bg-danger-soft text-danger border-border">
               لینک بازیابی معتبر نیست یا منقضی شده است. لطفاً دوباره درخواست بازیابی رمز عبور دهید.
             </div>
             <button
               onClick={() => navigate('/login')}
-              className="px-6 py-3 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 transition-colors"
+              className="px-6 py-3 bg-accent text-accent-fg rounded-xl font-bold hover:bg-accent-hover transition-colors"
             >
               بازگشت به صفحه ورود
             </button>
@@ -106,14 +106,14 @@ export default function ResetPasswordView() {
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-sm font-semibold text-gray-800 mb-1.5">
+              <label className="block text-sm font-semibold text-ink mb-1.5">
                 رمز عبور جدید
               </label>
               <input
                 type="password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:ring-0"
+                className="w-full px-4 py-3 border-2 border-border-strong rounded-xl focus:border-accent focus:ring-0"
                 placeholder="حداقل ۶ کاراکتر"
                 dir="ltr"
                 required
@@ -121,14 +121,14 @@ export default function ResetPasswordView() {
               />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-gray-800 mb-1.5">
+              <label className="block text-sm font-semibold text-ink mb-1.5">
                 تکرار رمز عبور جدید
               </label>
               <input
                 type="password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:ring-0"
+                className="w-full px-4 py-3 border-2 border-border-strong rounded-xl focus:border-accent focus:ring-0"
                 placeholder="رمز عبور را دوباره وارد کنید"
                 dir="ltr"
                 required
@@ -138,9 +138,9 @@ export default function ResetPasswordView() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full py-3.5 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+              className="w-full py-3.5 bg-accent text-accent-fg rounded-xl font-bold hover:bg-accent-hover disabled:opacity-50 transition-colors"
             >
-              {isSubmitting ? '⏳ در حال ذخیره...' : '🔒 ذخیره رمز عبور جدید'}
+              {isSubmitting ? 'در حال ذخیره...' : 'ذخیره رمز عبور جدید'}
             </button>
           </form>
         )}

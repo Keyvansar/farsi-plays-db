@@ -281,7 +281,7 @@ export function useSearch() {
   const debouncedSearchTerm = useDebouncedValue(searchTerm, 300);
   const debouncedFilters = useDebouncedValue(filters, 300);
 
-  const { data, isFetching } = useQuery({
+  const { data, isFetching, isError } = useQuery({
     queryKey: ['search_editions', debouncedSearchTerm, searchScope, debouncedFilters, page],
     queryFn: () =>
       fetchSearchResults({
@@ -327,6 +327,7 @@ export function useSearch() {
     results,
     totalCount,
     loading,
+    error: isError,
     page,
     setPage,
     totalPages,

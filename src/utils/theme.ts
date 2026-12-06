@@ -1,0 +1,58 @@
+export type ThemeMode = 'light' | 'dark';
+
+const STORAGE_KEY = 'farsi-plays-theme';
+
+export function getStoredTheme(): ThemeMode | null {
+  try {
+    const val = window.localStorage.getItem(STORAGE_KEY);
+    if (val === 'light' || val === 'dark') return val;
+  } catch {
+    // Ignore storage access errors in private browsing
+  }
+  return null;
+}
+
+export function getPreferredTheme(): ThemeMode {
+  const stored = getStoredTheme();
+  if (stored) return stored;
+  if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
+    return 'dark';
+  }
+  return 'light';
+}
+
+/**
+ * Clean 1-frame snap theme transition: disables CSS transitions during the
+ * switch, forces a synchronous reflow, and restores transitions next frame.
+ */
+export function applyTheme(theme: ThemeMode, persist = true): void {
+  if (typeof document === 'undefined') return;
+
+  const style = document.createElement('style');
+  style.textContent = '*, *::before, *::after { transition: none !important; }';
+  document.head.appendChild(style);
+
+  document.documentElement.dataset.theme = theme;
+  document.documentElement.style.colorScheme = theme;
+
+  // Force synchronous reflow so non-transitioned styles commit immediately
+  void window.getComputedStyle(document.documentElement).opacity;
+
+  requestAnimationFrame(() => {
+    style.remove();
+  });
+
+  if (persist) {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, theme);
+    } catch {
+      // Ignore storage access errors
+    }
+  }
+}
+
+export function initTheme(): ThemeMode {
+  const theme = getPreferredTheme();
+  applyTheme(theme, false);
+  return theme;
+}
