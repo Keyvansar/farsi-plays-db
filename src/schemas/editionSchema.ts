@@ -1,7 +1,19 @@
 import { z } from 'zod';
 import { parseFlexibleDigits } from '../utils/bilingual';
 
-const optionalIntString = ({ min = 0, max = 999999, message }: { min?: number; max?: number; message: string }) =>
+const optionalIntString = ({
+  min = 0,
+  max = 999999,
+  allowNegative = false,
+  disallowZero = false,
+  message,
+}: {
+  min?: number;
+  max?: number;
+  allowNegative?: boolean;
+  disallowZero?: boolean;
+  message: string;
+}) =>
   z
     .string()
     .optional()
@@ -10,8 +22,10 @@ const optionalIntString = ({ min = 0, max = 999999, message }: { min?: number; m
       (val) => {
         if (!val || val.trim() === '') return true;
         const normalized = parseFlexibleDigits(val.trim());
-        if (!/^\d+$/.test(normalized)) return false;
+        const pattern = allowNegative ? /^-?\d+$/ : /^\d+$/;
+        if (!pattern.test(normalized)) return false;
         const num = parseInt(normalized, 10);
+        if (disallowZero && num === 0) return false;
         return num >= min && num <= max;
       },
       { message }
@@ -33,7 +47,14 @@ export const editionSchema = z.object({
   alternative_titles: z.string().optional().default(''),
   publication_year_solar: optionalIntString({ min: 1000, max: 1600, message: 'سال شمسی نامعتبر است' }),
   publication_year_gregorian: optionalIntString({ min: 1400, max: 2200, message: 'سال میلادی نامعتبر است' }),
-  original_year: optionalIntString({ min: 0, max: 2200, message: 'سال نگارش نامعتبر است' }),
+  original_year: optionalIntString({
+    min: -1000,
+    max: 2200,
+    allowNegative: true,
+    disallowZero: true,
+    message: 'تاریخ نگارش نامعتبر است',
+  }),
+  original_year_calendar: z.enum(['solar', 'gregorian', 'bce']).optional().default('gregorian'),
   isbn: z.string().optional().default(''),
   page_count: optionalIntString({ min: 1, max: 20000, message: 'تعداد صفحات باید عدد مثبت باشد' }),
   cast_men: optionalIntString({ min: 0, max: 500, message: 'تعداد بازیگر مرد نامعتبر است' }),

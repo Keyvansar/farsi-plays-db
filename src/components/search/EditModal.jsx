@@ -31,6 +31,12 @@ const INT_FIELDS = [
   'original_year',
 ];
 
+const CALENDAR_LABELS = {
+  solar: 'شمسی (ه‍.ش)',
+  gregorian: 'میلادی (م.)',
+  bce: 'پیش از میلاد (ق.م.)',
+};
+
 // ===== FIELD LABELS =====
 const FIELD_LABELS = {
   title_fa: 'عنوان',
@@ -47,7 +53,8 @@ const FIELD_LABELS = {
   alternative_titles: 'نام‌های دیگر',
   publication_year_solar: 'سال شمسی',
   publication_year_gregorian: 'سال میلادی',
-  original_year: 'سال نگارش',
+  original_year: 'تاریخ نگارش',
+  original_year_calendar: 'تقویم تاریخ نگارش',
   isbn: 'شابک',
   page_count: 'تعداد صفحات',
   cast_men: 'بازیگر مرد',
@@ -97,7 +104,11 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
       alternative_titles: Array.isArray(work.alternative_titles) ? work.alternative_titles.join('، ') : (work.alternative_titles || ''),
       publication_year_solar: ed.publication_year_solar?.toString() || '',
       publication_year_gregorian: ed.publication_year_gregorian?.toString() || '',
-      original_year: ed.original_year?.toString() || '',
+      original_year: ed.original_year != null ? String(Math.abs(ed.original_year)) : '',
+      original_year_calendar:
+        ed.original_year != null && ed.original_year < 0
+          ? 'bce'
+          : ed.original_year_calendar || (work.source_language === 'fa' ? 'solar' : 'gregorian'),
       isbn: ed.isbn || '',
       page_count: ed.page_count?.toString() || '',
       cast_men: ed.cast_men?.toString() || '',
@@ -140,6 +151,22 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
             label: FIELD_LABELS[key],
             oldValue: oldBool ? 'بله' : 'خیر',
             newValue: newBool ? 'بله' : 'خیر',
+          });
+        }
+        return;
+      }
+
+      if (key === 'original_year_calendar') {
+        const hasYear = Boolean(String(formData.original_year || '').trim());
+        const oldCal = originalValues[key] || 'gregorian';
+        const newCal = formData[key] || 'gregorian';
+        if (hasYear && oldCal !== newCal) {
+          diffs.push({
+            field: key,
+            label: FIELD_LABELS[key],
+            oldValue: CALENDAR_LABELS[oldCal] || oldCal,
+            newValue: CALENDAR_LABELS[newCal] || newCal,
+            newRawValue: newCal,
           });
         }
         return;
@@ -391,6 +418,29 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
 
             if (change.field === 'cast_age_groups') {
               updatePayload.cast_age_groups = change.newRawValues || [];
+            } else if (change.field === 'original_year_calendar') {
+              const rawCal = change.newRawValue || 'gregorian';
+              const rawYrStr = String(getValues('original_year') || '').trim();
+              const parsedYr = rawYrStr ? parseInt(parseFlexibleDigits(rawYrStr), 10) : null;
+              updatePayload.original_year_calendar = rawCal === 'solar' ? 'solar' : 'gregorian';
+              if (parsedYr !== null && !Number.isNaN(parsedYr)) {
+                updatePayload.original_year = rawCal === 'bce' ? -Math.abs(parsedYr) : Math.abs(parsedYr);
+              }
+            } else if (change.field === 'original_year') {
+              if (change.newValue === '(خالی)') {
+                updatePayload.original_year = null;
+                updatePayload.original_year_calendar = null;
+              } else {
+                const parsed = parseInt(parseFlexibleDigits(change.newValue), 10);
+                const cal = getValues('original_year_calendar') || 'gregorian';
+                if (Number.isNaN(parsed)) {
+                  updatePayload.original_year = null;
+                  updatePayload.original_year_calendar = null;
+                } else {
+                  updatePayload.original_year = cal === 'bce' || parsed < 0 ? -Math.abs(parsed) : Math.abs(parsed);
+                  updatePayload.original_year_calendar = cal === 'solar' && parsed > 0 ? 'solar' : 'gregorian';
+                }
+              }
             } else if (INT_FIELDS.includes(change.field)) {
               if (change.newValue === '(خالی)') {
                 updatePayload[change.field] = null;

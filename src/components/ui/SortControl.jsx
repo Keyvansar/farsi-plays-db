@@ -1,0 +1,119 @@
+import React, { useId } from 'react';
+import { ArrowDown, ArrowUp } from 'lucide-react';
+
+const SORT_FIELDS = [
+  {
+    key: 'pub_year',
+    label: 'سال انتشار',
+    desc: 'newest',
+    asc: 'oldest',
+    defaultDir: 'desc',
+    descHint: 'جدید به قدیم',
+    ascHint: 'قدیم به جدید',
+  },
+  {
+    key: 'written_year',
+    label: 'سال نگارش',
+    desc: 'written_year_desc',
+    asc: 'written_year_asc',
+    defaultDir: 'desc',
+    descHint: 'جدید به قدیم',
+    ascHint: 'قدیم به جدید',
+  },
+  {
+    key: 'title',
+    label: 'عنوان',
+    asc: 'title_asc',
+    desc: 'title_desc',
+    defaultDir: 'asc',
+    ascHint: 'الف تا ی',
+    descHint: 'ی تا الف',
+  },
+  {
+    key: 'pages',
+    label: 'تعداد صفحات',
+    desc: 'pages_desc',
+    asc: 'pages_asc',
+    defaultDir: 'desc',
+    descHint: 'بیشترین به کمترین',
+    ascHint: 'کمترین به بیشترین',
+  },
+  {
+    key: 'created',
+    label: 'تاریخ ثبت',
+    desc: 'created_desc',
+    asc: 'created_asc',
+    defaultDir: 'desc',
+    descHint: 'جدید به قدیم',
+    ascHint: 'قدیم به جدید',
+  },
+];
+
+function resolveSortState(value) {
+  for (const field of SORT_FIELDS) {
+    if (field.desc === value) return { field, dir: 'desc' };
+    if (field.asc === value) return { field, dir: 'asc' };
+  }
+  return { field: SORT_FIELDS[0], dir: 'desc' };
+}
+
+export default function SortControl({
+  value,
+  onChange,
+  id,
+  label = 'مرتب‌سازی:',
+  className = '',
+}) {
+  const autoId = useId();
+  const selectId = id || autoId;
+  const { field, dir } = resolveSortState(value);
+  const isDesc = dir === 'desc';
+
+  const currentHint = isDesc ? field.descHint : field.ascHint;
+  const nextHint = isDesc ? field.ascHint : field.descHint;
+  const toggleLabel = `${field.label}: ${currentHint} — تغییر به ${nextHint}`;
+
+  const handleFieldChange = (nextKey) => {
+    const nextField = SORT_FIELDS.find((f) => f.key === nextKey) || SORT_FIELDS[0];
+    onChange(nextField[nextField.defaultDir]);
+  };
+
+  const handleToggleDirection = () => {
+    onChange(isDesc ? field.asc : field.desc);
+  };
+
+  return (
+    <div className={`inline-flex items-center gap-1.5 text-xs text-ink-muted ${className}`}>
+      <label htmlFor={selectId} className="whitespace-nowrap">
+        {label}
+      </label>
+      <div className="inline-flex items-center gap-1">
+        <select
+          id={selectId}
+          value={field.key}
+          onChange={(e) => handleFieldChange(e.target.value)}
+          className="min-h-[34px] px-2.5 py-1 border border-border rounded-lg text-xs font-semibold bg-surface text-ink focus:border-accent cursor-pointer"
+        >
+          {SORT_FIELDS.map((opt) => (
+            <option key={opt.key} value={opt.key}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          onClick={handleToggleDirection}
+          title={toggleLabel}
+          aria-label={toggleLabel}
+          className="min-h-[34px] min-w-[34px] inline-flex items-center justify-center border border-border rounded-lg bg-surface text-ink hover:border-accent hover:text-accent transition-colors duration-150 cursor-pointer"
+        >
+          {isDesc ? (
+            <ArrowDown className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
+          ) : (
+            <ArrowUp className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
+          )}
+        </button>
+      </div>
+    </div>
+  );
+}

@@ -17,11 +17,14 @@ const DEFAULT_PAGE_SIZE = 20;
 export const SORT_OPTIONS = [
   { value: 'newest', label: 'جدیدترین چاپ' },
   { value: 'oldest', label: 'قدیمی‌ترین چاپ' },
+  { value: 'written_year_desc', label: 'جدیدترین نگارش' },
+  { value: 'written_year_asc', label: 'قدیمی‌ترین نگارش' },
   { value: 'title_asc', label: 'عنوان (الف تا ی)' },
   { value: 'title_desc', label: 'عنوان (ی تا الف)' },
   { value: 'pages_desc', label: 'بیشترین صفحه' },
   { value: 'pages_asc', label: 'کمترین صفحه' },
   { value: 'created_desc', label: 'تازه‌ترین ثبت' },
+  { value: 'created_asc', label: 'قدیمی‌ترین ثبت' },
 ] as const;
 
 export type SortOption = (typeof SORT_OPTIONS)[number]['value'];
@@ -80,6 +83,7 @@ interface SearchEditionRpcRow {
   publication_year_solar: number | null;
   publication_year_gregorian: number | null;
   original_year: number | null;
+  original_year_calendar?: 'solar' | 'gregorian' | null;
   page_count: number | null;
   page_range?: string | null;
   position_in_book?: number | null;
@@ -173,6 +177,7 @@ async function fetchSearchResults(params: SearchQueryParams): Promise<SearchResu
     publication_year_solar: row.publication_year_solar,
     publication_year_gregorian: row.publication_year_gregorian,
     original_year: row.original_year,
+    original_year_calendar: row.original_year_calendar ?? null,
     page_count: row.page_count,
     page_range: row.page_range ?? null,
     position_in_book: row.position_in_book ?? null,

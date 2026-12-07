@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { BookOpen, Library, Search, SlidersHorizontal, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { PAGE_SIZE_OPTIONS, SORT_OPTIONS, useSearch } from '../../hooks/useSearch';
+import { PAGE_SIZE_OPTIONS, useSearch } from '../../hooks/useSearch';
 import { useSearchBooks } from '../../hooks/useSearchBooks';
 import { getEditionFull } from '../submit/submitActions';
 import { formatPersianNumber, mirrorHorizontalInRTL } from '../../utils/bilingual';
@@ -17,6 +17,7 @@ import EditModal from './EditModal';
 import EditSuggestModal from './EditSuggestModal';
 import DeleteConfirmModal from './DeleteConfirmModal';
 import Pagination from './Pagination';
+import SortControl from '../ui/SortControl';
 
 const VIEW_MODES = [
   { id: 'editions', label: 'فهرست نمایشنامه‌ها', Icon: BookOpen },
@@ -245,26 +246,14 @@ export default function SearchView({ user, canModerate = false }) {
                   ? `${formatPersianNumber(activeTotalCount)} کتاب یافت شد`
                   : `${formatPersianNumber(activeTotalCount)} نمایشنامه یافت شد`}
             </p>
-            <div className="inline-flex items-center gap-1.5 text-xs text-ink-muted">
-              <label htmlFor="sort-by-select" className="whitespace-nowrap">
-                مرتب‌سازی:
-              </label>
-              <select
-                id="sort-by-select"
-                value={sortBy}
-                onChange={(e) => {
-                  setSortBy(e.target.value);
-                  setPage(1);
-                }}
-                className="min-h-[34px] px-2.5 py-1 border border-border rounded-lg text-xs font-semibold bg-surface text-ink focus:border-accent cursor-pointer"
-              >
-                {SORT_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <SortControl
+              id="sort-by-select"
+              value={sortBy}
+              onChange={(nextSort) => {
+                setSortBy(nextSort);
+                setPage(1);
+              }}
+            />
             <div className="inline-flex items-center gap-1.5 text-xs text-ink-muted">
               <label htmlFor="page-size-select" className="whitespace-nowrap">
                 نمایش در صفحه:
