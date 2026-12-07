@@ -22,6 +22,7 @@ import OptionalFields from './submit/OptionalFields';
 import DuplicateWarning from './submit/DuplicateWarning';
 import FieldError from './ui/FieldError';
 import { toast } from 'sonner';
+import { invalidateCatalogQueries, invalidateModerationQueries } from '../utils/cacheInvalidation';
 
 // 🛛 Single source of truth for empty form values
 const EMPTY_FORM_VALUES = {
@@ -184,7 +185,7 @@ export default function SubmitView({ user }) {
         cast_women: ed.cast_women?.toString() || '',
         cast_nonspecific: ed.cast_nonspecific?.toString() || '',
         cast_total: ed.cast_total?.toString() || '',
-        cast_unknown: !ed.cast_total && !ed.cast_men && !ed.cast_women,
+        cast_unknown: !ed.cast_total && !ed.cast_men && !ed.cast_women && !ed.cast_nonspecific,
         duration_minutes: ed.duration_minutes?.toString() || '',
         cast_age_groups: Array.isArray(ed.cast_age_groups) ? ed.cast_age_groups : [],
         synopsis: ed.synopsis || '',
@@ -244,11 +245,11 @@ export default function SubmitView({ user }) {
 
         if (canModerate) {
           await insertNewEdition(p, existingWorkId);
-          queryClient.invalidateQueries({ queryKey: ['search_editions'] });
-          queryClient.invalidateQueries({ queryKey: ['other_editions'] });
+          invalidateCatalogQueries(queryClient);
           toast.success('نسخه جدید با موفقیت ثبت و تایید شد.');
         } else {
           await queueNewEdition(p, existingWorkId, user);
+          invalidateModerationQueries(queryClient);
           toast.success('نسخه جدید برای بررسی ثبت شد.');
         }
 
@@ -256,18 +257,18 @@ export default function SubmitView({ user }) {
       } else if (dup.isCompletingDuplicate && dup.selectedMergeTarget) {
         if (canModerate) {
           await updateExisting(p, dup.selectedMergeTarget);
-          queryClient.invalidateQueries({ queryKey: ['search_editions'] });
-          queryClient.invalidateQueries({ queryKey: ['other_editions'] });
+          invalidateCatalogQueries(queryClient);
           toast.success('اثر موجود با موفقیت تکمیل شد.');
         } else {
           await queueCompletionSuggestions(p, dup.selectedMergeTarget, dup.lockedFields, user);
+          invalidateModerationQueries(queryClient);
           toast.success('پیشنهادهای تکمیل اثر برای بررسی ثبت شد.');
         }
 
         // NEW SUBMISSION MODE
       } else if (canModerate) {
         await insertDirectly(p);
-        queryClient.invalidateQueries({ queryKey: ['search_editions'] });
+        invalidateCatalogQueries(queryClient);
         toast.success('اثر با موفقیت ثبت و تایید شد.');
       } else {
         const { error: qErr } = await supabase.from('pending_submissions').insert({
@@ -276,6 +277,7 @@ export default function SubmitView({ user }) {
           payload: p,
         });
         if (qErr) throw qErr;
+        invalidateModerationQueries(queryClient);
         toast.success('اثر شما برای بررسی ثبت شد. پس از تایید ویراستاران منتشر خواهد شد.');
       }
 
@@ -385,8 +387,9 @@ export default function SubmitView({ user }) {
             {showOptional && <OptionalFields castWarning={castWarning} lockedFields={dup.lockedFields} />}
 
             <div>
-              <label className="block text-sm font-semibold text-ink mb-1.5">خلاصه اثر</label>
+              <label htmlFor="submit-synopsis" className="block text-sm font-semibold text-ink mb-1.5">خلاصه اثر</label>
               <textarea
+                id="submit-synopsis"
                 {...methods.register('synopsis')}
                 rows={4}
                 disabled={!!dup.lockedFields.synopsis}
@@ -400,8 +403,9 @@ export default function SubmitView({ user }) {
             {!user && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-warning-soft border border-border rounded-xl">
                 <div>
-                  <label className="block text-sm font-semibold text-ink mb-1.5">نام شما (اختیاری)</label>
+                  <label htmlFor="submit-guest-name" className="block text-sm font-semibold text-ink mb-1.5">نام شما (اختیاری)</label>
                   <input
+                    id="submit-guest-name"
                     type="text"
                     {...methods.register('submitter_name')}
                     className="w-full px-4 py-3 border-2 border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-0"
@@ -409,8 +413,9 @@ export default function SubmitView({ user }) {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-semibold text-ink mb-1.5">ایمیل شما (اختیاری)</label>
+                  <label htmlFor="submit-guest-email" className="block text-sm font-semibold text-ink mb-1.5">ایمیل شما (اختیاری)</label>
                   <input
+                    id="submit-guest-email"
                     type="email"
                     {...methods.register('submitter_email')}
                     className="w-full px-4 py-3 border-2 border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-0"

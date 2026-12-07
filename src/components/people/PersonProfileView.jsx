@@ -1,14 +1,19 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BookOpen, Layers } from 'lucide-react';
+import { toast } from 'sonner';
 import { supabase } from '../../lib/supabase';
+import { getEditionFull } from '../submit/submitActions';
 import SearchResults from '../search/SearchResults';
 import PlayDetailModal from '../search/PlayDetailModal';
+import BookDetailModal from '../search/BookDetailModal';
+import CompareEditionsModal from '../search/CompareEditionsModal';
 import EditModal from '../search/EditModal';
 import EditSuggestModal from '../search/EditSuggestModal';
 import DeleteConfirmModal from '../search/DeleteConfirmModal';
 import { groupEditionsByWork } from '../../utils/groupEditionsByWork';
+import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
 
 async function fetchPersonEditions(role, personName) {
   if (!supabase || !personName) return { results: [], totalCount: 0 };
@@ -35,6 +40,8 @@ async function fetchPersonEditions(role, personName) {
     publication_year_gregorian: row.publication_year_gregorian,
     original_year: row.original_year,
     page_count: row.page_count,
+    page_range: row.page_range ?? null,
+    position_in_book: row.position_in_book ?? null,
     isbn: row.isbn,
     synopsis: row.synopsis,
     cast_men: row.cast_men,
@@ -48,6 +55,11 @@ async function fetchPersonEditions(role, personName) {
     translator_fa: row.translator_fa || [],
     is_verified: row.is_verified,
     flag_count: row.flag_count,
+    book_id: row.book_id ?? null,
+    book_title_fa: row.book_title_fa ?? null,
+    book_total_page_count: row.book_total_page_count ?? null,
+    book_is_collection: row.book_is_collection ?? row.is_in_collection,
+    book_play_count: row.book_play_count ?? 0,
     work_edition_count: row.work_edition_count,
     works: {
       id: row.work_id,
@@ -73,15 +85,24 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const personName = name ? decodeURIComponent(name) : '';
+  const personName = name || '';
   const isTranslator = role === 'translator';
 
   const [viewMode, setViewMode] = useState(isTranslator ? 'editions' : 'works');
   const [selectedEdition, setSelectedEdition] = useState(null);
+  const [selectedBook, setSelectedBook] = useState(null);
+  const [compareTarget, setCompareTarget] = useState(null);
   const [editModalTarget, setEditModalTarget] = useState(null);
   const [editTarget, setEditTarget] = useState(null);
   const [editMode, setEditMode] = useState('edit');
   const [deleteTarget, setDeleteTarget] = useState(null);
+
+  useEffect(() => {
+    setViewMode(isTranslator ? 'editions' : 'works');
+    setSelectedEdition(null);
+    setSelectedBook(null);
+    setCompareTarget(null);
+  }, [isTranslator, personName]);
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['person_profile', role, personName],
@@ -107,8 +128,22 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
   }, [results, isTranslator, personName]);
 
   const refreshProfile = () => {
-    queryClient.invalidateQueries({ queryKey: ['person_profile', role, personName] });
-    queryClient.invalidateQueries({ queryKey: ['search_editions'] });
+    invalidateCatalogQueries(queryClient);
+    invalidateModerationQueries(queryClient);
+  };
+
+  const handleOpenPlayById = async (editionId) => {
+    try {
+      const fullEdition = await getEditionFull(editionId);
+      if (fullEdition) {
+        setSelectedEdition(fullEdition);
+      } else {
+        toast.error('اطلاعات نمایشنامه یافت نشد.');
+      }
+    } catch (err) {
+      console.error('Error loading edition from person profile:', err);
+      toast.error('خطا در بارگذاری نمایشنامه.');
+    }
   };
 
   const handleSelectPerson = (targetRole, targetName) => {
@@ -222,6 +257,8 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
         loading={isLoading}
         viewMode={viewMode}
         onCardClick={setSelectedEdition}
+        onOpenPlayFromBook={handleOpenPlayById}
+        onCompareWork={(work, currentEditionId) => setCompareTarget({ work, currentEditionId })}
         onSelectPerson={handleSelectPerson}
       />
 
@@ -237,6 +274,34 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
           onDelete={(ed) => setDeleteTarget(ed)}
           onSwitchEdition={(ed) => setSelectedEdition(ed)}
           onSelectPerson={handleSelectPerson}
+          onSelectBook={(bookId) => {
+            setSelectedEdition(null);
+            setSelectedBook({ id: bookId, initialBook: null });
+          }}
+        />
+      )}
+
+      {selectedBook && (
+        <BookDetailModal
+          bookId={selectedBook.id}
+          initialBook={selectedBook.initialBook}
+          onClose={() => setSelectedBook(null)}
+          onOpenPlay={(fullEdition) => {
+            setSelectedBook(null);
+            setSelectedEdition(fullEdition);
+          }}
+        />
+      )}
+
+      {compareTarget && (
+        <CompareEditionsModal
+          work={compareTarget.work}
+          currentEditionId={compareTarget.currentEditionId}
+          onClose={() => setCompareTarget(null)}
+          onOpenFullEdition={(fullEdition) => {
+            setCompareTarget(null);
+            setSelectedEdition(fullEdition);
+          }}
         />
       )}
 

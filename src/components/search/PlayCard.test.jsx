@@ -43,17 +43,17 @@ describe('PlayCard', () => {
         expect(screen.getByText('تألیفی')).toBeInTheDocument();
     });
 
-    it('renders translation badge if source_language is NOT fa', () => {
+    it('renders source language badge if source_language is NOT fa', () => {
         const translatedEdition = { ...mockEdition, works: { ...mockEdition.works, source_language: 'en' } };
         render(<PlayCard edition={translatedEdition} onClick={vi.fn()} />);
-        expect(screen.getByText(/ترجمه/)).toBeInTheDocument();
+        expect(screen.getByText('انگلیسی')).toBeInTheDocument();
     });
 
     it('has accessible button role and is focusable via keyboard', () => {
         render(<PlayCard edition={mockEdition} onClick={vi.fn()} />);
         const cardButton = screen.getByRole('button');
         expect(cardButton).toBeInTheDocument();
-        expect(cardButton).toHaveAttribute('tabindex', '0');
+        expect(cardButton.tabIndex).toBe(0);
     });
 
     it('renders correct aria-label for screen readers', () => {

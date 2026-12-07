@@ -103,10 +103,11 @@ export default function DeleteConfirmModal({ edition, user, onClose, onSubmitted
         {/* Other Reason Text */}
         {needsOtherText && (
           <div>
-            <label className="block text-sm font-semibold text-ink mb-1.5">
+            <label htmlFor="delete-other-reason" className="block text-sm font-semibold text-ink mb-1.5">
               توضیح دلیل <span className="text-danger">*</span>
             </label>
             <textarea
+              id="delete-other-reason"
               value={otherReason}
               onChange={(e) => setOtherReason(e.target.value)}
               rows={3}

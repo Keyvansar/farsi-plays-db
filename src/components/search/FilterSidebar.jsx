@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import AutocompleteSelect from '../ui/AutocompleteSelect';
 import { supabase } from '../../lib/supabase';
@@ -24,7 +24,10 @@ export default function FilterSidebar({
   activeCount,
   canModerate = false,
   embedded = false,
+  viewMode = 'editions',
 }) {
+  const pubStatusId = useId();
+  const isBooksView = viewMode === 'books';
   const updateFilter = (key, value) => setFilters((prev) => ({ ...prev, [key]: value }));
 
   const updateNumericFilter = (key, raw) => {
@@ -58,23 +61,6 @@ export default function FilterSidebar({
             پاک کردن همه ({formatPersianNumber(activeCount)})
           </button>
         )}
-      </div>
-
-      {/* Quick Monologue Filter */}
-      <div>
-        <button
-          type="button"
-          onClick={() => updateFilter('monologueOnly', !filters.monologueOnly)}
-          aria-pressed={filters.monologueOnly}
-          className={`w-full min-h-[40px] py-2 px-3 rounded-lg text-xs font-semibold border transition-colors duration-150 flex items-center justify-between cursor-pointer ${
-            filters.monologueOnly
-              ? 'bg-accent text-accent-fg border-accent'
-              : 'bg-accent-soft text-accent border-border hover:border-accent'
-          }`}
-        >
-          <span>فقط مونولوگ‌ها (تک‌نفره)</span>
-          <span>{filters.monologueOnly ? 'فعال' : 'خاموش'}</span>
-        </button>
       </div>
 
       {/* Writers */}
@@ -133,7 +119,8 @@ export default function FilterSidebar({
         </div>
       </fieldset>
 
-      {/* Cast Size (Total + Gender Breakdown) */}
+      {/* Cast Size (Total + Gender Breakdown) — editions view only */}
+      {!isBooksView && (
       <div className="pt-4 border-t border-border">
       <fieldset className="space-y-3">
         <legend className="block text-sm font-semibold text-ink mb-2">تعداد بازیگران</legend>
@@ -220,8 +207,10 @@ export default function FilterSidebar({
         </div>
       </fieldset>
       </div>
+      )}
 
-      {/* Duration */}
+      {/* Duration — editions view only */}
+      {!isBooksView && (
       <div className="pt-4 border-t border-border">
       <fieldset className="space-y-2">
         <legend className="block text-sm font-semibold text-ink mb-2">زمان اجرا (دقیقه)</legend>
@@ -276,8 +265,10 @@ export default function FilterSidebar({
         </div>
       </fieldset>
       </div>
+      )}
 
-      {/* Cast Age Groups */}
+      {/* Cast Age Groups — editions view only */}
+      {!isBooksView && (
       <div className="pt-4 border-t border-border">
       <fieldset>
         <legend className="block text-sm font-semibold text-ink mb-2">ردهٔ سنی شخصیت‌ها</legend>
@@ -303,6 +294,7 @@ export default function FilterSidebar({
         </div>
       </fieldset>
       </div>
+      )}
 
       {/* Year Range */}
       <div className="pt-4 border-t border-border">
@@ -336,11 +328,11 @@ export default function FilterSidebar({
 
       {/* Publication Status */}
       <div>
-        <label htmlFor="filter-pub-status" className="block text-sm font-semibold text-ink mb-1.5">
+        <label htmlFor={pubStatusId} className="block text-sm font-semibold text-ink mb-1.5">
           وضعیت انتشار
         </label>
         <select
-          id="filter-pub-status"
+          id={pubStatusId}
           value={filters.status}
           onChange={(e) => updateFilter('status', e.target.value)}
           className="w-full min-h-[40px] px-3 py-2 border border-border-strong rounded-lg text-sm bg-surface text-ink focus:border-accent"
@@ -354,7 +346,8 @@ export default function FilterSidebar({
         </select>
       </div>
 
-      {/* Tags */}
+      {/* Tags — editions view only */}
+      {!isBooksView && (
       <AutocompleteSelect
         label="برچسب‌ها"
         selectedValues={filters.tags}
@@ -366,17 +359,26 @@ export default function FilterSidebar({
           });
           return (data || []).map(({ id, label_fa }) => ({ value: id, label: label_fa }));
         }}
+        resolveValuesFn={async (ids) => {
+          if (!supabase || !ids?.length) return [];
+          const { data } = await supabase
+            .from('taxonomy')
+            .select('id, label_fa')
+            .in('id', ids);
+          return (data || []).map(({ id, label_fa }) => ({ value: id, label: label_fa }));
+        }}
         placeholder="جست‌وجوی برچسب…"
       />
+      )}
 
       {/* Boolean Toggles */}
       <fieldset className="space-y-2 pt-3 border-t border-border">
         <legend className="sr-only">فیلترهای تکمیلی</legend>
         {[
           ...(canModerate ? [{ key: 'verifiedOnly', label: 'فقط تایید شده‌ها' }] : []),
-          { key: 'hasSynopsis', label: 'دارای خلاصه' },
-          { key: 'inCollection', label: 'بخشی از مجموعه' },
-          { key: 'hasLinks', label: 'دارای لینک خارجی' },
+          ...(!isBooksView ? [{ key: 'hasSynopsis', label: 'دارای خلاصه' }] : []),
+          { key: 'inCollection', label: isBooksView ? 'فقط کتاب‌های مجموعه' : 'بخشی از مجموعه' },
+          ...(!isBooksView ? [{ key: 'hasLinks', label: 'دارای لینک خارجی' }] : []),
         ].map((toggle) => (
           <label key={toggle.key} className="flex items-center gap-2 cursor-pointer text-sm text-ink">
             <input
@@ -389,6 +391,31 @@ export default function FilterSidebar({
           </label>
         ))}
       </fieldset>
+
+      {/* Monologue Filter (Bottom) — editions view only */}
+      {!isBooksView && (
+      <div className="pt-3 border-t border-border">
+        <button
+          type="button"
+          onClick={() => updateFilter('monologueOnly', !filters.monologueOnly)}
+          aria-pressed={filters.monologueOnly}
+          className={`w-full min-h-[40px] py-2 px-3 rounded-lg text-xs font-semibold border transition-colors duration-150 flex items-center justify-between cursor-pointer ${
+            filters.monologueOnly
+              ? 'bg-accent text-accent-fg border-accent'
+              : 'bg-accent-soft text-accent border-border hover:border-accent'
+          }`}
+        >
+          <span>فقط مونولوگ‌ها (تک‌نفره)</span>
+          <span>{filters.monologueOnly ? 'فعال' : 'خاموش'}</span>
+        </button>
+      </div>
+      )}
+
+      {isBooksView && (
+        <p className="text-xs text-ink-muted leading-relaxed pt-2 border-t border-border">
+          فیلترهای ویژهٔ نمایشنامه (تعداد بازیگر، زمان اجرا، ردهٔ سنی، برچسب‌ها و مونولوگ) در تب «فهرست نمایشنامه‌ها» در دسترس است.
+        </p>
+      )}
     </div>
   );
 }

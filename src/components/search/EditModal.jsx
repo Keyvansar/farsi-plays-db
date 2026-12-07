@@ -9,6 +9,8 @@ import Modal from '../ui/Modal';
 import { supabase } from '../../lib/supabase';
 import { useCastTotal } from '../../hooks/useCastTotal';
 import { normalizeFarsi, normalizeLatinText } from '../../utils/textUtils';
+import { parseFlexibleDigits } from '../../utils/bilingual';
+import { invalidateCatalogQueries } from '../../utils/cacheInvalidation';
 import { getCastAgeGroupLabel } from '../../constants/editionConstants';
 import FieldError from '../ui/FieldError';
 import { toast } from 'sonner';
@@ -16,6 +18,18 @@ import {
   linkEditionToWork,
   searchWorksForLinking,
 } from '../submit/submitActions';
+
+const INT_FIELDS = [
+  'page_count',
+  'cast_men',
+  'cast_women',
+  'cast_nonspecific',
+  'cast_total',
+  'duration_minutes',
+  'publication_year_solar',
+  'publication_year_gregorian',
+  'original_year',
+];
 
 // ===== FIELD LABELS =====
 const FIELD_LABELS = {
@@ -90,7 +104,7 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
       cast_women: ed.cast_women?.toString() || '',
       cast_nonspecific: ed.cast_nonspecific?.toString() || '',
       cast_total: ed.cast_total?.toString() || '',
-      cast_unknown: !ed.cast_total && !ed.cast_men && !ed.cast_women,
+      cast_unknown: !ed.cast_total && !ed.cast_men && !ed.cast_women && !ed.cast_nonspecific,
       duration_minutes: ed.duration_minutes?.toString() || '',
       cast_age_groups: Array.isArray(ed.cast_age_groups) ? ed.cast_age_groups : [],
       synopsis: ed.synopsis || '',
@@ -117,8 +131,27 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
     Object.keys(FIELD_LABELS).forEach(key => {
       if (key === 'tags' || key === 'external_references' || key === 'cast_age_groups') return;
 
-      const oldVal = String(originalValues[key] || '').trim();
-      const newVal = String(formData[key] || '').trim();
+      if (key === 'is_in_collection') {
+        const oldBool = Boolean(originalValues[key]);
+        const newBool = Boolean(formData[key]);
+        if (oldBool !== newBool) {
+          diffs.push({
+            field: key,
+            label: FIELD_LABELS[key],
+            oldValue: oldBool ? 'بله' : 'خیر',
+            newValue: newBool ? 'بله' : 'خیر',
+          });
+        }
+        return;
+      }
+
+      const rawOldVal = String(originalValues[key] || '').trim();
+      const rawNewVal =
+        key === 'collection_title' && !formData.is_in_collection
+          ? ''
+          : String(formData[key] || '').trim();
+      const oldVal = INT_FIELDS.includes(key) ? parseFlexibleDigits(rawOldVal).trim() : rawOldVal;
+      const newVal = INT_FIELDS.includes(key) ? parseFlexibleDigits(rawNewVal).trim() : rawNewVal;
       if (oldVal !== newVal) {
         diffs.push({
           field: key,
@@ -209,7 +242,7 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
       await linkEditionToWork(edition.id, targetWorkId);
       toast.success(`نسخه به «${targetTitle}» متصل شد.`);
 
-      queryClient.invalidateQueries({ queryKey: ['other_editions'] });
+      invalidateCatalogQueries(queryClient);
       onSubmitted?.();
       onClose();
     } catch (err) {
@@ -295,10 +328,10 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
           if (change.addedRefs?.length > 0) {
             const formData = getValues();
             const newRefsToAdd = (formData.external_references || [])
-              .filter(r => r.url && change.addedRefs.includes(r.url))
+              .filter(r => r.url && /^https?:\/\//i.test(r.url.trim()) && change.addedRefs.includes(r.url))
               .map(r => ({
                 farsi_edition_id: edition.id,
-                url: r.url,
+                url: r.url.trim(),
                 ref_type: r.ref_type || 'other',
               }));
 
@@ -329,7 +362,6 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
 
           const arrayFields = ['translator_fa', 'playwright_fa', 'playwright_latin', 'alternative_titles'];
           const latinFields = ['playwright_latin', 'title_en'];
-          const intFields = ['page_count', 'cast_men', 'cast_women', 'cast_nonspecific', 'cast_total', 'duration_minutes', 'publication_year_solar', 'publication_year_gregorian', 'original_year'];
           const boolFields = ['is_in_collection', 'is_verified'];
 
           if (isWorksField) {
@@ -359,8 +391,13 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
 
             if (change.field === 'cast_age_groups') {
               updatePayload.cast_age_groups = change.newRawValues || [];
-            } else if (intFields.includes(change.field)) {
-              updatePayload[change.field] = change.newValue === '(خالی)' ? null : parseInt(change.newValue);
+            } else if (INT_FIELDS.includes(change.field)) {
+              if (change.newValue === '(خالی)') {
+                updatePayload[change.field] = null;
+              } else {
+                const parsed = parseInt(parseFlexibleDigits(change.newValue), 10);
+                updatePayload[change.field] = Number.isNaN(parsed) ? null : parsed;
+              }
             } else if (boolFields.includes(change.field)) {
               updatePayload[change.field] = change.newValue === 'true' || change.newValue === 'بله';
             } else if (arrayFields.includes(change.field)) {
@@ -390,7 +427,7 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
       }
 
       toast.success(`${changes.length} تغییر مستقیماً اعمال شد.`);
-      queryClient.invalidateQueries({ queryKey: ['other_editions'] });
+      invalidateCatalogQueries(queryClient);
 
       setTimeout(() => {
         reset();
@@ -407,7 +444,8 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
   };
 
   const currentFormData = watch();
-  const hasChanges = calculateChanges(currentFormData).length > 0;
+  const currentChanges = calculateChanges(currentFormData);
+  const hasChanges = currentChanges.length > 0;
 
   return (
     <Modal
@@ -520,8 +558,9 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
             {showOptional && <OptionalFields castWarning="" lockedFields={{}} />}
 
             <div>
-              <label className="block text-sm font-semibold text-ink mb-1.5">خلاصه اثر</label>
+              <label htmlFor="edit-synopsis" className="block text-sm font-semibold text-ink mb-1.5">خلاصه اثر</label>
               <textarea
+                id="edit-synopsis"
                 {...methods.register('synopsis')}
                 rows={4}
                 className="w-full px-4 py-3 border-2 border-border-strong rounded-xl focus:border-accent focus:ring-0 bg-surface focus:bg-surface text-ink placeholder:text-ink-muted"
@@ -558,11 +597,12 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
 
                   {/* Search for another work */}
                   <div>
-                    <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+                    <label htmlFor="edit-link-work-search" className="block text-xs font-semibold text-ink-muted mb-1.5">
                       جستجوی اثر برای اتصال:
                     </label>
                     <div className="flex gap-2">
                       <input
+                        id="edit-link-work-search"
                         type="text"
                         value={linkSearchTerm}
                         onChange={(e) => setLinkSearchTerm(e.target.value)}
@@ -647,7 +687,7 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
                 disabled={!hasChanges}
                 className="flex-1 py-3 bg-accent text-accent-fg rounded-xl font-bold hover:bg-accent-hover disabled:opacity-50 transition-colors"
               >
-                {hasChanges ? `پیش‌نمایش ${calculateChanges(currentFormData).length} تغییر` : 'بدون تغییر'}
+                {hasChanges ? `پیش‌نمایش ${currentChanges.length} تغییر` : 'بدون تغییر'}
               </button>
             </div>
           </form>

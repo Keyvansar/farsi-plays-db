@@ -86,6 +86,14 @@ export default function AccountView({ user }) {
     updatePasswordMutation.mutate(newPassword);
   };
 
+  const handleSignOut = async () => {
+    try {
+      await supabase?.auth.signOut();
+    } finally {
+      queryClient.clear();
+    }
+  };
+
   return (
     <div className="max-w-2xl mx-auto space-y-6" dir="rtl">
       <h2 className="text-2xl font-bold text-ink">حساب کاربری</h2>
@@ -118,10 +126,11 @@ export default function AccountView({ user }) {
 
         <form onSubmit={handleUpdateName} className="space-y-4">
           <div>
-            <label className="block text-sm font-semibold text-ink mb-1.5">
+            <label htmlFor="account-display-name" className="block text-sm font-semibold text-ink mb-1.5">
               نام و نام خانوادگی
             </label>
             <input
+              id="account-display-name"
               type="text"
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
@@ -145,10 +154,11 @@ export default function AccountView({ user }) {
 
         <form onSubmit={handleUpdatePassword} className="space-y-4">
           <div>
-            <label className="block text-sm font-semibold text-ink mb-1.5">
+            <label htmlFor="account-new-password" className="block text-sm font-semibold text-ink mb-1.5">
               رمز عبور جدید
             </label>
             <input
+              id="account-new-password"
               type="password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
@@ -160,10 +170,11 @@ export default function AccountView({ user }) {
             />
           </div>
           <div>
-            <label className="block text-sm font-semibold text-ink mb-1.5">
+            <label htmlFor="account-confirm-password" className="block text-sm font-semibold text-ink mb-1.5">
               تکرار رمز عبور جدید
             </label>
             <input
+              id="account-confirm-password"
               type="password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
@@ -187,8 +198,9 @@ export default function AccountView({ user }) {
       {/* Sign Out */}
       <div className="bg-surface rounded-xl shadow-sm border border-border p-6">
         <button
-          onClick={() => supabase.auth.signOut()}
-          className="w-full py-3 bg-danger-soft text-danger border border-border rounded-xl font-bold hover:bg-danger-soft transition-colors"
+          type="button"
+          onClick={handleSignOut}
+          className="w-full py-3 bg-danger-soft text-danger border border-border rounded-xl font-bold hover:bg-danger-soft transition-colors cursor-pointer"
         >
           خروج از حساب
         </button>

@@ -46,6 +46,12 @@ export const SOURCE_LANGUAGE_OPTIONS: SelectOption<SourceLanguage>[] = [
   { value: 'cs', label: 'چکی' },
   { value: 'ja', label: 'ژاپنی' },
   { value: 'la', label: 'لاتین' },
+  { value: 'da', label: 'دانمارکی' },
+  { value: 'hr', label: 'کرواتی' },
+  { value: 'ca', label: 'کاتالان' },
+  { value: 'ro', label: 'رومانیایی' },
+  { value: 'fi', label: 'فنلاندی' },
+  { value: 'nl', label: 'هلندی' },
 ];
 
 export const SOURCE_LANGUAGE_LABELS: Record<string, string> = Object.fromEntries(

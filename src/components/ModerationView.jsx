@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Check, X } from 'lucide-react';
+import { Check, RefreshCw, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { sanitizeUrl } from '../utils/textUtils';
 import {
@@ -9,7 +9,26 @@ import {
   getPublicationStatusLabel,
   getSourceLanguageLabel,
 } from '../constants/editionConstants';
+import Modal from './ui/Modal';
+import { invalidateCatalogQueries } from '../utils/cacheInvalidation';
 import { toast } from 'sonner';
+
+function formatDiffValue(fieldName, val) {
+  if (!val) return '(خالی)';
+  const str = String(val).trim();
+  if (!str) return '(خالی)';
+  if (fieldName === 'publication_status') {
+    return getPublicationStatusLabel(str);
+  }
+  if (fieldName === 'cast_age_groups') {
+    return str
+      .split(/[,،]/)
+      .map((item) => getCastAgeGroupLabel(item.trim()))
+      .filter(Boolean)
+      .join('، ');
+  }
+  return str;
+}
 
 const TABS = [
   { key: 'all', label: 'همه', icon: '' },
@@ -32,6 +51,9 @@ const PENDING_QUERY_KEY = ['pending_submissions'];
 
 // 🆕 Fetch function (extracted for useQuery)
 async function fetchPendingSubmissions() {
+  if (!supabase) {
+    throw new Error('اتصال به سرور برقرار نیست.');
+  }
   const { data, error } = await supabase
     .from('pending_submissions')
     .select('*')
@@ -46,7 +68,7 @@ export default function ModerationView() {
   const queryClient = useQueryClient();
 
   // 🆕 Data fetching with React Query
-  const { data: submissions = [], isLoading: loading } = useQuery({
+  const { data: submissions = [], isLoading: loading, isError, refetch } = useQuery({
     queryKey: PENDING_QUERY_KEY,
     queryFn: fetchPendingSubmissions,
   });
@@ -88,15 +110,16 @@ export default function ModerationView() {
     },
     onError: (err, ids, context) => {
       // Rollback on error
-      queryClient.setQueryData(PENDING_QUERY_KEY, context.previousSubmissions);
+      if (context?.previousSubmissions !== undefined) {
+        queryClient.setQueryData(PENDING_QUERY_KEY, context.previousSubmissions);
+      }
       console.error('Approve error:', err);
       toast.error('خطا در پردازش درخواست‌ها. لطفاً دوباره تلاش کنید.');
     },
     onSettled: () => {
       // Always refetch to ensure sync with server
       queryClient.invalidateQueries({ queryKey: PENDING_QUERY_KEY });
-      queryClient.invalidateQueries({ queryKey: ['search_editions'] });
-      queryClient.invalidateQueries({ queryKey: ['other_editions'] });
+      invalidateCatalogQueries(queryClient);
       setProcessingIds(new Set());
     },
   });
@@ -121,11 +144,18 @@ export default function ModerationView() {
     },
     onSuccess: (results) => {
       const successCount = results.filter((r) => r.success).length;
-      toast.success(`${successCount} مورد رد شد.`);
+      const errorCount = results.length - successCount;
+      if (errorCount === 0) {
+        toast.success(`${successCount} مورد رد شد.`);
+      } else {
+        toast.warning(`${successCount} مورد رد شد، ${errorCount} مورد خطا داشت.`);
+      }
       setSelectedIds(new Set());
     },
     onError: (err, variables, context) => {
-      queryClient.setQueryData(PENDING_QUERY_KEY, context.previousSubmissions);
+      if (context?.previousSubmissions !== undefined) {
+        queryClient.setQueryData(PENDING_QUERY_KEY, context.previousSubmissions);
+      }
       console.error('Reject error:', err);
       toast.error('خطا در رد کردن درخواست‌ها.');
     },
@@ -140,6 +170,8 @@ export default function ModerationView() {
   const [processingIds, setProcessingIds] = useState(new Set());
   const [expandedId, setExpandedId] = useState(null);
   const [selectedIds, setSelectedIds] = useState(new Set());
+  const [rejectModalIds, setRejectModalIds] = useState(null);
+  const [rejectReason, setRejectReason] = useState('');
 
   const filtered = activeTab === 'all'
     ? submissions
@@ -169,11 +201,17 @@ export default function ModerationView() {
 
   const bulkReject = (ids) => {
     if (ids.length === 0) return;
-    const reason = prompt('دلیل رد کردن (اختیاری):');
-    if (reason === null) return;
+    setRejectModalIds(ids);
+    setRejectReason('');
+  };
 
-    setProcessingIds(new Set(ids));
-    rejectMutation.mutate({ ids, reason });
+  const handleConfirmReject = (e) => {
+    e.preventDefault();
+    if (!rejectModalIds || rejectModalIds.length === 0) return;
+    setProcessingIds(new Set(rejectModalIds));
+    rejectMutation.mutate({ ids: rejectModalIds, reason: rejectReason.trim() });
+    setRejectModalIds(null);
+    setRejectReason('');
   };
 
   // ===== COMPREHENSIVE PAYLOAD RENDERER =====
@@ -228,11 +266,11 @@ export default function ModerationView() {
           <div className="grid grid-cols-2 gap-3">
             <div className="p-3 bg-danger-soft rounded-lg border border-border">
               <p className="text-xs text-danger font-medium mb-1">مقدار فعلی:</p>
-              <p className="text-sm text-ink break-words">{p.current_value || '(خالی)'}</p>
+              <p className="text-sm text-ink break-words">{formatDiffValue(sub.field_name, p.current_value)}</p>
             </div>
             <div className="p-3 bg-success-soft rounded-lg border border-green-100">
               <p className="text-xs text-success font-medium mb-1">مقدار پیشنهادی:</p>
-              <p className="text-sm text-ink break-words">{p.new_value || '(خالی)'}</p>
+              <p className="text-sm text-ink break-words">{formatDiffValue(sub.field_name, p.new_value)}</p>
             </div>
           </div>
           {p.note && <p className="text-xs text-ink-muted mt-2">{p.note}</p>}
@@ -327,6 +365,24 @@ export default function ModerationView() {
   };
 
   if (loading) return <div className="text-center py-12 text-ink-muted">در حال بارگذاری...</div>;
+
+  if (isError) {
+    return (
+      <div className="bg-surface rounded-xl shadow-sm border border-border p-8 text-center space-y-4" dir="rtl">
+        <p className="text-sm font-medium text-danger">
+          خطا در بارگذاری کارتابل بررسی. لطفاً اتصال را بررسی کنید و دوباره تلاش کنید.
+        </p>
+        <button
+          type="button"
+          onClick={() => refetch()}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-sm font-medium transition-colors cursor-pointer"
+        >
+          <RefreshCw className="w-4 h-4" aria-hidden="true" />
+          <span>تلاش مجدد</span>
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="bg-surface rounded-xl shadow-sm border border-border p-6" dir="rtl">
@@ -429,14 +485,17 @@ export default function ModerationView() {
               <div className="p-4 bg-subtle flex items-center gap-3">
                 <input
                   type="checkbox"
+                  aria-label={`انتخاب ${sub.payload?.title_fa || sub.payload?.field_label || sub.field_name || 'درخواست'}`}
                   checked={isSelected}
                   onChange={() => toggleSelect(sub.id)}
                   className="w-5 h-5 rounded text-accent border-border-strong focus:ring-accent shrink-0"
                 />
 
-                <div
-                  className="flex-1 flex justify-between items-center cursor-pointer"
+                <button
+                  type="button"
                   onClick={() => setExpandedId(isExpanded ? null : sub.id)}
+                  aria-expanded={isExpanded}
+                  className="flex-1 flex justify-between items-center text-start cursor-pointer"
                 >
                   <div className="flex items-center gap-3">
                     <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${style.badge}`}>
@@ -448,9 +507,9 @@ export default function ModerationView() {
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="text-xs text-ink-muted">{new Date(sub.submitted_at).toLocaleString('fa-IR')}</span>
-                    <span className="text-ink-muted">{isExpanded ? '▲' : '▼'}</span>
+                    <span className="text-ink-muted" aria-hidden="true">{isExpanded ? '▲' : '▼'}</span>
                   </div>
-                </div>
+                </button>
               </div>
 
               {isExpanded && (
@@ -483,6 +542,51 @@ export default function ModerationView() {
           );
         })}
       </div>
+
+      {rejectModalIds && (
+        <Modal
+          onClose={() => {
+            setRejectModalIds(null);
+            setRejectReason('');
+          }}
+          title={rejectModalIds.length > 1 ? `رد ${rejectModalIds.length} مورد انتخاب‌شده` : 'رد درخواست'}
+          maxWidth="max-w-md"
+        >
+          <form onSubmit={handleConfirmReject} className="space-y-4">
+            <div>
+              <label htmlFor="moderation-reject-reason" className="block text-sm font-medium text-ink mb-1.5">
+                دلیل رد کردن (اختیاری)
+              </label>
+              <textarea
+                id="moderation-reject-reason"
+                rows={3}
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                placeholder="در صورت نیاز، توضیح کوتاهی بنویسید…"
+                className="w-full px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface text-ink focus:border-accent transition-colors text-sm"
+              />
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setRejectModalIds(null);
+                  setRejectReason('');
+                }}
+                className="px-4 py-2 rounded-lg border border-border text-sm font-medium text-ink hover:bg-subtle transition-colors cursor-pointer"
+              >
+                انصراف
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-lg bg-danger text-white text-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+              >
+                تایید و رد درخواست
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </div>
   );
 }

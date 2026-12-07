@@ -12,25 +12,34 @@ function LoginForm() {
   const handleLogin = async (e) => {
     e.preventDefault();
     if (loading) return;
+    if (!supabase) {
+      toast.error('اتصال به سرور در دسترس نیست.');
+      return;
+    }
     setLoading(true);
 
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
+    try {
+      const { error } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
 
-    if (error) {
-      if (error.message === 'Invalid login credentials') {
-        toast.error('ایمیل یا رمز عبور اشتباه است.');
+      if (error) {
+        if (error.message === 'Invalid login credentials') {
+          toast.error('ایمیل یا رمز عبور اشتباه است.');
+        } else {
+          toast.error(error.message);
+        }
       } else {
-        toast.error(error.message);
+        toast.success('ورود موفقیت‌آمیز بود!');
+        navigate('/submit');
       }
-    } else {
-      toast.success('ورود موفقیت‌آمیز بود!');
-      navigate('/submit');
+    } catch (err) {
+      console.error('Login error:', err);
+      toast.error('خطا در ورود به سامانه. لطفاً دوباره تلاش کنید.');
+    } finally {
+      setLoading(false);
     }
-
-    setLoading(false);
   };
 
   return (
@@ -79,8 +88,9 @@ function LoginForm() {
 
         <button
           type="submit"
+          disabled={loading}
           aria-busy={loading}
-          className="w-full min-h-[44px] py-2.5 bg-accent hover:bg-accent-hover text-accent-fg font-semibold rounded-lg transition-colors duration-150 cursor-pointer"
+          className="w-full min-h-[44px] py-2.5 bg-accent hover:bg-accent-hover text-accent-fg font-semibold rounded-lg transition-colors duration-150 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
         >
           {loading ? 'در حال ورود…' : 'ورود'}
         </button>

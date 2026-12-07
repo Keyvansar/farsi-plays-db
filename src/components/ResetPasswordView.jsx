@@ -1,36 +1,86 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { KeyRound } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { toast } from 'sonner';
 
 export default function ResetPasswordView() {
   const navigate = useNavigate();
+  const redirectTimerRef = useRef(null);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isValidSession, setIsValidSession] = useState(false);
   const [isChecking, setIsChecking] = useState(true);
 
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current) {
+        clearTimeout(redirectTimerRef.current);
+      }
+    };
+  }, []);
+
   // Check if we have a valid recovery session
   useEffect(() => {
+    if (!supabase) {
+      setIsValidSession(false);
+      setIsChecking(false);
+      return;
+    }
+
+    let settled = false;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if ((event === 'PASSWORD_RECOVERY' || event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && session) {
+        settled = true;
+        setIsValidSession(true);
+        setIsChecking(false);
+      }
+    });
+
     const checkSession = async () => {
       try {
         const { data: { session }, error } = await supabase.auth.getSession();
 
-        if (error || !session) {
-          setIsValidSession(false);
-        } else {
-          setIsValidSession(true);
+        if (!settled) {
+          if (!error && session) {
+            settled = true;
+            setIsValidSession(true);
+            setIsChecking(false);
+          } else {
+            const hasAuthParams =
+              window.location.hash.includes('access_token') ||
+              window.location.hash.includes('type=recovery') ||
+              window.location.search.includes('code=');
+            if (!hasAuthParams) {
+              settled = true;
+              setIsValidSession(false);
+              setIsChecking(false);
+            }
+          }
         }
       } catch (err) {
         console.error('Session check error:', err);
-        setIsValidSession(false);
-      } finally {
-        setIsChecking(false);
+        if (!settled) {
+          settled = true;
+          setIsValidSession(false);
+          setIsChecking(false);
+        }
       }
     };
 
     checkSession();
+
+    const fallbackTimer = setTimeout(() => {
+      if (!settled) {
+        setIsChecking(false);
+      }
+    }, 3000);
+
+    return () => {
+      clearTimeout(fallbackTimer);
+      subscription?.unsubscribe?.();
+    };
   }, []);
 
   const handleSubmit = async (e) => {
@@ -46,6 +96,11 @@ export default function ResetPasswordView() {
       return;
     }
 
+    if (!supabase) {
+      toast.error('اتصال به سرور در دسترس نیست.');
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const { error } = await supabase.auth.updateUser({
@@ -57,7 +112,7 @@ export default function ResetPasswordView() {
       toast.success('رمز عبور با موفقیت تغییر کرد. در حال انتقال به صفحه ورود...');
 
       // Redirect to login after 2 seconds
-      setTimeout(() => {
+      redirectTimerRef.current = setTimeout(() => {
         navigate('/login');
       }, 2000);
 
@@ -81,8 +136,8 @@ export default function ResetPasswordView() {
     <div className="max-w-md mx-auto" dir="rtl">
       <div className="bg-surface rounded-2xl shadow-lg p-8">
         <div className="text-center mb-6">
-          <div className="w-16 h-16 bg-accent-soft text-accent rounded-full flex items-center justify-center mx-auto mb-4 text-3xl">
-            
+          <div className="w-16 h-16 bg-accent-soft text-accent rounded-full flex items-center justify-center mx-auto mb-4">
+            <KeyRound className="w-8 h-8" strokeWidth={1.75} aria-hidden="true" />
           </div>
           <h2 className="text-2xl font-bold text-ink">بازیابی رمز عبور</h2>
           <p className="text-sm text-ink-muted mt-2">
@@ -106,10 +161,11 @@ export default function ResetPasswordView() {
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-sm font-semibold text-ink mb-1.5">
+              <label htmlFor="reset-new-password" className="block text-sm font-semibold text-ink mb-1.5">
                 رمز عبور جدید
               </label>
               <input
+                id="reset-new-password"
                 type="password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
@@ -121,10 +177,11 @@ export default function ResetPasswordView() {
               />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-ink mb-1.5">
+              <label htmlFor="reset-confirm-password" className="block text-sm font-semibold text-ink mb-1.5">
                 تکرار رمز عبور جدید
               </label>
               <input
+                id="reset-confirm-password"
                 type="password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}

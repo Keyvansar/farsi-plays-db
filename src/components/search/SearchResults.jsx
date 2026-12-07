@@ -2,17 +2,22 @@ import React, { useMemo } from 'react';
 import { AlertCircle, RotateCcw, SearchX } from 'lucide-react';
 import PlayCard from './PlayCard';
 import WorkGroupCard from './WorkGroupCard';
+import BookCard from './BookCard';
 import SearchSkeleton from './SearchSkeleton';
 import { groupEditionsByWork } from '../../utils/groupEditionsByWork';
 
 export default function SearchResults({
   results,
+  books = [],
   loading,
   error = false,
   onRetry,
   onResetFilters,
   hasActiveFilters = false,
   onCardClick,
+  onBookClick,
+  onOpenPlayFromBook,
+  onCompareWork,
   viewMode = 'editions',
   onSelectPerson,
 }) {
@@ -55,7 +60,8 @@ export default function SearchResults({
   }
 
   // Empty state (calm explanation + clear filter-reset CTA)
-  if (!results || results.length === 0) {
+  const isEmpty = viewMode === 'books' ? !books || books.length === 0 : !results || results.length === 0;
+  if (isEmpty) {
     return (
       <div className="surface-card rounded-xl p-10 text-center space-y-3">
         <div className="w-12 h-12 rounded-full bg-subtle text-ink-muted inline-flex items-center justify-center mx-auto">
@@ -63,7 +69,9 @@ export default function SearchResults({
         </div>
         <h3 className="text-base font-bold text-ink">نتیجه‌ای یافت نشد</h3>
         <p className="text-sm text-ink-muted max-w-md mx-auto">
-          با عبارت جست‌وجو یا فیلترهای فعلی نمایشنامه‌ای پیدا نشد.
+          {viewMode === 'books'
+            ? 'با عبارت جست‌وجو یا فیلترهای فعلی کتابی پیدا نشد.'
+            : 'با عبارت جست‌وجو یا فیلترهای فعلی نمایشنامه‌ای پیدا نشد.'}
         </p>
         {hasActiveFilters && onResetFilters && (
           <button
@@ -75,6 +83,21 @@ export default function SearchResults({
             <span>پاک کردن فیلترها و نمایش همه</span>
           </button>
         )}
+      </div>
+    );
+  }
+
+  if (viewMode === 'books') {
+    return (
+      <div className="space-y-4">
+        {books.map((book) => (
+          <BookCard
+            key={book.id}
+            book={book}
+            onClick={() => onBookClick?.(book)}
+            onOpenPlay={onOpenPlayFromBook}
+          />
+        ))}
       </div>
     );
   }
@@ -101,6 +124,8 @@ export default function SearchResults({
           key={edition.id}
           edition={edition}
           onClick={() => onCardClick(edition)}
+          onOpenEditionId={onOpenPlayFromBook}
+          onCompareWork={onCompareWork}
         />
       ))}
     </div>

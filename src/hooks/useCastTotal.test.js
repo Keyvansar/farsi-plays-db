@@ -75,4 +75,17 @@ describe('useCastTotal', () => {
         renderHook(() => useCastTotal({}, mockSetValue));
         expect(mockSetValue).toHaveBeenCalledWith('cast_total', '', { shouldDirty: false });
     });
+
+    it('preserves existing cast_total when all breakdown fields are empty', () => {
+        useWatch.mockImplementation(({ name }) => {
+            if (name === 'cast_unknown') return false;
+            if (name === 'cast_men') return '';
+            if (name === 'cast_women') return '';
+            if (name === 'cast_nonspecific') return '';
+            return '';
+        });
+
+        renderHook(() => useCastTotal({}, mockSetValue));
+        expect(mockSetValue).not.toHaveBeenCalled();
+    });
 });

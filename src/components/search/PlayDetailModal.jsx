@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, Library } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import Modal from '../ui/Modal';
 import { joinNamesFromArray, sanitizeUrl } from '../../utils/textUtils';
+import { formatPersianNumber } from '../../utils/bilingual';
 import {
   getCastAgeGroupLabel,
   getPublicationStatusLabel,
@@ -14,6 +15,7 @@ import { getEditionFull } from '../submit/submitActions';
 
 // 🆕 Fetch other editions of the same work (extracted for useQuery)
 async function fetchOtherEditions(workId, editionId) {
+  if (!supabase) return [];
   const { data, error } = await supabase
     .from('farsi_editions')
     .select(`
@@ -45,6 +47,7 @@ export default function PlayDetailModal({
   onDelete,
   onSwitchEdition,
   onSelectPerson,
+  onSelectBook,
 }) {
   // 🆕 Which edition card is currently being switched to
   const [switchingId, setSwitchingId] = useState(null);
@@ -54,7 +57,12 @@ export default function PlayDetailModal({
   const editionId = edition?.id;
 
   // 🆕 Other editions via React Query (cached per work + current edition)
-  const { data: otherEditions = [], isLoading: loadingEditions } = useQuery({
+  const {
+    data: otherEditions = [],
+    isLoading: loadingEditions,
+    isError: errorEditions,
+    refetch: refetchEditions,
+  } = useQuery({
     queryKey: ['other_editions', workId, editionId],
     queryFn: () => fetchOtherEditions(workId, editionId),
     enabled: !!workId && !!editionId,
@@ -160,9 +168,58 @@ export default function PlayDetailModal({
             <div><span className="text-ink-muted">سال شمسی:</span> <strong className="text-ink">{edition.publication_year_solar || '—'}</strong></div>
             <div><span className="text-ink-muted">سال میلادی:</span> <strong className="text-ink" dir="ltr">{edition.publication_year_gregorian || '—'}</strong></div>
             <div><span className="text-ink-muted">شابک:</span> <strong className="text-ink" dir="ltr">{edition.isbn || '—'}</strong></div>
-            <div><span className="text-ink-muted">صفحات:</span> <strong className="text-ink">{edition.page_count || '—'}</strong></div>
-            {edition.collection_title && (
-              <div><span className="text-ink-muted">مجموعه:</span> <strong className="text-ink"><bdi>{edition.collection_title}</bdi></strong></div>
+            {edition.is_in_collection || edition.book_is_collection ? (
+              <>
+                <div>
+                  <span className="text-ink-muted">صفحات نمایشنامه:</span>{' '}
+                  <strong className="text-ink">
+                    {edition.page_count
+                      ? `${formatPersianNumber(edition.page_count)} صفحه`
+                      : edition.page_range
+                        ? `ص ${edition.page_range}`
+                        : '—'}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-ink-muted">صفحات کل کتاب:</span>{' '}
+                  <strong className="text-ink">
+                    {edition.book_total_page_count
+                      ? `${formatPersianNumber(edition.book_total_page_count)} صفحه`
+                      : '—'}
+                  </strong>
+                </div>
+              </>
+            ) : (
+              <div>
+                <span className="text-ink-muted">تعداد صفحات کتاب:</span>{' '}
+                <strong className="text-ink">
+                  {edition.page_count || edition.book_total_page_count
+                    ? `${formatPersianNumber(edition.page_count || edition.book_total_page_count)} صفحه`
+                    : '—'}
+                </strong>
+              </div>
+            )}
+            {(edition.book_title_fa || edition.collection_title) && (edition.is_in_collection || edition.book_is_collection) && (
+              <div className="sm:col-span-2">
+                <span className="text-ink-muted">کتاب مجموعه:</span>{' '}
+                {edition.book_id && onSelectBook ? (
+                  <button
+                    type="button"
+                    onClick={() => onSelectBook(edition.book_id)}
+                    className="inline-flex items-center gap-1.5 font-bold text-accent hover:underline cursor-pointer"
+                  >
+                    <Library className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <bdi>{edition.book_title_fa || edition.collection_title}</bdi>
+                    {edition.book_play_count > 1 && (
+                      <span className="text-xs font-normal text-ink-muted">
+                        ({formatPersianNumber(edition.book_play_count)} نمایشنامه)
+                      </span>
+                    )}
+                  </button>
+                ) : (
+                  <strong className="text-ink"><bdi>{edition.book_title_fa || edition.collection_title}</bdi></strong>
+                )}
+              </div>
             )}
           </div>
         </section>
@@ -244,7 +301,7 @@ export default function PlayDetailModal({
         )}
 
         {/* Other Editions Section */}
-        {(otherEditions.length > 0 || loadingEditions) && (
+        {(otherEditions.length > 0 || loadingEditions || errorEditions) && (
           <section className="pt-4 border-t border-border">
             <h3 className="text-sm font-bold text-accent mb-3">
               نسخه‌های دیگر این اثر
@@ -255,6 +312,17 @@ export default function PlayDetailModal({
 
             {loadingEditions ? (
               <p className="text-sm text-ink-muted">در حال بارگذاری...</p>
+            ) : errorEditions ? (
+              <div className="flex items-center justify-between gap-2 p-3 rounded-lg bg-danger-soft text-danger text-xs">
+                <span>خطا در دریافت نسخه‌های دیگر این اثر.</span>
+                <button
+                  type="button"
+                  onClick={() => refetchEditions()}
+                  className="text-accent font-semibold hover:underline cursor-pointer"
+                >
+                  تلاش مجدد
+                </button>
+              </div>
             ) : (
               <div className="space-y-2">
                 {otherEditions.map(ed => (

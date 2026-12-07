@@ -1,0 +1,168 @@
+import { useQuery, keepPreviousData } from '@tanstack/react-query';
+import { supabase } from '../lib/supabase';
+import { useDebouncedValue } from './useDebouncedValue';
+import type { Book, BookPlaySummary, ExternalReference, SearchFilters, SearchScope } from '../types';
+
+const BOOKS_PER_PAGE = 20;
+
+interface SearchBooksRpcRow {
+  book_id: string;
+  title_fa: string;
+  publisher: string | null;
+  isbn: string | null;
+  publication_year_solar: number | null;
+  publication_year_gregorian: number | null;
+  total_page_count: number | null;
+  is_collection: boolean;
+  publication_status: string;
+  play_count: number;
+  playwrights_fa: string[] | null;
+  translators_fa: string[] | null;
+  plays: BookPlaySummary[] | null;
+  total_count: number;
+}
+
+interface GetBookDetailRpcRow {
+  book_id: string;
+  title_fa: string;
+  publisher: string | null;
+  isbn: string | null;
+  publication_year_solar: number | null;
+  publication_year_gregorian: number | null;
+  total_page_count: number | null;
+  is_collection: boolean;
+  publication_status: string;
+  plays: BookPlaySummary[] | null;
+  external_references: ExternalReference[] | null;
+}
+
+const parseOptionalInt = (value: string): number | null => {
+  if (!value) return null;
+  const parsed = parseInt(value, 10);
+  return Number.isNaN(parsed) ? null : parsed;
+};
+
+export async function getBookDetail(bookId: string): Promise<Book | null> {
+  if (!supabase) throw new Error('Supabase client is not initialized');
+  const { data, error } = await supabase.rpc('get_book_detail', {
+    p_book_id: bookId,
+  });
+  if (error) throw error;
+  const rows = (data || []) as GetBookDetailRpcRow[];
+  if (rows.length === 0) return null;
+  const row = rows[0];
+  const plays = row.plays || [];
+  const playwrights = Array.from(new Set(plays.flatMap((p) => p.playwright_fa || [])));
+  const translators = Array.from(new Set(plays.flatMap((p) => p.translator_fa || [])));
+  return {
+    id: row.book_id,
+    title_fa: row.title_fa,
+    publisher: row.publisher,
+    isbn: row.isbn,
+    publication_year_solar: row.publication_year_solar,
+    publication_year_gregorian: row.publication_year_gregorian,
+    total_page_count: row.total_page_count,
+    is_collection: row.is_collection,
+    publication_status: row.publication_status,
+    play_count: plays.length,
+    playwrights_fa: playwrights,
+    translators_fa: translators,
+    plays,
+    external_references: row.external_references || [],
+  };
+}
+
+export function useSearchBooks({
+  searchTerm,
+  searchScope,
+  filters,
+  page,
+  pageSize = BOOKS_PER_PAGE,
+  sortBy = 'newest',
+  enabled = true,
+}: {
+  searchTerm: string;
+  searchScope: SearchScope | string;
+  filters: SearchFilters;
+  page: number;
+  pageSize?: number;
+  sortBy?: string;
+  enabled?: boolean;
+}) {
+  const debouncedSearchTerm = useDebouncedValue(searchTerm, 300);
+  const debouncedFilters = useDebouncedValue(filters, 300);
+
+  const { data, isFetching, isError, refetch } = useQuery({
+    queryKey: [
+      'search_books',
+      {
+        searchTerm: debouncedSearchTerm.trim(),
+        searchScope,
+        playwrights: debouncedFilters.playwrights,
+        translators: debouncedFilters.translators,
+        sourceType: debouncedFilters.sourceType,
+        yearMin: debouncedFilters.yearMin,
+        yearMax: debouncedFilters.yearMax,
+        status: debouncedFilters.status,
+        inCollection: debouncedFilters.inCollection,
+        verifiedOnly: debouncedFilters.verifiedOnly,
+        page,
+        pageSize,
+        sortBy,
+      },
+    ],
+    queryFn: async () => {
+      if (!supabase) throw new Error('Supabase client is not initialized');
+      const { data: rowsData, error } = await supabase.rpc('search_books', {
+        search_term: debouncedSearchTerm.trim(),
+        search_scope: searchScope,
+        playwrights: debouncedFilters.playwrights,
+        translators: debouncedFilters.translators,
+        source_type: debouncedFilters.sourceType,
+        year_min: parseOptionalInt(debouncedFilters.yearMin),
+        year_max: parseOptionalInt(debouncedFilters.yearMax),
+        status: debouncedFilters.status,
+        collection_only: debouncedFilters.inCollection,
+        verified_only: debouncedFilters.verifiedOnly,
+        page_number: page,
+        page_size: pageSize,
+        sort_by: sortBy,
+      });
+      if (error) throw error;
+      const rows = (rowsData || []) as SearchBooksRpcRow[];
+      const books: Book[] = rows.map((row) => ({
+        id: row.book_id,
+        title_fa: row.title_fa,
+        publisher: row.publisher,
+        isbn: row.isbn,
+        publication_year_solar: row.publication_year_solar,
+        publication_year_gregorian: row.publication_year_gregorian,
+        total_page_count: row.total_page_count,
+        is_collection: row.is_collection,
+        publication_status: row.publication_status,
+        play_count: Number(row.play_count || 0),
+        playwrights_fa: row.playwrights_fa || [],
+        translators_fa: row.translators_fa || [],
+        plays: row.plays || [],
+      }));
+      return {
+        books,
+        totalCount: rows.length > 0 ? Number(rows[0].total_count) : 0,
+      };
+    },
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+
+  const totalCount = data?.totalCount ?? 0;
+
+  return {
+    books: data?.books ?? [],
+    totalCount,
+    loading: isFetching,
+    fetching: isFetching,
+    error: isError,
+    totalPages: Math.max(1, Math.ceil(totalCount / pageSize)),
+    refetch,
+  };
+}

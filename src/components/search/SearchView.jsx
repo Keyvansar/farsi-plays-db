@@ -1,41 +1,107 @@
 import React, { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, Layers, Search, SlidersHorizontal, X } from 'lucide-react';
-import { useSearch } from '../../hooks/useSearch';
+import { useQueryClient } from '@tanstack/react-query';
+import { BookOpen, Library, Search, SlidersHorizontal, X } from 'lucide-react';
+import { toast } from 'sonner';
+import { PAGE_SIZE_OPTIONS, SORT_OPTIONS, useSearch } from '../../hooks/useSearch';
+import { useSearchBooks } from '../../hooks/useSearchBooks';
+import { getEditionFull } from '../submit/submitActions';
 import { formatPersianNumber, mirrorHorizontalInRTL } from '../../utils/bilingual';
+import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
 import FilterSidebar from './FilterSidebar';
 import SearchResults from './SearchResults';
 import PlayDetailModal from './PlayDetailModal';
+import BookDetailModal from './BookDetailModal';
+import CompareEditionsModal from './CompareEditionsModal';
 import EditModal from './EditModal';
 import EditSuggestModal from './EditSuggestModal';
 import DeleteConfirmModal from './DeleteConfirmModal';
 import Pagination from './Pagination';
 
 const VIEW_MODES = [
-  { id: 'editions', label: 'فهرست نسخه‌ها', Icon: BookOpen },
-  { id: 'works', label: 'گروه‌بندی بر اساس اثر', Icon: Layers },
+  { id: 'editions', label: 'فهرست نمایشنامه‌ها', Icon: BookOpen },
+  { id: 'books', label: 'کتاب‌ها', Icon: Library },
 ];
 
 export default function SearchView({ user, canModerate = false }) {
+  const [viewMode, setViewMode] = useState('editions');
   const {
     searchTerm, setSearchTerm,
     searchScope, setSearchScope,
     filters, setFilters,
     results, totalCount, loading, error,
-    page, setPage, totalPages,
+    page, setPage, pageSize, setPageSize, sortBy, setSortBy, totalPages,
     activeCount,
     fetchResults,
     defaultFilters,
-  } = useSearch();
+  } = useSearch({ enabled: viewMode !== 'books' });
 
   const navigate = useNavigate();
-  const [viewMode, setViewMode] = useState('editions');
+  const queryClient = useQueryClient();
   const [selectedEdition, setSelectedEdition] = useState(null);
+  const [selectedBook, setSelectedBook] = useState(null);
+  const [compareTarget, setCompareTarget] = useState(null);
   const [editModalTarget, setEditModalTarget] = useState(null);
   const [editTarget, setEditTarget] = useState(null);
   const [editMode, setEditMode] = useState('edit');
   const [deleteTarget, setDeleteTarget] = useState(null);
   const viewTabRefs = useRef([]);
+
+  const {
+    books,
+    totalCount: booksTotalCount,
+    loading: booksLoading,
+    error: booksError,
+    totalPages: booksTotalPages,
+    refetch: refetchBooks,
+  } = useSearchBooks({
+    searchTerm,
+    searchScope,
+    filters,
+    page,
+    pageSize,
+    sortBy,
+    enabled: viewMode === 'books',
+  });
+
+  const handleOpenPlayFromBook = async (editionId) => {
+    try {
+      const fullEdition = await getEditionFull(editionId);
+      if (fullEdition) {
+        setSelectedEdition(fullEdition);
+      } else {
+        toast.error('اطلاعات نمایشنامه یافت نشد.');
+      }
+    } catch (err) {
+      console.error('Error loading play from book card:', err);
+      toast.error('خطا در بارگذاری نمایشنامه.');
+    }
+  };
+
+  const isBooksView = viewMode === 'books';
+  const activeLoading = isBooksView ? booksLoading : loading;
+  const activeError = isBooksView ? booksError : error;
+  const activeTotalCount = isBooksView ? booksTotalCount : totalCount;
+  const activeTotalPages = isBooksView ? booksTotalPages : totalPages;
+  const activeRefetch = isBooksView ? refetchBooks : fetchResults;
+
+  const booksActiveCount = [
+    filters.playwrights.length > 0,
+    filters.translators.length > 0,
+    filters.sourceType !== 'all',
+    Boolean(filters.yearMin),
+    Boolean(filters.yearMax),
+    filters.status !== 'all',
+    filters.inCollection,
+    filters.verifiedOnly,
+  ].filter(Boolean).length;
+  const displayActiveCount = isBooksView ? booksActiveCount : activeCount;
+
+  const handleDataMutated = () => {
+    fetchResults();
+    invalidateCatalogQueries(queryClient);
+    invalidateModerationQueries(queryClient);
+  };
 
   const handleSelectPerson = (role, name) => {
     setSelectedEdition(null);
@@ -51,6 +117,7 @@ export default function SearchView({ user, canModerate = false }) {
         ? (idx + 1) % VIEW_MODES.length
         : (idx - 1 + VIEW_MODES.length) % VIEW_MODES.length;
     setViewMode(VIEW_MODES[nextIdx].id);
+    setPage(1);
     viewTabRefs.current[nextIdx]?.focus();
   };
 
@@ -68,8 +135,9 @@ export default function SearchView({ user, canModerate = false }) {
           filters={filters}
           setFilters={setFilters}
           onClearAll={() => setFilters(defaultFilters)}
-          activeCount={activeCount}
+          activeCount={displayActiveCount}
           canModerate={canModerate}
+          viewMode={viewMode}
         />
       </aside>
 
@@ -79,7 +147,7 @@ export default function SearchView({ user, canModerate = false }) {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            fetchResults();
+            activeRefetch();
           }}
           className="surface-card p-3 sm:p-4 rounded-xl flex flex-col sm:flex-row gap-3 mb-5"
         >
@@ -147,9 +215,9 @@ export default function SearchView({ user, canModerate = false }) {
                 <SlidersHorizontal className="w-4 h-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
                 <span>فیلترها</span>
               </span>
-              {activeCount > 0 && (
+              {displayActiveCount > 0 && (
                 <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-accent-soft text-accent tabular-nums">
-                  {formatPersianNumber(activeCount)}
+                  {formatPersianNumber(displayActiveCount)}
                 </span>
               )}
             </summary>
@@ -158,19 +226,66 @@ export default function SearchView({ user, canModerate = false }) {
                 filters={filters}
                 setFilters={setFilters}
                 onClearAll={() => setFilters(defaultFilters)}
-                activeCount={activeCount}
+                activeCount={displayActiveCount}
                 canModerate={canModerate}
+                viewMode={viewMode}
                 embedded
               />
             </div>
           </details>
         </div>
 
-        {/* Results Count + Roving-Tabindex View Mode Switcher */}
+        {/* Results Count + Page Size Selector + Roving-Tabindex View Mode Switcher */}
         <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
-          <p className="text-sm text-ink-muted tabular-nums" role="status" aria-live="polite">
-            {loading ? 'در حال جست‌وجو…' : `${formatPersianNumber(totalCount)} نسخه یافت شد`}
-          </p>
+          <div className="flex items-center gap-3 flex-wrap">
+            <p className="text-sm text-ink-muted tabular-nums" role="status" aria-live="polite">
+              {activeLoading
+                ? 'در حال جست‌وجو…'
+                : isBooksView
+                  ? `${formatPersianNumber(activeTotalCount)} کتاب یافت شد`
+                  : `${formatPersianNumber(activeTotalCount)} نمایشنامه یافت شد`}
+            </p>
+            <div className="inline-flex items-center gap-1.5 text-xs text-ink-muted">
+              <label htmlFor="sort-by-select" className="whitespace-nowrap">
+                مرتب‌سازی:
+              </label>
+              <select
+                id="sort-by-select"
+                value={sortBy}
+                onChange={(e) => {
+                  setSortBy(e.target.value);
+                  setPage(1);
+                }}
+                className="min-h-[34px] px-2.5 py-1 border border-border rounded-lg text-xs font-semibold bg-surface text-ink focus:border-accent cursor-pointer"
+              >
+                {SORT_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="inline-flex items-center gap-1.5 text-xs text-ink-muted">
+              <label htmlFor="page-size-select" className="whitespace-nowrap">
+                نمایش در صفحه:
+              </label>
+              <select
+                id="page-size-select"
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setPage(1);
+                }}
+                className="min-h-[34px] px-2.5 py-1 border border-border rounded-lg text-xs font-semibold bg-surface text-ink tabular-nums focus:border-accent cursor-pointer"
+              >
+                {PAGE_SIZE_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {formatPersianNumber(opt)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
 
           <div
             role="tablist"
@@ -187,7 +302,10 @@ export default function SearchView({ user, canModerate = false }) {
                   role="tab"
                   aria-selected={active}
                   tabIndex={active ? 0 : -1}
-                  onClick={() => setViewMode(id)}
+                  onClick={() => {
+                    setViewMode(id);
+                    setPage(1);
+                  }}
                   onKeyDown={(e) => handleViewTabKeyDown(e, idx)}
                   className={`inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold transition-colors duration-150 cursor-pointer ${
                     active
@@ -206,18 +324,22 @@ export default function SearchView({ user, canModerate = false }) {
         {/* Results */}
         <SearchResults
           results={results}
-          loading={loading}
-          error={error}
-          onRetry={fetchResults}
+          books={books}
+          loading={activeLoading}
+          error={activeError}
+          onRetry={activeRefetch}
           onResetFilters={handleResetAll}
-          hasActiveFilters={activeCount > 0 || Boolean(searchTerm.trim())}
+          hasActiveFilters={displayActiveCount > 0 || Boolean(searchTerm.trim())}
           viewMode={viewMode}
           onCardClick={setSelectedEdition}
+          onBookClick={(book) => setSelectedBook({ id: book.id, initialBook: book })}
+          onOpenPlayFromBook={handleOpenPlayFromBook}
+          onCompareWork={(work, currentEditionId) => setCompareTarget({ work, currentEditionId })}
           onSelectPerson={handleSelectPerson}
         />
 
         {/* Pagination */}
-        <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
+        <Pagination page={page} totalPages={activeTotalPages} onPageChange={setPage} />
       </main>
 
       {/* ===== MODALS ===== */}
@@ -232,6 +354,34 @@ export default function SearchView({ user, canModerate = false }) {
           onDelete={(ed) => setDeleteTarget(ed)}
           onSwitchEdition={(ed) => setSelectedEdition(ed)}
           onSelectPerson={handleSelectPerson}
+          onSelectBook={(bookId) => {
+            setSelectedEdition(null);
+            setSelectedBook({ id: bookId, initialBook: null });
+          }}
+        />
+      )}
+
+      {selectedBook && (
+        <BookDetailModal
+          bookId={selectedBook.id}
+          initialBook={selectedBook.initialBook}
+          onClose={() => setSelectedBook(null)}
+          onOpenPlay={(fullEdition) => {
+            setSelectedBook(null);
+            setSelectedEdition(fullEdition);
+          }}
+        />
+      )}
+
+      {compareTarget && (
+        <CompareEditionsModal
+          work={compareTarget.work}
+          currentEditionId={compareTarget.currentEditionId}
+          onClose={() => setCompareTarget(null)}
+          onOpenFullEdition={(fullEdition) => {
+            setCompareTarget(null);
+            setSelectedEdition(fullEdition);
+          }}
         />
       )}
 
@@ -240,7 +390,7 @@ export default function SearchView({ user, canModerate = false }) {
           edition={editModalTarget}
           user={user}
           onClose={() => setEditModalTarget(null)}
-          onSubmitted={() => { setEditModalTarget(null); fetchResults(); }}
+          onSubmitted={() => { setEditModalTarget(null); handleDataMutated(); }}
         />
       )}
 
@@ -250,7 +400,7 @@ export default function SearchView({ user, canModerate = false }) {
           user={user}
           mode={editMode}
           onClose={() => setEditTarget(null)}
-          onSubmitted={() => { setEditTarget(null); fetchResults(); }}
+          onSubmitted={() => { setEditTarget(null); handleDataMutated(); }}
         />
       )}
 
@@ -259,7 +409,7 @@ export default function SearchView({ user, canModerate = false }) {
           edition={deleteTarget}
           user={user}
           onClose={() => setDeleteTarget(null)}
-          onSubmitted={() => { setDeleteTarget(null); fetchResults(); }}
+          onSubmitted={() => { setDeleteTarget(null); handleDataMutated(); }}
         />
       )}
     </div>

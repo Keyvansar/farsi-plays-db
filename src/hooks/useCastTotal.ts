@@ -1,14 +1,12 @@
 import { useEffect } from 'react';
 import { useWatch, Control, UseFormSetValue } from 'react-hook-form';
 import { EditionFormData } from '../schemas/editionSchema';
+import { parseFlexibleDigits } from '../utils/bilingual';
 
 /**
  * Auto-calculates cast_total from men + women + nonspecific.
- * Skips calculation when cast_unknown is checked.
- * Used by both SubmitView and EditModal.
- *
- * @param control - React Hook Form control object
- * @param setValue - React Hook Form setValue function
+ * Skips calculation when cast_unknown is checked, OR when all breakdown
+ * fields are empty (preserves existing standalone cast_total in EditModal).
  */
 export function useCastTotal(
   control: Control<EditionFormData>,
@@ -22,9 +20,17 @@ export function useCastTotal(
   useEffect(() => {
     if (castUnknown) return;
 
-    const men = parseInt(castMen as string) || 0;
-    const women = parseInt(castWomen as string) || 0;
-    const nonspecific = parseInt(castNonspecific as string) || 0;
+    const rawMen = String(castMen ?? '').trim();
+    const rawWomen = String(castWomen ?? '').trim();
+    const rawNonspecific = String(castNonspecific ?? '').trim();
+
+    if (rawMen === '' && rawWomen === '' && rawNonspecific === '') {
+      return;
+    }
+
+    const men = parseInt(parseFlexibleDigits(rawMen), 10) || 0;
+    const women = parseInt(parseFlexibleDigits(rawWomen), 10) || 0;
+    const nonspecific = parseInt(parseFlexibleDigits(rawNonspecific), 10) || 0;
     const total = men + women + nonspecific;
 
     setValue('cast_total', total > 0 ? total.toString() : '', { shouldDirty: false });

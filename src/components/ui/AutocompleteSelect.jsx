@@ -1,10 +1,11 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useId } from 'react';
 
 export default function AutocompleteSelect({
   label,
   selectedValues = [],         // Array of currently selected values
   onChange,                     // (newValuesArray) => void
   searchFn,                     // async (searchTerm) => [{ value, label }, ...]
+  resolveValuesFn = null,       // optional async (values[]) => [{ value, label }, ...] for initial/URL values
   placeholder = 'جستجو...',
   emptyText = 'نتیجه‌ای یافت نشد',
   loadingText = 'در حال جستجو...',
@@ -13,11 +14,20 @@ export default function AutocompleteSelect({
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [options, setOptions] = useState([]);
+  const [resolvedLabels, setResolvedLabels] = useState(() => new Map());
   const [loading, setLoading] = useState(false);
   const [highlightIndex, setHighlightIndex] = useState(-1);
   const containerRef = useRef(null);
   const inputRef = useRef(null);
   const debounceRef = useRef(null);
+  const searchFnRef = useRef(searchFn);
+  const resolveFnRef = useRef(resolveValuesFn);
+  const inputId = useId();
+
+  useEffect(() => {
+    searchFnRef.current = searchFn;
+    resolveFnRef.current = resolveValuesFn;
+  }, [searchFn, resolveValuesFn]);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -30,7 +40,35 @@ export default function AutocompleteSelect({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Debounced search
+  // Resolve any selected values whose labels aren't cached yet (e.g., tags loaded from URL UUIDs)
+  useEffect(() => {
+    const resolver = resolveFnRef.current;
+    if (!resolver || selectedValues.length === 0) return;
+    const missing = selectedValues.filter((val) => !resolvedLabels.has(val));
+    if (missing.length === 0) return;
+
+    let cancelled = false;
+    resolver(missing)
+      .then((resolved) => {
+        if (cancelled || !Array.isArray(resolved) || resolved.length === 0) return;
+        setResolvedLabels((prev) => {
+          const next = new Map(prev);
+          for (const item of resolved) {
+            if (item?.value && item?.label) next.set(item.value, item.label);
+          }
+          return next;
+        });
+      })
+      .catch((err) => {
+        console.error('Autocomplete resolve error:', err);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedValues, resolvedLabels]);
+
+  // Debounced search (uses searchFnRef so parent re-renders never re-trigger queries)
   useEffect(() => {
     if (!isOpen) return;
 
@@ -39,9 +77,22 @@ export default function AutocompleteSelect({
     debounceRef.current = setTimeout(async () => {
       setLoading(true);
       try {
-        const results = await searchFn(searchTerm);
-        setOptions(results || []);
+        const results = (await searchFnRef.current?.(searchTerm)) || [];
+        setOptions(results);
         setHighlightIndex(-1);
+        if (results.length > 0) {
+          setResolvedLabels((prev) => {
+            const next = new Map(prev);
+            let changed = false;
+            for (const opt of results) {
+              if (opt?.value && opt?.label && next.get(opt.value) !== opt.label) {
+                next.set(opt.value, opt.label);
+                changed = true;
+              }
+            }
+            return changed ? next : prev;
+          });
+        }
       } catch (err) {
         console.error('Autocomplete search error:', err);
         setOptions([]);
@@ -53,59 +104,57 @@ export default function AutocompleteSelect({
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [searchTerm, isOpen, searchFn]);
+  }, [searchTerm, isOpen]);
 
-  // Open dropdown when focused
+  // Filter out already-selected options from dropdown BEFORE keyboard indexing
+  const availableOptions = options.filter((opt) => !selectedValues.includes(opt.value));
+
   const handleFocus = () => {
     setIsOpen(true);
   };
 
-  // Toggle selection
   const toggleSelect = (optionValue) => {
     const isSelected = selectedValues.includes(optionValue);
     if (isSelected) {
-      onChange(selectedValues.filter(v => v !== optionValue));
+      onChange(selectedValues.filter((v) => v !== optionValue));
     } else {
       if (maxSelected && selectedValues.length >= maxSelected) return;
       onChange([...selectedValues, optionValue]);
     }
     setSearchTerm('');
+    setHighlightIndex(-1);
     inputRef.current?.focus();
   };
 
-  // Remove a selected chip
   const removeChip = (optionValue) => {
-    onChange(selectedValues.filter(v => v !== optionValue));
+    onChange(selectedValues.filter((v) => v !== optionValue));
   };
 
-  // Keyboard navigation
   const handleKeyDown = (e) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setHighlightIndex(i => Math.min(i + 1, options.length - 1));
+      if (!isOpen) setIsOpen(true);
+      setHighlightIndex((i) => (availableOptions.length === 0 ? -1 : Math.min(i + 1, availableOptions.length - 1)));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      setHighlightIndex(i => Math.max(i - 1, 0));
+      setHighlightIndex((i) => Math.max(i - 1, 0));
     } else if (e.key === 'Enter') {
+      if (!isOpen) return;
       e.preventDefault();
-      if (highlightIndex >= 0 && options[highlightIndex]) {
-        toggleSelect(options[highlightIndex].value);
+      if (highlightIndex >= 0 && availableOptions[highlightIndex]) {
+        toggleSelect(availableOptions[highlightIndex].value);
       }
     } else if (e.key === 'Escape') {
       setIsOpen(false);
     } else if (e.key === 'Backspace' && searchTerm === '' && selectedValues.length > 0) {
-      // Remove last chip on backspace with empty input
       removeChip(selectedValues[selectedValues.length - 1]);
     }
   };
 
-  // Filter out already-selected options from dropdown (for multi-select)
-  const availableOptions = options.filter(opt => !selectedValues.includes(opt.value));
-
   return (
     <div className="mb-4">
       {label && (
-        <label className="block text-sm font-semibold text-ink mb-1.5">
+        <label htmlFor={inputId} className="block text-sm font-semibold text-ink mb-1.5">
           {label}
           {selectedValues.length > 0 && (
             <span className="ms-1 text-xs text-accent font-normal tabular-nums">
@@ -124,9 +173,9 @@ export default function AutocompleteSelect({
           onClick={() => inputRef.current?.focus()}
         >
           <div className="flex flex-wrap gap-1.5 items-center">
-            {selectedValues.map(val => {
-              const option = options.find(o => o.value === val);
-              const displayLabel = option?.label || val;
+            {selectedValues.map((val) => {
+              const option = options.find((o) => o.value === val);
+              const displayLabel = option?.label || resolvedLabels.get(val) || val;
               return (
                 <span
                   key={val}
@@ -148,6 +197,7 @@ export default function AutocompleteSelect({
               );
             })}
             <input
+              id={inputId}
               ref={inputRef}
               type="text"
               dir="rtl"
