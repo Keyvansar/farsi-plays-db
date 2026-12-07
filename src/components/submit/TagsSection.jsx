@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
+import { X } from 'lucide-react';
 import { normalizeFarsi } from '../../utils/textUtils';
 
 export default function TagsSection({ lockedFields = {} }) {
@@ -57,10 +58,10 @@ export default function TagsSection({ lockedFields = {} }) {
               <button
                 type="button"
                 onClick={() => handleRemove(tag)}
-                className="text-accent hover:text-accent font-bold"
+                className="text-accent hover:opacity-70 transition-opacity cursor-pointer"
                 aria-label={`حذف برچسب ${tag}`}
               >
-                ✕
+                <X className="w-3.5 h-3.5" strokeWidth={2.25} aria-hidden="true" />
               </button>
             )}
           </span>
@@ -76,12 +77,12 @@ export default function TagsSection({ lockedFields = {} }) {
             onChange={(e) => setInputValue(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="برچسب جدید تایپ کنید و Enter بزنید..."
-            className="flex-1 px-3 py-2 border-2 border-border-strong rounded-lg text-sm bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-0"
+            className="flex-1 min-h-[42px] px-3 py-2 border border-border-strong rounded-xl text-sm bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20"
           />
           <button
             type="button"
             onClick={handleAdd}
-            className="px-4 py-2 bg-accent text-accent-fg rounded-lg text-sm font-medium hover:bg-accent-hover transition-colors"
+            className="min-h-[42px] px-4 py-2 bg-accent text-accent-fg rounded-xl text-sm font-semibold hover:bg-accent-hover transition-colors cursor-pointer"
           >
             افزودن
           </button>

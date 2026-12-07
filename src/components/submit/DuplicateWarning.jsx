@@ -1,6 +1,7 @@
 import React from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Check } from 'lucide-react';
 import { joinNamesFromArray } from '../../utils/textUtils';
+import { formatPersianNumber, formatPersianYear } from '../../utils/bilingual';
 import { getPublicationStatusLabel } from '../../constants/editionConstants';
 
 export default function DuplicateWarning({
@@ -71,19 +72,19 @@ export default function DuplicateWarning({
                   <p className="font-bold text-ink">{match.title_fa}</p>
 
                   <p className="text-sm text-ink-muted mt-1">
-                    {joinNamesFromArray(work.playwright_fa) || 'نامشخص'}
+                    <bdi>{joinNamesFromArray(work.playwright_fa) || 'نامشخص'}</bdi>
                     {match.translator_fa?.length > 0 && (
-                      <span> | {joinNamesFromArray(match.translator_fa)}</span>
+                      <span> • <bdi>{joinNamesFromArray(match.translator_fa)}</bdi></span>
                     )}
                   </p>
 
-                  <p className="text-xs text-ink-muted mt-1">
-                    {match.publisher && <span>{match.publisher}</span>}
+                  <p className="text-xs text-ink-muted mt-1 tabular-nums">
+                    {match.publisher && <span><bdi>{match.publisher}</bdi></span>}
                     {match.publication_year_solar && (
-                      <span> | {match.publication_year_solar}</span>
+                      <span>{match.publisher ? ' • ' : ''}{formatPersianYear(match.publication_year_solar)}</span>
                     )}
                     {match.publication_status && (
-                      <span> | {getPublicationStatusLabel(match.publication_status)}</span>
+                      <span>{(match.publisher || match.publication_year_solar) ? ' • ' : ''}{getPublicationStatusLabel(match.publication_status)}</span>
                     )}
                   </p>
 
@@ -95,7 +96,7 @@ export default function DuplicateWarning({
                           key={`${tag}-${i}`}
                           className="px-2 py-0.5 bg-accent-soft text-accent rounded-full text-xs"
                         >
-                          {tag}
+                          <bdi>{tag}</bdi>
                         </span>
                       ))}
                     </div>
@@ -103,20 +104,20 @@ export default function DuplicateWarning({
 
                   {/* External links count */}
                   {refs.length > 0 && (
-                    <p className="text-xs text-ink-muted mt-2">
-                      {refs.length} لینک خارجی
+                    <p className="text-xs text-ink-muted mt-2 tabular-nums">
+                      {formatPersianNumber(refs.length)} لینک خارجی
                     </p>
                   )}
                 </div>
 
                 {/* Selection Indicator */}
                 <span
-                  className={`shrink-0 w-6 h-6 rounded-full border-2 flex items-center justify-center text-xs font-bold ${isSelected
-                      ? 'bg-amber-500 border-warning text-white'
+                  className={`shrink-0 w-6 h-6 rounded-full border flex items-center justify-center text-xs font-bold ${isSelected
+                      ? 'bg-warning border-warning text-accent-fg'
                       : 'border-border-strong text-transparent'
                     }`}
                 >
-                  
+                  {isSelected && <Check className="w-3.5 h-3.5" strokeWidth={2.5} aria-hidden="true" />}
                 </span>
               </div>
             </button>
@@ -126,7 +127,7 @@ export default function DuplicateWarning({
 
       {/* 🆕 Edition Mode Selection (appears when a match is selected) */}
       {selectedMatch && (
-        <div className="mt-4 p-4 bg-surface border border-warning rounded-xl space-y-3">
+        <div className="mt-4 p-4 bg-surface border border-warning/40 rounded-xl space-y-3">
           <p className="text-sm font-bold text-warning mb-2">
             چه کاری می‌خواهید انجام دهید؟
           </p>
@@ -138,10 +139,10 @@ export default function DuplicateWarning({
               name="editionMode"
               checked={currentMode === 'complete'}
               onChange={() => handleModeChange('complete')}
-              className="w-5 h-5 mt-0.5 text-amber-600 focus:ring-amber-500"
+              className="w-4 h-4 mt-1 accent-warning"
             />
-            <span className="text-sm text-warning">
-              <strong>تکمیل رکورد:</strong> فیلدهای خالی اثر موجود را تکمیل می‌کنم.
+            <span className="text-sm text-ink">
+              <strong className="text-warning">تکمیل رکورد:</strong> فیلدهای خالی اثر موجود را تکمیل می‌کنم.
               فیلدهای پُر شده قفل می‌شوند و فقط فیلدهای خالی قابل ویرایش هستند.
             </span>
           </label>
@@ -153,10 +154,10 @@ export default function DuplicateWarning({
               name="editionMode"
               checked={currentMode === 'new_edition'}
               onChange={() => handleModeChange('new_edition')}
-              className="w-5 h-5 mt-0.5 text-amber-600 focus:ring-amber-500"
+              className="w-4 h-4 mt-1 accent-warning"
             />
-            <span className="text-sm text-warning">
-              <strong>ثبت نسخه جدید:</strong> این ترجمه یا چاپ دیگری از همین اثر است
+            <span className="text-sm text-ink">
+              <strong className="text-warning">ثبت نسخه جدید:</strong> این ترجمه یا چاپ دیگری از همین اثر است
               و باید به‌عنوان یک نسخه جداگانه ثبت شود.
             </span>
           </label>

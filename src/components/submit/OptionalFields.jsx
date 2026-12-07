@@ -10,7 +10,7 @@ import {
 } from '../../constants/editionConstants';
 
 const inputClass =
-  'w-full px-4 py-3 border-2 border-border-strong rounded-xl focus:border-accent focus:ring-0 bg-surface focus:bg-surface text-ink placeholder:text-ink-muted transition-colors';
+  'w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl focus:border-accent focus:ring-2 focus:ring-accent/20 bg-surface text-ink placeholder:text-ink-muted transition-colors';
 const lockedClass = 'bg-subtle text-ink-muted cursor-not-allowed';
 
 export default function OptionalFields({ castWarning = '', lockedFields = {} }) {
@@ -37,9 +37,11 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
   };
 
   return (
-    <div className="space-y-5 bg-subtle/50 border border-border rounded-xl p-4">
+    <div className="space-y-6 bg-subtle/40 border border-border rounded-xl p-4 sm:p-5">
       {/* ===== Publication ===== */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="space-y-4">
+        <h3 className="text-xs font-bold text-accent">مشخصات نشر</h3>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label htmlFor="publication_status" className="block text-sm font-semibold text-ink mb-1.5">
             وضعیت انتشار
@@ -77,6 +79,7 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
           />
           <FieldError id="publisher-error" message={errors.publisher?.message} />
         </div>
+        </div>
       </div>
 
       {/* ===== Collection ===== */}
@@ -112,7 +115,9 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
       </div>
 
       {/* ===== Original Title & English Title ===== */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="border-t border-border pt-5 space-y-4">
+        <h3 className="text-xs font-bold text-accent">اثر اصلی و عنوان‌ها</h3>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label htmlFor="original_title" className="block text-sm font-semibold text-ink mb-1.5">
             عنوان اثر به زبان اصلی
@@ -189,6 +194,7 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
           نام‌های جایگزین یا املای‌های مختلف را با کاما (،) جدا کنید. این نام‌ها در جستجو نیز لحاظ می‌شوند.
         </p>
       </div>
+      </div>
 
       {/* ===== Years ===== */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -204,7 +210,7 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
             aria-invalid={!!errors.publication_year_solar}
             aria-describedby="publication_year_solar-error"
             className={`${inputClass} ${isLocked('publication_year_solar') ? lockedClass : ''}`}
-            placeholder="مثال: 1402"
+            placeholder="مثال: ۱۴۰۲"
           />
           <FieldError id="publication_year_solar-error" message={errors.publication_year_solar?.message} />
         </div>
@@ -248,7 +254,7 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
               aria-label="تقویم تاریخ نگارش"
               {...register('original_year_calendar')}
               disabled={isLocked('original_year')}
-              className={`min-h-[44px] px-2.5 py-2 border-2 border-border-strong rounded-xl text-xs font-semibold bg-surface text-ink focus:border-accent shrink-0 ${isLocked('original_year') ? lockedClass : ''}`}
+              className={`min-h-[44px] px-2.5 py-2 border border-border-strong rounded-xl text-xs font-semibold bg-surface text-ink focus:border-accent focus:ring-2 focus:ring-accent/20 shrink-0 ${isLocked('original_year') ? lockedClass : ''}`}
             >
               <option value="solar">شمسی (ه‍.ش)</option>
               <option value="gregorian">میلادی (م.)</option>
@@ -291,14 +297,15 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
             aria-invalid={!!errors.page_count}
             aria-describedby="page_count-error"
             className={`${inputClass} ${isLocked('page_count') ? lockedClass : ''}`}
-            placeholder="مثال: 120"
+            placeholder="مثال: ۱۲۰"
           />
           <FieldError id="page_count-error" message={errors.page_count?.message} />
         </div>
       </div>
 
       {/* ===== Cast ===== */}
-      <div>
+      <div className="border-t border-border pt-5">
+        <h3 className="text-xs font-bold text-accent mb-3">بازیگران و اجرا</h3>
         <p className="text-sm font-semibold text-ink mb-2">بازیگران</p>
 
         <label className="flex items-center gap-2 cursor-pointer mb-3">
@@ -401,7 +408,7 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
             aria-invalid={!!errors.duration_minutes}
             aria-describedby="duration_minutes-error"
             className={`${inputClass} ${isLocked('duration_minutes') ? lockedClass : ''}`}
-            placeholder="مثال: 75"
+            placeholder="مثال: ۷۵"
           />
           <FieldError id="duration_minutes-error" message={errors.duration_minutes?.message} />
         </div>
@@ -423,11 +430,11 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
                   disabled={isLocked('cast_age_groups')}
                   onClick={() => toggleAgeGroup(opt.value)}
                   aria-pressed={checked}
-                  className={`px-3 py-2 rounded-xl text-xs font-medium border transition-colors ${
+                  className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${
                     checked
-                      ? 'bg-accent text-accent-fg border-indigo-600'
+                      ? 'bg-accent text-accent-fg border-accent'
                       : 'bg-surface text-ink border-border-strong hover:bg-subtle'
-                  } ${isLocked('cast_age_groups') ? 'opacity-60 cursor-not-allowed' : ''}`}
+                  } ${isLocked('cast_age_groups') ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
                 >
                   {opt.label}
                 </button>
@@ -437,11 +444,12 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
         </div>
       </div>
 
-      {/* ===== Tags ===== */}
-      <TagsSection lockedFields={lockedFields} />
-
-      {/* ===== External Links ===== */}
-      <ExternalLinksSection lockedFields={lockedFields} />
+      {/* ===== Tags & External Links ===== */}
+      <div className="border-t border-border pt-5 space-y-5">
+        <h3 className="text-xs font-bold text-accent">برچسب‌ها و لینک‌ها</h3>
+        <TagsSection lockedFields={lockedFields} />
+        <ExternalLinksSection lockedFields={lockedFields} />
+      </div>
     </div>
   );
 }

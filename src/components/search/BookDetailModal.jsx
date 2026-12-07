@@ -66,7 +66,6 @@ export default function BookDetailModal({ bookId, initialBook = null, onClose, o
     <Modal
       onClose={onClose}
       title={book?.title_fa || 'جزئیات کتاب'}
-      subtitle={book?.publisher ? `ناشر: ${book.publisher}` : null}
       maxWidth="max-w-2xl"
     >
       <div className="p-6 space-y-6">
@@ -175,7 +174,7 @@ export default function BookDetailModal({ bookId, initialBook = null, onClose, o
                           <span className="text-xs font-bold text-ink-muted tabular-nums shrink-0">
                             {formatPersianNumber(play.position_in_book || idx + 1)}.
                           </span>
-                          <span className="font-bold text-sm text-ink truncate">
+                          <span className={`font-bold text-sm text-ink ${isExpanded ? '' : 'truncate'}`}>
                             <bdi>{play.title_fa}</bdi>
                           </span>
                         </div>
@@ -203,6 +202,15 @@ export default function BookDetailModal({ bookId, initialBook = null, onClose, o
                                 <bdi>{joinNamesFromArray(play.translator_fa)}</bdi>
                               </span>
                             )}
+                            {play.page_count ? (
+                              <span className="text-ink-muted">
+                                {formatPersianNumber(play.page_count)} صفحه
+                              </span>
+                            ) : play.page_range ? (
+                              <span className="text-ink-muted">
+                                ص {play.page_range}
+                              </span>
+                            ) : null}
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-accent-soft text-accent font-medium">
                               <Users className="w-3 h-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                               {play.cast_total > 0
@@ -231,7 +239,7 @@ export default function BookDetailModal({ bookId, initialBook = null, onClose, o
                                 type="button"
                                 disabled={isOpening}
                                 onClick={() => handleOpenPlay(play.edition_id)}
-                                className="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold transition-colors duration-150 cursor-pointer disabled:opacity-60"
+                                className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold transition-colors duration-150 cursor-pointer disabled:opacity-60"
                               >
                                 <span>
                                   {isOpening ? 'در حال بارگذاری…' : 'مشاهدهٔ کارت اصلی نمایشنامه'}

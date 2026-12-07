@@ -2,7 +2,7 @@ import React, { useId, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../../lib/supabase';
 import Modal from '../ui/Modal';
-import { parseFlexibleDigits } from '../../utils/bilingual';
+import { formatPersianNumber, formatPersianYear, parseFlexibleDigits } from '../../utils/bilingual';
 import { invalidateModerationQueries } from '../../utils/cacheInvalidation';
 import {
   CAST_AGE_GROUP_OPTIONS,
@@ -77,16 +77,16 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', onCl
       case 'publication_status': return ed.publication_status ? getPublicationStatusLabel(ed.publication_status) : '';
       case 'publisher': return ed.publisher || '';
       case 'collection_title': return ed.collection_title || '';
-      case 'publication_year_solar': return ed.publication_year_solar?.toString() || '';
-      case 'publication_year_gregorian': return ed.publication_year_gregorian?.toString() || '';
-      case 'original_year': return ed.original_year?.toString() || '';
+      case 'publication_year_solar': return ed.publication_year_solar ? formatPersianYear(ed.publication_year_solar) : '';
+      case 'publication_year_gregorian': return ed.publication_year_gregorian ? formatPersianYear(ed.publication_year_gregorian) : '';
+      case 'original_year': return ed.original_year ? formatPersianYear(ed.original_year) : '';
       case 'isbn': return ed.isbn || '';
-      case 'page_count': return ed.page_count?.toString() || '';
-      case 'cast_men': return ed.cast_men?.toString() || '';
-      case 'cast_women': return ed.cast_women?.toString() || '';
-      case 'cast_nonspecific': return ed.cast_nonspecific?.toString() || '';
-      case 'cast_total': return ed.cast_total?.toString() || '';
-      case 'duration_minutes': return ed.duration_minutes?.toString() || '';
+      case 'page_count': return ed.page_count ? formatPersianNumber(ed.page_count) : '';
+      case 'cast_men': return ed.cast_men != null ? formatPersianNumber(ed.cast_men) : '';
+      case 'cast_women': return ed.cast_women != null ? formatPersianNumber(ed.cast_women) : '';
+      case 'cast_nonspecific': return ed.cast_nonspecific != null ? formatPersianNumber(ed.cast_nonspecific) : '';
+      case 'cast_total': return ed.cast_total != null ? formatPersianNumber(ed.cast_total) : '';
+      case 'duration_minutes': return ed.duration_minutes ? formatPersianNumber(ed.duration_minutes) : '';
       case 'cast_age_groups': return Array.isArray(ed.cast_age_groups) ? ed.cast_age_groups.map(getCastAgeGroupLabel).join('، ') : '';
       case 'synopsis': return ed.synopsis || '';
       default: return '';
@@ -191,7 +191,7 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', onCl
                 id={`${baseId}-flag-type`}
                 value={flagType}
                 onChange={(e) => setFlagType(e.target.value)}
-                className="w-full px-4 py-3 border-2 border-border-strong rounded-xl focus:border-accent focus:ring-0 bg-surface"
+                className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl focus:border-accent focus:ring-2 focus:ring-accent/20 bg-surface text-ink transition-colors"
               >
                 {FLAG_TYPE_OPTIONS.map(t => (
                   <option key={t.value} value={t.value}>{t.label}</option>
@@ -208,7 +208,7 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', onCl
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 rows={4}
-                className="w-full px-4 py-3 border-2 border-border-strong rounded-xl focus:border-accent focus:ring-0 bg-surface focus:bg-surface text-ink placeholder:text-ink-muted"
+                className="w-full px-3.5 py-2.5 border border-border-strong rounded-xl focus:border-accent focus:ring-2 focus:ring-accent/20 bg-surface text-ink placeholder:text-ink-muted transition-colors"
                 placeholder="لطفاً خطای مشاهده شده را شرح دهید..."
               />
             </div>
@@ -228,7 +228,7 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', onCl
                   setNewValue('');
                   setSelectedAgeGroups([]);
                 }}
-                className="w-full px-4 py-3 border-2 border-border-strong rounded-xl focus:border-accent focus:ring-0 bg-surface"
+                className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl focus:border-accent focus:ring-2 focus:ring-accent/20 bg-surface text-ink transition-colors"
               >
                 <option value="">انتخاب کنید...</option>
                 {SUGGESTABLE_FIELDS.map(f => (
@@ -240,8 +240,8 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', onCl
             {selectedField && (
               <div className="p-3 bg-subtle rounded-lg border border-border">
                 <p className="text-xs text-ink-muted mb-1">مقدار فعلی:</p>
-                <p className="text-sm text-ink break-words">
-                  {getCurrentValue(selectedField) || '(خالی)'}
+                <p className="text-sm text-ink break-words tabular-nums" dir="auto">
+                  <bdi>{getCurrentValue(selectedField) || '(خالی)'}</bdi>
                 </p>
               </div>
             )}
@@ -259,7 +259,7 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', onCl
                   value={newValue}
                   onChange={(e) => setNewValue(e.target.value)}
                   rows={4}
-                  className="w-full px-4 py-3 border-2 border-border-strong rounded-xl focus:border-accent focus:ring-0 bg-surface focus:bg-surface text-ink placeholder:text-ink-muted"
+                  className="w-full px-3.5 py-2.5 border border-border-strong rounded-xl focus:border-accent focus:ring-2 focus:ring-accent/20 bg-surface text-ink placeholder:text-ink-muted transition-colors"
                   placeholder="مقدار جدید را وارد کنید..."
                 />
               ) : selectedField === 'publication_status' ? (
@@ -267,7 +267,7 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', onCl
                   id={`${baseId}-new-value`}
                   value={newValue}
                   onChange={(e) => setNewValue(e.target.value)}
-                  className="w-full px-4 py-3 border-2 border-border-strong rounded-xl focus:border-accent focus:ring-0 bg-surface text-ink"
+                  className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl focus:border-accent focus:ring-2 focus:ring-accent/20 bg-surface text-ink transition-colors"
                 >
                   <option value="">انتخاب وضعیت انتشار...</option>
                   {PUBLICATION_STATUS_OPTIONS.map((opt) => (
@@ -283,7 +283,7 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', onCl
                     return (
                       <label
                         key={opt.value}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
+                        className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
                           checked
                             ? 'bg-accent-soft text-accent border-accent'
                             : 'bg-surface text-ink border-border-strong hover:border-accent/50'
@@ -312,7 +312,7 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', onCl
                   type="text"
                   value={newValue}
                   onChange={(e) => setNewValue(e.target.value)}
-                  className="w-full px-4 py-3 border-2 border-border-strong rounded-xl focus:border-accent focus:ring-0 bg-surface focus:bg-surface text-ink placeholder:text-ink-muted"
+                  className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl focus:border-accent focus:ring-2 focus:ring-accent/20 bg-surface text-ink placeholder:text-ink-muted transition-colors"
                   placeholder="مقدار جدید را وارد کنید..."
                 />
               )}
@@ -327,7 +327,7 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', onCl
                 type="text"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                className="w-full px-4 py-3 border-2 border-border-strong rounded-xl focus:border-accent focus:ring-0 bg-surface focus:bg-surface text-ink placeholder:text-ink-muted"
+                className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl focus:border-accent focus:ring-2 focus:ring-accent/20 bg-surface text-ink placeholder:text-ink-muted transition-colors"
                 placeholder="توضیح یا منبع برای این پیشنهاد..."
               />
             </div>
@@ -339,7 +339,7 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', onCl
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 py-3 bg-subtle text-ink rounded-xl font-medium hover:bg-subtle transition-colors"
+            className="flex-1 min-h-[44px] py-2.5 bg-subtle hover:bg-border/50 text-ink rounded-xl font-medium transition-colors cursor-pointer"
           >
             انصراف
           </button>
@@ -347,8 +347,8 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', onCl
             type="button"
             onClick={handleSubmit}
             disabled={!canSubmit || submitting}
-            className={`flex-1 py-3 rounded-xl font-bold text-white disabled:opacity-50 transition-colors ${
-              isFlag ? 'bg-red-600 hover:bg-red-700' : 'bg-accent hover:bg-accent-hover'
+            className={`flex-1 min-h-[44px] py-2.5 rounded-xl font-bold text-accent-fg disabled:opacity-50 transition-opacity cursor-pointer disabled:cursor-not-allowed ${
+              isFlag ? 'bg-danger hover:opacity-90' : 'bg-accent hover:bg-accent-hover'
             }`}
           >
             {submitting ? 'در حال ثبت...' : (isFlag ? 'ثبت گزارش' : 'ثبت پیشنهاد')}

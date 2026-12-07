@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ExternalLink, Library } from 'lucide-react';
+import { ChevronLeft, ExternalLink, Library } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import Modal from '../ui/Modal';
 import { joinNamesFromArray, sanitizeUrl } from '../../utils/textUtils';
-import { formatPersianNumber, formatWrittenYear } from '../../utils/bilingual';
+import { formatPersianNumber, formatPersianYear, formatWrittenYear } from '../../utils/bilingual';
 import {
   getCastAgeGroupLabel,
   getPublicationStatusLabel,
@@ -173,8 +173,8 @@ export default function PlayDetailModal({
           <h3 className="text-sm font-bold text-accent mb-3">نشر</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm tabular-nums">
             <div><span className="text-ink-muted">ناشر:</span> <strong className="text-ink"><bdi>{edition.publisher || '—'}</bdi></strong></div>
-            <div><span className="text-ink-muted">سال شمسی:</span> <strong className="text-ink">{edition.publication_year_solar || '—'}</strong></div>
-            <div><span className="text-ink-muted">سال میلادی:</span> <strong className="text-ink" dir="ltr">{edition.publication_year_gregorian || '—'}</strong></div>
+            <div><span className="text-ink-muted">سال شمسی:</span> <strong className="text-ink">{edition.publication_year_solar ? formatPersianYear(edition.publication_year_solar) : '—'}</strong></div>
+            <div><span className="text-ink-muted">سال میلادی:</span> <strong className="text-ink" dir="ltr">{edition.publication_year_gregorian ? formatPersianYear(edition.publication_year_gregorian) : '—'}</strong></div>
             <div><span className="text-ink-muted">شابک:</span> <strong className="text-ink" dir="ltr">{edition.isbn || '—'}</strong></div>
             {edition.is_in_collection || edition.book_is_collection ? (
               <>
@@ -237,10 +237,10 @@ export default function PlayDetailModal({
           <h3 className="text-sm font-bold text-accent mb-3">بازیگران و اجرا</h3>
           {edition.cast_total ? (
             <div className="flex gap-4 text-sm flex-wrap text-ink tabular-nums">
-              <span>مرد: <strong>{edition.cast_men || 0}</strong></span>
-              <span>زن: <strong>{edition.cast_women || 0}</strong></span>
-              <span>نامشخص: <strong>{edition.cast_nonspecific || 0}</strong></span>
-              <span>مجموع: <strong>{edition.cast_total}</strong></span>
+              <span>مرد: <strong>{formatPersianNumber(edition.cast_men || 0)}</strong></span>
+              <span>زن: <strong>{formatPersianNumber(edition.cast_women || 0)}</strong></span>
+              <span>نامشخص: <strong>{formatPersianNumber(edition.cast_nonspecific || 0)}</strong></span>
+              <span>مجموع: <strong>{formatPersianNumber(edition.cast_total)}</strong></span>
             </div>
           ) : (
             <p className="text-sm text-ink-muted">تعداد بازیگران: نامشخص</p>
@@ -248,7 +248,7 @@ export default function PlayDetailModal({
           {edition.duration_minutes && (
             <p className="text-sm text-ink mt-2 tabular-nums">
               <span className="text-ink-muted">زمان تقریبی اجرا:</span>{' '}
-              <strong>{edition.duration_minutes} دقیقه</strong>
+              <strong>{formatPersianNumber(edition.duration_minutes)} دقیقه</strong>
             </p>
           )}
           {Array.isArray(edition.cast_age_groups) && edition.cast_age_groups.length > 0 && (
@@ -314,7 +314,9 @@ export default function PlayDetailModal({
             <h3 className="text-sm font-bold text-accent mb-3">
               نسخه‌های دیگر این اثر
               {otherEditions.length > 0 && (
-                <span className="ms-2 text-xs font-normal text-ink-muted">({otherEditions.length} نسخه)</span>
+                <span className="ms-2 text-xs font-normal text-ink-muted tabular-nums">
+                  ({formatPersianNumber(otherEditions.length)} نسخه)
+                </span>
               )}
             </h3>
 
@@ -341,25 +343,36 @@ export default function PlayDetailModal({
                     disabled={switchingId === ed.id}
                     className="w-full text-start p-3 rounded-lg border border-border hover:border-accent hover:bg-subtle transition-colors duration-150 group disabled:opacity-50 cursor-pointer"
                   >
-                    <div className="flex justify-between items-start gap-3">
+                    <div className="flex justify-between items-center gap-3">
                       <div className="min-w-0">
                         <p className="text-sm font-bold text-ink group-hover:text-accent transition-colors">
-                          {ed.title_fa}
+                          <bdi>{ed.title_fa}</bdi>
                         </p>
-                        <p className="text-xs text-ink-muted mt-1">
+                        <p className="text-xs text-ink-muted mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 tabular-nums">
                           {ed.translator_fa?.length > 0 && (
-                            <span>{joinNamesFromArray(ed.translator_fa)} | </span>
+                            <span><bdi>{joinNamesFromArray(ed.translator_fa)}</bdi></span>
                           )}
-                          {ed.publisher && <span>{ed.publisher}</span>}
-                          {ed.publication_year_solar && <span> | {ed.publication_year_solar}</span>}
+                          {ed.publisher && (
+                            <>
+                              {ed.translator_fa?.length > 0 && <span aria-hidden="true">•</span>}
+                              <span><bdi>{ed.publisher}</bdi></span>
+                            </>
+                          )}
+                          {ed.publication_year_solar && (
+                            <>
+                              {(ed.translator_fa?.length > 0 || ed.publisher) && <span aria-hidden="true">•</span>}
+                              <span>{formatPersianYear(ed.publication_year_solar)}</span>
+                            </>
+                          )}
                         </p>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
                         {ed.is_verified && (
                           <span className="text-success text-xs font-semibold">تایید شده</span>
                         )}
-                        <span className="text-xs text-accent group-hover:text-accent">
-                          {switchingId === ed.id ? '...' : 'مشاهده ←'}
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-accent">
+                          <span>{switchingId === ed.id ? '…' : 'مشاهده'}</span>
+                          <ChevronLeft className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
                         </span>
                       </div>
                     </div>
@@ -371,39 +384,47 @@ export default function PlayDetailModal({
         )}
       </div>
 
-      {/* Action Buttons */}
-      <div className="sticky bottom-0 bg-elevated border-t border-border p-4">
-        <div className="flex gap-2">
-          {canModerate && (
+      {/* Action Buttons: Primary on start, compact secondary/destructive on end */}
+      <div className="sticky bottom-0 bg-overlay border-t border-border px-6 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            {canModerate && (
+              <button
+                type="button"
+                onClick={() => { onClose(); onEdit?.(edition); }}
+                className="min-h-[40px] px-4 py-2 bg-accent text-accent-fg rounded-lg font-semibold hover:bg-accent-hover transition-colors duration-150 text-sm cursor-pointer"
+              >
+                ویرایش
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => { onClose(); onEdit?.(edition); }}
-              className="flex-1 min-h-[40px] py-2 bg-accent text-accent-fg rounded-lg font-semibold hover:bg-accent-hover transition-colors duration-150 text-sm cursor-pointer"
+              onClick={() => { onClose(); onSuggest?.(edition); }}
+              className={`min-h-[40px] px-4 py-2 rounded-lg font-semibold transition-colors duration-150 text-sm cursor-pointer ${
+                canModerate
+                  ? 'bg-subtle text-ink border border-border hover:bg-border/50'
+                  : 'bg-accent text-accent-fg hover:bg-accent-hover'
+              }`}
             >
-              ویرایش
+              پیشنهاد
             </button>
-          )}
-          <button
-            type="button"
-            onClick={() => { onClose(); onSuggest?.(edition); }}
-            className="flex-1 min-h-[40px] py-2 bg-warning-soft text-warning border border-border rounded-lg font-semibold hover:opacity-90 transition-opacity duration-150 text-sm cursor-pointer"
-          >
-            پیشنهاد
-          </button>
-          <button
-            type="button"
-            onClick={() => { onClose(); onFlag?.(edition); }}
-            className="flex-1 min-h-[40px] py-2 bg-danger-soft text-danger border border-border rounded-lg font-semibold hover:opacity-90 transition-opacity duration-150 text-sm cursor-pointer"
-          >
-            گزارش
-          </button>
-          <button
-            type="button"
-            onClick={() => { onClose(); onDelete?.(edition); }}
-            className="flex-1 min-h-[40px] py-2 bg-subtle text-ink-muted border border-border rounded-lg font-semibold hover:text-ink transition-colors duration-150 text-sm cursor-pointer"
-          >
-            حذف
-          </button>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => { onClose(); onFlag?.(edition); }}
+              className="min-h-[38px] px-3 py-1.5 text-warning hover:bg-warning-soft rounded-lg font-semibold transition-colors duration-150 text-xs sm:text-sm cursor-pointer"
+            >
+              گزارش
+            </button>
+            <button
+              type="button"
+              onClick={() => { onClose(); onDelete?.(edition); }}
+              className="min-h-[38px] px-3 py-1.5 text-danger hover:bg-danger-soft rounded-lg font-semibold transition-colors duration-150 text-xs sm:text-sm cursor-pointer"
+            >
+              حذف
+            </button>
+          </div>
         </div>
       </div>
     </Modal>

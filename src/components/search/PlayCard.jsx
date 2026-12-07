@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   BookCopy,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   Clock,
   Columns2,
@@ -10,11 +11,12 @@ import {
   Globe,
   Hourglass,
   Languages,
+  Tag,
   Users,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { joinNamesFromArray } from '../../utils/textUtils';
-import { formatPersianNumber, formatPersianYear } from '../../utils/bilingual';
+import { formatPersianNumber, formatPersianYear, formatWrittenYear } from '../../utils/bilingual';
 import { getSourceLanguageLabel } from '../../constants/editionConstants';
 
 async function fetchWorkEditionsPreview(workId) {
@@ -57,7 +59,7 @@ function PlayVersionsDrawer({ edition, work, onClick, onOpenEditionId, onCompare
               e.stopPropagation();
               onCompareWork(work, edition.id);
             }}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold transition-colors duration-150 cursor-pointer"
+            className="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold transition-colors duration-150 cursor-pointer"
           >
             <Columns2 className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
             <span>مقایسهٔ کنار هم</span>
@@ -120,7 +122,13 @@ function PlayVersionsDrawer({ edition, work, onClick, onOpenEditionId, onCompare
                     <span className="text-ink-muted">• {formatPersianNumber(ed.page_count)} ص</span>
                   )}
                 </div>
-                <ChevronLeft className="w-3.5 h-3.5 text-ink-muted shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                {isCurrent ? (
+                  <span className="px-2 py-0.5 rounded-full bg-accent text-accent-fg text-xs font-semibold shrink-0">
+                    نسخهٔ فعلی
+                  </span>
+                ) : (
+                  <ChevronLeft className="w-3.5 h-3.5 text-ink-muted shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                )}
               </button>
             );
           })}
@@ -156,22 +164,90 @@ export default function PlayCard({ edition, onClick, onOpenEditionId, onCompareW
       : null;
 
   const statusText = edition.is_verified ? 'تایید شده' : 'در انتظار تایید';
+  const writtenYearLabel = formatWrittenYear(
+    edition.original_year,
+    work.source_language,
+    edition.original_year_calendar
+  );
+
+  const metaItems = [];
+  if (edition.publisher) {
+    metaItems.push(
+      <span key="pub" className="font-semibold text-ink">
+        <bdi>{edition.publisher}</bdi>
+      </span>
+    );
+  }
+  if (edition.publication_year_solar) {
+    metaItems.push(<span key="year">{formatPersianYear(edition.publication_year_solar)}</span>);
+  }
+  if (edition.page_count) {
+    metaItems.push(
+      <span key="pages">
+        {edition.is_in_collection || edition.book_is_collection
+          ? `نمایشنامه: ${formatPersianNumber(edition.page_count)} صفحه`
+          : `${formatPersianNumber(edition.page_count)} صفحه`}
+      </span>
+    );
+  } else if (edition.book_total_page_count) {
+    metaItems.push(
+      <span key="book-pages">
+        کل کتاب: {formatPersianNumber(edition.book_total_page_count)} صفحه
+      </span>
+    );
+  }
+  if (edition.duration_minutes) {
+    metaItems.push(
+      <span key="dur" className="inline-flex items-center gap-1">
+        <Clock className="w-3 h-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+        {formatPersianNumber(edition.duration_minutes)} دقیقه
+      </span>
+    );
+  }
+  if (
+    (edition.is_in_collection || edition.book_is_collection) &&
+    (edition.book_title_fa || edition.collection_title)
+  ) {
+    metaItems.push(
+      <span key="coll" className="truncate max-w-[220px]">
+        در کتاب «<bdi>{edition.book_title_fa || edition.collection_title}</bdi>»
+      </span>
+    );
+  }
+
+  const hasFooterRow = Boolean(castLabel || edition.work_edition_count > 1 || tags.length > 0);
 
   return (
-    <article className="group relative surface-card surface-card-interactive rounded-xl p-5 focus-within:ring-2 focus-within:ring-accent">
-      {/* Header Row: Title (stretched primary trigger) + Compact Semantic Status */}
-      <div className="flex justify-between items-start gap-4 mb-2.5">
+    <article className="group relative surface-card surface-card-interactive rounded-xl p-5 has-[h3_button:focus-visible]:ring-2 has-[h3_button:focus-visible]:ring-accent">
+      {/* Header Row: Title (stretched primary trigger) + Status Pill + Language/Written Year */}
+      <div className="flex justify-between items-start gap-3 mb-2.5">
         <div className="min-w-0">
-          <h3 className="text-lg font-bold text-ink group-hover:text-accent transition-colors duration-150 line-clamp-2">
-            <button
-              type="button"
-              aria-label={`نمایش جزئیات نمایشنامه ${edition.title_fa}`}
-              onClick={() => onClick(edition)}
-              className="text-start cursor-pointer after:content-[''] after:absolute after:inset-0 focus-visible:outline-none"
+          <div className="flex items-center gap-2 flex-wrap">
+            <h3 className="text-lg font-bold text-ink group-hover:text-accent transition-colors duration-150 line-clamp-2">
+              <button
+                type="button"
+                aria-label={`نمایش جزئیات نمایشنامه ${edition.title_fa}`}
+                onClick={() => onClick(edition)}
+                className="text-start cursor-pointer after:content-[''] after:absolute after:inset-0 focus-visible:outline-none"
+              >
+                <bdi>{edition.title_fa}</bdi>
+              </button>
+            </h3>
+            <span
+              className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full shrink-0 ${
+                edition.is_verified
+                  ? 'bg-success-soft text-success'
+                  : 'bg-warning-soft text-warning'
+              }`}
             >
-              <bdi>{edition.title_fa}</bdi>
-            </button>
-          </h3>
+              {edition.is_verified ? (
+                <CheckCircle2 className="w-3 h-3 shrink-0" strokeWidth={2} aria-hidden="true" />
+              ) : (
+                <Hourglass className="w-3 h-3 shrink-0" strokeWidth={2} aria-hidden="true" />
+              )}
+              <span>{statusText}</span>
+            </span>
+          </div>
           {(work.original_title || work.title_en) && (
             <p className="text-xs text-ink-muted mt-0.5 truncate" dir="auto">
               {[work.original_title, work.title_en]
@@ -186,30 +262,8 @@ export default function PlayCard({ edition, onClick, onOpenEditionId, onCompareW
           )}
         </div>
 
-        {/* Status icon with hover tooltip + language pill + versions drawer button */}
-        <div className="relative z-10 flex flex-wrap items-center justify-end gap-1.5 shrink-0">
-          <span
-            className={`relative group/status inline-flex items-center justify-center w-7 h-7 rounded-full ${
-              edition.is_verified
-                ? 'bg-success-soft text-success'
-                : 'bg-warning-soft text-warning'
-            }`}
-            title={statusText}
-            aria-label={statusText}
-          >
-            {edition.is_verified ? (
-              <CheckCircle2 className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
-            ) : (
-              <Hourglass className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
-            )}
-            <span
-              role="tooltip"
-              className="pointer-events-none opacity-0 group-hover/status:opacity-100 transition-opacity duration-150 absolute bottom-full mb-1.5 inset-e-0 whitespace-nowrap px-2 py-0.5 rounded-md bg-overlay border border-border text-ink text-xs font-medium shadow-sm z-20"
-            >
-              {statusText}
-            </span>
-          </span>
-
+        {/* Source language + written year pill */}
+        <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0 tabular-nums">
           {work.source_language &&
             (isTranslated ? (
               <span
@@ -219,37 +273,29 @@ export default function PlayCard({ edition, onClick, onOpenEditionId, onCompareW
               >
                 <Globe className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 <span>{sourceLangLabel}</span>
+                {writtenYearLabel && (
+                  <>
+                    <span aria-hidden="true">•</span>
+                    <span>{writtenYearLabel}</span>
+                  </>
+                )}
               </span>
             ) : (
-              <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-subtle text-ink-muted">
-                تألیفی
+              <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-subtle text-ink-muted">
+                <span>تألیفی</span>
+                {writtenYearLabel && (
+                  <>
+                    <span aria-hidden="true">•</span>
+                    <span>{writtenYearLabel}</span>
+                  </>
+                )}
               </span>
             ))}
-
-          {edition.work_edition_count > 1 && (
-            <button
-              type="button"
-              aria-expanded={versionsExpanded}
-              title={versionsExpanded ? 'بستن فهرست نسخه‌ها' : 'مشاهده و مقایسهٔ نسخه‌های دیگر این اثر'}
-              onClick={(e) => {
-                e.stopPropagation();
-                setVersionsExpanded((prev) => !prev);
-              }}
-              className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full tabular-nums transition-colors duration-150 cursor-pointer ${
-                versionsExpanded
-                  ? 'bg-accent text-accent-fg'
-                  : 'bg-subtle text-ink-muted hover:text-accent hover:bg-accent-soft'
-              }`}
-            >
-              <BookCopy className="w-3 h-3" strokeWidth={2} aria-hidden="true" />
-              {formatPersianNumber(edition.work_edition_count)} نسخه
-            </button>
-          )}
         </div>
       </div>
 
       {/* Author & Translator */}
-      <div className="space-y-1 mb-3.5 text-sm text-ink-muted">
+      <div className="space-y-1 mb-3 text-sm text-ink-muted">
         <p className="truncate flex items-center gap-1.5">
           <Feather className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           <span className="font-medium text-ink">
@@ -262,7 +308,7 @@ export default function PlayCard({ edition, onClick, onOpenEditionId, onCompareW
           )}
         </p>
         {edition.translator_fa?.length > 0 && (
-          <p className="truncate flex items-center gap-1.5">
+          <p className="truncate flex items-center gap-1.5 text-xs">
             <Languages className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span>
               <bdi>{joinNamesFromArray(edition.translator_fa)}</bdi>
@@ -271,84 +317,89 @@ export default function PlayCard({ edition, onClick, onOpenEditionId, onCompareW
         )}
       </div>
 
-      {/* Bibliographic Metadata Strip */}
-      <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted tabular-nums">
-        {edition.publisher && (
-          <span className="px-2 py-0.5 bg-subtle text-ink rounded-md font-medium">
-            <bdi>{edition.publisher}</bdi>
-          </span>
-        )}
-        {edition.publication_year_solar && (
-          <span className="px-2 py-0.5 bg-subtle text-ink rounded-md font-medium">
-            {formatPersianYear(edition.publication_year_solar)}
-          </span>
-        )}
-        {edition.page_count ? (
-          <span className="px-2 py-0.5 bg-subtle rounded-md">
-            {edition.is_in_collection || edition.book_is_collection
-              ? `نمایشنامه: ${formatPersianNumber(edition.page_count)} صفحه`
-              : `${formatPersianNumber(edition.page_count)} صفحه`}
-          </span>
-        ) : edition.book_total_page_count ? (
-          <span className="px-2 py-0.5 bg-subtle rounded-md">
-            کل کتاب: {formatPersianNumber(edition.book_total_page_count)} صفحه
-          </span>
-        ) : null}
-        {(edition.is_in_collection || edition.book_is_collection) &&
-          (edition.book_title_fa || edition.collection_title) && (
-            <span className="px-2 py-0.5 bg-subtle text-ink-muted rounded-md truncate max-w-[240px]">
-              در کتاب «<bdi>{edition.book_title_fa || edition.collection_title}</bdi>»
-            </span>
-          )}
-        {edition.duration_minutes && (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-subtle rounded-md">
-            <Clock className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />
-            {formatPersianNumber(edition.duration_minutes)} دقیقه
-          </span>
-        )}
-        {castLabel &&
-          (hasCastBreakdown ? (
-            <button
-              type="button"
-              aria-expanded={castExpanded}
-              title={castExpanded ? 'بستن جزئیات بازیگران' : 'مشاهدهٔ تفکیک بازیگران'}
-              onClick={(e) => {
-                e.stopPropagation();
-                setCastExpanded((prev) => !prev);
-              }}
-              className="relative z-10 inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-accent-soft text-accent rounded-md font-medium hover:opacity-90 transition-opacity duration-150 cursor-pointer"
-            >
-              <Users className="w-3 h-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              <span>{castLabel}</span>
-              {castExpanded && (
-                <span className="border-s border-border ps-1.5 font-normal">
-                  {castBreakdownParts.join('، ')}
+      {/* Clean Typographic Bibliographic Strip */}
+      {metaItems.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted tabular-nums">
+          {metaItems.map((item, idx) => (
+            <React.Fragment key={item.key}>
+              {idx > 0 && <span aria-hidden="true" className="text-border-strong">•</span>}
+              {item}
+            </React.Fragment>
+          ))}
+        </div>
+      )}
+
+      {/* Dedicated Footer Row: Interactive Controls (Start) + Subtle Tags with Tag Icon & Persian Comma (End) */}
+      {hasFooterRow && (
+        <div className="flex flex-wrap items-center justify-between gap-2 mt-3.5 pt-3 border-t border-border">
+          <div className="relative z-10 flex flex-wrap items-center gap-2 tabular-nums">
+            {castLabel &&
+              (hasCastBreakdown ? (
+                <button
+                  type="button"
+                  aria-expanded={castExpanded}
+                  title={castExpanded ? 'بستن جزئیات بازیگران' : 'مشاهدهٔ تفکیک بازیگران'}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setCastExpanded((prev) => !prev);
+                  }}
+                  className="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 bg-accent-soft text-accent rounded-lg text-xs font-semibold hover:opacity-90 transition-opacity duration-150 cursor-pointer"
+                >
+                  <Users className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span>{castLabel}</span>
+                  {castExpanded ? (
+                    <span className="border-s border-accent/30 ps-1.5 font-normal">
+                      {castBreakdownParts.join('، ')}
+                    </span>
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  )}
+                </button>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 min-h-[34px] px-2.5 py-1 bg-accent-soft text-accent rounded-lg text-xs font-semibold">
+                  <Users className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span>{castLabel}</span>
+                </span>
+              ))}
+
+            {edition.work_edition_count > 1 && (
+              <button
+                type="button"
+                aria-expanded={versionsExpanded}
+                title={versionsExpanded ? 'بستن فهرست نسخه‌ها' : 'مشاهده و مقایسهٔ نسخه‌های دیگر این اثر'}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setVersionsExpanded((prev) => !prev);
+                }}
+                className={`inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
+                  versionsExpanded
+                    ? 'bg-accent text-accent-fg border-accent'
+                    : 'bg-subtle text-ink border-border hover:border-accent/50 hover:text-accent'
+                }`}
+              >
+                <BookCopy className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>{formatPersianNumber(edition.work_edition_count)} نسخه</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${versionsExpanded ? 'rotate-180' : ''}`}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
+              </button>
+            )}
+          </div>
+
+          {tags.length > 0 && (
+            <div className="ms-auto inline-flex items-center gap-1.5 text-xs text-ink-muted max-w-full">
+              <Tag className="w-3.5 h-3.5 shrink-0 text-ink-muted" strokeWidth={1.75} aria-hidden="true" />
+              <span className="truncate">
+                <bdi>{tags.slice(0, 3).join('، ')}</bdi>
+              </span>
+              {tags.length > 3 && (
+                <span className="shrink-0 tabular-nums">
+                  (+{formatPersianNumber(tags.length - 3)})
                 </span>
               )}
-            </button>
-          ) : (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-accent-soft text-accent rounded-md font-medium">
-              <Users className="w-3 h-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              <span>{castLabel}</span>
-            </span>
-          ))}
-      </div>
-
-      {/* Tags */}
-      {tags.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 mt-3 pt-3 border-t border-border">
-          {tags.slice(0, 3).map((tag) => (
-            <span
-              key={tag}
-              className="px-2 py-0.5 bg-subtle text-ink-muted rounded-full text-xs font-medium"
-            >
-              <bdi>{tag}</bdi>
-            </span>
-          ))}
-          {tags.length > 3 && (
-            <span className="px-2 py-0.5 text-ink-muted text-xs font-medium tabular-nums">
-              +{formatPersianNumber(tags.length - 3)}
-            </span>
+            </div>
           )}
         </div>
       )}

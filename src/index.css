@@ -183,19 +183,21 @@ summary,
 }
 
 /* Forced-colors-safe elevated card surface */
-.surface-card {
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-border);
-  box-shadow: var(--shadow-card);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .surface-card-interactive {
-    transition: border-color 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
+@layer components {
+  .surface-card {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    box-shadow: var(--shadow-card);
   }
-  .surface-card-interactive:hover {
-    border-color: var(--color-accent);
-    box-shadow: var(--shadow-card-hover);
+
+  @media (hover: hover) and (pointer: fine) {
+    .surface-card-interactive {
+      transition: border-color 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
+    }
+    .surface-card-interactive:hover {
+      border-color: var(--color-accent);
+      box-shadow: var(--shadow-card-hover);
+    }
   }
 }
 

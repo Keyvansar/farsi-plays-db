@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Check, RefreshCw, X } from 'lucide-react';
+import { Check, ChevronDown, RefreshCw, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { sanitizeUrl } from '../utils/textUtils';
+import { formatPersianNumber, formatPersianYear, formatWrittenYear } from '../utils/bilingual';
 import {
   getCastAgeGroupLabel,
   getFlagTypeLabel,
@@ -42,7 +43,7 @@ const TYPE_STYLES = {
   direct_edit: { badge: 'bg-success-soft text-success', border: 'border-border', label: 'ویرایش مستقیم', icon: '' },
   edit_suggestion: { badge: 'bg-accent-soft text-accent', border: 'border-border', label: 'پیشنهاد ویرایش', icon: '' },
   new_submission: { badge: 'bg-accent-soft text-accent', border: 'border-border', label: 'ثبت اثر جدید', icon: '' },
-  delete_suggestion: { badge: 'bg-orange-100 text-orange-800', border: 'border-border', label: 'پیشنهاد حذف', icon: '' },
+  delete_suggestion: { badge: 'bg-warning-soft text-warning', border: 'border-border', label: 'پیشنهاد حذف', icon: '' },
   flag: { badge: 'bg-danger-soft text-danger', border: 'border-border', label: 'گزارش خطا', icon: '' },
 };
 
@@ -234,8 +235,8 @@ export default function ModerationView() {
     if (sub.action_type === 'delete_suggestion') {
       const reasonLabels = { duplicate: 'تکراری', spam: 'اسپم', fake: 'جعلی', other: 'دلایل دیگر' };
       return (
-        <div className="mt-3 p-4 bg-warning-soft rounded-lg border border-orange-100">
-          <p className="text-sm font-bold text-orange-800 mb-2">پیشنهاد حذف</p>
+        <div className="mt-3 p-4 bg-warning-soft rounded-lg border border-warning/30">
+          <p className="text-sm font-bold text-warning mb-2">پیشنهاد حذف</p>
           <Field label="اثر" value={p.title_fa} />
           {p.delete_reasons?.length > 0 && (
             <Field label="دلایل" value={p.delete_reasons.map((r) => reasonLabels[r] || r)} />
@@ -263,12 +264,12 @@ export default function ModerationView() {
           <p className="text-sm font-medium text-ink mb-2">
             فیلد: <strong>{p.field_label || sub.field_name}</strong>
           </p>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="p-3 bg-danger-soft rounded-lg border border-border">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 tabular-nums">
+            <div className="p-3 bg-danger-soft rounded-lg border border-danger/25">
               <p className="text-xs text-danger font-medium mb-1">مقدار فعلی:</p>
               <p className="text-sm text-ink break-words">{formatDiffValue(sub.field_name, p.current_value)}</p>
             </div>
-            <div className="p-3 bg-success-soft rounded-lg border border-green-100">
+            <div className="p-3 bg-success-soft rounded-lg border border-success/25">
               <p className="text-xs text-success font-medium mb-1">مقدار پیشنهادی:</p>
               <p className="text-sm text-ink break-words">{formatDiffValue(sub.field_name, p.new_value)}</p>
             </div>
@@ -295,23 +296,23 @@ export default function ModerationView() {
           <p className="text-xs font-bold text-accent mb-2">نشر</p>
           <Field label="وضعیت انتشار" value={getPublicationStatusLabel(p.publication_status)} />
           {p.publisher && <Field label="ناشر" value={p.publisher} />}
-          {p.publication_year_solar && <Field label="سال شمسی" value={p.publication_year_solar} />}
-          {p.publication_year_gregorian && <Field label="سال میلادی" value={p.publication_year_gregorian} />}
-          {p.original_year && <Field label="سال نگارش" value={p.original_year} />}
+          {p.publication_year_solar && <Field label="سال شمسی" value={formatPersianYear(p.publication_year_solar)} />}
+          {p.publication_year_gregorian && <Field label="سال میلادی" value={formatPersianYear(p.publication_year_gregorian)} />}
+          {p.original_year && <Field label="تاریخ نگارش" value={formatWrittenYear(p.original_year, p.source_language, p.original_year_calendar)} />}
           {p.isbn && <Field label="شابک" value={p.isbn} dir="ltr" />}
-          {p.page_count && <Field label="صفحات" value={p.page_count} />}
+          {p.page_count && <Field label="صفحات" value={formatPersianNumber(p.page_count)} />}
           {p.is_in_collection && <Field label="مجموعه" value={p.collection_title || 'بله'} />}
         </div>
 
         {(p.cast_men || p.cast_women || p.cast_nonspecific || p.cast_total || p.duration_minutes || p.cast_age_groups?.length > 0) && (
           <div className="bg-subtle rounded-lg p-3 border border-border">
             <p className="text-xs font-bold text-accent mb-2">بازیگران و اجرا</p>
-            <div className="flex gap-4 text-sm flex-wrap">
-              {p.cast_men != null && <span>مرد: <strong>{p.cast_men}</strong></span>}
-              {p.cast_women != null && <span>زن: <strong>{p.cast_women}</strong></span>}
-              {p.cast_nonspecific != null && <span>نامشخص: <strong>{p.cast_nonspecific}</strong></span>}
-              {p.cast_total != null && <span>مجموع: <strong>{p.cast_total}</strong></span>}
-              {p.duration_minutes != null && <span>زمان اجرا: <strong>{p.duration_minutes} دقیقه</strong></span>}
+            <div className="flex gap-4 text-sm flex-wrap tabular-nums">
+              {p.cast_men != null && <span>مرد: <strong>{formatPersianNumber(p.cast_men)}</strong></span>}
+              {p.cast_women != null && <span>زن: <strong>{formatPersianNumber(p.cast_women)}</strong></span>}
+              {p.cast_nonspecific != null && <span>نامشخص: <strong>{formatPersianNumber(p.cast_nonspecific)}</strong></span>}
+              {p.cast_total != null && <span>مجموع: <strong>{formatPersianNumber(p.cast_total)}</strong></span>}
+              {p.duration_minutes != null && <span>زمان اجرا: <strong>{formatPersianNumber(p.duration_minutes)} دقیقه</strong></span>}
             </div>
             {p.cast_age_groups?.length > 0 && (
               <div className="mt-2">
@@ -345,7 +346,7 @@ export default function ModerationView() {
             <div className="space-y-1">
               {p.external_references.map((ref, i) => (
                 <a key={i} href={sanitizeUrl(ref.url)} target="_blank" rel="noopener noreferrer"
-                  className="block text-xs text-accent hover:text-accent truncate" dir="ltr">
+                  className="block text-xs text-accent hover:underline truncate" dir="ltr">
                    {ref.url}
                 </a>
               ))}
@@ -354,7 +355,7 @@ export default function ModerationView() {
         )}
 
         {(p.submitter_name || p.submitter_email) && (
-          <div className="bg-accent-soft rounded-lg p-3 border border-blue-100">
+          <div className="bg-accent-soft rounded-lg p-3 border border-accent/25">
             <p className="text-xs font-bold text-accent mb-2">ثبت‌کننده</p>
             <Field label="نام" value={p.submitter_name} />
             {p.submitter_email && <Field label="ایمیل" value={p.submitter_email} dir="ltr" />}
@@ -368,7 +369,7 @@ export default function ModerationView() {
 
   if (isError) {
     return (
-      <div className="bg-surface rounded-xl shadow-sm border border-border p-8 text-center space-y-4" dir="rtl">
+      <div className="surface-card rounded-xl p-8 text-center space-y-4" dir="rtl">
         <p className="text-sm font-medium text-danger">
           خطا در بارگذاری کارتابل بررسی. لطفاً اتصال را بررسی کنید و دوباره تلاش کنید.
         </p>
@@ -385,7 +386,7 @@ export default function ModerationView() {
   }
 
   return (
-    <div className="bg-surface rounded-xl shadow-sm border border-border p-6" dir="rtl">
+    <div className="surface-card rounded-xl p-5 sm:p-6" dir="rtl">
       <h2 className="text-2xl font-bold text-ink mb-6">کارتابل بررسی</h2>
 
       <div className="flex gap-2 mb-4 overflow-x-auto pb-2">
@@ -396,72 +397,86 @@ export default function ModerationView() {
           return (
             <button
               key={tab.key}
+              type="button"
               onClick={() => { setActiveTab(tab.key); setSelectedIds(new Set()); }}
-              className={`px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${activeTab === tab.key
+              className={`px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors cursor-pointer ${activeTab === tab.key
                   ? 'bg-accent text-accent-fg'
-                  : 'bg-subtle text-ink-muted hover:bg-subtle'
+                  : 'bg-subtle text-ink-muted hover:text-ink hover:bg-border/40'
                 }`}
             >
-              {tab.icon} {tab.label}
-              {count > 0 && <span className="ms-1.5 px-1.5 py-0.5 bg-surface/20 rounded text-xs tabular-nums">{count}</span>}
+              {tab.label}
+              {count > 0 && (
+                <span
+                  className={`ms-1.5 px-1.5 py-0.5 rounded text-xs tabular-nums ${
+                    activeTab === tab.key ? 'bg-accent-fg/20' : 'bg-surface border border-border text-ink'
+                  }`}
+                >
+                  {formatPersianNumber(count)}
+                </span>
+              )}
             </button>
           );
         })}
       </div>
 
       {filtered.length > 0 && (
-        <div className="flex items-center gap-3 mb-4 p-3 bg-subtle rounded-lg border border-border-strong flex-wrap">
+        <div className="flex items-center gap-3 mb-4 p-3 bg-subtle rounded-lg border border-border flex-wrap">
           <label className="flex items-center gap-2 cursor-pointer text-sm">
             <input
               type="checkbox"
               checked={selectedIds.size === filtered.length && filtered.length > 0}
               onChange={toggleSelectAll}
-              className="rounded text-accent"
+              className="rounded accent-accent"
             />
             <span>انتخاب همه</span>
           </label>
 
           <span className="text-border-strong">|</span>
-          <span className="text-sm text-ink-muted">{selectedIds.size} انتخاب شده</span>
+          <span className="text-sm text-ink-muted tabular-nums">{formatPersianNumber(selectedIds.size)} انتخاب شده</span>
 
           <div className="flex gap-2 ms-auto flex-wrap">
             {selectedIds.size > 0 && (
               <>
                 <button
+                  type="button"
                   onClick={() => bulkApprove([...selectedIds])}
                   disabled={processingIds.size > 0}
-                  className="px-3 py-1.5 bg-green-600 text-white rounded-lg text-xs font-medium hover:bg-green-700 disabled:opacity-50"
+                  className="px-3 py-1.5 bg-success text-accent-fg rounded-lg text-xs font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity cursor-pointer tabular-nums"
                 >
-                  تایید انتخاب‌شده‌ها ({selectedIds.size})
+                  تایید انتخاب‌شده‌ها ({formatPersianNumber(selectedIds.size)})
                 </button>
                 <button
+                  type="button"
                   onClick={() => bulkReject([...selectedIds])}
                   disabled={processingIds.size > 0}
-                  className="px-3 py-1.5 bg-red-600 text-white rounded-lg text-xs font-medium hover:bg-red-700 disabled:opacity-50"
+                  className="px-3 py-1.5 bg-danger text-accent-fg rounded-lg text-xs font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity cursor-pointer tabular-nums"
                 >
-                  رد انتخاب‌شده‌ها ({selectedIds.size})
+                  رد انتخاب‌شده‌ها ({formatPersianNumber(selectedIds.size)})
                 </button>
                 <button
+                  type="button"
                   onClick={() => setSelectedIds(new Set())}
-                  className="px-3 py-1.5 bg-subtle text-ink-muted rounded-lg text-xs font-medium hover:bg-subtle"
+                  className="px-3 py-1.5 bg-surface border border-border text-ink-muted hover:text-ink rounded-lg text-xs font-medium transition-colors cursor-pointer"
                 >
                   لغو انتخاب
                 </button>
               </>
             )}
             <button
+              type="button"
               onClick={() => bulkApprove(filtered.map((s) => s.id))}
               disabled={processingIds.size > 0}
-              className="px-3 py-1.5 bg-success-soft text-success rounded-lg text-xs font-medium hover:bg-success-soft disabled:opacity-50"
+              className="px-3 py-1.5 bg-success-soft text-success border border-success/25 rounded-lg text-xs font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity cursor-pointer tabular-nums"
             >
-              تایید همه ({filtered.length})
+              تایید همه ({formatPersianNumber(filtered.length)})
             </button>
             <button
+              type="button"
               onClick={() => bulkReject(filtered.map((s) => s.id))}
               disabled={processingIds.size > 0}
-              className="px-3 py-1.5 bg-danger-soft text-danger rounded-lg text-xs font-medium hover:bg-danger-soft disabled:opacity-50"
+              className="px-3 py-1.5 bg-danger-soft text-danger border border-danger/25 rounded-lg text-xs font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity cursor-pointer tabular-nums"
             >
-              رد همه ({filtered.length})
+              رد همه ({formatPersianNumber(filtered.length)})
             </button>
           </div>
         </div>
@@ -495,19 +510,23 @@ export default function ModerationView() {
                   type="button"
                   onClick={() => setExpandedId(isExpanded ? null : sub.id)}
                   aria-expanded={isExpanded}
-                  className="flex-1 flex justify-between items-center text-start cursor-pointer"
+                  className="flex-1 min-w-0 flex flex-wrap justify-between items-center gap-2 text-start cursor-pointer"
                 >
-                  <div className="flex items-center gap-3">
-                    <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${style.badge}`}>
-                      {style.icon} {style.label}
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className={`text-xs font-bold px-2.5 py-1 rounded-full shrink-0 ${style.badge}`}>
+                      {style.label}
                     </span>
-                    <span className="font-bold text-ink text-sm">
-                      {sub.payload?.title_fa || sub.payload?.field_label || sub.field_name || '—'}
+                    <span className="font-bold text-ink text-sm truncate">
+                      <bdi>{sub.payload?.title_fa || sub.payload?.field_label || sub.field_name || '—'}</bdi>
                     </span>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <span className="text-xs text-ink-muted">{new Date(sub.submitted_at).toLocaleString('fa-IR')}</span>
-                    <span className="text-ink-muted" aria-hidden="true">{isExpanded ? '▲' : '▼'}</span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="text-xs text-ink-muted tabular-nums">{new Date(sub.submitted_at).toLocaleString('fa-IR')}</span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-ink-muted transition-transform duration-150 ${isExpanded ? 'rotate-180 text-accent' : ''}`}
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
                   </div>
                 </button>
               </div>
@@ -523,7 +542,7 @@ export default function ModerationView() {
                   type="button"
                   onClick={() => bulkApprove([sub.id])}
                   disabled={isProcessing}
-                  className="flex-1 py-2.5 bg-green-600 text-white rounded-lg font-bold hover:bg-green-700 disabled:opacity-50 transition-colors text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="flex-1 min-h-[42px] py-2 bg-success text-accent-fg rounded-lg font-bold hover:opacity-90 disabled:opacity-50 transition-opacity text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Check className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
                   <span>{isProcessing ? 'در حال ثبت…' : 'تایید'}</span>
@@ -532,7 +551,7 @@ export default function ModerationView() {
                   type="button"
                   onClick={() => bulkReject([sub.id])}
                   disabled={isProcessing}
-                  className="flex-1 py-2.5 bg-surface text-danger border border-border rounded-lg font-bold hover:bg-danger-soft disabled:opacity-50 transition-colors text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="flex-1 min-h-[42px] py-2 bg-surface text-danger border border-danger/30 rounded-lg font-bold hover:bg-danger-soft disabled:opacity-50 transition-colors text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <X className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
                   <span>{isProcessing ? 'در حال ثبت…' : 'رد'}</span>
@@ -549,10 +568,10 @@ export default function ModerationView() {
             setRejectModalIds(null);
             setRejectReason('');
           }}
-          title={rejectModalIds.length > 1 ? `رد ${rejectModalIds.length} مورد انتخاب‌شده` : 'رد درخواست'}
+          title={rejectModalIds.length > 1 ? `رد ${formatPersianNumber(rejectModalIds.length)} مورد انتخاب‌شده` : 'رد درخواست'}
           maxWidth="max-w-md"
         >
-          <form onSubmit={handleConfirmReject} className="space-y-4">
+          <form onSubmit={handleConfirmReject} className="p-6 space-y-4">
             <div>
               <label htmlFor="moderation-reject-reason" className="block text-sm font-medium text-ink mb-1.5">
                 دلیل رد کردن (اختیاری)
@@ -563,7 +582,7 @@ export default function ModerationView() {
                 value={rejectReason}
                 onChange={(e) => setRejectReason(e.target.value)}
                 placeholder="در صورت نیاز، توضیح کوتاهی بنویسید…"
-                className="w-full px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface text-ink focus:border-accent transition-colors text-sm"
+                className="w-full px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface text-ink focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors text-sm"
               />
             </div>
             <div className="flex items-center justify-end gap-2">
@@ -573,13 +592,13 @@ export default function ModerationView() {
                   setRejectModalIds(null);
                   setRejectReason('');
                 }}
-                className="px-4 py-2 rounded-lg border border-border text-sm font-medium text-ink hover:bg-subtle transition-colors cursor-pointer"
+                className="min-h-[40px] px-4 py-2 rounded-lg border border-border text-sm font-medium text-ink hover:bg-subtle transition-colors cursor-pointer"
               >
                 انصراف
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-lg bg-danger text-white text-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+                className="min-h-[40px] px-4 py-2 rounded-lg bg-danger text-accent-fg text-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer"
               >
                 تایید و رد درخواست
               </button>
