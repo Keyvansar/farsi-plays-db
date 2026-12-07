@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useFormContext, useFieldArray } from 'react-hook-form';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, X } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   EXTERNAL_REF_SHORT_LABELS,
@@ -67,10 +67,10 @@ export default function ExternalLinksSection({ lockedFields = {} }) {
                 <button
                   type="button"
                   onClick={() => remove(index)}
-                  className="text-danger hover:text-danger text-sm font-bold"
+                  className="text-danger hover:opacity-70 transition-opacity p-1 cursor-pointer"
                   aria-label="حذف لینک"
                 >
-                  ✕
+                  <X className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
                 </button>
               )}
             </div>
@@ -80,11 +80,11 @@ export default function ExternalLinksSection({ lockedFields = {} }) {
 
       {/* Add New Reference */}
       {!isLocked && (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap sm:flex-nowrap gap-2">
           <select
             value={newLink.ref_type}
             onChange={(e) => setNewLink({ ...newLink, ref_type: e.target.value })}
-            className="px-3 py-2 border border-border-strong rounded-lg text-sm bg-surface text-ink"
+            className="min-h-[42px] px-3 py-2 border border-border-strong rounded-xl text-sm bg-surface text-ink focus:border-accent"
           >
             {EXTERNAL_REF_TYPE_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -102,7 +102,7 @@ export default function ExternalLinksSection({ lockedFields = {} }) {
                 addExternalLink();
               }
             }}
-            className="flex-1 px-3 py-2 border border-border-strong rounded-lg text-sm bg-surface text-ink placeholder:text-ink-muted focus:border-accent"
+            className="flex-1 min-w-[180px] min-h-[42px] px-3 py-2 border border-border-strong rounded-xl text-sm bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20"
             placeholder="https://example.com"
             dir="ltr"
             pattern="https?://.*"
@@ -111,7 +111,7 @@ export default function ExternalLinksSection({ lockedFields = {} }) {
           <button
             type="button"
             onClick={addExternalLink}
-            className="px-4 py-2 bg-accent text-accent-fg rounded-lg text-sm font-medium hover:bg-accent-hover transition-colors"
+            className="min-h-[42px] px-4 py-2 bg-accent text-accent-fg rounded-xl text-sm font-semibold hover:bg-accent-hover transition-colors cursor-pointer"
           >
             افزودن
           </button>

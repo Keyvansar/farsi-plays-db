@@ -4,7 +4,7 @@ import FieldError from '../ui/FieldError';
 import { SOURCE_LANGUAGE_OPTIONS } from '../../constants/editionConstants';
 
 const inputClass =
-  'w-full px-4 py-3 border-2 border-border-strong rounded-xl focus:border-accent focus:ring-0 bg-surface focus:bg-surface text-ink placeholder:text-ink-muted transition-colors';
+  'w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl focus:border-accent focus:ring-2 focus:ring-accent/20 bg-surface text-ink placeholder:text-ink-muted transition-colors';
 const lockedClass = 'bg-subtle text-ink-muted cursor-not-allowed';
 
 export default function RequiredFields({ isCheckingDuplicate = false, lockedFields = {} }) {

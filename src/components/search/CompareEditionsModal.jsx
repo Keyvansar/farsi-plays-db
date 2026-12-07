@@ -86,14 +86,16 @@ export default function CompareEditionsModal({ work, currentEditionId = null, on
     }
   };
 
-  const subtitle = [work.original_title, work.title_en]
-    .filter((v, idx, arr) => Boolean(v) && arr.indexOf(v) === idx)
-    .join(' — ') || null;
+  const primaryTitle = work.original_title || work.title_en || editions[0]?.title_fa || 'اثر';
+  const subtitle =
+    work.title_en && work.title_en !== primaryTitle
+      ? work.title_en
+      : null;
 
   return (
     <Modal
       onClose={onClose}
-      title={`مقایسهٔ نسخه‌های «${work.original_title || work.title_en || editions[0]?.title_fa || 'اثر'}»`}
+      title={`مقایسهٔ نسخه‌های «${primaryTitle}»`}
       subtitle={subtitle}
       maxWidth="max-w-5xl"
     >
@@ -145,7 +147,7 @@ export default function CompareEditionsModal({ work, currentEditionId = null, on
                   className={`rounded-xl border p-4 flex flex-col justify-between gap-4 ${
                     isCurrent
                       ? 'border-accent bg-accent-soft/20'
-                      : 'border-border bg-subtle/40'
+                      : 'border-border bg-surface'
                   }`}
                 >
                   <div className="space-y-3">
@@ -155,7 +157,7 @@ export default function CompareEditionsModal({ work, currentEditionId = null, on
                           <bdi>{ed.title_fa}</bdi>
                         </h3>
                         {isCurrent && (
-                          <span className="px-2 py-0.5 rounded-full bg-accent text-accent-fg text-[11px] font-semibold shrink-0">
+                          <span className="px-2 py-0.5 rounded-full bg-accent text-accent-fg text-xs font-semibold shrink-0">
                             انتخاب‌شده
                           </span>
                         )}
@@ -193,14 +195,14 @@ export default function CompareEditionsModal({ work, currentEditionId = null, on
                               : '—'}
                         </dd>
                       </div>
-                      {ed.is_in_collection && bookInfo?.total_page_count && (
-                        <div className="flex justify-between gap-2">
-                          <dt className="text-ink-muted">کل کتاب:</dt>
-                          <dd className="font-medium text-ink">
-                            {formatPersianNumber(bookInfo.total_page_count)} صفحه
-                          </dd>
-                        </div>
-                      )}
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-ink-muted">کل کتاب:</dt>
+                        <dd className="font-medium text-ink">
+                          {ed.is_in_collection && bookInfo?.total_page_count
+                            ? `${formatPersianNumber(bookInfo.total_page_count)} صفحه`
+                            : '—'}
+                        </dd>
+                      </div>
                       <div className="flex justify-between gap-2">
                         <dt className="text-ink-muted">شابک:</dt>
                         <dd className="font-medium text-ink" dir="ltr">{ed.isbn || '—'}</dd>
@@ -215,18 +217,18 @@ export default function CompareEditionsModal({ work, currentEditionId = null, on
                             : 'نامشخص'}
                         </dd>
                       </div>
-                      {ed.duration_minutes && (
-                        <div className="flex justify-between gap-2">
-                          <dt className="text-ink-muted">زمان اجرا:</dt>
-                          <dd className="font-medium text-ink">{formatPersianNumber(ed.duration_minutes)} دقیقه</dd>
-                        </div>
-                      )}
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-ink-muted">زمان اجرا:</dt>
+                        <dd className="font-medium text-ink">
+                          {ed.duration_minutes ? `${formatPersianNumber(ed.duration_minutes)} دقیقه` : '—'}
+                        </dd>
+                      </div>
                     </dl>
 
                     {Array.isArray(ed.cast_age_groups) && ed.cast_age_groups.length > 0 && (
                       <div className="flex flex-wrap gap-1 pt-1">
                         {ed.cast_age_groups.map((g) => (
-                          <span key={g} className="px-2 py-0.5 rounded-full bg-accent-soft text-accent text-[11px] font-medium">
+                          <span key={g} className="px-2 py-0.5 rounded-full bg-accent-soft text-accent text-xs font-medium">
                             {getCastAgeGroupLabel(g)}
                           </span>
                         ))}
@@ -236,7 +238,7 @@ export default function CompareEditionsModal({ work, currentEditionId = null, on
                     {tags.length > 0 && (
                       <div className="flex flex-wrap gap-1">
                         {tags.map((t) => (
-                          <span key={t} className="px-2 py-0.5 rounded-full bg-surface border border-border text-ink-muted text-[11px]">
+                          <span key={t} className="px-2 py-0.5 rounded-full bg-subtle text-ink-muted text-xs">
                             <bdi>{t}</bdi>
                           </span>
                         ))}

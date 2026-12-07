@@ -137,7 +137,7 @@ export default function PeopleDirectoryView() {
                 onClick={() => setSearchTerm('')}
                 aria-label="پاک کردن عبارت جست‌وجو"
                 title="پاک کردن"
-                className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-subtle transition-colors duration-150 shrink-0 cursor-pointer"
+                className="w-9 h-9 inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-subtle transition-colors duration-150 shrink-0 cursor-pointer"
               >
                 <X className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
               </button>

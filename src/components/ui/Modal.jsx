@@ -74,13 +74,13 @@ export default function Modal({
     >
       <div className="max-h-[90dvh] overflow-y-auto bg-overlay text-ink">
         {/* Sticky Header */}
-        <div className="sticky top-0 bg-overlay border-b border-border px-5 py-4 flex justify-between items-center gap-3 z-10">
+        <div className="sticky top-0 bg-overlay border-b border-border px-6 py-4 flex justify-between items-start gap-3 z-10">
           <div className="min-w-0">
-            <h2 id={titleId} className="text-lg font-bold text-ink truncate">
+            <h2 id={titleId} className="text-lg font-bold text-ink line-clamp-2">
               <bdi>{title}</bdi>
             </h2>
             {subtitle && (
-              <p className="text-sm text-ink-muted mt-0.5">
+              <p className="text-sm text-ink-muted mt-0.5 line-clamp-2" dir="auto">
                 <bdi>{subtitle}</bdi>
               </p>
             )}
