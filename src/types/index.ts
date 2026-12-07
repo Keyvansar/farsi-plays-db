@@ -11,6 +11,8 @@ export type PublicationStatus =
 
 export type CastAgeGroup = 'child' | 'teen' | 'young_adult' | 'middle_aged' | 'elderly';
 
+export type WrittenYearCalendar = 'solar' | 'gregorian';
+
 export type SourceLanguage =
   | 'fa'
   | 'en'
@@ -120,6 +122,7 @@ export interface Edition {
   publication_year_solar: number | null;
   publication_year_gregorian: number | null;
   original_year: number | null;
+  original_year_calendar?: WrittenYearCalendar | null;
   page_count: number | null;
   page_range?: string | null;
   position_in_book?: number | null;
@@ -204,6 +207,7 @@ export interface EditionSubmissionPayload {
   publication_year_solar: number | null;
   publication_year_gregorian: number | null;
   original_year: number | null;
+  original_year_calendar?: WrittenYearCalendar | null;
   isbn: string | null;
   page_count: number | null;
   cast_men: number | null;

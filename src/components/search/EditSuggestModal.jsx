@@ -111,9 +111,16 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', onCl
       return;
     }
 
-    if (!isFlag && INT_SUGGEST_FIELDS.has(selectedField) && !/^\d+$/.test(effectiveNewValue)) {
-      toast.error('لطفاً یک عدد صحیح معتبر وارد کنید.');
-      return;
+    if (!isFlag && INT_SUGGEST_FIELDS.has(selectedField)) {
+      const pattern = selectedField === 'original_year' ? /^-?\d+$/ : /^\d+$/;
+      const parsed = parseInt(effectiveNewValue, 10);
+      if (
+        !pattern.test(effectiveNewValue) ||
+        (selectedField === 'original_year' && (parsed === 0 || parsed < -1000 || parsed > 2200))
+      ) {
+        toast.error('لطفاً یک عدد صحیح معتبر وارد کنید.');
+        return;
+      }
     }
 
     setSubmitting(true);

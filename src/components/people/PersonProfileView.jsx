@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, Layers } from 'lucide-react';
+import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { Search, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '../../lib/supabase';
 import { getEditionFull } from '../submit/submitActions';
@@ -12,10 +12,13 @@ import CompareEditionsModal from '../search/CompareEditionsModal';
 import EditModal from '../search/EditModal';
 import EditSuggestModal from '../search/EditSuggestModal';
 import DeleteConfirmModal from '../search/DeleteConfirmModal';
-import { groupEditionsByWork } from '../../utils/groupEditionsByWork';
+import SortControl from '../ui/SortControl';
+import { PUBLICATION_STATUS_OPTIONS } from '../../constants/editionConstants';
+import { formatPersianNumber } from '../../utils/bilingual';
+import { normalizeFarsi } from '../../utils/textUtils';
 import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
 
-async function fetchPersonEditions(role, personName) {
+async function fetchPersonEditions(role, personName, sortBy = 'newest') {
   if (!supabase || !personName) return { results: [], totalCount: 0 };
 
   const { data, error } = await supabase.rpc('search_editions', {
@@ -25,6 +28,7 @@ async function fetchPersonEditions(role, personName) {
     translators: role === 'translator' ? [personName] : [],
     page_number: 1,
     page_size: 200,
+    sort_by: sortBy,
   });
 
   if (error) throw error;
@@ -39,6 +43,7 @@ async function fetchPersonEditions(role, personName) {
     publication_year_solar: row.publication_year_solar,
     publication_year_gregorian: row.publication_year_gregorian,
     original_year: row.original_year,
+    original_year_calendar: row.original_year_calendar ?? null,
     page_count: row.page_count,
     page_range: row.page_range ?? null,
     position_in_book: row.position_in_book ?? null,
@@ -88,7 +93,11 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
   const personName = name || '';
   const isTranslator = role === 'translator';
 
-  const [viewMode, setViewMode] = useState(isTranslator ? 'editions' : 'works');
+  const [sortBy, setSortBy] = useState('newest');
+  const [filterText, setFilterText] = useState('');
+  const [filterPublisher, setFilterPublisher] = useState('');
+  const [filterStatus, setFilterStatus] = useState('all');
+  const [filterMonologue, setFilterMonologue] = useState(false);
   const [selectedEdition, setSelectedEdition] = useState(null);
   const [selectedBook, setSelectedBook] = useState(null);
   const [compareTarget, setCompareTarget] = useState(null);
@@ -98,22 +107,68 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
   const [deleteTarget, setDeleteTarget] = useState(null);
 
   useEffect(() => {
-    setViewMode(isTranslator ? 'editions' : 'works');
+    setSortBy('newest');
+    setFilterText('');
+    setFilterPublisher('');
+    setFilterStatus('all');
+    setFilterMonologue(false);
     setSelectedEdition(null);
     setSelectedBook(null);
     setCompareTarget(null);
   }, [isTranslator, personName]);
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ['person_profile', role, personName],
-    queryFn: () => fetchPersonEditions(role, personName),
+    queryKey: ['person_profile', role, personName, sortBy],
+    queryFn: () => fetchPersonEditions(role, personName, sortBy),
     enabled: Boolean(personName),
+    placeholderData: keepPreviousData,
     staleTime: 30 * 1000,
   });
 
   const results = useMemo(() => data?.results || [], [data]);
   const totalCount = data?.totalCount || 0;
-  const distinctWorksCount = useMemo(() => groupEditionsByWork(results).length, [results]);
+  const distinctWorksCount = useMemo(
+    () => new Set(results.map((r) => r.work_id).filter(Boolean)).size,
+    [results]
+  );
+
+  const publisherOptions = useMemo(() => {
+    const set = new Set();
+    for (const ed of results) {
+      if (ed.publisher) set.add(ed.publisher);
+    }
+    return [...set].sort((a, b) => a.localeCompare(b, 'fa'));
+  }, [results]);
+
+  const hasActiveFilters = Boolean(
+    filterText.trim() || filterPublisher || filterStatus !== 'all' || filterMonologue
+  );
+
+  const filteredAndSortedResults = useMemo(() => {
+    const q = normalizeFarsi(filterText.trim()).toLowerCase();
+    return results.filter((ed) => {
+      if (filterPublisher && ed.publisher !== filterPublisher) return false;
+      if (filterStatus !== 'all' && ed.publication_status !== filterStatus) return false;
+      if (filterMonologue && ed.cast_total !== 1) return false;
+      if (q) {
+        const hay = normalizeFarsi(
+          [
+            ed.title_fa,
+            ed.publisher,
+            ed.collection_title,
+            ...(ed.translator_fa || []),
+            ...(ed.works?.playwright_fa || []),
+            ed.works?.original_title,
+            ed.works?.title_en,
+          ]
+            .filter(Boolean)
+            .join(' ')
+        ).toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [results, filterText, filterPublisher, filterStatus, filterMonologue]);
   const latinNames = useMemo(() => {
     if (isTranslator) return [];
     const set = new Set();
@@ -213,49 +268,105 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
         </div>
       )}
 
-      {/* View Mode Bar */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <p className="text-sm text-ink-muted">
-          {isLoading
-            ? 'در حال بارگذاری آثار...'
-            : viewMode === 'works'
-              ? `نمایش ${distinctWorksCount} اثر (شامل ${results.length} نسخه)`
-              : `نمایش ${results.length} نسخه`}
-        </p>
+      {/* Filter & Sort Controls */}
+      <div className="surface-card rounded-xl p-4 space-y-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative flex-1 min-w-[200px]">
+            <Search
+              className="w-4 h-4 text-ink-muted absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <input
+              type="text"
+              value={filterText}
+              onChange={(e) => setFilterText(e.target.value)}
+              placeholder="فیلتر در عنوان، ناشر یا مترجم…"
+              aria-label="فیلتر متنی در آثار"
+              className="w-full min-h-[36px] ps-9 pe-8 py-1.5 border border-border rounded-lg bg-surface text-sm text-ink placeholder:text-ink-muted focus:border-accent"
+            />
+            {filterText && (
+              <button
+                type="button"
+                onClick={() => setFilterText('')}
+                aria-label="پاک کردن جست‌وجو"
+                className="absolute top-1/2 -translate-y-1/2 end-2 text-ink-muted hover:text-ink cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
 
-        <div className="inline-flex bg-surface border border-border-strong p-1 rounded-xl gap-1">
-          <button
-            type="button"
-            onClick={() => setViewMode('works')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-              viewMode === 'works'
-                ? 'bg-accent text-accent-fg'
-                : 'text-ink-muted hover:text-ink'
-            }`}
+          {publisherOptions.length > 1 && (
+            <select
+              value={filterPublisher}
+              onChange={(e) => setFilterPublisher(e.target.value)}
+              aria-label="فیلتر بر اساس ناشر"
+              className="min-h-[36px] px-2.5 py-1.5 border border-border rounded-lg text-xs font-medium bg-surface text-ink focus:border-accent cursor-pointer"
+            >
+              <option value="">همهٔ ناشران</option>
+              {publisherOptions.map((pub) => (
+                <option key={pub} value={pub}>{pub}</option>
+              ))}
+            </select>
+          )}
+
+          <select
+            value={filterStatus}
+            onChange={(e) => setFilterStatus(e.target.value)}
+            aria-label="فیلتر بر اساس وضعیت انتشار"
+            className="min-h-[36px] px-2.5 py-1.5 border border-border rounded-lg text-xs font-medium bg-surface text-ink focus:border-accent cursor-pointer"
           >
-            <Layers className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-            <span>گروه‌بندی بر اساس اثر</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('editions')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-              viewMode === 'editions'
-                ? 'bg-accent text-accent-fg'
-                : 'text-ink-muted hover:text-ink'
-            }`}
-          >
-            <BookOpen className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-            <span>فهرست نسخه‌ها</span>
-          </button>
+            <option value="all">همهٔ وضعیت‌ها</option>
+            {PUBLICATION_STATUS_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>{opt.label}</option>
+            ))}
+          </select>
+
+          <label className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1.5 border border-border rounded-lg bg-surface text-xs font-medium text-ink cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={filterMonologue}
+              onChange={(e) => setFilterMonologue(e.target.checked)}
+              className="rounded accent-accent"
+            />
+            <span>مونولوگ</span>
+          </label>
+
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={() => {
+                setFilterText('');
+                setFilterPublisher('');
+                setFilterStatus('all');
+                setFilterMonologue(false);
+              }}
+              className="min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-semibold text-danger bg-danger-soft hover:opacity-90 transition-opacity cursor-pointer"
+            >
+              پاک کردن فیلترها
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center justify-between gap-3 flex-wrap pt-2 border-t border-border/60">
+          <p className="text-xs text-ink-muted tabular-nums">
+            {isLoading
+              ? 'در حال بارگذاری آثار…'
+              : hasActiveFilters
+                ? `نمایش ${formatPersianNumber(filteredAndSortedResults.length)} از ${formatPersianNumber(results.length)} اثر`
+                : `نمایش ${formatPersianNumber(results.length)} اثر`}
+          </p>
+
+          <SortControl value={sortBy} onChange={setSortBy} />
         </div>
       </div>
 
       {/* Results */}
       <SearchResults
-        results={results}
+        results={filteredAndSortedResults}
         loading={isLoading}
-        viewMode={viewMode}
+        viewMode="editions"
         onCardClick={setSelectedEdition}
         onOpenPlayFromBook={handleOpenPlayById}
         onCompareWork={(work, currentEditionId) => setCompareTarget({ work, currentEditionId })}

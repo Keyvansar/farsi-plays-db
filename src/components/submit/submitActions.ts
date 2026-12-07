@@ -98,6 +98,26 @@ export const buildPayload = (
 ): EditionSubmissionPayload => {
   const sourceLanguage = formData.source_language || 'fa';
   const isInCollection = Boolean(formData.is_in_collection);
+  const rawOriginalYear = parseNullableInt(formData.original_year);
+  const rawCalendar = formData.original_year_calendar;
+  const resolvedOriginalYear =
+    rawOriginalYear === null
+      ? null
+      : rawCalendar === 'bce' || rawOriginalYear < 0
+        ? -Math.abs(rawOriginalYear)
+        : Math.abs(rawOriginalYear);
+  const resolvedOriginalCalendar: 'solar' | 'gregorian' | null =
+    resolvedOriginalYear === null
+      ? null
+      : resolvedOriginalYear < 0
+        ? 'gregorian'
+        : rawCalendar === 'solar'
+          ? 'solar'
+          : rawCalendar === 'gregorian'
+            ? 'gregorian'
+            : sourceLanguage === 'fa' && resolvedOriginalYear >= 1000 && resolvedOriginalYear <= 1550
+              ? 'solar'
+              : 'gregorian';
 
   return {
     title_fa: normalizeFarsi(formData.title_fa),
@@ -115,7 +135,8 @@ export const buildPayload = (
     alternative_titles: splitAndNormalizeCommaList(formData.alternative_titles),
     publication_year_solar: parseNullableInt(formData.publication_year_solar),
     publication_year_gregorian: parseNullableInt(formData.publication_year_gregorian),
-    original_year: parseNullableInt(formData.original_year),
+    original_year: resolvedOriginalYear,
+    original_year_calendar: resolvedOriginalCalendar,
     isbn: normalizeOptionalText(formData.isbn),
     page_count: parseNullableInt(formData.page_count),
     cast_men: parseNullableInt(formData.cast_men),
@@ -215,6 +236,7 @@ export const insertDirectly = async (p: EditionSubmissionPayload): Promise<strin
       publication_year_solar: p.publication_year_solar,
       publication_year_gregorian: p.publication_year_gregorian,
       original_year: p.original_year,
+      original_year_calendar: p.original_year_calendar ?? null,
       isbn: p.isbn,
       page_count: p.page_count,
       cast_men: p.cast_men,
@@ -256,6 +278,7 @@ export const insertNewEdition = async (
       publication_year_solar: p.publication_year_solar,
       publication_year_gregorian: p.publication_year_gregorian,
       original_year: p.original_year,
+      original_year_calendar: p.original_year_calendar ?? null,
       isbn: p.isbn,
       page_count: p.page_count,
       cast_men: p.cast_men,
@@ -334,6 +357,7 @@ export const updateExisting = async (
       publication_year_solar: p.publication_year_solar,
       publication_year_gregorian: p.publication_year_gregorian,
       original_year: p.original_year,
+      original_year_calendar: p.original_year_calendar ?? null,
       isbn: p.isbn,
       page_count: p.page_count,
       cast_men: p.cast_men,
@@ -609,6 +633,7 @@ interface GetEditionFullRpcRow {
   publication_year_solar: number | null;
   publication_year_gregorian: number | null;
   original_year: number | null;
+  original_year_calendar?: 'solar' | 'gregorian' | null;
   page_count: number | null;
   page_range?: string | null;
   position_in_book?: number | null;
@@ -666,6 +691,7 @@ export const getEditionFull = async (editionId: string): Promise<Edition | null>
     publication_year_solar: row.publication_year_solar,
     publication_year_gregorian: row.publication_year_gregorian,
     original_year: row.original_year,
+    original_year_calendar: row.original_year_calendar ?? null,
     page_count: row.page_count,
     page_range: row.page_range ?? null,
     position_in_book: row.position_in_book ?? null,

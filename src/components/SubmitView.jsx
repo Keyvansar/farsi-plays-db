@@ -41,6 +41,7 @@ const EMPTY_FORM_VALUES = {
   publication_year_solar: '',
   publication_year_gregorian: '',
   original_year: '',
+  original_year_calendar: 'solar',
   isbn: '',
   page_count: '',
   cast_men: '',

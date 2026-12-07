@@ -213,8 +213,8 @@ export default function PlayCard({ edition, onClick, onOpenEditionId, onCompareW
           {work.source_language &&
             (isTranslated ? (
               <span
-                title={`ترجمه از ${sourceLangLabel}`}
-                aria-label={`ترجمه از ${sourceLangLabel}`}
+                title={`زبان اصلی اثر: ${sourceLangLabel}`}
+                aria-label={`زبان اصلی اثر: ${sourceLangLabel}`}
                 className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-accent-soft text-accent"
               >
                 <Globe className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />

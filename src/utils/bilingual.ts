@@ -30,6 +30,30 @@ export function formatPersianYear(year: number | string | null | undefined): str
 }
 
 /**
+ * Format a play's writing year (supports BCE negative years, Solar Hijri for Farsi works, and Gregorian).
+ */
+export function formatWrittenYear(
+  year: number | null | undefined,
+  sourceLanguage?: string | null,
+  calendar?: 'solar' | 'gregorian' | null
+): string {
+  if (year === null || year === undefined) return '';
+  if (year < 0) {
+    return `${formatPersianYear(Math.abs(year))} ق.م.`;
+  }
+  if (calendar === 'solar') {
+    return `${formatPersianYear(year)} ه‍.ش`;
+  }
+  if (calendar === 'gregorian') {
+    return `${formatPersianYear(year)} م.`;
+  }
+  if (sourceLanguage === 'fa' && year < 1550) {
+    return `${formatPersianYear(year)} ه‍.ش`;
+  }
+  return `${formatPersianYear(year)} م.`;
+}
+
+/**
  * Postel's Law digit parser: accepts Persian (U+06F0-U+06F9), Arabic-Indic (U+0660-U+0669),
  * and Latin (0-9) digits, stripping grouping separators and spaces.
  */

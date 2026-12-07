@@ -229,19 +229,32 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
 
         <div>
           <label htmlFor="original_year" className="block text-sm font-semibold text-ink mb-1.5">
-            سال نگارش اثر اصلی
+            تاریخ نگارش اثر (سال)
           </label>
-          <input
-            id="original_year"
-            type="number"
-            {...register('original_year')}
-            disabled={isLocked('original_year')}
-            aria-invalid={!!errors.original_year}
-            aria-describedby="original_year-error"
-            className={`${inputClass} ${isLocked('original_year') ? lockedClass : ''}`}
-            placeholder="1899"
-            dir="ltr"
-          />
+          <div className="flex items-center gap-2">
+            <input
+              id="original_year"
+              type="number"
+              {...register('original_year')}
+              disabled={isLocked('original_year')}
+              aria-invalid={!!errors.original_year}
+              aria-describedby="original_year-error"
+              className={`${inputClass} flex-1 min-w-0 ${isLocked('original_year') ? lockedClass : ''}`}
+              placeholder="1899"
+              dir="ltr"
+            />
+            <select
+              id="original_year_calendar"
+              aria-label="تقویم تاریخ نگارش"
+              {...register('original_year_calendar')}
+              disabled={isLocked('original_year')}
+              className={`min-h-[44px] px-2.5 py-2 border-2 border-border-strong rounded-xl text-xs font-semibold bg-surface text-ink focus:border-accent shrink-0 ${isLocked('original_year') ? lockedClass : ''}`}
+            >
+              <option value="solar">شمسی (ه‍.ش)</option>
+              <option value="gregorian">میلادی (م.)</option>
+              <option value="bce">پیش از میلاد (ق.م.)</option>
+            </select>
+          </div>
           <FieldError id="original_year-error" message={errors.original_year?.message} />
         </div>
       </div>

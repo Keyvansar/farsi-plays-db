@@ -4,7 +4,7 @@ import { ExternalLink, Library } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import Modal from '../ui/Modal';
 import { joinNamesFromArray, sanitizeUrl } from '../../utils/textUtils';
-import { formatPersianNumber } from '../../utils/bilingual';
+import { formatPersianNumber, formatWrittenYear } from '../../utils/bilingual';
 import {
   getCastAgeGroupLabel,
   getPublicationStatusLabel,
@@ -151,6 +151,14 @@ export default function PlayDetailModal({
             </div>
             <div><span className="text-ink-muted">زبان اصلی:</span> <strong className="text-ink">{getSourceLanguageLabel(work?.source_language)}</strong></div>
             <div><span className="text-ink-muted">وضعیت:</span> <strong className="text-ink">{getPublicationStatusLabel(edition.publication_status)}</strong></div>
+            {edition.original_year != null && (
+              <div>
+                <span className="text-ink-muted">تاریخ نگارش:</span>{' '}
+                <strong className="text-ink tabular-nums">
+                  {formatWrittenYear(edition.original_year, work?.source_language, edition.original_year_calendar)}
+                </strong>
+              </div>
+            )}
             {work?.playwright_latin?.length > 0 && (
               <div><span className="text-ink-muted">نویسنده (لاتین):</span> <strong className="text-ink" dir="ltr">{joinNamesFromArray(work.playwright_latin)}</strong></div>
             )}
