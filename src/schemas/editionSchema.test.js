@@ -90,4 +90,12 @@ describe('editionSchema', () => {
         expect(editionSchema.safeParse({ ...validPersianPlay, duration_minutes: '-10' }).success).toBe(false);
         expect(editionSchema.safeParse({ ...validPersianPlay, duration_minutes: 'abc' }).success).toBe(false);
     });
+
+    it('accepts Persian digits in duration_minutes and page_count, and rejects non-HTTP(S) URLs', () => {
+        expect(editionSchema.safeParse({ ...validPersianPlay, duration_minutes: '۷۵', page_count: '۱۲۰' }).success).toBe(true);
+        expect(editionSchema.safeParse({
+            ...validPersianPlay,
+            external_references: [{ url: 'javascript:alert(1)', ref_type: 'other' }],
+        }).success).toBe(false);
+    });
 });

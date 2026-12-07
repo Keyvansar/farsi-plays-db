@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
+import { useDebouncedValue } from './useDebouncedValue';
 import type {
   Edition,
   EditionTag,
@@ -10,7 +11,31 @@ import type {
   SearchScope,
 } from '../types';
 
-const ITEMS_PER_PAGE = 20;
+export const PAGE_SIZE_OPTIONS = [20, 50, 100] as const;
+const DEFAULT_PAGE_SIZE = 20;
+
+export const SORT_OPTIONS = [
+  { value: 'newest', label: 'جدیدترین چاپ' },
+  { value: 'oldest', label: 'قدیمی‌ترین چاپ' },
+  { value: 'title_asc', label: 'عنوان (الف تا ی)' },
+  { value: 'title_desc', label: 'عنوان (ی تا الف)' },
+  { value: 'pages_desc', label: 'بیشترین صفحه' },
+  { value: 'pages_asc', label: 'کمترین صفحه' },
+  { value: 'created_desc', label: 'تازه‌ترین ثبت' },
+] as const;
+
+export type SortOption = (typeof SORT_OPTIONS)[number]['value'];
+const DEFAULT_SORT: SortOption = 'newest';
+
+const parsePageSize = (raw: string | null): number => {
+  const parsed = parseInt(raw || '', 10);
+  return (PAGE_SIZE_OPTIONS as readonly number[]).includes(parsed) ? parsed : DEFAULT_PAGE_SIZE;
+};
+
+const parseSortBy = (raw: string | null): SortOption => {
+  const valid = SORT_OPTIONS.some((o) => o.value === raw);
+  return valid ? (raw as SortOption) : DEFAULT_SORT;
+};
 
 export const defaultFilters: SearchFilters = {
   playwrights: [],
@@ -43,6 +68,8 @@ interface SearchQueryParams {
   searchScope: SearchScope | string;
   filters: SearchFilters;
   page: number;
+  pageSize: number;
+  sortBy: SortOption;
 }
 
 interface SearchEditionRpcRow {
@@ -54,6 +81,8 @@ interface SearchEditionRpcRow {
   publication_year_gregorian: number | null;
   original_year: number | null;
   page_count: number | null;
+  page_range?: string | null;
+  position_in_book?: number | null;
   isbn: string | null;
   synopsis: string | null;
   cast_men: number | null;
@@ -67,6 +96,11 @@ interface SearchEditionRpcRow {
   translator_fa: string[] | null;
   is_verified: boolean;
   flag_count: number;
+  book_id?: string | null;
+  book_title_fa?: string | null;
+  book_total_page_count?: number | null;
+  book_is_collection?: boolean;
+  book_play_count?: number;
   work_edition_count: number;
   work_id: string;
   work_playwright_fa: string[] | null;
@@ -83,15 +117,6 @@ interface SearchEditionRpcRow {
 interface SearchResultsResponse {
   results: Edition[];
   totalCount: number;
-}
-
-function useDebouncedValue<T>(value: T, delay = 300): T {
-  const [debounced, setDebounced] = useState<T>(value);
-  useEffect(() => {
-    const t = setTimeout(() => setDebounced(value), delay);
-    return () => clearTimeout(t);
-  }, [value, delay]);
-  return debounced;
 }
 
 const parseOptionalInt = (value: string): number | null => {
@@ -132,7 +157,8 @@ async function fetchSearchResults(params: SearchQueryParams): Promise<SearchResu
     in_collection: params.filters.inCollection,
     has_links: params.filters.hasLinks,
     page_number: params.page,
-    page_size: ITEMS_PER_PAGE,
+    page_size: params.pageSize,
+    sort_by: params.sortBy,
   });
 
   if (error) throw error;
@@ -148,6 +174,8 @@ async function fetchSearchResults(params: SearchQueryParams): Promise<SearchResu
     publication_year_gregorian: row.publication_year_gregorian,
     original_year: row.original_year,
     page_count: row.page_count,
+    page_range: row.page_range ?? null,
+    position_in_book: row.position_in_book ?? null,
     isbn: row.isbn,
     synopsis: row.synopsis,
     cast_men: row.cast_men,
@@ -161,6 +189,11 @@ async function fetchSearchResults(params: SearchQueryParams): Promise<SearchResu
     translator_fa: row.translator_fa || [],
     is_verified: row.is_verified,
     flag_count: row.flag_count,
+    book_id: row.book_id ?? null,
+    book_title_fa: row.book_title_fa ?? null,
+    book_total_page_count: row.book_total_page_count ?? null,
+    book_is_collection: row.book_is_collection ?? row.is_in_collection,
+    book_play_count: row.book_play_count ?? 0,
     work_edition_count: row.work_edition_count,
     works: {
       id: row.work_id,
@@ -181,29 +214,18 @@ async function fetchSearchResults(params: SearchQueryParams): Promise<SearchResu
   };
 }
 
-export function useSearch() {
-  const queryClient = useQueryClient();
-  const [searchParams, setSearchParams] = useSearchParams();
+function parseInitialSearchState(searchParams: URLSearchParams) {
+  const rawSourceType = searchParams.get('src') || 'all';
+  const sourceType: SearchFilters['sourceType'] =
+    rawSourceType === 'fa' || rawSourceType === 'translated' ? rawSourceType : 'all';
 
-  const [searchTerm, setSearchTerm] = useState<string>('');
-  const [searchScope, setSearchScope] = useState<SearchScope | string>('all');
-  const [filters, setFilters] = useState<SearchFilters>(defaultFilters);
-  const [page, setPage] = useState<number>(1);
-  const [initialized, setInitialized] = useState<boolean>(false);
-  const isInitialized = useRef<boolean>(false);
-
-  // ===== INITIALIZE FROM URL PARAMS =====
-  useEffect(() => {
-    if (isInitialized.current) return;
-
-    const urlSearch = searchParams.get('q') || '';
-    const urlScope = searchParams.get('scope') || 'all';
-    const urlPage = Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1);
-    const rawSourceType = searchParams.get('src') || 'all';
-    const sourceType: SearchFilters['sourceType'] =
-      rawSourceType === 'fa' || rawSourceType === 'translated' ? rawSourceType : 'all';
-
-    const urlFilters: SearchFilters = {
+  return {
+    searchTerm: searchParams.get('q') || '',
+    searchScope: (searchParams.get('scope') || 'all') as SearchScope | string,
+    page: Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1),
+    pageSize: parsePageSize(searchParams.get('size')),
+    sortBy: parseSortBy(searchParams.get('sort')),
+    filters: {
       playwrights: searchParams.get('pw')?.split('|').filter(Boolean) || [],
       translators: searchParams.get('tr')?.split('|').filter(Boolean) || [],
       tags: searchParams.get('tags')?.split('|').filter(Boolean) || [],
@@ -227,26 +249,40 @@ export function useSearch() {
       hasSynopsis: searchParams.get('syn') === '1',
       inCollection: searchParams.get('col') === '1',
       hasLinks: searchParams.get('lnk') === '1',
-    };
+    } as SearchFilters,
+  };
+}
 
-    setSearchTerm(urlSearch);
-    setSearchScope(urlScope);
-    setPage(urlPage);
-    setFilters(urlFilters);
-    setInitialized(true);
-    isInitialized.current = true;
-  }, [searchParams]);
+export function useSearch(options?: { enabled?: boolean }) {
+  const queryEnabled = options?.enabled ?? true;
+  const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialStateRef = useRef<ReturnType<typeof parseInitialSearchState> | null>(null);
+  if (initialStateRef.current === null) {
+    initialStateRef.current = parseInitialSearchState(searchParams);
+  }
+  const initial = initialStateRef.current;
+
+  const [searchTerm, setSearchTerm] = useState<string>(initial.searchTerm);
+  const [searchScope, setSearchScope] = useState<SearchScope | string>(initial.searchScope);
+  const [filters, setFilters] = useState<SearchFilters>(initial.filters);
+  const [page, setPage] = useState<number>(initial.page);
+  const [pageSize, setPageSize] = useState<number>(initial.pageSize);
+  const [sortBy, setSortBy] = useState<SortOption>(initial.sortBy);
+  const prevQueryKeyRef = useRef<string>(
+    JSON.stringify([initial.searchTerm, initial.searchScope, initial.filters, initial.pageSize, initial.sortBy])
+  );
 
   // ===== SYNC STATE TO URL =====
   useEffect(() => {
-    if (!initialized) return;
-
     const timer = setTimeout(() => {
       const params = new URLSearchParams();
 
       if (searchTerm) params.set('q', searchTerm);
       if (searchScope !== 'all') params.set('scope', searchScope);
       if (page > 1) params.set('page', String(page));
+      if (pageSize !== DEFAULT_PAGE_SIZE) params.set('size', String(pageSize));
+      if (sortBy !== DEFAULT_SORT) params.set('sort', sortBy);
 
       if (filters.playwrights.length > 0) params.set('pw', filters.playwrights.join('|'));
       if (filters.translators.length > 0) params.set('tr', filters.translators.join('|'));
@@ -276,21 +312,23 @@ export function useSearch() {
     }, 400);
 
     return () => clearTimeout(timer);
-  }, [searchTerm, searchScope, filters, page, initialized, setSearchParams]);
+  }, [searchTerm, searchScope, filters, page, pageSize, sortBy, setSearchParams]);
 
   const debouncedSearchTerm = useDebouncedValue(searchTerm, 300);
   const debouncedFilters = useDebouncedValue(filters, 300);
 
   const { data, isFetching, isError } = useQuery({
-    queryKey: ['search_editions', debouncedSearchTerm, searchScope, debouncedFilters, page],
+    queryKey: ['search_editions', debouncedSearchTerm, searchScope, debouncedFilters, page, pageSize, sortBy],
     queryFn: () =>
       fetchSearchResults({
         searchTerm: debouncedSearchTerm,
         searchScope,
         filters: debouncedFilters,
         page,
+        pageSize,
+        sortBy,
       }),
-    enabled: initialized && Boolean(supabase),
+    enabled: queryEnabled && Boolean(supabase),
     placeholderData: keepPreviousData,
     staleTime: 30 * 1000,
   });
@@ -300,9 +338,12 @@ export function useSearch() {
   const loading = isFetching;
 
   useEffect(() => {
-    if (!initialized) return;
-    setPage(1);
-  }, [searchTerm, searchScope, filters, initialized]);
+    const nextKey = JSON.stringify([searchTerm, searchScope, filters, pageSize, sortBy]);
+    if (prevQueryKeyRef.current !== nextKey) {
+      prevQueryKeyRef.current = nextKey;
+      setPage(1);
+    }
+  }, [searchTerm, searchScope, filters, pageSize, sortBy]);
 
   const fetchResults = () => {
     queryClient.invalidateQueries({ queryKey: ['search_editions'] });
@@ -315,7 +356,7 @@ export function useSearch() {
     return false;
   }).length;
 
-  const totalPages = Math.max(1, Math.ceil(totalCount / ITEMS_PER_PAGE));
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
   return {
     searchTerm,
@@ -330,6 +371,10 @@ export function useSearch() {
     error: isError,
     page,
     setPage,
+    pageSize,
+    setPageSize,
+    sortBy,
+    setSortBy,
     totalPages,
     activeCount,
     fetchResults,

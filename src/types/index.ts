@@ -25,7 +25,13 @@ export type SourceLanguage =
   | 'pl'
   | 'cs'
   | 'ja'
-  | 'la';
+  | 'la'
+  | 'da'
+  | 'hr'
+  | 'ca'
+  | 'ro'
+  | 'fi'
+  | 'nl';
 
 export type ExternalRefType = 'ebook' | 'article' | 'review' | 'video' | 'other';
 
@@ -64,9 +70,45 @@ export interface EditionTag {
 }
 
 export interface ExternalReference {
-  id: string;
+  id?: string;
   url: string;
   ref_type: string;
+}
+
+export interface BookPlaySummary {
+  edition_id: string;
+  work_id: string;
+  title_fa: string;
+  original_title: string | null;
+  title_en: string | null;
+  source_language: string;
+  playwright_fa: string[];
+  playwright_latin?: string[];
+  translator_fa: string[];
+  page_count: number | null;
+  page_range: string | null;
+  position_in_book: number | null;
+  cast_total: number | null;
+  duration_minutes?: number | null;
+  tags?: string[];
+  is_verified: boolean;
+}
+
+export interface Book {
+  id: string;
+  title_fa: string;
+  publisher: string | null;
+  isbn: string | null;
+  publication_year_solar: number | null;
+  publication_year_gregorian: number | null;
+  total_page_count: number | null;
+  is_collection: boolean;
+  publication_status: string;
+  play_count: number;
+  playwrights_fa: string[];
+  translators_fa: string[];
+  plays: BookPlaySummary[];
+  external_references?: ExternalReference[];
 }
 
 export interface Edition {
@@ -79,6 +121,8 @@ export interface Edition {
   publication_year_gregorian: number | null;
   original_year: number | null;
   page_count: number | null;
+  page_range?: string | null;
+  position_in_book?: number | null;
   isbn: string | null;
   synopsis: string | null;
   cast_men: number | null;
@@ -92,6 +136,11 @@ export interface Edition {
   translator_fa: string[];
   is_verified: boolean;
   flag_count: number;
+  book_id?: string | null;
+  book_title_fa?: string | null;
+  book_total_page_count?: number | null;
+  book_is_collection?: boolean;
+  book_play_count?: number;
   work_edition_count?: number;
   works?: Work;
   edition_tags?: EditionTag[];

@@ -1,6 +1,7 @@
 // ===== IMPORTS & DEPENDENCIES =====
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { Toaster, toast } from 'sonner';
 import {
   ClipboardCheck,
@@ -45,10 +46,12 @@ function RouteLoader() {
 // ===== MAIN CONTENT COMPONENT =====
 function AppContent() {
   const [user, setUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(Boolean(supabase));
   const [theme, setTheme] = useState(() => getPreferredTheme());
   const { canModerate, isLoading: roleLoading } = useUserRole(user);
   const location = useLocation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   // Profile Setup State
   const [setupName, setSetupName] = useState('');
@@ -59,21 +62,48 @@ function AppContent() {
 
   // ===== LIFECYCLE & AUTHENTICATION =====
   useEffect(() => {
-    if (!supabase) return;
+    if (!supabase) {
+      setAuthLoading(false);
+      return;
+    }
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setUser(session?.user ?? null);
-    });
+    let isMounted = true;
+    supabase.auth.getSession()
+      .then(({ data: { session } }) => {
+        if (!isMounted) return;
+        setUser(session?.user ?? null);
+        setAuthLoading(false);
+      })
+      .catch(() => {
+        if (!isMounted) return;
+        setAuthLoading(false);
+      });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!isMounted) return;
       setUser(session?.user ?? null);
+      setAuthLoading(false);
+      if (event === 'SIGNED_OUT') {
+        queryClient.clear();
+      }
       if (!session?.user && window.location.pathname === '/moderate') {
         navigate('/');
       }
     });
 
-    return () => subscription?.unsubscribe?.();
-  }, [navigate]);
+    return () => {
+      isMounted = false;
+      subscription?.unsubscribe?.();
+    };
+  }, [navigate, queryClient]);
+
+  const handleSignOut = async () => {
+    try {
+      await supabase?.auth.signOut();
+    } finally {
+      queryClient.clear();
+    }
+  };
 
   const handleToggleTheme = () => {
     const next = theme === 'dark' ? 'light' : 'dark';
@@ -106,15 +136,15 @@ function AppContent() {
     setIsUpdatingProfile(true);
 
     try {
-      const { error: pwError } = await supabase.auth.updateUser({
-        password: setupPassword,
-      });
-      if (pwError) throw pwError;
+      if (!supabase) {
+        throw new Error('Supabase client unavailable');
+      }
 
-      const { error: nameError } = await supabase.auth.updateUser({
+      const { error: updateError } = await supabase.auth.updateUser({
+        password: setupPassword,
         data: { display_name: normalizedName },
       });
-      if (nameError) throw nameError;
+      if (updateError) throw updateError;
 
       toast.success('اطلاعات با موفقیت ذخیره شد. به سامانه خوش آمدید!');
     } catch (err) {
@@ -127,7 +157,9 @@ function AppContent() {
     }
   };
 
-  const needsProfileSetup = user && !user.user_metadata?.display_name;
+  const needsProfileSetup = Boolean(
+    user && !user.user_metadata?.display_name && location.pathname !== '/reset-password'
+  );
   const isActive = (path) => location.pathname === path;
   const isPeopleActive =
     location.pathname.startsWith('/people') ||
@@ -234,8 +266,9 @@ function AppContent() {
 
               <button
                 type="submit"
+                disabled={isUpdatingProfile}
                 aria-busy={isUpdatingProfile}
-                className="w-full min-h-[44px] py-2.5 bg-accent hover:bg-accent-hover text-accent-fg font-semibold rounded-lg transition-colors duration-150 cursor-pointer"
+                className="w-full min-h-[44px] py-2.5 bg-accent hover:bg-accent-hover text-accent-fg font-semibold rounded-lg transition-colors duration-150 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {isUpdatingProfile ? 'در حال ثبت…' : 'ذخیره و ورود به سامانه'}
               </button>
@@ -348,7 +381,7 @@ function AppContent() {
                 </Link>
                 <button
                   type="button"
-                  onClick={() => supabase.auth.signOut()}
+                  onClick={handleSignOut}
                   aria-label="خروج از حساب کاربری"
                   title="خروج"
                   className="inline-flex items-center gap-1 min-h-[40px] px-2.5 py-1.5 rounded-lg text-sm font-medium bg-danger-soft text-danger hover:opacity-90 transition-opacity duration-150 cursor-pointer"
@@ -383,7 +416,7 @@ function AppContent() {
             <Route
               path="/moderate"
               element={
-                user && roleLoading ? (
+                authLoading || (user && roleLoading) ? (
                   <RouteLoader />
                 ) : user && canModerate ? (
                   <ErrorBoundary><ModerationView /></ErrorBoundary>
@@ -392,7 +425,18 @@ function AppContent() {
                 )
               }
             />
-            <Route path="/account" element={user ? <ErrorBoundary><AccountView user={user} /></ErrorBoundary> : <Navigate to="/" replace />} />
+            <Route
+              path="/account"
+              element={
+                authLoading ? (
+                  <RouteLoader />
+                ) : user ? (
+                  <ErrorBoundary><AccountView user={user} /></ErrorBoundary>
+                ) : (
+                  <Navigate to="/" replace />
+                )
+              }
+            />
             <Route path="/reset-password" element={<ErrorBoundary><ResetPasswordView /></ErrorBoundary>} />
             <Route path="/login" element={<ErrorBoundary><LoginForm /></ErrorBoundary>} />
           </Routes>

@@ -12,7 +12,14 @@ export default function Modal({
 }) {
   const dialogRef = useRef(null);
   const previouslyFocused = useRef(null);
+  const onCloseRef = useRef(onClose);
+  const hideCloseRef = useRef(hideClose);
   const titleId = useId();
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+    hideCloseRef.current = hideClose;
+  }, [onClose, hideClose]);
 
   useEffect(() => {
     previouslyFocused.current = document.activeElement;
@@ -31,9 +38,9 @@ export default function Modal({
     }
 
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && !hideClose) {
+      if (e.key === 'Escape' && !hideCloseRef.current) {
         e.preventDefault();
-        onClose();
+        onCloseRef.current?.();
       }
     };
 
@@ -45,7 +52,7 @@ export default function Modal({
       }
       previouslyFocused.current?.focus?.();
     };
-  }, [onClose, hideClose]);
+  }, []);
 
   const handleBackdropClick = (e) => {
     if (!hideClose && e.target === dialogRef.current) {

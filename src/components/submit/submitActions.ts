@@ -1,5 +1,6 @@
 import { supabase } from '../../lib/supabase';
 import { normalizeFarsi, normalizeLatinText } from '../../utils/textUtils';
+import { parseFlexibleDigits } from '../../utils/bilingual';
 import type { EditionFormData, EditionFormInput } from '../../schemas/editionSchema';
 import type {
   DuplicateMatch,
@@ -55,9 +56,12 @@ const splitAndNormalizeCommaList = (str: string | null | undefined): string[] =>
 
 const parseNullableInt = (val: string | null | undefined): number | null => {
   if (!val) return null;
-  const parsed = parseInt(val, 10);
+  const parsed = parseInt(parseFlexibleDigits(String(val)).trim(), 10);
   return Number.isNaN(parsed) ? null : parsed;
 };
+
+const isSafeHttpUrl = (url: string | null | undefined): boolean =>
+  typeof url === 'string' && /^https?:\/\//i.test(url.trim());
 
 const normalizeOptionalText = (val: string | null | undefined): string | null => {
   const normalized = normalizeFarsi(val);
@@ -166,11 +170,12 @@ export const attachTagsAndLinks = async (
     }
   }
 
-  if (p.external_references.length > 0) {
+  const safeRefs = p.external_references.filter((r) => isSafeHttpUrl(r.url));
+  if (safeRefs.length > 0) {
     await client.from('external_references').insert(
-      p.external_references.map((r) => ({
+      safeRefs.map((r) => ({
         farsi_edition_id: editionId,
-        url: r.url,
+        url: r.url.trim(),
         ref_type: r.ref_type || 'other',
       }))
     );
@@ -343,12 +348,14 @@ export const updateExisting = async (
   if (edErr) throw edErr;
 
   const existingUrls = (ed.external_references || []).map((r) => r.url);
-  const newRefs = p.external_references.filter((r) => !existingUrls.includes(r.url));
+  const newRefs = p.external_references.filter(
+    (r) => isSafeHttpUrl(r.url) && !existingUrls.includes(r.url.trim())
+  );
   if (newRefs.length > 0) {
     await client.from('external_references').insert(
       newRefs.map((r) => ({
         farsi_edition_id: ed.id,
-        url: r.url,
+        url: r.url.trim(),
         ref_type: r.ref_type || 'other',
       }))
     );
@@ -603,6 +610,8 @@ interface GetEditionFullRpcRow {
   publication_year_gregorian: number | null;
   original_year: number | null;
   page_count: number | null;
+  page_range?: string | null;
+  position_in_book?: number | null;
   isbn: string | null;
   synopsis: string | null;
   cast_men: number | null;
@@ -616,6 +625,11 @@ interface GetEditionFullRpcRow {
   translator_fa: string[] | null;
   is_verified: boolean;
   flag_count: number;
+  book_id?: string | null;
+  book_title_fa?: string | null;
+  book_total_page_count?: number | null;
+  book_is_collection?: boolean;
+  book_play_count?: number;
   work_edition_count: number;
   work_id: string;
   work_playwright_fa: string[] | null;
@@ -653,6 +667,8 @@ export const getEditionFull = async (editionId: string): Promise<Edition | null>
     publication_year_gregorian: row.publication_year_gregorian,
     original_year: row.original_year,
     page_count: row.page_count,
+    page_range: row.page_range ?? null,
+    position_in_book: row.position_in_book ?? null,
     isbn: row.isbn,
     synopsis: row.synopsis,
     cast_men: row.cast_men,
@@ -666,6 +682,11 @@ export const getEditionFull = async (editionId: string): Promise<Edition | null>
     translator_fa: row.translator_fa || [],
     is_verified: row.is_verified,
     flag_count: row.flag_count,
+    book_id: row.book_id ?? null,
+    book_title_fa: row.book_title_fa ?? null,
+    book_total_page_count: row.book_total_page_count ?? null,
+    book_is_collection: row.book_is_collection ?? row.is_in_collection,
+    book_play_count: row.book_play_count ?? 0,
     work_edition_count: row.work_edition_count,
     works: {
       id: row.work_id,

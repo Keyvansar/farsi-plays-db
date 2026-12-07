@@ -1,4 +1,21 @@
 import { z } from 'zod';
+import { parseFlexibleDigits } from '../utils/bilingual';
+
+const optionalIntString = ({ min = 0, max = 999999, message }: { min?: number; max?: number; message: string }) =>
+  z
+    .string()
+    .optional()
+    .default('')
+    .refine(
+      (val) => {
+        if (!val || val.trim() === '') return true;
+        const normalized = parseFlexibleDigits(val.trim());
+        if (!/^\d+$/.test(normalized)) return false;
+        const num = parseInt(normalized, 10);
+        return num >= min && num <= max;
+      },
+      { message }
+    );
 
 // ===== ZOD SCHEMA =====
 export const editionSchema = z.object({
@@ -13,35 +30,42 @@ export const editionSchema = z.object({
   collection_title: z.string().optional().default(''),
   original_title: z.string().optional().default(''),
   title_en: z.string().optional().default(''),
-  alternative_titles: z.string().optional().default(''), // نام‌های دیگر
-  publication_year_solar: z.string().optional().default(''),
-  publication_year_gregorian: z.string().optional().default(''),
-  original_year: z.string().optional().default(''),
+  alternative_titles: z.string().optional().default(''),
+  publication_year_solar: optionalIntString({ min: 1000, max: 1600, message: 'سال شمسی نامعتبر است' }),
+  publication_year_gregorian: optionalIntString({ min: 1400, max: 2200, message: 'سال میلادی نامعتبر است' }),
+  original_year: optionalIntString({ min: 0, max: 2200, message: 'سال نگارش نامعتبر است' }),
   isbn: z.string().optional().default(''),
-  page_count: z.string().optional().default(''),
-  cast_men: z.string().optional().default(''),
-  cast_women: z.string().optional().default(''),
-  cast_nonspecific: z.string().optional().default(''),
-  cast_total: z.string().optional().default(''),
+  page_count: optionalIntString({ min: 1, max: 20000, message: 'تعداد صفحات باید عدد مثبت باشد' }),
+  cast_men: optionalIntString({ min: 0, max: 500, message: 'تعداد بازیگر مرد نامعتبر است' }),
+  cast_women: optionalIntString({ min: 0, max: 500, message: 'تعداد بازیگر زن نامعتبر است' }),
+  cast_nonspecific: optionalIntString({ min: 0, max: 500, message: 'تعداد بازیگر نامشخص نامعتبر است' }),
+  cast_total: optionalIntString({ min: 0, max: 1000, message: 'مجموع بازیگران نامعتبر است' }),
   cast_unknown: z.boolean().default(false),
-  duration_minutes: z
-    .string()
-    .optional()
-    .default('')
-    .refine(
-      (val) => {
-        if (!val || val.trim() === '') return true;
-        if (!/^\d+$/.test(val.trim())) return false;
-        const num = parseInt(val.trim(), 10);
-        return num >= 1 && num <= 1440;
-      },
-      { message: 'زمان اجرا باید عدد مثبت (به دقیقه) باشد' }
-    ),
+  duration_minutes: optionalIntString({
+    min: 1,
+    max: 1440,
+    message: 'زمان اجرا باید عدد مثبت (به دقیقه) باشد',
+  }),
   cast_age_groups: z.array(z.string()).default([]),
   synopsis: z.string().optional().default(''),
   tags: z.array(z.string()).default([]),
   external_references: z.array(z.object({
-    url: z.string().url('لینک نامعتبر است').or(z.literal('')),
+    url: z
+      .string()
+      .refine(
+        (u) => {
+          const trimmed = u.trim();
+          if (trimmed === '') return true;
+          if (!/^https?:\/\//i.test(trimmed)) return false;
+          try {
+            new URL(trimmed);
+            return true;
+          } catch {
+            return false;
+          }
+        },
+        { message: 'لینک نامعتبر است (فقط http یا https مجاز است)' }
+      ),
     ref_type: z.string().default('other'),
   })).default([]),
   submitter_name: z.string().optional().default(''),

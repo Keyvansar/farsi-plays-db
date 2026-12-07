@@ -1,0 +1,277 @@
+import React, { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import {
+  BookOpen,
+  ChevronDown,
+  ChevronLeft,
+  ExternalLink,
+  Feather,
+  Languages,
+  Library,
+  Users,
+} from 'lucide-react';
+import Modal from '../ui/Modal';
+import { getBookDetail } from '../../hooks/useSearchBooks';
+import { getEditionFull } from '../submit/submitActions';
+import { joinNamesFromArray, sanitizeUrl } from '../../utils/textUtils';
+import { formatPersianNumber, formatPersianYear } from '../../utils/bilingual';
+import { getPublicationStatusLabel } from '../../constants/editionConstants';
+import { toast } from 'sonner';
+
+function arraysDiffer(a = [], b = []) {
+  const normA = (a || []).filter(Boolean).sort();
+  const normB = (b || []).filter(Boolean).sort();
+  if (normA.length === 0) return false;
+  if (normA.length !== normB.length) return true;
+  return normA.some((val, idx) => val !== normB[idx]);
+}
+
+export default function BookDetailModal({ bookId, initialBook = null, onClose, onOpenPlay }) {
+  const [expandedPlayId, setExpandedPlayId] = useState(null);
+  const [openingPlayId, setOpeningPlayId] = useState(null);
+
+  const { data: fetchedBook, isLoading, isError, refetch } = useQuery({
+    queryKey: ['book_detail', bookId],
+    queryFn: () => getBookDetail(bookId),
+    enabled: Boolean(bookId),
+  });
+
+  const book = fetchedBook || initialBook;
+  if (!bookId && !initialBook) return null;
+
+  const handleOpenPlay = async (editionId) => {
+    if (!onOpenPlay) return;
+    setOpeningPlayId(editionId);
+    try {
+      const fullEdition = await getEditionFull(editionId);
+      if (fullEdition) {
+        onOpenPlay(fullEdition);
+      } else {
+        toast.error('اطلاعات نمایشنامه یافت نشد.');
+      }
+    } catch (err) {
+      console.error('Error opening play from book:', err);
+      toast.error('خطا در بارگذاری نمایشنامه.');
+    } finally {
+      setOpeningPlayId(null);
+    }
+  };
+
+  const plays = book?.plays || [];
+  const refs = book?.external_references || [];
+  const bookAuthors = book?.playwrights_fa || Array.from(new Set(plays.flatMap((p) => p.playwright_fa || [])));
+  const bookTranslators = book?.translators_fa || Array.from(new Set(plays.flatMap((p) => p.translator_fa || [])));
+
+  return (
+    <Modal
+      onClose={onClose}
+      title={book?.title_fa || 'جزئیات کتاب'}
+      subtitle={book?.publisher ? `ناشر: ${book.publisher}` : null}
+      maxWidth="max-w-2xl"
+    >
+      <div className="p-6 space-y-6">
+        {isLoading && !book ? (
+          <p className="text-sm text-ink-muted text-center py-6">در حال بارگذاری مشخصات کتاب…</p>
+        ) : isError && !book ? (
+          <div className="text-center py-6 space-y-2">
+            <p className="text-sm text-danger">خطا در دریافت مشخصات کتاب.</p>
+            <button
+              type="button"
+              onClick={() => refetch()}
+              className="px-3 py-1.5 rounded-lg bg-accent-soft text-accent text-xs font-semibold hover:opacity-90 cursor-pointer"
+            >
+              تلاش مجدد
+            </button>
+          </div>
+        ) : (
+          <>
+            {/* Book Identity & Bibliographic Info */}
+            <section>
+              <h3 className="text-sm font-bold text-accent mb-3 flex items-center gap-1.5">
+                <Library className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                <span>شناسنامهٔ کتاب</span>
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm tabular-nums">
+                <div>
+                  <span className="text-ink-muted">نوع کتاب:</span>{' '}
+                  <strong className="text-ink">
+                    {book?.is_collection
+                      ? `مجموعه (${formatPersianNumber(plays.length)} نمایشنامه)`
+                      : 'تک‌نمایشنامه'}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-ink-muted">ناشر:</span>{' '}
+                  <strong className="text-ink">
+                    <bdi>{book?.publisher || '—'}</bdi>
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-ink-muted">تعداد صفحات کل کتاب:</span>{' '}
+                  <strong className="text-ink">
+                    {book?.total_page_count
+                      ? `${formatPersianNumber(book.total_page_count)} صفحه`
+                      : '—'}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-ink-muted">شابک:</span>{' '}
+                  <strong className="text-ink" dir="ltr">
+                    {book?.isbn || '—'}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-ink-muted">سال انتشار شمسی:</span>{' '}
+                  <strong className="text-ink">
+                    {book?.publication_year_solar
+                      ? formatPersianYear(book.publication_year_solar)
+                      : '—'}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-ink-muted">وضعیت انتشار:</span>{' '}
+                  <strong className="text-ink">
+                    {getPublicationStatusLabel(book?.publication_status)}
+                  </strong>
+                </div>
+              </div>
+            </section>
+
+            {/* Ordered Table of Contents: Plays inside this book with inline summary preview */}
+            <section className="pt-4 border-t border-border">
+              <h3 className="text-sm font-bold text-accent mb-3 flex items-center gap-1.5">
+                <BookOpen className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                <span>
+                  نمایشنامه‌های این کتاب ({formatPersianNumber(plays.length)})
+                </span>
+              </h3>
+              <div className="space-y-2">
+                {plays.map((play, idx) => {
+                  const isExpanded = expandedPlayId === play.edition_id;
+                  const isOpening = openingPlayId === play.edition_id;
+                  const showPlayAuthor = arraysDiffer(play.playwright_fa, bookAuthors);
+                  const showPlayTranslator = arraysDiffer(play.translator_fa, bookTranslators);
+
+                  return (
+                    <div
+                      key={play.edition_id}
+                      className={`rounded-xl border transition-colors duration-150 ${
+                        isExpanded
+                          ? 'border-accent/50 bg-subtle/80'
+                          : 'border-border bg-subtle/40 hover:bg-subtle/70'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        aria-expanded={isExpanded}
+                        onClick={() =>
+                          setExpandedPlayId((prev) =>
+                            prev === play.edition_id ? null : play.edition_id
+                          )
+                        }
+                        className="w-full text-start p-3 flex items-center justify-between gap-3 cursor-pointer"
+                      >
+                        <div className="min-w-0 flex items-center gap-2">
+                          <span className="text-xs font-bold text-ink-muted tabular-nums shrink-0">
+                            {formatPersianNumber(play.position_in_book || idx + 1)}.
+                          </span>
+                          <span className="font-bold text-sm text-ink truncate">
+                            <bdi>{play.title_fa}</bdi>
+                          </span>
+                        </div>
+                        <ChevronDown
+                          className={`w-4 h-4 text-ink-muted shrink-0 transition-transform duration-150 ${
+                            isExpanded ? 'rotate-180 text-accent' : ''
+                          }`}
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                      </button>
+
+                      {isExpanded && (
+                        <div className="px-3 pb-3 pt-1 border-t border-border/70 space-y-2.5">
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-ink-muted tabular-nums">
+                            {showPlayAuthor && (
+                              <span className="inline-flex items-center gap-1 text-ink font-medium">
+                                <Feather className="w-3 h-3 shrink-0 text-ink-muted" strokeWidth={1.75} aria-hidden="true" />
+                                <bdi>{joinNamesFromArray(play.playwright_fa)}</bdi>
+                              </span>
+                            )}
+                            {showPlayTranslator && (
+                              <span className="inline-flex items-center gap-1 text-ink">
+                                <Languages className="w-3 h-3 shrink-0 text-ink-muted" strokeWidth={1.75} aria-hidden="true" />
+                                <bdi>{joinNamesFromArray(play.translator_fa)}</bdi>
+                              </span>
+                            )}
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-accent-soft text-accent font-medium">
+                              <Users className="w-3 h-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                              {play.cast_total > 0
+                                ? play.cast_total === 1
+                                  ? 'مونولوگ'
+                                  : `${formatPersianNumber(play.cast_total)} بازیگر`
+                                : 'تعداد بازیگر: نامشخص'}
+                            </span>
+                            {play.tags?.length > 0 && (
+                              <div className="flex flex-wrap items-center gap-1">
+                                {play.tags.map((tag) => (
+                                  <span
+                                    key={tag}
+                                    className="px-2 py-0.5 rounded-full bg-surface border border-border text-ink-muted font-medium"
+                                  >
+                                    <bdi>{tag}</bdi>
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+
+                          {onOpenPlay && (
+                            <div className="flex justify-end">
+                              <button
+                                type="button"
+                                disabled={isOpening}
+                                onClick={() => handleOpenPlay(play.edition_id)}
+                                className="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold transition-colors duration-150 cursor-pointer disabled:opacity-60"
+                              >
+                                <span>
+                                  {isOpening ? 'در حال بارگذاری…' : 'مشاهدهٔ کارت اصلی نمایشنامه'}
+                                </span>
+                                <ChevronLeft className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Official Links */}
+            {refs.length > 0 && (
+              <section className="pt-4 border-t border-border">
+                <h3 className="text-sm font-bold text-accent mb-3">لینک‌های رسمی کتاب</h3>
+                <div className="space-y-2">
+                  {refs.map((ref, idx) => (
+                    <a
+                      key={`${ref.url}-${idx}`}
+                      href={sanitizeUrl(ref.url)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-2 text-sm text-accent hover:underline truncate"
+                      dir="ltr"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                      <span className="truncate">{ref.url}</span>
+                    </a>
+                  ))}
+                </div>
+              </section>
+            )}
+          </>
+        )}
+      </div>
+    </Modal>
+  );
+}
