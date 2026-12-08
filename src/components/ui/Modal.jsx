@@ -4,7 +4,7 @@ import { X } from 'lucide-react';
 export default function Modal({
   onClose,
   title,
-  subtitle,
+  subtitle = '',
   children,
   maxWidth = 'max-w-3xl',
   headerActions = null,

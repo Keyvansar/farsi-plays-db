@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '../../lib/supabase';
+import { usePageMeta } from '../../hooks/usePageMeta';
 import { getEditionFull } from '../submit/submitActions';
 import SearchResults from '../search/SearchResults';
 import PlayDetailModal from '../search/PlayDetailModal';
@@ -120,6 +121,13 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
   const personName = name || '';
   const isTranslator = role === 'translator';
   const personNorm = normalizeFarsi(personName);
+
+  usePageMeta({
+    title: personName ? `${personName} — ${isTranslator ? 'مترجم' : 'نمایشنامه‌نویس'}` : undefined,
+    description: personName
+      ? `فهرست نمایشنامه‌ها و مشخصات ${personName} (${isTranslator ? 'مترجم' : 'نمایشنامه‌نویس'}) در بانک اطلاعات نمایشنامه‌های فارسی.`
+      : undefined,
+  });
 
   const [sortBy, setSortBy] = useState('newest');
   const [filterText, setFilterText] = useState('');

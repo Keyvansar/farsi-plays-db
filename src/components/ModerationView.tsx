@@ -13,8 +13,19 @@ import {
 import Modal from './ui/Modal';
 import { invalidateCatalogQueries } from '../utils/cacheInvalidation';
 import { toast } from 'sonner';
+import type { PendingSubmission } from '../types';
 
-function formatDiffValue(fieldName, val) {
+interface MutationResultItem {
+  id: string;
+  success: boolean;
+  errorMessage: string | null;
+}
+
+interface ModerationContext {
+  previousSubmissions?: PendingSubmission[];
+}
+
+function formatDiffValue(fieldName: string | null | undefined, val: unknown): string {
   if (!val) return '(خالی)';
   const str = String(val).trim();
   if (!str) return '(خالی)';
@@ -39,7 +50,7 @@ const TABS = [
   { key: 'flag', label: 'گزارش خطا' },
 ];
 
-const TYPE_STYLES = {
+const TYPE_STYLES: Record<string, { badge: string; border: string; label: string }> = {
   direct_edit: { badge: 'bg-success-soft text-success', border: 'border-border', label: 'ویرایش مستقیم' },
   edit_suggestion: { badge: 'bg-accent-soft text-accent', border: 'border-border', label: 'پیشنهاد ویرایش' },
   new_submission: { badge: 'bg-accent-soft text-accent', border: 'border-border', label: 'ثبت اثر جدید' },
@@ -51,7 +62,7 @@ const TYPE_STYLES = {
 const PENDING_QUERY_KEY = ['pending_submissions'];
 
 // 🆕 Fetch function (extracted for useQuery)
-async function fetchPendingSubmissions() {
+async function fetchPendingSubmissions(): Promise<PendingSubmission[]> {
   if (!supabase) {
     throw new Error('اتصال به سرور برقرار نیست.');
   }
@@ -62,7 +73,7 @@ async function fetchPendingSubmissions() {
     .order('submitted_at', { ascending: false });
 
   if (error) throw error;
-  return data || [];
+  return (data || []) as PendingSubmission[];
 }
 
 export default function ModerationView() {
@@ -75,10 +86,10 @@ export default function ModerationView() {
   });
 
   // 🆕 Approve mutation
-  const approveMutation = useMutation({
+  const approveMutation = useMutation<MutationResultItem[], Error, string[], ModerationContext>({
     mutationFn: async (ids) => {
       if (!supabase) throw new Error('اتصال به پایگاه داده برقرار نیست');
-      const results = [];
+      const results: MutationResultItem[] = [];
       for (const id of ids) {
         const { data, error } = await supabase.rpc('approve_pending_submission', { submission_id: id });
         const ok = !error && Boolean(data?.success);
@@ -91,8 +102,8 @@ export default function ModerationView() {
     },
     onMutate: async (ids) => {
       await queryClient.cancelQueries({ queryKey: PENDING_QUERY_KEY });
-      const previousSubmissions = queryClient.getQueryData(PENDING_QUERY_KEY);
-      queryClient.setQueryData(PENDING_QUERY_KEY, (old) =>
+      const previousSubmissions = queryClient.getQueryData<PendingSubmission[]>(PENDING_QUERY_KEY);
+      queryClient.setQueryData<PendingSubmission[]>(PENDING_QUERY_KEY, (old) =>
         (old || []).filter((s) => !ids.includes(s.id))
       );
       return { previousSubmissions };
@@ -104,7 +115,7 @@ export default function ModerationView() {
 
       if (failedIds.size > 0 && context?.previousSubmissions) {
         const failedItems = context.previousSubmissions.filter((s) => failedIds.has(s.id));
-        queryClient.setQueryData(PENDING_QUERY_KEY, (old) => [...failedItems, ...(old || [])]);
+        queryClient.setQueryData<PendingSubmission[]>(PENDING_QUERY_KEY, (old) => [...failedItems, ...(old || [])]);
       }
 
       if (errorCount === 0) {
@@ -132,10 +143,10 @@ export default function ModerationView() {
   });
 
   // 🆕 Reject mutation
-  const rejectMutation = useMutation({
+  const rejectMutation = useMutation<MutationResultItem[], Error, { ids: string[]; reason: string }, ModerationContext>({
     mutationFn: async ({ ids, reason }) => {
       if (!supabase) throw new Error('اتصال به پایگاه داده برقرار نیست');
-      const results = [];
+      const results: MutationResultItem[] = [];
       for (const id of ids) {
         const { data, error } = await supabase.rpc('reject_pending_submission', { submission_id: id, reason });
         const ok = !error && Boolean(data?.success);
@@ -148,8 +159,8 @@ export default function ModerationView() {
     },
     onMutate: async ({ ids }) => {
       await queryClient.cancelQueries({ queryKey: PENDING_QUERY_KEY });
-      const previousSubmissions = queryClient.getQueryData(PENDING_QUERY_KEY);
-      queryClient.setQueryData(PENDING_QUERY_KEY, (old) =>
+      const previousSubmissions = queryClient.getQueryData<PendingSubmission[]>(PENDING_QUERY_KEY);
+      queryClient.setQueryData<PendingSubmission[]>(PENDING_QUERY_KEY, (old) =>
         (old || []).filter((s) => !ids.includes(s.id))
       );
       return { previousSubmissions };
@@ -161,7 +172,7 @@ export default function ModerationView() {
 
       if (failedIds.size > 0 && context?.previousSubmissions) {
         const failedItems = context.previousSubmissions.filter((s) => failedIds.has(s.id));
-        queryClient.setQueryData(PENDING_QUERY_KEY, (old) => [...failedItems, ...(old || [])]);
+        queryClient.setQueryData<PendingSubmission[]>(PENDING_QUERY_KEY, (old) => [...failedItems, ...(old || [])]);
       }
 
       if (errorCount === 0) {
@@ -174,7 +185,7 @@ export default function ModerationView() {
       }
       setSelectedIds(new Set());
     },
-    onError: (err, variables, context) => {
+    onError: (err, _variables, context) => {
       if (context?.previousSubmissions !== undefined) {
         queryClient.setQueryData(PENDING_QUERY_KEY, context.previousSubmissions);
       }
@@ -187,20 +198,20 @@ export default function ModerationView() {
     },
   });
 
-  // UI state (unchanged)
-  const [activeTab, setActiveTab] = useState('all');
-  const [processingIds, setProcessingIds] = useState(new Set());
-  const [expandedId, setExpandedId] = useState(null);
-  const [selectedIds, setSelectedIds] = useState(new Set());
-  const [rejectModalIds, setRejectModalIds] = useState(null);
-  const [rejectReason, setRejectReason] = useState('');
+  // UI state
+  const [activeTab, setActiveTab] = useState<string>('all');
+  const [processingIds, setProcessingIds] = useState<Set<string>>(new Set());
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [rejectModalIds, setRejectModalIds] = useState<string[] | null>(null);
+  const [rejectReason, setRejectReason] = useState<string>('');
 
   const filtered = activeTab === 'all'
     ? submissions
     : submissions.filter((s) => s.action_type === activeTab);
 
   // ===== SELECTION =====
-  const toggleSelect = (id) => {
+  const toggleSelect = (id: string) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
@@ -215,19 +226,19 @@ export default function ModerationView() {
   };
 
   // ===== BULK ACTIONS (using mutations) =====
-  const bulkApprove = (ids) => {
+  const bulkApprove = (ids: string[]) => {
     if (ids.length === 0) return;
     setProcessingIds(new Set(ids));
     approveMutation.mutate(ids);
   };
 
-  const bulkReject = (ids) => {
+  const bulkReject = (ids: string[]) => {
     if (ids.length === 0) return;
     setRejectModalIds(ids);
     setRejectReason('');
   };
 
-  const handleConfirmReject = (e) => {
+  const handleConfirmReject = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!rejectModalIds || rejectModalIds.length === 0) return;
     setProcessingIds(new Set(rejectModalIds));
@@ -237,11 +248,12 @@ export default function ModerationView() {
   };
 
   // ===== COMPREHENSIVE PAYLOAD RENDERER =====
-  const renderPayload = (sub) => {
-    const p = sub.payload;
+  const renderPayload = (sub: PendingSubmission) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const p = sub.payload as Record<string, any> | null;
     if (!p) return null;
 
-    const Field = ({ label, value, dir }) => {
+    const Field = ({ label, value, dir }: { label: string; value: unknown; dir?: string }) => {
       if (!value && value !== 0 && value !== false) return null;
       return (
         <div className="flex justify-between items-start py-1.5 border-b border-border last:border-0">
@@ -254,13 +266,13 @@ export default function ModerationView() {
     };
 
     if (sub.action_type === 'delete_suggestion') {
-      const reasonLabels = { duplicate: 'تکراری', spam: 'اسپم', fake: 'جعلی', other: 'دلایل دیگر' };
+      const reasonLabels: Record<string, string> = { duplicate: 'تکراری', spam: 'اسپم', fake: 'جعلی', other: 'دلایل دیگر' };
       return (
         <div className="mt-3 p-4 bg-warning-soft rounded-lg border border-warning/30">
           <p className="text-sm font-bold text-warning mb-2">پیشنهاد حذف</p>
           <Field label="اثر" value={p.title_fa} />
           {p.delete_reasons?.length > 0 && (
-            <Field label="دلایل" value={p.delete_reasons.map((r) => reasonLabels[r] || r)} />
+            <Field label="دلایل" value={(p.delete_reasons as string[]).map((r) => reasonLabels[r] || r)} />
           )}
           {p.other_reason && <Field label="توضیحات" value={p.other_reason} />}
         </div>
@@ -354,7 +366,7 @@ export default function ModerationView() {
           <div className="bg-subtle rounded-lg p-3 border border-border">
             <p className="text-xs font-bold text-accent mb-2">برچسب‌ها</p>
             <div className="flex flex-wrap gap-1.5">
-              {p.tags.map((tag, i) => (
+              {p.tags.map((tag: string, i: number) => (
                 <span key={i} className="px-2 py-0.5 bg-accent-soft text-accent rounded-full text-xs">{tag}</span>
               ))}
             </div>
@@ -365,7 +377,7 @@ export default function ModerationView() {
           <div className="bg-subtle rounded-lg p-3 border border-border">
             <p className="text-xs font-bold text-accent mb-2">لینک‌های خارجی</p>
             <div className="space-y-1.5">
-              {p.external_references.map((ref, i) => {
+              {p.external_references.map((ref: { url: string; title?: string }, i: number) => {
                 const safeHref = sanitizeUrl(ref.url);
                 if (safeHref === 'about:blank') {
                   return (
@@ -435,8 +447,8 @@ export default function ModerationView() {
     );
   }
 
-  const handleTabKeyDown = (e, idx) => {
-    const dir = mirrorHorizontalInRTL(e.key, true);
+  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    const dir = mirrorHorizontalInRTL(e.key, e.currentTarget);
     if (dir === 'next' || dir === 'prev') {
       e.preventDefault();
       const nextIdx = dir === 'next' ? (idx + 1) % TABS.length : (idx - 1 + TABS.length) % TABS.length;
@@ -581,7 +593,7 @@ export default function ModerationView() {
                       {style.label}
                     </span>
                     <span className="font-bold text-ink text-sm truncate">
-                      <bdi>{sub.payload?.title_fa || sub.payload?.field_label || sub.field_name || '—'}</bdi>
+                      <bdi>{String(sub.payload?.title_fa || sub.payload?.field_label || sub.field_name || '—')}</bdi>
                     </span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">

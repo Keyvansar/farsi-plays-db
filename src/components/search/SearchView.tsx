@@ -18,14 +18,21 @@ import EditSuggestModal from './EditSuggestModal';
 import DeleteConfirmModal from './DeleteConfirmModal';
 import Pagination from './Pagination';
 import SortControl from '../ui/SortControl';
+import type { Book, Edition, SearchScope, Work } from '../../types';
+import type { SortOption } from '../../hooks/useSearch';
+
+interface SearchViewProps {
+  user: { id?: string; email?: string } | null;
+  canModerate?: boolean;
+}
 
 const VIEW_MODES = [
-  { id: 'editions', label: 'فهرست نمایشنامه‌ها', Icon: BookOpen },
-  { id: 'books', label: 'کتاب‌ها', Icon: Library },
+  { id: 'editions' as const, label: 'فهرست نمایشنامه‌ها', Icon: BookOpen },
+  { id: 'books' as const, label: 'کتاب‌ها', Icon: Library },
 ];
 
-export default function SearchView({ user, canModerate = false }) {
-  const [viewMode, setViewMode] = useState('editions');
+export default function SearchView({ user, canModerate = false }: SearchViewProps) {
+  const [viewMode, setViewMode] = useState<'editions' | 'books'>('editions');
   const {
     searchTerm, setSearchTerm,
     searchScope, setSearchScope,
@@ -39,14 +46,14 @@ export default function SearchView({ user, canModerate = false }) {
 
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [selectedEdition, setSelectedEdition] = useState(null);
-  const [selectedBook, setSelectedBook] = useState(null);
-  const [compareTarget, setCompareTarget] = useState(null);
-  const [editModalTarget, setEditModalTarget] = useState(null);
-  const [editTarget, setEditTarget] = useState(null);
-  const [editMode, setEditMode] = useState('edit');
-  const [deleteTarget, setDeleteTarget] = useState(null);
-  const viewTabRefs = useRef([]);
+  const [selectedEdition, setSelectedEdition] = useState<Edition | null>(null);
+  const [selectedBook, setSelectedBook] = useState<{ id: string; initialBook: Book | null } | null>(null);
+  const [compareTarget, setCompareTarget] = useState<{ work: Work; currentEditionId: string } | null>(null);
+  const [editModalTarget, setEditModalTarget] = useState<Edition | null>(null);
+  const [editTarget, setEditTarget] = useState<Edition | null>(null);
+  const [editMode, setEditMode] = useState<'suggest' | 'flag'>('suggest');
+  const [deleteTarget, setDeleteTarget] = useState<Edition | null>(null);
+  const viewTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const {
     books,
@@ -65,7 +72,7 @@ export default function SearchView({ user, canModerate = false }) {
     enabled: viewMode === 'books',
   });
 
-  const handleOpenPlayFromBook = async (editionId) => {
+  const handleOpenPlayFromBook = async (editionId: string) => {
     try {
       const fullEdition = await getEditionFull(editionId);
       if (fullEdition) {
@@ -103,12 +110,12 @@ export default function SearchView({ user, canModerate = false }) {
     invalidateModerationQueries(queryClient);
   };
 
-  const handleSelectPerson = (role, name) => {
+  const handleSelectPerson = (role: string, name: string) => {
     setSelectedEdition(null);
     navigate(`/${role}/${encodeURIComponent(name)}`);
   };
 
-  const handleViewTabKeyDown = (e, idx) => {
+  const handleViewTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
     const action = mirrorHorizontalInRTL(e.key, e.currentTarget);
     if (!action) return;
     e.preventDefault();
@@ -157,7 +164,7 @@ export default function SearchView({ user, canModerate = false }) {
             <select
               id="search-scope"
               value={searchScope}
-              onChange={(e) => setSearchScope(e.target.value)}
+              onChange={(e) => setSearchScope(e.target.value as SearchScope)}
               className="w-full min-h-[44px] px-3 py-2.5 border border-border-strong rounded-lg text-sm bg-surface text-ink focus:border-accent"
             >
               <option value="all">همه فیلدها</option>
@@ -254,7 +261,7 @@ export default function SearchView({ user, canModerate = false }) {
             <SortControl
               id="sort-by-select"
               value={sortBy}
-              onChange={(nextSort) => {
+              onChange={(nextSort: SortOption) => {
                 setSortBy(nextSort);
                 setPage(1);
               }}
@@ -318,7 +325,7 @@ export default function SearchView({ user, canModerate = false }) {
         {/* Results */}
         <SearchResults
           results={results}
-          books={books}
+          books={books as never[]}
           loading={activeLoading}
           error={activeError}
           onRetry={activeRefetch}
@@ -326,9 +333,9 @@ export default function SearchView({ user, canModerate = false }) {
           hasActiveFilters={displayActiveCount > 0 || Boolean(searchTerm.trim())}
           viewMode={viewMode}
           onCardClick={setSelectedEdition}
-          onBookClick={(book) => setSelectedBook({ id: book.id, initialBook: book })}
+          onBookClick={(book: Book) => setSelectedBook({ id: book.id, initialBook: book })}
           onOpenPlayFromBook={handleOpenPlayFromBook}
-          onCompareWork={(work, currentEditionId) => setCompareTarget({ work, currentEditionId })}
+          onCompareWork={(work: Work, currentEditionId: string) => setCompareTarget({ work, currentEditionId })}
           onSelectPerson={handleSelectPerson}
         />
 
@@ -342,13 +349,13 @@ export default function SearchView({ user, canModerate = false }) {
           edition={selectedEdition}
           canModerate={canModerate}
           onClose={() => setSelectedEdition(null)}
-          onEdit={(ed) => setEditModalTarget(ed)}
-          onSuggest={(ed) => { setEditTarget(ed); setEditMode('suggest'); }}
-          onFlag={(ed) => { setEditTarget(ed); setEditMode('flag'); }}
-          onDelete={(ed) => setDeleteTarget(ed)}
-          onSwitchEdition={(ed) => setSelectedEdition(ed)}
+          onEdit={(ed: Edition) => setEditModalTarget(ed)}
+          onSuggest={(ed: Edition) => { setEditTarget(ed); setEditMode('suggest'); }}
+          onFlag={(ed: Edition) => { setEditTarget(ed); setEditMode('flag'); }}
+          onDelete={(ed: Edition) => setDeleteTarget(ed)}
+          onSwitchEdition={(ed: Edition) => setSelectedEdition(ed)}
           onSelectPerson={handleSelectPerson}
-          onSelectBook={(bookId) => {
+          onSelectBook={(bookId: string) => {
             setSelectedEdition(null);
             setSelectedBook({ id: bookId, initialBook: null });
           }}
@@ -358,9 +365,9 @@ export default function SearchView({ user, canModerate = false }) {
       {selectedBook && (
         <BookDetailModal
           bookId={selectedBook.id}
-          initialBook={selectedBook.initialBook}
+          initialBook={selectedBook.initialBook as never}
           onClose={() => setSelectedBook(null)}
-          onOpenPlay={(fullEdition) => {
+          onOpenPlay={(fullEdition: Edition) => {
             setSelectedBook(null);
             setSelectedEdition(fullEdition);
           }}
@@ -370,9 +377,9 @@ export default function SearchView({ user, canModerate = false }) {
       {compareTarget && (
         <CompareEditionsModal
           work={compareTarget.work}
-          currentEditionId={compareTarget.currentEditionId}
+          currentEditionId={compareTarget.currentEditionId as never}
           onClose={() => setCompareTarget(null)}
-          onOpenFullEdition={(fullEdition) => {
+          onOpenFullEdition={(fullEdition: Edition) => {
             setCompareTarget(null);
             setSelectedEdition(fullEdition);
           }}
