@@ -169,7 +169,7 @@ export default function ResetPasswordView() {
                 autoComplete="new-password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors"
+                className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted placeholder:text-right focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors"
                 placeholder="حداقل ۶ کاراکتر"
                 dir="ltr"
                 required
@@ -186,7 +186,7 @@ export default function ResetPasswordView() {
                 autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors"
+                className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted placeholder:text-right focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors"
                 placeholder="رمز عبور را دوباره وارد کنید"
                 dir="ltr"
                 required

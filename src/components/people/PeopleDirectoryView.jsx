@@ -114,7 +114,7 @@ export default function PeopleDirectoryView() {
           <input
             id="people-search"
             type="text"
-            dir="auto"
+            dir="rtl"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder={isTranslator ? 'جست‌وجوی نام مترجم…' : 'جست‌وجوی نام نویسنده (فارسی یا لاتین)…'}

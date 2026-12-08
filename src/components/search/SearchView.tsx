@@ -180,7 +180,7 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
             <input
               id="catalog-search-input"
               type="text"
-              dir="auto"
+              dir="rtl"
               placeholder="جست‌وجوی عنوان، نام اصلی، نویسنده، مترجم یا ناشر…"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}

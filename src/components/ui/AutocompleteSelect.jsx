@@ -220,7 +220,7 @@ export default function AutocompleteSelect({
                   ? `${listboxId}-opt-${highlightIndex}`
                   : undefined
               }
-              dir="auto"
+              dir="rtl"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               onFocus={handleFocus}

@@ -35,6 +35,7 @@ import { invalidateCatalogQueries, invalidateModerationQueries } from '../../uti
 import EditModal from './EditModal';
 import EditSuggestModal from './EditSuggestModal';
 import DeleteConfirmModal from './DeleteConfirmModal';
+import EditHistorySection from './EditHistorySection';
 import type { Edition } from '../../types';
 
 interface OtherEditionRow {
@@ -526,6 +527,9 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
               </div>
             </section>
           )}
+
+          {/* Edit History (lazy-loaded on expand) */}
+          <EditHistorySection editionId={edition.id} />
         </div>
 
         {/* Action Footer */}

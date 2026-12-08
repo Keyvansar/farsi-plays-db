@@ -4,6 +4,7 @@ import { BrowserRouter, Routes, Route, Link, Navigate, useLocation, useNavigate 
 import { useQueryClient } from '@tanstack/react-query';
 import { Toaster, toast } from 'sonner';
 import {
+  BarChart3,
   Building2,
   ClipboardCheck,
   LogIn,
@@ -32,6 +33,7 @@ const PublishersDirectoryView = lazy(() => import('./components/publishers/Publi
 const PublisherProfileView = lazy(() => import('./components/publishers/PublisherProfileView'));
 const PlayPageView = lazy(() => import('./components/search/PlayPageView'));
 const BookPageView = lazy(() => import('./components/search/BookPageView'));
+const StatsView = lazy(() => import('./components/stats/StatsView'));
 const SubmitView = lazy(() => import('./components/SubmitView'));
 const ModerationView = lazy(() => import('./components/ModerationView'));
 const AccountView = lazy(() => import('./components/AccountView'));
@@ -336,6 +338,15 @@ function AppContent() {
             </Link>
 
             <Link
+              to="/stats"
+              aria-current={isActive('/stats') ? 'page' : undefined}
+              className={navLinkClass(isActive('/stats'))}
+            >
+              <BarChart3 className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>آمار</span>
+            </Link>
+
+            <Link
               to="/submit"
               aria-current={isActive('/submit') ? 'page' : undefined}
               className={navLinkClass(isActive('/submit'))}
@@ -449,6 +460,10 @@ function AppContent() {
               <Building2 className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
               <span>ناشران</span>
             </Link>
+            <Link to="/stats" aria-current={isActive('/stats') ? 'page' : undefined} className={`${navLinkClass(isActive('/stats'))} w-full`}>
+              <BarChart3 className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>آمار کاتالوگ</span>
+            </Link>
             <Link to="/submit" aria-current={isActive('/submit') ? 'page' : undefined} className={`${navLinkClass(isActive('/submit'))} w-full`}>
               <PlusCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
               <span>ثبت اثر جدید</span>
@@ -513,6 +528,7 @@ function AppContent() {
             <Route path="/publishers/:name" element={<ErrorBoundary><PublisherProfileView user={user} canModerate={canModerate} /></ErrorBoundary>} />
             <Route path="/play/:id" element={<ErrorBoundary><PlayPageView user={user} canModerate={canModerate} /></ErrorBoundary>} />
             <Route path="/book/:id" element={<ErrorBoundary><BookPageView /></ErrorBoundary>} />
+            <Route path="/stats" element={<ErrorBoundary><StatsView /></ErrorBoundary>} />
             <Route path="/submit" element={<ErrorBoundary><SubmitView user={user} /></ErrorBoundary>} />
             <Route
               path="/moderate"

@@ -142,7 +142,7 @@ export default function PublishersDirectoryView() {
           <input
             id="publishers-search"
             type="text"
-            dir="auto"
+            dir="rtl"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="جست‌وجوی نام نشر یا شهر…"

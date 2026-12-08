@@ -160,6 +160,13 @@ body {
   line-height: 1.75;
 }
 
+/* Keep Persian & default form fields cleanly right-aligned in RTL */
+html[dir="rtl"] input:not([type="checkbox"]):not([type="radio"]):not([dir="ltr"]),
+html[dir="rtl"] textarea:not([dir="ltr"]),
+html[dir="rtl"] select:not([dir="ltr"]) {
+  text-align: right;
+}
+
 /* Ensure focused elements clear the 60px sticky top bar (WCAG 2.4.11 Focus Not Obscured) */
 a,
 button,
