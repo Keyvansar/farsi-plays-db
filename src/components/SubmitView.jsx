@@ -426,18 +426,18 @@ export default function SubmitView({ user }) {
             )}
 
             {/* Actions */}
-            <div className="flex gap-3 pt-4 border-t border-border">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-border">
               <button
                 type="button"
                 onClick={handleClearForm}
-                className="flex-1 min-h-[44px] py-2.5 bg-subtle hover:bg-border/50 text-ink rounded-xl font-medium transition-colors cursor-pointer"
+                className="min-h-[44px] px-4 py-2.5 bg-surface hover:bg-subtle border border-border-strong text-ink-muted hover:text-ink rounded-xl text-sm font-semibold transition-colors cursor-pointer"
               >
                 پاک کردن فرم
               </button>
               <button
                 type="submit"
                 disabled={submitting || dup.isCheckingDuplicate}
-                className="flex-1 min-h-[44px] py-2.5 bg-accent text-accent-fg rounded-xl font-bold hover:bg-accent-hover disabled:opacity-50 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                className="min-h-[44px] px-7 py-2.5 bg-accent text-accent-fg rounded-xl text-sm font-bold hover:bg-accent-hover disabled:opacity-50 transition-colors cursor-pointer disabled:cursor-not-allowed"
               >
                 {submitting
                   ? 'در حال ثبت...'

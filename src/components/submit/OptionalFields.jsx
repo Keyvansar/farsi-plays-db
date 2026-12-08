@@ -1,6 +1,6 @@
 import React from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Check } from 'lucide-react';
 import FieldError from '../ui/FieldError';
 import TagsSection from './TagsSection';
 import ExternalLinksSection from './ExternalLinksSection';
@@ -12,6 +12,20 @@ import {
 const inputClass =
   'w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl focus:border-accent focus:ring-2 focus:ring-accent/20 bg-surface text-ink placeholder:text-ink-muted transition-colors';
 const lockedClass = 'bg-subtle text-ink-muted cursor-not-allowed';
+
+function SectionHeading({ number, title }) {
+  return (
+    <div className="flex items-center gap-2 text-accent font-bold text-xs">
+      <span
+        aria-hidden="true"
+        className="w-5 h-5 rounded-full bg-accent-soft text-accent inline-flex items-center justify-center text-[11px] font-bold shrink-0"
+      >
+        {number}
+      </span>
+      <h3>{title}</h3>
+    </div>
+  );
+}
 
 export default function OptionalFields({ castWarning = '', lockedFields = {} }) {
   const {
@@ -38,415 +52,423 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
 
   return (
     <div className="space-y-6 bg-subtle/40 border border-border rounded-xl p-4 sm:p-5">
-      {/* ===== Publication ===== */}
+      {/* ===== Section 1: Publication & Dates ===== */}
       <div className="space-y-4">
-        <h3 className="text-xs font-bold text-accent">مشخصات نشر</h3>
+        <SectionHeading number="۱" title="مشخصات نشر و تاریخ نگارش" />
+
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label htmlFor="publication_status" className="block text-sm font-semibold text-ink mb-1.5">
-            وضعیت انتشار
-          </label>
-          <select
-            id="publication_status"
-            {...register('publication_status')}
-            disabled={isLocked('publication_status')}
-            aria-invalid={!!errors.publication_status}
-            aria-describedby="publication_status-error"
-            className={`${inputClass} ${isLocked('publication_status') ? lockedClass : ''}`}
-          >
-            {PUBLICATION_STATUS_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-          <FieldError id="publication_status-error" message={errors.publication_status?.message} />
-        </div>
-
-        <div>
-          <label htmlFor="publisher" className="block text-sm font-semibold text-ink mb-1.5">
-            ناشر
-          </label>
-          <input
-            id="publisher"
-            type="text"
-            {...register('publisher')}
-            disabled={isLocked('publisher')}
-            aria-invalid={!!errors.publisher}
-            aria-describedby="publisher-error"
-            className={`${inputClass} ${isLocked('publisher') ? lockedClass : ''}`}
-            placeholder="مثال: انتشارات نیلا"
-          />
-          <FieldError id="publisher-error" message={errors.publisher?.message} />
-        </div>
-        </div>
-      </div>
-
-      {/* ===== Collection ===== */}
-      <div className="space-y-3">
-        <label className="flex items-center gap-2 cursor-pointer">
-          <input
-            type="checkbox"
-            {...register('is_in_collection')}
-            disabled={isLocked('is_in_collection')}
-            className="w-4 h-4 rounded text-accent focus:ring-accent"
-          />
-          <span className="text-sm font-semibold text-ink">این اثر بخشی از یک مجموعه است</span>
-        </label>
-
-        {isInCollection && (
           <div>
-            <label htmlFor="collection_title" className="block text-sm font-semibold text-ink mb-1.5">
-              عنوان مجموعه
+            <label htmlFor="publication_status" className="block text-sm font-semibold text-ink mb-1.5">
+              وضعیت انتشار
+            </label>
+            <select
+              id="publication_status"
+              {...register('publication_status')}
+              disabled={isLocked('publication_status')}
+              aria-invalid={!!errors.publication_status}
+              aria-describedby="publication_status-error"
+              className={`${inputClass} ${isLocked('publication_status') ? lockedClass : ''}`}
+            >
+              {PUBLICATION_STATUS_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            <FieldError id="publication_status-error" message={errors.publication_status?.message} />
+          </div>
+
+          <div>
+            <label htmlFor="publisher" className="block text-sm font-semibold text-ink mb-1.5">
+              ناشر
             </label>
             <input
-              id="collection_title"
+              id="publisher"
               type="text"
-              {...register('collection_title')}
-              disabled={isLocked('collection_title')}
-              aria-invalid={!!errors.collection_title}
-              aria-describedby="collection_title-error"
-              className={`${inputClass} ${isLocked('collection_title') ? lockedClass : ''}`}
-              placeholder="مثال: مجموعه نمایشنامه‌های معاصر"
+              {...register('publisher')}
+              disabled={isLocked('publisher')}
+              aria-invalid={!!errors.publisher}
+              aria-describedby="publisher-error"
+              className={`${inputClass} ${isLocked('publisher') ? lockedClass : ''}`}
+              placeholder="مثال: انتشارات نیلا"
             />
-            <FieldError id="collection_title-error" message={errors.collection_title?.message} />
+            <FieldError id="publisher-error" message={errors.publisher?.message} />
           </div>
-        )}
-      </div>
-
-      {/* ===== Original Title & English Title ===== */}
-      <div className="border-t border-border pt-5 space-y-4">
-        <h3 className="text-xs font-bold text-accent">اثر اصلی و عنوان‌ها</h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label htmlFor="original_title" className="block text-sm font-semibold text-ink mb-1.5">
-            عنوان اثر به زبان اصلی
-          </label>
-          <input
-            id="original_title"
-            type="text"
-            {...register('original_title')}
-            disabled={isLocked('original_title')}
-            aria-invalid={!!errors.original_title}
-            aria-describedby="original_title-error"
-            className={`${inputClass} ${isLocked('original_title') ? lockedClass : ''}`}
-            placeholder="Вишнёвый сад / Hamlet"
-            dir="auto"
-          />
-          <FieldError id="original_title-error" message={errors.original_title?.message} />
         </div>
 
-        <div>
-          <label htmlFor="title_en" className="block text-sm font-semibold text-ink mb-1.5">
-            نام انگلیسی / شناخته‌شده
-          </label>
-          <input
-            id="title_en"
-            type="text"
-            {...register('title_en')}
-            disabled={isLocked('title_en')}
-            aria-invalid={!!errors.title_en}
-            aria-describedby="title_en-error"
-            className={`${inputClass} ${isLocked('title_en') ? lockedClass : ''}`}
-            placeholder="The Cherry Orchard / Hamlet"
-            dir="ltr"
-          />
-          <FieldError id="title_en-error" message={errors.title_en?.message} />
-        </div>
-      </div>
-
-      {/* ===== Playwright Latin Name ===== */}
-      <div>
-        <label htmlFor="playwright_latin" className="block text-sm font-semibold text-ink mb-1.5">
-          نام نویسنده به حروف لاتین
-        </label>
-        <input
-          id="playwright_latin"
-          type="text"
-          {...register('playwright_latin')}
-          disabled={isLocked('playwright_latin')}
-          aria-invalid={!!errors.playwright_latin}
-          aria-describedby="playwright_latin-error"
-          className={`${inputClass} ${isLocked('playwright_latin') ? lockedClass : ''}`}
-          placeholder="Anton Chekhov, William Shakespeare"
-          dir="ltr"
-        />
-        <FieldError id="playwright_latin-error" message={errors.playwright_latin?.message} />
-      </div>
-
-      {/* ===== 🆕 Alternative Titles ===== */}
-      <div>
-        <label htmlFor="alternative_titles" className="block text-sm font-semibold text-ink mb-1.5">
-          نام‌های دیگر (معادل‌ها و ضبط‌های مختلف)
-        </label>
-        <input
-          id="alternative_titles"
-          type="text"
-          {...register('alternative_titles')}
-          disabled={isLocked('alternative_titles')}
-          aria-invalid={!!errors.alternative_titles}
-          aria-describedby="alternative_titles-error"
-          className={`${inputClass} ${isLocked('alternative_titles') ? lockedClass : ''}`}
-          placeholder="مثال: ادیپوس شهریار، اودیپ شهریار"
-        />
-        <FieldError id="alternative_titles-error" message={errors.alternative_titles?.message} />
-        <p className="text-xs text-ink-muted mt-1.5">
-          نام‌های جایگزین یا املای‌های مختلف را با کاما (،) جدا کنید. این نام‌ها در جستجو نیز لحاظ می‌شوند.
-        </p>
-      </div>
-      </div>
-
-      {/* ===== Years ===== */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div>
-          <label htmlFor="publication_year_solar" className="block text-sm font-semibold text-ink mb-1.5">
-            سال انتشار (شمسی)
-          </label>
-          <input
-            id="publication_year_solar"
-            type="number"
-            {...register('publication_year_solar')}
-            disabled={isLocked('publication_year_solar')}
-            aria-invalid={!!errors.publication_year_solar}
-            aria-describedby="publication_year_solar-error"
-            className={`${inputClass} ${isLocked('publication_year_solar') ? lockedClass : ''}`}
-            placeholder="مثال: ۱۴۰۲"
-          />
-          <FieldError id="publication_year_solar-error" message={errors.publication_year_solar?.message} />
-        </div>
-
-        <div>
-          <label htmlFor="publication_year_gregorian" className="block text-sm font-semibold text-ink mb-1.5">
-            سال انتشار (میلادی)
-          </label>
-          <input
-            id="publication_year_gregorian"
-            type="number"
-            {...register('publication_year_gregorian')}
-            disabled={isLocked('publication_year_gregorian')}
-            aria-invalid={!!errors.publication_year_gregorian}
-            aria-describedby="publication_year_gregorian-error"
-            className={`${inputClass} ${isLocked('publication_year_gregorian') ? lockedClass : ''}`}
-            placeholder="2023"
-            dir="ltr"
-          />
-          <FieldError id="publication_year_gregorian-error" message={errors.publication_year_gregorian?.message} />
-        </div>
-
-        <div>
-          <label htmlFor="original_year" className="block text-sm font-semibold text-ink mb-1.5">
-            تاریخ نگارش اثر (سال)
-          </label>
-          <div className="flex items-center gap-2">
+        {/* Collection */}
+        <div className="space-y-3">
+          <label className="flex items-center gap-2 cursor-pointer">
             <input
-              id="original_year"
+              type="checkbox"
+              {...register('is_in_collection')}
+              disabled={isLocked('is_in_collection')}
+              className="w-4 h-4 rounded text-accent focus:ring-accent"
+            />
+            <span className="text-sm font-semibold text-ink">این اثر بخشی از یک مجموعه است</span>
+          </label>
+
+          {isInCollection && (
+            <div>
+              <label htmlFor="collection_title" className="block text-sm font-semibold text-ink mb-1.5">
+                عنوان مجموعه
+              </label>
+              <input
+                id="collection_title"
+                type="text"
+                {...register('collection_title')}
+                disabled={isLocked('collection_title')}
+                aria-invalid={!!errors.collection_title}
+                aria-describedby="collection_title-error"
+                className={`${inputClass} ${isLocked('collection_title') ? lockedClass : ''}`}
+                placeholder="مثال: مجموعه نمایشنامه‌های معاصر"
+              />
+              <FieldError id="collection_title-error" message={errors.collection_title?.message} />
+            </div>
+          )}
+        </div>
+
+        {/* Publication years + Page count */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label htmlFor="publication_year_solar" className="block text-sm font-semibold text-ink mb-1.5">
+              سال انتشار (شمسی)
+            </label>
+            <input
+              id="publication_year_solar"
               type="number"
-              {...register('original_year')}
-              disabled={isLocked('original_year')}
-              aria-invalid={!!errors.original_year}
-              aria-describedby="original_year-error"
-              className={`${inputClass} flex-1 min-w-0 ${isLocked('original_year') ? lockedClass : ''}`}
-              placeholder="1899"
+              {...register('publication_year_solar')}
+              disabled={isLocked('publication_year_solar')}
+              aria-invalid={!!errors.publication_year_solar}
+              aria-describedby="publication_year_solar-error"
+              className={`${inputClass} ${isLocked('publication_year_solar') ? lockedClass : ''}`}
+              placeholder="مثال: ۱۴۰۲"
+            />
+            <FieldError id="publication_year_solar-error" message={errors.publication_year_solar?.message} />
+          </div>
+
+          <div>
+            <label htmlFor="publication_year_gregorian" className="block text-sm font-semibold text-ink mb-1.5">
+              سال انتشار (میلادی)
+            </label>
+            <input
+              id="publication_year_gregorian"
+              type="number"
+              {...register('publication_year_gregorian')}
+              disabled={isLocked('publication_year_gregorian')}
+              aria-invalid={!!errors.publication_year_gregorian}
+              aria-describedby="publication_year_gregorian-error"
+              className={`${inputClass} ${isLocked('publication_year_gregorian') ? lockedClass : ''}`}
+              placeholder="2023"
               dir="ltr"
             />
-            <select
-              id="original_year_calendar"
-              aria-label="تقویم تاریخ نگارش"
-              {...register('original_year_calendar')}
-              disabled={isLocked('original_year')}
-              className={`min-h-[44px] px-2.5 py-2 border border-border-strong rounded-xl text-xs font-semibold bg-surface text-ink focus:border-accent focus:ring-2 focus:ring-accent/20 shrink-0 ${isLocked('original_year') ? lockedClass : ''}`}
-            >
-              <option value="solar">شمسی (ه‍.ش)</option>
-              <option value="gregorian">میلادی (م.)</option>
-              <option value="bce">پیش از میلاد (ق.م.)</option>
-            </select>
+            <FieldError id="publication_year_gregorian-error" message={errors.publication_year_gregorian?.message} />
           </div>
-          <FieldError id="original_year-error" message={errors.original_year?.message} />
+
+          <div>
+            <label htmlFor="page_count" className="block text-sm font-semibold text-ink mb-1.5">
+              تعداد صفحات
+            </label>
+            <input
+              id="page_count"
+              type="number"
+              {...register('page_count')}
+              disabled={isLocked('page_count')}
+              aria-invalid={!!errors.page_count}
+              aria-describedby="page_count-error"
+              className={`${inputClass} ${isLocked('page_count') ? lockedClass : ''}`}
+              placeholder="مثال: ۱۲۰"
+            />
+            <FieldError id="page_count-error" message={errors.page_count?.message} />
+          </div>
+        </div>
+
+        {/* Written year (unified input + calendar) & ISBN */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="original_year" className="block text-sm font-semibold text-ink mb-1.5">
+              تاریخ نگارش اثر (سال)
+            </label>
+            <div
+              className={`flex items-stretch border border-border-strong rounded-xl overflow-hidden bg-surface focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20 transition-colors ${
+                isLocked('original_year') ? lockedClass : ''
+              }`}
+            >
+              <input
+                id="original_year"
+                type="number"
+                {...register('original_year')}
+                disabled={isLocked('original_year')}
+                aria-invalid={!!errors.original_year}
+                aria-describedby="original_year-error"
+                className="flex-1 min-w-0 min-h-[44px] px-3.5 py-2.5 bg-transparent text-ink placeholder:text-ink-muted outline-none disabled:cursor-not-allowed"
+                placeholder="1899"
+                dir="ltr"
+              />
+              <select
+                id="original_year_calendar"
+                aria-label="تقویم تاریخ نگارش"
+                {...register('original_year_calendar')}
+                disabled={isLocked('original_year')}
+                className="min-h-[44px] px-3 py-2 bg-subtle text-ink border-s border-border-strong text-xs font-semibold outline-none shrink-0 cursor-pointer disabled:cursor-not-allowed"
+              >
+                <option value="solar">شمسی (ه‍.ش)</option>
+                <option value="gregorian">میلادی (م.)</option>
+                <option value="bce">پیش از میلاد (ق.م.)</option>
+              </select>
+            </div>
+            <FieldError id="original_year-error" message={errors.original_year?.message} />
+          </div>
+
+          <div>
+            <label htmlFor="isbn" className="block text-sm font-semibold text-ink mb-1.5">
+              شابک (ISBN)
+            </label>
+            <input
+              id="isbn"
+              type="text"
+              {...register('isbn')}
+              disabled={isLocked('isbn')}
+              aria-invalid={!!errors.isbn}
+              aria-describedby="isbn-error"
+              className={`${inputClass} ${isLocked('isbn') ? lockedClass : ''}`}
+              placeholder="978-600-123-456-7"
+              dir="ltr"
+            />
+            <FieldError id="isbn-error" message={errors.isbn?.message} />
+          </div>
         </div>
       </div>
 
-      {/* ===== ISBN / Pages ===== */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      {/* ===== Section 2: Original Work & Titles ===== */}
+      <div className="border-t border-border pt-5 space-y-4">
+        <SectionHeading number="۲" title="اثر اصلی و عنوان‌ها" />
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="original_title" className="block text-sm font-semibold text-ink mb-1.5">
+              عنوان اثر به زبان اصلی
+            </label>
+            <input
+              id="original_title"
+              type="text"
+              {...register('original_title')}
+              disabled={isLocked('original_title')}
+              aria-invalid={!!errors.original_title}
+              aria-describedby="original_title-error"
+              className={`${inputClass} ${isLocked('original_title') ? lockedClass : ''}`}
+              placeholder="Вишнёвый сад / Hamlet"
+              dir="auto"
+            />
+            <FieldError id="original_title-error" message={errors.original_title?.message} />
+          </div>
+
+          <div>
+            <label htmlFor="title_en" className="block text-sm font-semibold text-ink mb-1.5">
+              نام انگلیسی / شناخته‌شده
+            </label>
+            <input
+              id="title_en"
+              type="text"
+              {...register('title_en')}
+              disabled={isLocked('title_en')}
+              aria-invalid={!!errors.title_en}
+              aria-describedby="title_en-error"
+              className={`${inputClass} ${isLocked('title_en') ? lockedClass : ''}`}
+              placeholder="The Cherry Orchard / Hamlet"
+              dir="ltr"
+            />
+            <FieldError id="title_en-error" message={errors.title_en?.message} />
+          </div>
+        </div>
+
         <div>
-          <label htmlFor="isbn" className="block text-sm font-semibold text-ink mb-1.5">
-            شابک (ISBN)
+          <label htmlFor="playwright_latin" className="block text-sm font-semibold text-ink mb-1.5">
+            نام نویسنده به حروف لاتین
           </label>
           <input
-            id="isbn"
+            id="playwright_latin"
             type="text"
-            {...register('isbn')}
-            disabled={isLocked('isbn')}
-            aria-invalid={!!errors.isbn}
-            aria-describedby="isbn-error"
-            className={`${inputClass} ${isLocked('isbn') ? lockedClass : ''}`}
-            placeholder="978-600-123-456-7"
+            {...register('playwright_latin')}
+            disabled={isLocked('playwright_latin')}
+            aria-invalid={!!errors.playwright_latin}
+            aria-describedby="playwright_latin-error"
+            className={`${inputClass} ${isLocked('playwright_latin') ? lockedClass : ''}`}
+            placeholder="Anton Chekhov, William Shakespeare"
             dir="ltr"
           />
-          <FieldError id="isbn-error" message={errors.isbn?.message} />
+          <FieldError id="playwright_latin-error" message={errors.playwright_latin?.message} />
         </div>
 
         <div>
-          <label htmlFor="page_count" className="block text-sm font-semibold text-ink mb-1.5">
-            تعداد صفحات
+          <label htmlFor="alternative_titles" className="block text-sm font-semibold text-ink mb-1.5">
+            نام‌های دیگر (معادل‌ها و ضبط‌های مختلف)
           </label>
           <input
-            id="page_count"
-            type="number"
-            {...register('page_count')}
-            disabled={isLocked('page_count')}
-            aria-invalid={!!errors.page_count}
-            aria-describedby="page_count-error"
-            className={`${inputClass} ${isLocked('page_count') ? lockedClass : ''}`}
-            placeholder="مثال: ۱۲۰"
+            id="alternative_titles"
+            type="text"
+            {...register('alternative_titles')}
+            disabled={isLocked('alternative_titles')}
+            aria-invalid={!!errors.alternative_titles}
+            aria-describedby="alternative_titles-error"
+            className={`${inputClass} ${isLocked('alternative_titles') ? lockedClass : ''}`}
+            placeholder="مثال: ادیپوس شهریار، اودیپ شهریار"
           />
-          <FieldError id="page_count-error" message={errors.page_count?.message} />
-        </div>
-      </div>
-
-      {/* ===== Cast ===== */}
-      <div className="border-t border-border pt-5">
-        <h3 className="text-xs font-bold text-accent mb-3">بازیگران و اجرا</h3>
-        <p className="text-sm font-semibold text-ink mb-2">بازیگران</p>
-
-        <label className="flex items-center gap-2 cursor-pointer mb-3">
-          <input
-            type="checkbox"
-            {...register('cast_unknown')}
-            disabled={isLocked('cast_unknown')}
-            className="w-4 h-4 rounded text-accent focus:ring-accent"
-          />
-          <span className="text-sm text-ink">تعداد بازیگران نامشخص است</span>
-        </label>
-
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div>
-            <label htmlFor="cast_men" className="block text-xs font-medium text-ink-muted mb-1">
-              مرد
-            </label>
-            <input
-              id="cast_men"
-              type="number"
-              {...register('cast_men')}
-              disabled={castUnknown || isLocked('cast_men')}
-              aria-invalid={!!errors.cast_men}
-              aria-describedby="cast_men-error"
-              className={`${inputClass} ${castUnknown || isLocked('cast_men') ? lockedClass : ''}`}
-            />
-            <FieldError id="cast_men-error" message={errors.cast_men?.message} />
-          </div>
-
-          <div>
-            <label htmlFor="cast_women" className="block text-xs font-medium text-ink-muted mb-1">
-              زن
-            </label>
-            <input
-              id="cast_women"
-              type="number"
-              {...register('cast_women')}
-              disabled={castUnknown || isLocked('cast_women')}
-              aria-invalid={!!errors.cast_women}
-              aria-describedby="cast_women-error"
-              className={`${inputClass} ${castUnknown || isLocked('cast_women') ? lockedClass : ''}`}
-            />
-            <FieldError id="cast_women-error" message={errors.cast_women?.message} />
-          </div>
-
-          <div>
-            <label htmlFor="cast_nonspecific" className="block text-xs font-medium text-ink-muted mb-1">
-              نامشخص
-            </label>
-            <input
-              id="cast_nonspecific"
-              type="number"
-              {...register('cast_nonspecific')}
-              disabled={castUnknown || isLocked('cast_nonspecific')}
-              aria-invalid={!!errors.cast_nonspecific}
-              aria-describedby="cast_nonspecific-error"
-              className={`${inputClass} ${castUnknown || isLocked('cast_nonspecific') ? lockedClass : ''}`}
-            />
-            <FieldError id="cast_nonspecific-error" message={errors.cast_nonspecific?.message} />
-          </div>
-
-          <div>
-            <label htmlFor="cast_total" className="block text-xs font-medium text-ink-muted mb-1">
-              مجموع (خودکار)
-            </label>
-            <input
-              id="cast_total"
-              type="number"
-              {...register('cast_total')}
-              disabled={castUnknown || isLocked('cast_total')}
-              aria-invalid={!!errors.cast_total}
-              aria-describedby="cast_total-error"
-              className={`${inputClass} ${castUnknown || isLocked('cast_total') ? lockedClass : ''}`}
-            />
-            <FieldError id="cast_total-error" message={errors.cast_total?.message} />
-          </div>
-        </div>
-
-        {castWarning && (
-          <p role="alert" className="mt-2 text-xs text-warning bg-warning-soft border border-border rounded-lg p-2 flex items-center gap-1.5">
-            <AlertTriangle className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            <span>{castWarning}</span>
+          <FieldError id="alternative_titles-error" message={errors.alternative_titles?.message} />
+          <p className="text-xs text-ink-muted mt-1.5">
+            نام‌های جایگزین یا املای‌های مختلف را با کاما (،) جدا کنید. این نام‌ها در جستجو نیز لحاظ می‌شوند.
           </p>
-        )}
+        </div>
       </div>
 
-      {/* ===== Duration & Cast Age Groups ===== */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      {/* ===== Section 3: Cast & Performance ===== */}
+      <div className="border-t border-border pt-5 space-y-4">
+        <SectionHeading number="۳" title="بازیگران و اجرا" />
+
         <div>
-          <label htmlFor="duration_minutes" className="block text-sm font-semibold text-ink mb-1.5">
-            زمان تقریبی اجرا (دقیقه)
+          <p className="text-sm font-semibold text-ink mb-2">تعداد بازیگران</p>
+
+          <label className="flex items-center gap-2 cursor-pointer mb-3">
+            <input
+              type="checkbox"
+              {...register('cast_unknown')}
+              disabled={isLocked('cast_unknown')}
+              className="w-4 h-4 rounded text-accent focus:ring-accent"
+            />
+            <span className="text-sm text-ink">تعداد بازیگران نامشخص است</span>
           </label>
-          <input
-            id="duration_minutes"
-            type="number"
-            min={1}
-            max={1440}
-            {...register('duration_minutes')}
-            disabled={isLocked('duration_minutes')}
-            aria-invalid={!!errors.duration_minutes}
-            aria-describedby="duration_minutes-error"
-            className={`${inputClass} ${isLocked('duration_minutes') ? lockedClass : ''}`}
-            placeholder="مثال: ۷۵"
-          />
-          <FieldError id="duration_minutes-error" message={errors.duration_minutes?.message} />
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div>
+              <label htmlFor="cast_men" className="block text-xs font-medium text-ink-muted mb-1">
+                مرد
+              </label>
+              <input
+                id="cast_men"
+                type="number"
+                {...register('cast_men')}
+                disabled={castUnknown || isLocked('cast_men')}
+                aria-invalid={!!errors.cast_men}
+                aria-describedby="cast_men-error"
+                className={`${inputClass} ${castUnknown || isLocked('cast_men') ? lockedClass : ''}`}
+              />
+              <FieldError id="cast_men-error" message={errors.cast_men?.message} />
+            </div>
+
+            <div>
+              <label htmlFor="cast_women" className="block text-xs font-medium text-ink-muted mb-1">
+                زن
+              </label>
+              <input
+                id="cast_women"
+                type="number"
+                {...register('cast_women')}
+                disabled={castUnknown || isLocked('cast_women')}
+                aria-invalid={!!errors.cast_women}
+                aria-describedby="cast_women-error"
+                className={`${inputClass} ${castUnknown || isLocked('cast_women') ? lockedClass : ''}`}
+              />
+              <FieldError id="cast_women-error" message={errors.cast_women?.message} />
+            </div>
+
+            <div>
+              <label htmlFor="cast_nonspecific" className="block text-xs font-medium text-ink-muted mb-1">
+                نامشخص
+              </label>
+              <input
+                id="cast_nonspecific"
+                type="number"
+                {...register('cast_nonspecific')}
+                disabled={castUnknown || isLocked('cast_nonspecific')}
+                aria-invalid={!!errors.cast_nonspecific}
+                aria-describedby="cast_nonspecific-error"
+                className={`${inputClass} ${castUnknown || isLocked('cast_nonspecific') ? lockedClass : ''}`}
+              />
+              <FieldError id="cast_nonspecific-error" message={errors.cast_nonspecific?.message} />
+            </div>
+
+            <div>
+              <label htmlFor="cast_total" className="block text-xs font-medium text-ink-muted mb-1">
+                مجموع (خودکار)
+              </label>
+              <input
+                id="cast_total"
+                type="number"
+                {...register('cast_total')}
+                disabled={castUnknown || isLocked('cast_total')}
+                aria-invalid={!!errors.cast_total}
+                aria-describedby="cast_total-error"
+                className={`${inputClass} ${castUnknown || isLocked('cast_total') ? lockedClass : ''}`}
+              />
+              <FieldError id="cast_total-error" message={errors.cast_total?.message} />
+            </div>
+          </div>
+
+          {castWarning && (
+            <p role="alert" className="mt-2 text-xs text-warning bg-warning-soft border border-warning/25 rounded-lg p-2 flex items-center gap-1.5">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>{castWarning}</span>
+            </p>
+          )}
         </div>
 
-        <div>
-          <p className="text-sm font-semibold text-ink mb-1.5">
-            رده‌های سنی شخصیت‌ها
-            {isLocked('cast_age_groups') && (
-              <span className="text-xs text-ink-muted ms-2 font-normal">(موجود)</span>
-            )}
-          </p>
-          <div className="flex flex-wrap gap-2 pt-1">
-            {CAST_AGE_GROUP_OPTIONS.map((opt) => {
-              const checked = selectedAgeGroups.includes(opt.value);
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  disabled={isLocked('cast_age_groups')}
-                  onClick={() => toggleAgeGroup(opt.value)}
-                  aria-pressed={checked}
-                  className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${
-                    checked
-                      ? 'bg-accent text-accent-fg border-accent'
-                      : 'bg-surface text-ink border-border-strong hover:bg-subtle'
-                  } ${isLocked('cast_age_groups') ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
+        {/* Duration & Cast Age Groups */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="duration_minutes" className="block text-sm font-semibold text-ink mb-1.5">
+              زمان تقریبی اجرا (دقیقه)
+            </label>
+            <input
+              id="duration_minutes"
+              type="number"
+              min={1}
+              max={1440}
+              {...register('duration_minutes')}
+              disabled={isLocked('duration_minutes')}
+              aria-invalid={!!errors.duration_minutes}
+              aria-describedby="duration_minutes-error"
+              className={`${inputClass} ${isLocked('duration_minutes') ? lockedClass : ''}`}
+              placeholder="مثال: ۷۵"
+            />
+            <FieldError id="duration_minutes-error" message={errors.duration_minutes?.message} />
+          </div>
+
+          <div>
+            <p className="text-sm font-semibold text-ink mb-1.5">
+              رده‌های سنی شخصیت‌ها
+              {isLocked('cast_age_groups') && (
+                <span className="text-xs text-ink-muted ms-2 font-normal">(موجود)</span>
+              )}
+            </p>
+            <div className="flex flex-wrap gap-2 pt-1">
+              {CAST_AGE_GROUP_OPTIONS.map((opt) => {
+                const checked = selectedAgeGroups.includes(opt.value);
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    disabled={isLocked('cast_age_groups')}
+                    onClick={() => toggleAgeGroup(opt.value)}
+                    aria-pressed={checked}
+                    className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors inline-flex items-center gap-1.5 ${
+                      checked
+                        ? 'bg-accent-soft text-accent border-accent font-semibold'
+                        : 'bg-surface text-ink border-border-strong hover:bg-subtle'
+                    } ${isLocked('cast_age_groups') ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
+                  >
+                    {checked && <Check className="w-3.5 h-3.5 shrink-0" strokeWidth={2.25} aria-hidden="true" />}
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       </div>
 
-      {/* ===== Tags & External Links ===== */}
+      {/* ===== Section 4: Tags & External Links ===== */}
       <div className="border-t border-border pt-5 space-y-5">
-        <h3 className="text-xs font-bold text-accent">برچسب‌ها و لینک‌ها</h3>
+        <SectionHeading number="۴" title="برچسب‌ها و لینک‌ها" />
         <TagsSection lockedFields={lockedFields} />
         <ExternalLinksSection lockedFields={lockedFields} />
       </div>
