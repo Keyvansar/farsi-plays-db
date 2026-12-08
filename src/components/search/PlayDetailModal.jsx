@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
+import { Link, useInRouterContext } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, ExternalLink, Library } from 'lucide-react';
+import { ChevronLeft, ExternalLink, Library, Link2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import Modal from '../ui/Modal';
 import { joinNamesFromArray, sanitizeUrl } from '../../utils/textUtils';
@@ -49,6 +50,7 @@ export default function PlayDetailModal({
   onSelectPerson,
   onSelectBook,
 }) {
+  const inRouter = useInRouterContext();
   // 🆕 Which edition card is currently being switched to
   const [switchingId, setSwitchingId] = useState(null);
 
@@ -95,12 +97,46 @@ export default function PlayDetailModal({
     .filter((v, idx, arr) => Boolean(v) && arr.indexOf(v) === idx)
     .join(' — ') || null;
 
+  const handleCopyPermalink = async () => {
+    try {
+      const url = `${window.location.origin}/play/${edition.id}`;
+      await navigator.clipboard.writeText(url);
+      toast.success('لینک مستقیم نمایشنامه کپی شد.');
+    } catch {
+      toast.error('کپی لینک ممکن نشد.');
+    }
+  };
+
   return (
     <Modal
       onClose={onClose}
       title={edition.title_fa}
       subtitle={modalSubtitle}
       maxWidth="max-w-2xl"
+      headerActions={
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleCopyPermalink}
+            title="کپی لینک مستقیم"
+            aria-label="کپی لینک مستقیم نمایشنامه"
+            className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-border bg-surface hover:bg-subtle text-ink-muted hover:text-accent transition-colors cursor-pointer"
+          >
+            <Link2 className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+          </button>
+          {inRouter && edition.id && (
+            <Link
+              to={`/play/${edition.id}`}
+              onClick={onClose}
+              title="باز کردن صفحهٔ مستقل نمایشنامه"
+              aria-label="باز کردن صفحهٔ مستقل نمایشنامه"
+              className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-border bg-surface hover:bg-subtle text-ink-muted hover:text-accent transition-colors"
+            >
+              <ExternalLink className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+            </Link>
+          )}
+        </div>
+      }
     >
       <div className="p-6 space-y-6">
         {/* Basic Info */}
@@ -172,7 +208,20 @@ export default function PlayDetailModal({
         <section className="pt-4 border-t border-border">
           <h3 className="text-sm font-bold text-accent mb-3">نشر</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm tabular-nums">
-            <div><span className="text-ink-muted">ناشر:</span> <strong className="text-ink"><bdi>{edition.publisher || '—'}</bdi></strong></div>
+            <div>
+              <span className="text-ink-muted">ناشر:</span>{' '}
+              {edition.publisher && inRouter ? (
+                <Link
+                  to={`/publishers/${encodeURIComponent(edition.publisher)}`}
+                  onClick={onClose}
+                  className="font-bold text-accent hover:underline"
+                >
+                  <bdi>{edition.publisher}</bdi>
+                </Link>
+              ) : (
+                <strong className="text-ink"><bdi>{edition.publisher || '—'}</bdi></strong>
+              )}
+            </div>
             <div><span className="text-ink-muted">سال شمسی:</span> <strong className="text-ink">{edition.publication_year_solar ? formatPersianYear(edition.publication_year_solar) : '—'}</strong></div>
             <div><span className="text-ink-muted">سال میلادی:</span> <strong className="text-ink" dir="ltr">{edition.publication_year_gregorian ? formatPersianYear(edition.publication_year_gregorian) : '—'}</strong></div>
             <div><span className="text-ink-muted">شابک:</span> <strong className="text-ink" dir="ltr">{edition.isbn || '—'}</strong></div>

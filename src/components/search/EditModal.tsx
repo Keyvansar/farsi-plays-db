@@ -3,7 +3,7 @@ import { useForm, FormProvider } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { ChevronDown } from 'lucide-react';
-import { editionSchema } from '../../schemas/editionSchema';
+import { editionSchema, type EditionFormData } from '../../schemas/editionSchema';
 import RequiredFields from '../submit/RequiredFields';
 import OptionalFields from '../submit/OptionalFields';
 import Modal from '../ui/Modal';
@@ -18,7 +18,29 @@ import { toast } from 'sonner';
 import {
   linkEditionToWork,
   searchWorksForLinking,
+  type WorkLinkSearchResult,
 } from '../submit/submitActions';
+import type { Edition } from '../../types';
+
+interface ChangeItem {
+  field: string;
+  label: string;
+  oldValue: string;
+  newValue: string;
+  newRawValue?: string;
+  newRawValues?: string[];
+  addedTags?: string[];
+  removedTags?: string[];
+  addedRefs?: string[];
+  removedRefs?: string[];
+}
+
+interface EditModalProps {
+  edition: Edition;
+  user: { id?: string; email?: string } | null;
+  onClose: () => void;
+  onSubmitted?: () => void;
+}
 
 const INT_FIELDS = [
   'page_count',
@@ -32,14 +54,14 @@ const INT_FIELDS = [
   'original_year',
 ];
 
-const CALENDAR_LABELS = {
+const CALENDAR_LABELS: Record<string, string> = {
   solar: 'شمسی (ه‍.ش)',
   gregorian: 'میلادی (م.)',
   bce: 'پیش از میلاد (ق.م.)',
 };
 
 // ===== FIELD LABELS =====
-const FIELD_LABELS = {
+const FIELD_LABELS: Record<string, string> = {
   title_fa: 'عنوان',
   playwright_fa: 'نویسنده',
   playwright_latin: 'نام لاتین نویسنده',
@@ -70,13 +92,13 @@ const FIELD_LABELS = {
 };
 
 // ===== MAIN COMPONENT =====
-export default function EditModal({ edition, user, onClose, onSubmitted }) {
+export default function EditModal({ edition, user, onClose, onSubmitted }: EditModalProps) {
   const queryClient = useQueryClient();
   const [showConfirmation, setShowConfirmation] = useState(false);
-  const [changes, setChanges] = useState([]);
+  const [changes, setChanges] = useState<ChangeItem[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [showOptional, setShowOptional] = useState(true);
-  const closeTimerRef = useRef(null);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     return () => {
@@ -87,13 +109,13 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
   // 🆕 Work linking state
   const [showLinkSection, setShowLinkSection] = useState(false);
   const [linkSearchTerm, setLinkSearchTerm] = useState('');
-  const [linkSearchResults, setLinkSearchResults] = useState([]);
+  const [linkSearchResults, setLinkSearchResults] = useState<WorkLinkSearchResult[]>([]);
   const [linkSearching, setLinkSearching] = useState(false);
   const [linking, setLinking] = useState(false);
 
   // Convert edition data to form format
-  const editionToForm = (ed) => {
-    const work = ed.works || {};
+  const editionToForm = (ed: Edition): EditionFormData => {
+    const work = ed.works;
     const editionTags = ed.edition_tags?.map(et => et.taxonomy?.label_fa).filter(Boolean) || [];
     const editionRefs =
       ed.external_references
@@ -106,24 +128,24 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
 
     return {
       title_fa: ed.title_fa || '',
-      playwright_fa: work.playwright_fa?.join(', ') || '',
-      playwright_latin: work.playwright_latin?.join(', ') || '',
-      source_language: work.source_language || 'fa',
+      playwright_fa: work?.playwright_fa?.join(', ') || '',
+      playwright_latin: work?.playwright_latin?.join(', ') || '',
+      source_language: work?.source_language || 'fa',
       translator_fa: Array.isArray(ed.translator_fa) ? ed.translator_fa.join('، ') : (ed.translator_fa || ''),
       publication_status: ed.publication_status || 'published',
       publisher: ed.publisher || '',
       is_in_collection: ed.is_in_collection || false,
       collection_title: ed.collection_title || '',
-      original_title: work.original_title || '',
-      title_en: work.title_en || '',
-      alternative_titles: Array.isArray(work.alternative_titles) ? work.alternative_titles.join('، ') : (work.alternative_titles || ''),
+      original_title: work?.original_title || '',
+      title_en: work?.title_en || '',
+      alternative_titles: Array.isArray(work?.alternative_titles) ? work.alternative_titles.join('، ') : '',
       publication_year_solar: ed.publication_year_solar?.toString() || '',
       publication_year_gregorian: ed.publication_year_gregorian?.toString() || '',
       original_year: ed.original_year != null ? String(Math.abs(ed.original_year)) : '',
       original_year_calendar:
         ed.original_year != null && ed.original_year < 0
           ? 'bce'
-          : ed.original_year_calendar || (work.source_language === 'fa' ? 'solar' : 'gregorian'),
+          : ed.original_year_calendar || (work?.source_language === 'fa' ? 'solar' : 'gregorian'),
       isbn: ed.isbn || '',
       page_count: ed.page_count?.toString() || '',
       cast_men: ed.cast_men?.toString() || '',
@@ -136,13 +158,15 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
       synopsis: ed.synopsis || '',
       tags: editionTags,
       external_references: editionRefs,
+      submitter_name: '',
+      submitter_email: '',
     };
   };
 
   const originalValues = useMemo(() => editionToForm(edition), [edition]);
 
-  const methods = useForm({
-    resolver: zodResolver(editionSchema),
+  const methods = useForm<EditionFormData>({
+    resolver: zodResolver(editionSchema) as never,
     defaultValues: originalValues,
   });
 
@@ -151,15 +175,17 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
   useCastTotal(control, setValue);
 
   // ===== CALCULATE CHANGES =====
-  const calculateChanges = (formData) => {
-    const diffs = [];
+  const calculateChanges = (formData: EditionFormData): ChangeItem[] => {
+    const diffs: ChangeItem[] = [];
+    const origMap = originalValues as unknown as Record<string, unknown>;
+    const formMap = formData as unknown as Record<string, unknown>;
 
     Object.keys(FIELD_LABELS).forEach(key => {
       if (key === 'tags' || key === 'external_references' || key === 'cast_age_groups') return;
 
       if (key === 'is_in_collection') {
-        const oldBool = Boolean(originalValues[key]);
-        const newBool = Boolean(formData[key]);
+        const oldBool = Boolean(origMap[key]);
+        const newBool = Boolean(formMap[key]);
         if (oldBool !== newBool) {
           diffs.push({
             field: key,
@@ -173,8 +199,8 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
 
       if (key === 'original_year_calendar') {
         const hasYear = Boolean(String(formData.original_year || '').trim());
-        const oldCal = originalValues[key] || 'gregorian';
-        const newCal = formData[key] || 'gregorian';
+        const oldCal = String(origMap[key] || 'gregorian');
+        const newCal = String(formMap[key] || 'gregorian');
         if (hasYear && oldCal !== newCal) {
           diffs.push({
             field: key,
@@ -187,11 +213,11 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
         return;
       }
 
-      const rawOldVal = String(originalValues[key] || '').trim();
+      const rawOldVal = String(origMap[key] || '').trim();
       const rawNewVal =
         key === 'collection_title' && !formData.is_in_collection
           ? ''
-          : String(formData[key] || '').trim();
+          : String(formMap[key] || '').trim();
       const oldVal = INT_FIELDS.includes(key) ? parseFlexibleDigits(rawOldVal).trim() : rawOldVal;
       const newVal = INT_FIELDS.includes(key) ? parseFlexibleDigits(rawNewVal).trim() : rawNewVal;
       if (oldVal !== newVal) {
@@ -232,8 +258,10 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
       });
     }
 
-    const formatRefKey = (r) => `${(r.url || '').trim()}||${r.ref_type || 'other'}||${(r.title || '').trim()}`;
-    const formatRefLabel = (r) => (r.title?.trim() ? `${r.title.trim()} (${r.url.trim()})` : r.url.trim());
+    const formatRefKey = (r: { url?: string; ref_type?: string; title?: string }) =>
+      `${(r.url || '').trim()}||${r.ref_type || 'other'}||${(r.title || '').trim()}`;
+    const formatRefLabel = (r: { url?: string; title?: string }) =>
+      r.title?.trim() ? `${r.title.trim()} (${(r.url || '').trim()})` : (r.url || '').trim();
     const oldRefObjs = (originalValues.external_references || []).filter((r) => r.url);
     const newRefObjs = (formData.external_references || []).filter((r) => r.url);
     const oldRefKeys = oldRefObjs.map(formatRefKey);
@@ -261,8 +289,9 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
     toast.info('همه تغییرات برگردانده شد.');
   };
 
-  const handleUndoField = (fieldName) => {
-    setValue(fieldName, originalValues[fieldName], { shouldDirty: true });
+  const handleUndoField = (fieldName: string) => {
+    const key = fieldName as keyof EditionFormData;
+    setValue(key, originalValues[key] as never, { shouldDirty: true });
   };
 
   // 🆕 Search works for linking
@@ -282,7 +311,7 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
   };
 
   // 🆕 Link edition to a different work
-  const handleLinkToWork = async (targetWorkId, targetTitle) => {
+  const handleLinkToWork = async (targetWorkId: string, targetTitle: string) => {
     setLinking(true);
     try {
       await linkEditionToWork(edition.id, targetWorkId);
@@ -293,14 +322,15 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
       onClose();
     } catch (err) {
       console.error('Link error:', err);
-      toast.error(`خطا در اتصال: ${err.message}`);
+      const message = err instanceof Error ? err.message : String(err);
+      toast.error(`خطا در اتصال: ${message}`);
     } finally {
       setLinking(false);
     }
   };
 
   // ===== PREVIEW CHANGES =====
-  const onPreviewChanges = (formData) => {
+  const onPreviewChanges = (formData: EditionFormData) => {
     const diffs = calculateChanges(formData);
     if (diffs.length === 0) {
       toast.info('هیچ تغییری ثبت نشده است.');
@@ -324,16 +354,16 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
       const latinFields = ['playwright_latin', 'title_en'];
       const boolFields = ['is_in_collection', 'is_verified'];
 
-      const worksBatchPayload = {};
-      const editionBatchPayload = {};
-      const historyEntries = [];
+      const worksBatchPayload: Record<string, unknown> = {};
+      const editionBatchPayload: Record<string, unknown> = {};
+      const historyEntries: Array<Record<string, unknown>> = [];
 
       for (const change of changes) {
         if (change.field === 'tags' || change.field === 'external_references') continue;
 
         const isWorksField = worksTableFields.includes(change.field);
         if (isWorksField) {
-          const normalizeValue = (v) => (latinFields.includes(change.field) ? normalizeLatinText(v) : normalizeFarsi(v));
+          const normalizeValue = (v: string) => (latinFields.includes(change.field) ? normalizeLatinText(v) : normalizeFarsi(v));
           if (arrayFields.includes(change.field)) {
             worksBatchPayload[change.field] =
               change.newValue === '(خالی)'
@@ -412,7 +442,7 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
 
       for (const change of changes) {
         if (change.field === 'tags') {
-          if (change.addedTags?.length > 0) {
+          if (change.addedTags && change.addedTags.length > 0) {
             for (const tagLabel of change.addedTags) {
               let { data: taxData, error: taxLookupErr } = await supabase
                 .from('taxonomy')
@@ -441,7 +471,7 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
             }
           }
 
-          if (change.removedTags?.length > 0) {
+          if (change.removedTags && change.removedTags.length > 0) {
             for (const tagLabel of change.removedTags) {
               const { data: taxData, error: taxLookupErr } = await supabase
                 .from('taxonomy')
@@ -516,7 +546,8 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
         onClose();
       }, 1500);
     } catch (err) {
-      toast.error(`خطا در اعمال تغییرات: ${err.message}`);
+      const message = err instanceof Error ? err.message : String(err);
+      toast.error(`خطا در اعمال تغییرات: ${message}`);
     } finally {
       setSubmitting(false);
     }
@@ -533,7 +564,7 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
       subtitle={edition.title_fa}
       maxWidth="max-w-3xl"
       headerActions={
-        hasChanges && !showConfirmation ? (
+        (hasChanges && !showConfirmation ? (
           <button
             type="button"
             onClick={handleUndoAll}
@@ -541,7 +572,7 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
           >
             برگرداندن همه
           </button>
-        ) : null
+        ) : null) as never
       }
     >
       {/* ===== CONFIRMATION STEP ===== */}
@@ -573,19 +604,19 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
 
                 {change.field === 'tags' ? (
                   <div className="space-y-1 text-sm">
-                    {change.addedTags?.length > 0 && (
+                    {change.addedTags && change.addedTags.length > 0 && (
                       <p className="text-success">اضافه شده: {change.addedTags.join('، ')}</p>
                     )}
-                    {change.removedTags?.length > 0 && (
+                    {change.removedTags && change.removedTags.length > 0 && (
                       <p className="text-danger">حذف شده: {change.removedTags.join('، ')}</p>
                     )}
                   </div>
                 ) : change.field === 'external_references' ? (
                   <div className="space-y-1 text-sm">
-                    {change.addedRefs?.length > 0 && (
+                    {change.addedRefs && change.addedRefs.length > 0 && (
                       <p className="text-success" dir="ltr">{change.addedRefs.join('، ')}</p>
                     )}
-                    {change.removedRefs?.length > 0 && (
+                    {change.removedRefs && change.removedRefs.length > 0 && (
                       <p className="text-danger" dir="ltr">{change.removedRefs.join('، ')}</p>
                     )}
                   </div>
@@ -680,7 +711,7 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
                     <p className="text-xs text-ink-muted mb-1">اثر فعلی:</p>
                     <p className="text-sm font-bold text-ink">
                       {edition.works?.original_title || edition.title_fa}
-                      {edition.works?.playwright_fa?.length > 0 && (
+                      {edition.works?.playwright_fa && edition.works.playwright_fa.length > 0 && (
                         <span className="font-normal text-ink-muted">
                           {' '}— {edition.works.playwright_fa.join('، ')}
                         </span>

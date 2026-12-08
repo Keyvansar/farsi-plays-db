@@ -76,6 +76,35 @@ describe('submitActions', () => {
       expect(payload.duration_minutes).toBe(90);
       expect(payload.cast_age_groups).toEqual(['young_adult', 'elderly']);
     });
+
+    it('resolves original_year_calendar (solar, gregorian, bce), Persian digits, and external link titles', () => {
+      const solarPayload = buildPayload({
+        title_fa: 'مرگ یزدگرد',
+        playwright_fa: 'بهرام بیضایی',
+        source_language: 'fa',
+        original_year: '۱۳۵۸',
+        original_year_calendar: 'solar',
+        external_references: [
+          { url: 'https://taaghche.com/book/1', ref_type: 'ebook', title: 'لینک فروش طاقچه' },
+        ],
+      });
+      expect(solarPayload.original_year).toBe(1358);
+      expect(solarPayload.original_year_calendar).toBe('solar');
+      expect(solarPayload.external_references).toEqual([
+        { url: 'https://taaghche.com/book/1', ref_type: 'ebook', title: 'لینک فروش طاقچه' },
+      ]);
+
+      const bcePayload = buildPayload({
+        title_fa: 'ادیپ شهریار',
+        playwright_fa: 'سوفوکل',
+        source_language: 'el',
+        translator_fa: 'شاهرخ مسکوب',
+        original_year: '۴۲۹',
+        original_year_calendar: 'bce',
+      });
+      expect(bcePayload.original_year).toBe(-429);
+      expect(bcePayload.original_year_calendar).toBe('gregorian');
+    });
   });
 
   describe('queueCompletionSuggestions', () => {

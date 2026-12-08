@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '../../lib/supabase';
+import { usePageMeta } from '../../hooks/usePageMeta';
 import { getEditionFull } from '../submit/submitActions';
 import SearchResults from '../search/SearchResults';
 import PlayDetailModal from '../search/PlayDetailModal';
@@ -129,6 +130,13 @@ export default function PublisherProfileView({ user, canModerate = false }) {
 
   const publisherName = name || '';
   const publisherNorm = normalizeFarsi(publisherName);
+
+  usePageMeta({
+    title: publisherName ? `${publisherName} — ناشر` : 'ناشر',
+    description: publisherName
+      ? `فهرست نمایشنامه‌ها و کتاب‌های منتشرشده توسط ${publisherName} در بانک اطلاعات نمایشنامه‌های فارسی.`
+      : undefined,
+  });
 
   const [sortBy, setSortBy] = useState('newest');
   const [filterText, setFilterText] = useState('');

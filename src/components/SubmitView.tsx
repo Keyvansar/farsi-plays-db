@@ -5,10 +5,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ChevronDown } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { formatPersianNumber } from '../utils/bilingual';
-import { editionSchema } from '../schemas/editionSchema';
+import { editionSchema, type EditionFormData } from '../schemas/editionSchema';
 import { useCastTotal } from '../hooks/useCastTotal';
 import { useSubmitDraft } from '../hooks/useSubmitDraft';
-import { useDuplicateDetection } from '../hooks/useDuplicateDetection';
+import { useDuplicateDetection, type DuplicateMode } from '../hooks/useDuplicateDetection';
 import { useUserRole } from '../hooks/useUserRole';
 import {
   getUserRole,
@@ -26,8 +26,8 @@ import FieldError from './ui/FieldError';
 import { toast } from 'sonner';
 import { invalidateCatalogQueries, invalidateModerationQueries } from '../utils/cacheInvalidation';
 
-// 🛛 Single source of truth for empty form values
-const EMPTY_FORM_VALUES = {
+// Single source of truth for empty form values
+const EMPTY_FORM_VALUES: EditionFormData = {
   title_fa: '',
   playwright_fa: '',
   playwright_latin: '',
@@ -60,12 +60,16 @@ const EMPTY_FORM_VALUES = {
   submitter_email: '',
 };
 
-export default function SubmitView({ user }) {
+interface SubmitViewProps {
+  user: { id?: string; email?: string } | null;
+}
+
+export default function SubmitView({ user }: SubmitViewProps) {
   const queryClient = useQueryClient();
   const { canModerate: roleCanModerate, isLoading: roleLoading } = useUserRole(user);
 
-  const methods = useForm({
-    resolver: zodResolver(editionSchema),
+  const methods = useForm<EditionFormData>({
+    resolver: zodResolver(editionSchema) as never,
     defaultValues: EMPTY_FORM_VALUES,
   });
 
@@ -83,8 +87,8 @@ export default function SubmitView({ user }) {
   const [showOptional, setShowOptional] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [lastSubmitTime, setLastSubmitTime] = useState(0);
-  const modeTimerRef = useRef(null);
-  const resetTimerRef = useRef(null);
+  const modeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     return () => {
@@ -103,8 +107,8 @@ export default function SubmitView({ user }) {
 
   useEffect(() => {
     if (castUnknown) { setCastWarning(''); return; }
-    const sum = (parseInt(castMen) || 0) + (parseInt(castWomen) || 0) + (parseInt(castNonspecific) || 0);
-    const total = parseInt(castTotal) || 0;
+    const sum = (parseInt(String(castMen ?? ''), 10) || 0) + (parseInt(String(castWomen ?? ''), 10) || 0) + (parseInt(String(castNonspecific ?? ''), 10) || 0);
+    const total = parseInt(String(castTotal ?? ''), 10) || 0;
     if (castTotal && sum > 0 && total !== sum) {
       setCastWarning(`مجموع بازیگران (${formatPersianNumber(total)}) با جمع جزئیات (${formatPersianNumber(sum)}) مطابقت ندارد.`);
     } else {
@@ -131,12 +135,12 @@ export default function SubmitView({ user }) {
   }, [sourceLanguage, titleFa, dup.lockedFields.original_title, isOriginalTitleDirty, setValue]);
 
   // ===== MODE CHANGE HANDLER =====
-  const handleModeChange = (mode) => {
+  const handleModeChange = (mode: DuplicateMode) => {
     dup.handleModeChange(mode);
 
     if (mode === 'complete' && dup.selectedMergeTarget) {
       const ed = dup.selectedMergeTarget;
-      const work = ed.works || {};
+      const work = ed.works;
 
       const editionTags = ed.edition_tags?.map(et => et.taxonomy?.label_fa).filter(Boolean) || [];
       const editionRefs =
@@ -150,13 +154,13 @@ export default function SubmitView({ user }) {
 
       const locks = {
         title_fa: !!ed.title_fa,
-        playwright_fa: !!(work.playwright_fa && work.playwright_fa.length > 0),
-        playwright_latin: !!(work.playwright_latin && work.playwright_latin.length > 0),
+        playwright_fa: !!(work?.playwright_fa && work.playwright_fa.length > 0),
+        playwright_latin: !!(work?.playwright_latin && work.playwright_latin.length > 0),
         translator_fa: !!(ed.translator_fa && ed.translator_fa.length > 0),
-        source_language: !!work.source_language,
-        original_title: !!work.original_title,
-        title_en: !!work.title_en,
-        alternative_titles: !!(work.alternative_titles && work.alternative_titles.length > 0),
+        source_language: !!work?.source_language,
+        original_title: !!work?.original_title,
+        title_en: !!work?.title_en,
+        alternative_titles: !!(work?.alternative_titles && work.alternative_titles.length > 0),
         publisher: !!ed.publisher,
         publication_year_solar: !!ed.publication_year_solar,
         publication_year_gregorian: !!ed.publication_year_gregorian,
@@ -179,25 +183,25 @@ export default function SubmitView({ user }) {
       };
       dup.setLockedFields(locks);
 
-      const resolvedCalendar =
+      const resolvedCalendar: 'solar' | 'gregorian' | 'bce' =
         ed.original_year != null && ed.original_year < 0
           ? 'bce'
-          : ed.original_year_calendar || (work.source_language === 'fa' ? 'solar' : 'gregorian');
+          : ed.original_year_calendar || (work?.source_language === 'fa' ? 'solar' : 'gregorian');
 
       draft.blockSave();
       reset({
         title_fa: ed.title_fa || '',
-        playwright_fa: work.playwright_fa?.join(', ') || '',
-        playwright_latin: work.playwright_latin?.join(', ') || '',
-        source_language: work.source_language || 'fa',
+        playwright_fa: work?.playwright_fa?.join(', ') || '',
+        playwright_latin: work?.playwright_latin?.join(', ') || '',
+        source_language: work?.source_language || 'fa',
         translator_fa: ed.translator_fa?.join(', ') || '',
         publication_status: ed.publication_status || 'published',
         publisher: ed.publisher || '',
         is_in_collection: ed.is_in_collection || false,
         collection_title: ed.collection_title || '',
-        original_title: work.original_title || '',
-        title_en: work.title_en || '',
-        alternative_titles: work.alternative_titles?.join('، ') || '',
+        original_title: work?.original_title || '',
+        title_en: work?.title_en || '',
+        alternative_titles: work?.alternative_titles?.join('، ') || '',
         publication_year_solar: ed.publication_year_solar?.toString() || '',
         publication_year_gregorian: ed.publication_year_gregorian?.toString() || '',
         original_year: ed.original_year != null ? String(Math.abs(ed.original_year)) : '',
@@ -222,18 +226,18 @@ export default function SubmitView({ user }) {
       setShowOptional(true);
 
     } else if (mode === 'new_edition' && dup.selectedMergeTarget) {
-      const work = dup.selectedMergeTarget.works || {};
+      const work = dup.selectedMergeTarget.works;
       dup.setLockedFields({});
 
       draft.blockSave();
       reset({
         ...EMPTY_FORM_VALUES,
-        playwright_fa: work.playwright_fa?.join(', ') || '',
-        playwright_latin: work.playwright_latin?.join(', ') || '',
-        source_language: work.source_language || 'fa',
-        original_title: work.original_title || '',
-        title_en: work.title_en || '',
-        alternative_titles: work.alternative_titles?.join('، ') || '',
+        playwright_fa: work?.playwright_fa?.join(', ') || '',
+        playwright_latin: work?.playwright_latin?.join(', ') || '',
+        source_language: work?.source_language || 'fa',
+        original_title: work?.original_title || '',
+        title_en: work?.title_en || '',
+        alternative_titles: work?.alternative_titles?.join('، ') || '',
       });
       if (modeTimerRef.current) clearTimeout(modeTimerRef.current);
       modeTimerRef.current = setTimeout(() => draft.unblockSave(), 1200);
@@ -245,7 +249,7 @@ export default function SubmitView({ user }) {
   };
 
   // ===== SUBMIT =====
-  const onSubmit = async (formData) => {
+  const onSubmit = async (formData: EditionFormData) => {
     const now = Date.now();
     if (now - lastSubmitTime < 10000) {
       toast.error('لطفاً چند ثانیه صبر کنید و دوباره تلاش کنید.');
@@ -319,7 +323,8 @@ export default function SubmitView({ user }) {
 
     } catch (err) {
       console.error('Submission error:', err);
-      toast.error(`خطا در ثبت اثر: ${err.message}`);
+      const message = err instanceof Error ? err.message : String(err);
+      toast.error(`خطا در ثبت اثر: ${message}`);
       draft.unblockSave();
     } finally {
       setSubmitting(false);
@@ -347,8 +352,8 @@ export default function SubmitView({ user }) {
         {/* Duplicate Warning */}
         {(dup.isCheckingDuplicate || dup.duplicateMatches.length > 0) && (
           <DuplicateWarning
-            matches={dup.duplicateMatches}
-            selectedMatch={dup.selectedMergeTarget}
+            matches={dup.duplicateMatches as never[]}
+            selectedMatch={dup.selectedMergeTarget as never}
             onSelect={dup.handleSelectMatch}
             isChecking={dup.isCheckingDuplicate}
             isCompleting={dup.isCompletingDuplicate}
@@ -368,7 +373,7 @@ export default function SubmitView({ user }) {
                 </p>
                 <p className="text-sm text-success mt-1">
                   «{dup.selectedMergeTarget.title_fa}»
-                  {dup.selectedMergeTarget.works?.playwright_fa?.length > 0 && (
+                  {dup.selectedMergeTarget.works?.playwright_fa && dup.selectedMergeTarget.works.playwright_fa.length > 0 && (
                     <span> — {dup.selectedMergeTarget.works.playwright_fa.join('، ')}</span>
                   )}
                 </p>

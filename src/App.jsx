@@ -30,6 +30,8 @@ const PeopleDirectoryView = lazy(() => import('./components/people/PeopleDirecto
 const PersonProfileView = lazy(() => import('./components/people/PersonProfileView'));
 const PublishersDirectoryView = lazy(() => import('./components/publishers/PublishersDirectoryView'));
 const PublisherProfileView = lazy(() => import('./components/publishers/PublisherProfileView'));
+const PlayPageView = lazy(() => import('./components/search/PlayPageView'));
+const BookPageView = lazy(() => import('./components/search/BookPageView'));
 const SubmitView = lazy(() => import('./components/SubmitView'));
 const ModerationView = lazy(() => import('./components/ModerationView'));
 const AccountView = lazy(() => import('./components/AccountView'));
@@ -509,6 +511,8 @@ function AppContent() {
             <Route path="/translator/:name" element={<ErrorBoundary><PersonProfileView role="translator" user={user} canModerate={canModerate} /></ErrorBoundary>} />
             <Route path="/publishers" element={<ErrorBoundary><PublishersDirectoryView /></ErrorBoundary>} />
             <Route path="/publishers/:name" element={<ErrorBoundary><PublisherProfileView user={user} canModerate={canModerate} /></ErrorBoundary>} />
+            <Route path="/play/:id" element={<ErrorBoundary><PlayPageView user={user} canModerate={canModerate} /></ErrorBoundary>} />
+            <Route path="/book/:id" element={<ErrorBoundary><BookPageView /></ErrorBoundary>} />
             <Route path="/submit" element={<ErrorBoundary><SubmitView user={user} /></ErrorBoundary>} />
             <Route
               path="/moderate"

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link, useInRouterContext } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   BookOpen,
@@ -8,6 +9,7 @@ import {
   Feather,
   Languages,
   Library,
+  Link2,
   Users,
 } from 'lucide-react';
 import Modal from '../ui/Modal';
@@ -27,6 +29,7 @@ function arraysDiffer(a = [], b = []) {
 }
 
 export default function BookDetailModal({ bookId, initialBook = null, onClose, onOpenPlay }) {
+  const inRouter = useInRouterContext();
   const [expandedPlayId, setExpandedPlayId] = useState(null);
   const [openingPlayId, setOpeningPlayId] = useState(null);
 
@@ -62,11 +65,48 @@ export default function BookDetailModal({ bookId, initialBook = null, onClose, o
   const bookAuthors = book?.playwrights_fa || Array.from(new Set(plays.flatMap((p) => p.playwright_fa || [])));
   const bookTranslators = book?.translators_fa || Array.from(new Set(plays.flatMap((p) => p.translator_fa || [])));
 
+  const resolvedBookId = book?.id || bookId;
+  const handleCopyPermalink = async () => {
+    if (!resolvedBookId) return;
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/book/${resolvedBookId}`);
+      toast.success('لینک مستقیم کتاب کپی شد.');
+    } catch {
+      toast.error('کپی لینک ممکن نشد.');
+    }
+  };
+
   return (
     <Modal
       onClose={onClose}
       title={book?.title_fa || 'جزئیات کتاب'}
       maxWidth="max-w-2xl"
+      headerActions={
+        resolvedBookId ? (
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleCopyPermalink}
+              title="کپی لینک مستقیم کتاب"
+              aria-label="کپی لینک مستقیم کتاب"
+              className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-border bg-surface hover:bg-subtle text-ink-muted hover:text-accent transition-colors cursor-pointer"
+            >
+              <Link2 className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+            </button>
+            {inRouter && (
+              <Link
+                to={`/book/${resolvedBookId}`}
+                onClick={onClose}
+                title="باز کردن صفحهٔ مستقل کتاب"
+                aria-label="باز کردن صفحهٔ مستقل کتاب"
+                className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-border bg-surface hover:bg-subtle text-ink-muted hover:text-accent transition-colors"
+              >
+                <ExternalLink className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+              </Link>
+            )}
+          </div>
+        ) : null
+      }
     >
       <div className="p-6 space-y-6">
         {isLoading && !book ? (
@@ -101,9 +141,19 @@ export default function BookDetailModal({ bookId, initialBook = null, onClose, o
                 </div>
                 <div>
                   <span className="text-ink-muted">ناشر:</span>{' '}
-                  <strong className="text-ink">
-                    <bdi>{book?.publisher || '—'}</bdi>
-                  </strong>
+                  {book?.publisher && inRouter ? (
+                    <Link
+                      to={`/publishers/${encodeURIComponent(book.publisher)}`}
+                      onClick={onClose}
+                      className="font-bold text-accent hover:underline"
+                    >
+                      <bdi>{book.publisher}</bdi>
+                    </Link>
+                  ) : (
+                    <strong className="text-ink">
+                      <bdi>{book?.publisher || '—'}</bdi>
+                    </strong>
+                  )}
                 </div>
                 <div>
                   <span className="text-ink-muted">تعداد صفحات کل کتاب:</span>{' '}
