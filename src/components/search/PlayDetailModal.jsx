@@ -13,6 +13,7 @@ import {
 } from '../../constants/editionConstants';
 import { toast } from 'sonner';
 import { getEditionFull } from '../submit/submitActions';
+import EditHistorySection from './EditHistorySection';
 
 // 🆕 Fetch other editions of the same work (extracted for useQuery)
 async function fetchOtherEditions(workId, editionId) {
@@ -447,6 +448,9 @@ export default function PlayDetailModal({
             )}
           </section>
         )}
+
+        {/* Edit History (lazy-loaded on expand) */}
+        <EditHistorySection editionId={edition.id} />
       </div>
 
       {/* Action Buttons: Primary on start, compact secondary/destructive on end */}

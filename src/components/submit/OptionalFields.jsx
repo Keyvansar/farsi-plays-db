@@ -144,9 +144,9 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
               disabled={isLocked('publication_year_solar')}
               aria-invalid={!!errors.publication_year_solar}
               aria-describedby={errors.publication_year_solar ? 'publication_year_solar-error' : undefined}
-              className={fieldClass(isLocked('publication_year_solar'), 'tabular-nums')}
+              className={fieldClass(isLocked('publication_year_solar'), 'tabular-nums text-right')}
               placeholder="مثال: ۱۴۰۲"
-              dir="ltr"
+              dir="rtl"
             />
             <FieldError id="publication_year_solar-error" message={errors.publication_year_solar?.message} />
           </div>
@@ -182,9 +182,9 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
               disabled={isLocked('page_count')}
               aria-invalid={!!errors.page_count}
               aria-describedby={errors.page_count ? 'page_count-error' : undefined}
-              className={fieldClass(isLocked('page_count'), 'tabular-nums')}
+              className={fieldClass(isLocked('page_count'), 'tabular-nums text-right')}
               placeholder="مثال: ۱۲۰"
-              dir="ltr"
+              dir="rtl"
             />
             <FieldError id="page_count-error" message={errors.page_count?.message} />
           </div>
@@ -209,9 +209,9 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
                 disabled={isLocked('original_year')}
                 aria-invalid={!!errors.original_year}
                 aria-describedby={errors.original_year ? 'original_year-error' : undefined}
-                className="flex-1 min-w-0 min-h-[44px] px-3.5 py-2.5 bg-transparent text-ink placeholder:text-ink-muted outline-none disabled:cursor-not-allowed tabular-nums"
-                placeholder="1899"
-                dir="ltr"
+                className="flex-1 min-w-0 min-h-[44px] px-3.5 py-2.5 bg-transparent text-ink placeholder:text-ink-muted outline-none disabled:cursor-not-allowed tabular-nums text-right"
+                placeholder="مثال: ۱۸۹۹"
+                dir="rtl"
               />
               <select
                 id="original_year_calendar"
@@ -368,8 +368,8 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
                 disabled={castUnknown || isLocked('cast_men')}
                 aria-invalid={!!errors.cast_men}
                 aria-describedby={errors.cast_men ? 'cast_men-error' : undefined}
-                className={fieldClass(castUnknown || isLocked('cast_men'), 'tabular-nums')}
-                dir="ltr"
+                className={fieldClass(castUnknown || isLocked('cast_men'), 'tabular-nums text-right')}
+                dir="rtl"
               />
               <FieldError id="cast_men-error" message={errors.cast_men?.message} />
             </div>
@@ -386,8 +386,8 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
                 disabled={castUnknown || isLocked('cast_women')}
                 aria-invalid={!!errors.cast_women}
                 aria-describedby={errors.cast_women ? 'cast_women-error' : undefined}
-                className={fieldClass(castUnknown || isLocked('cast_women'), 'tabular-nums')}
-                dir="ltr"
+                className={fieldClass(castUnknown || isLocked('cast_women'), 'tabular-nums text-right')}
+                dir="rtl"
               />
               <FieldError id="cast_women-error" message={errors.cast_women?.message} />
             </div>
@@ -404,8 +404,8 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
                 disabled={castUnknown || isLocked('cast_nonspecific')}
                 aria-invalid={!!errors.cast_nonspecific}
                 aria-describedby={errors.cast_nonspecific ? 'cast_nonspecific-error' : undefined}
-                className={fieldClass(castUnknown || isLocked('cast_nonspecific'), 'tabular-nums')}
-                dir="ltr"
+                className={fieldClass(castUnknown || isLocked('cast_nonspecific'), 'tabular-nums text-right')}
+                dir="rtl"
               />
               <FieldError id="cast_nonspecific-error" message={errors.cast_nonspecific?.message} />
             </div>
@@ -422,8 +422,8 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
                 disabled={castUnknown || isLocked('cast_total')}
                 aria-invalid={!!errors.cast_total}
                 aria-describedby={errors.cast_total ? 'cast_total-error' : undefined}
-                className={fieldClass(castUnknown || isLocked('cast_total'), 'tabular-nums')}
-                dir="ltr"
+                className={fieldClass(castUnknown || isLocked('cast_total'), 'tabular-nums text-right')}
+                dir="rtl"
               />
               <FieldError id="cast_total-error" message={errors.cast_total?.message} />
             </div>
@@ -451,9 +451,9 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
               disabled={isLocked('duration_minutes')}
               aria-invalid={!!errors.duration_minutes}
               aria-describedby={errors.duration_minutes ? 'duration_minutes-error' : undefined}
-              className={fieldClass(isLocked('duration_minutes'), 'tabular-nums')}
+              className={fieldClass(isLocked('duration_minutes'), 'tabular-nums text-right')}
               placeholder="مثال: ۷۵"
-              dir="ltr"
+              dir="rtl"
             />
             <FieldError id="duration_minutes-error" message={errors.duration_minutes?.message} />
           </div>

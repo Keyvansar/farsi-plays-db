@@ -502,7 +502,7 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
             />
             <input
               type="text"
-              dir="auto"
+              dir="rtl"
               value={filterText}
               onChange={(e) => setFilterText(e.target.value)}
               placeholder="فیلتر در عنوان، ناشر یا مترجم…"

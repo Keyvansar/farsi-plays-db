@@ -455,7 +455,7 @@ export default function PublisherProfileView({ user, canModerate = false }) {
             />
             <input
               type="text"
-              dir="auto"
+              dir="rtl"
               value={filterText}
               onChange={(e) => setFilterText(e.target.value)}
               placeholder="فیلتر در عنوان، نویسنده یا مترجم…"
