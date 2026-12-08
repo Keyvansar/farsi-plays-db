@@ -55,6 +55,21 @@ export const joinNamesFromArray = (arr: string[] | string | null | undefined): s
 };
 
 /**
+ * Validates that a URL is a well-formed http:// or https:// URL.
+ */
+export const isValidHttpUrl = (urlString: string | null | undefined): boolean => {
+  if (!urlString) return false;
+  const trimmed = urlString.trim();
+  if (!/^https?:\/\//i.test(trimmed)) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+};
+
+/**
  * Sanitizes a URL to ensure it uses a safe protocol (http, https, or mailto).
  * Prevents XSS attacks via javascript:, data:, or vbscript: URLs.
  * @param urlString - The URL to sanitize

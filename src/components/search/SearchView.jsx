@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { BookOpen, Library, Search, SlidersHorizontal, X } from 'lucide-react';
+import { BookOpen, ChevronDown, Library, Search, SlidersHorizontal, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { PAGE_SIZE_OPTIONS, useSearch } from '../../hooks/useSearch';
 import { useSearchBooks } from '../../hooks/useSearchBooks';
@@ -99,7 +99,6 @@ export default function SearchView({ user, canModerate = false }) {
   const displayActiveCount = isBooksView ? booksActiveCount : activeCount;
 
   const handleDataMutated = () => {
-    fetchResults();
     invalidateCatalogQueries(queryClient);
     invalidateModerationQueries(queryClient);
   };
@@ -144,6 +143,7 @@ export default function SearchView({ user, canModerate = false }) {
 
       {/* Main Content */}
       <main className="flex-1 min-w-0">
+        <h1 className="sr-only">جست‌وجو و مرور کاتالوگ نمایشنامه‌های فارسی</h1>
         {/* Search Bar */}
         <form
           onSubmit={(e) => {
@@ -173,7 +173,7 @@ export default function SearchView({ user, canModerate = false }) {
             <input
               id="catalog-search-input"
               type="text"
-              dir="rtl"
+              dir="auto"
               placeholder="جست‌وجوی عنوان، نام اصلی، نویسنده، مترجم یا ناشر…"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
@@ -186,7 +186,7 @@ export default function SearchView({ user, canModerate = false }) {
                   onClick={() => setSearchTerm('')}
                   aria-label="پاک کردن عبارت جست‌وجو"
                   title="پاک کردن"
-                  className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-subtle transition-colors duration-150 shrink-0 cursor-pointer"
+                  className="w-9 h-9 inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-subtle transition-colors duration-150 shrink-0 cursor-pointer"
                 >
                   <X className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
                 </button>
@@ -210,17 +210,22 @@ export default function SearchView({ user, canModerate = false }) {
 
         {/* Mobile / Tablet Collapsible Filters */}
         <div className="lg:hidden mb-4">
-          <details className="surface-card rounded-xl">
-            <summary className="px-4 py-3 cursor-pointer font-semibold text-sm text-ink flex items-center justify-between list-none">
+          <details className="surface-card rounded-xl group">
+            <summary className="px-4 py-3 cursor-pointer font-semibold text-sm text-ink flex items-center justify-between list-none [&::-webkit-details-marker]:hidden">
               <span className="inline-flex items-center gap-2">
                 <SlidersHorizontal className="w-4 h-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
                 <span>فیلترها</span>
+                {displayActiveCount > 0 && (
+                  <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-accent-soft text-accent tabular-nums">
+                    {formatPersianNumber(displayActiveCount)}
+                  </span>
+                )}
               </span>
-              {displayActiveCount > 0 && (
-                <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-accent-soft text-accent tabular-nums">
-                  {formatPersianNumber(displayActiveCount)}
-                </span>
-              )}
+              <ChevronDown
+                className="w-4 h-4 text-ink-muted transition-transform duration-150 group-open:rotate-180"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
             </summary>
             <div className="p-4 border-t border-border">
               <FilterSidebar

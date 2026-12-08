@@ -1,4 +1,6 @@
 import React, { useState, useRef, useEffect, useId } from 'react';
+import { X } from 'lucide-react';
+import { formatPersianNumber } from '../../utils/bilingual';
 
 export default function AutocompleteSelect({
   label,
@@ -22,7 +24,9 @@ export default function AutocompleteSelect({
   const debounceRef = useRef(null);
   const searchFnRef = useRef(searchFn);
   const resolveFnRef = useRef(resolveValuesFn);
+  const requestIdRef = useRef(0);
   const inputId = useId();
+  const listboxId = `${inputId}-listbox`;
 
   useEffect(() => {
     searchFnRef.current = searchFn;
@@ -68,16 +72,19 @@ export default function AutocompleteSelect({
     };
   }, [selectedValues, resolvedLabels]);
 
-  // Debounced search (uses searchFnRef so parent re-renders never re-trigger queries)
+  // Debounced search (uses searchFnRef & request counter so stale responses never overwrite newer ones)
   useEffect(() => {
     if (!isOpen) return;
 
     if (debounceRef.current) clearTimeout(debounceRef.current);
+    let cancelled = false;
 
     debounceRef.current = setTimeout(async () => {
+      const reqId = ++requestIdRef.current;
       setLoading(true);
       try {
         const results = (await searchFnRef.current?.(searchTerm)) || [];
+        if (cancelled || reqId !== requestIdRef.current) return;
         setOptions(results);
         setHighlightIndex(-1);
         if (results.length > 0) {
@@ -94,14 +101,18 @@ export default function AutocompleteSelect({
           });
         }
       } catch (err) {
+        if (cancelled || reqId !== requestIdRef.current) return;
         console.error('Autocomplete search error:', err);
         setOptions([]);
       } finally {
-        setLoading(false);
+        if (!cancelled && reqId === requestIdRef.current) {
+          setLoading(false);
+        }
       }
     }, 300);
 
     return () => {
+      cancelled = true;
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
   }, [searchTerm, isOpen]);
@@ -158,7 +169,7 @@ export default function AutocompleteSelect({
           {label}
           {selectedValues.length > 0 && (
             <span className="ms-1 text-xs text-accent font-normal tabular-nums">
-              ({selectedValues.length})
+              ({formatPersianNumber(selectedValues.length)})
             </span>
           )}
         </label>
@@ -188,10 +199,10 @@ export default function AutocompleteSelect({
                       e.stopPropagation();
                       removeChip(val);
                     }}
-                    className="text-accent hover:opacity-75 font-bold leading-none cursor-pointer"
+                    className="p-0.5 rounded-full text-accent hover:bg-accent/15 inline-flex items-center justify-center cursor-pointer transition-colors"
                     aria-label={`حذف ${displayLabel}`}
                   >
-                    ×
+                    <X className="w-3 h-3" strokeWidth={2.25} aria-hidden="true" />
                   </button>
                 </span>
               );
@@ -200,7 +211,16 @@ export default function AutocompleteSelect({
               id={inputId}
               ref={inputRef}
               type="text"
-              dir="rtl"
+              role="combobox"
+              aria-expanded={isOpen}
+              aria-controls={listboxId}
+              aria-autocomplete="list"
+              aria-activedescendant={
+                isOpen && highlightIndex >= 0 && availableOptions[highlightIndex]
+                  ? `${listboxId}-opt-${highlightIndex}`
+                  : undefined
+              }
+              dir="auto"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               onFocus={handleFocus}
@@ -215,9 +235,13 @@ export default function AutocompleteSelect({
 
         {/* Dropdown */}
         {isOpen && (
-          <div className="absolute z-20 mt-1 w-full bg-overlay border border-border rounded-xl shadow-lg max-h-64 overflow-y-auto">
+          <div
+            id={listboxId}
+            role="listbox"
+            className="absolute z-20 mt-1 w-full bg-overlay border border-border rounded-xl shadow-lg max-h-64 overflow-y-auto"
+          >
             {loading ? (
-              <div className="p-3 text-sm text-ink-muted text-center">
+              <div role="status" className="p-3 text-sm text-ink-muted text-center">
                 {loadingText}
               </div>
             ) : availableOptions.length === 0 ? (
@@ -228,6 +252,9 @@ export default function AutocompleteSelect({
               availableOptions.map((opt, index) => (
                 <button
                   key={opt.value}
+                  id={`${listboxId}-opt-${index}`}
+                  role="option"
+                  aria-selected={index === highlightIndex}
                   type="button"
                   onClick={() => toggleSelect(opt.value)}
                   onMouseEnter={() => setHighlightIndex(index)}

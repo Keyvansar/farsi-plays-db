@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../../lib/supabase';
+import { invalidateModerationQueries } from '../../utils/cacheInvalidation';
 import Modal from '../ui/Modal';
 import { toast } from 'sonner';
 
@@ -11,9 +13,17 @@ const DELETE_REASONS = [
 ];
 
 export default function DeleteConfirmModal({ edition, user, onClose, onSubmitted }) {
+  const queryClient = useQueryClient();
   const [reasons, setReasons] = useState([]);
   const [otherReason, setOtherReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const closeTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    };
+  }, []);
 
   const toggleReason = (key) => {
     setReasons(prev =>
@@ -27,6 +37,10 @@ export default function DeleteConfirmModal({ edition, user, onClose, onSubmitted
   const canSubmit = hasSelectedReason && hasValidOtherReason;
 
   const handleSubmit = async () => {
+    if (!supabase) {
+      toast.error('اتصال به سرور در دسترس نیست.');
+      return;
+    }
     setSubmitting(true);
 
     try {
@@ -44,8 +58,10 @@ export default function DeleteConfirmModal({ edition, user, onClose, onSubmitted
 
       if (error) throw error;
 
+      invalidateModerationQueries(queryClient);
       toast.success('پیشنهاد حذف برای بررسی ثبت شد.');
-      setTimeout(() => {
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = setTimeout(() => {
         onSubmitted?.();
         onClose();
       }, 1200);
@@ -73,10 +89,10 @@ export default function DeleteConfirmModal({ edition, user, onClose, onSubmitted
         {/* Removed inline message block in favor of Sonner toasts */}
 
         {/* Reason Checkboxes */}
-        <div>
-          <label className="block text-sm font-semibold text-ink mb-2">
+        <fieldset>
+          <legend className="block text-sm font-semibold text-ink mb-2">
             دلیل پیشنهاد حذف <span className="text-danger">*</span>
-          </label>
+          </legend>
           <div className="space-y-2">
             {DELETE_REASONS.map(r => (
               <label
@@ -98,7 +114,7 @@ export default function DeleteConfirmModal({ edition, user, onClose, onSubmitted
               </label>
             ))}
           </div>
-        </div>
+        </fieldset>
 
         {/* Other Reason Text */}
         {needsOtherText && (

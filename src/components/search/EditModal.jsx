@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { useForm, FormProvider } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
@@ -9,7 +9,7 @@ import OptionalFields from '../submit/OptionalFields';
 import Modal from '../ui/Modal';
 import { supabase } from '../../lib/supabase';
 import { useCastTotal } from '../../hooks/useCastTotal';
-import { normalizeFarsi, normalizeLatinText } from '../../utils/textUtils';
+import { isValidHttpUrl, normalizeFarsi, normalizeLatinText } from '../../utils/textUtils';
 import { formatPersianNumber, parseFlexibleDigits } from '../../utils/bilingual';
 import { invalidateCatalogQueries } from '../../utils/cacheInvalidation';
 import { getCastAgeGroupLabel } from '../../constants/editionConstants';
@@ -76,6 +76,13 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
   const [changes, setChanges] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const [showOptional, setShowOptional] = useState(true);
+  const closeTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    };
+  }, []);
 
   // 🆕 Work linking state
   const [showLinkSection, setShowLinkSection] = useState(false);
@@ -88,7 +95,14 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
   const editionToForm = (ed) => {
     const work = ed.works || {};
     const editionTags = ed.edition_tags?.map(et => et.taxonomy?.label_fa).filter(Boolean) || [];
-    const editionRefs = ed.external_references?.filter(r => r.url).map(r => ({ url: r.url, ref_type: r.ref_type || 'other' })) || [];
+    const editionRefs =
+      ed.external_references
+        ?.filter((r) => r.url)
+        .map((r) => ({
+          url: r.url,
+          ref_type: r.ref_type || 'other',
+          title: r.title || '',
+        })) || [];
 
     return {
       title_fa: ed.title_fa || '',
@@ -218,19 +232,23 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
       });
     }
 
-    const oldRefs = (originalValues.external_references || []).map(r => r.url);
-    const newRefs = (formData.external_references || []).filter(r => r.url).map(r => r.url);
-    const addedRefs = newRefs.filter(u => !oldRefs.includes(u));
-    const removedRefs = oldRefs.filter(u => !newRefs.includes(u));
+    const formatRefKey = (r) => `${(r.url || '').trim()}||${r.ref_type || 'other'}||${(r.title || '').trim()}`;
+    const formatRefLabel = (r) => (r.title?.trim() ? `${r.title.trim()} (${r.url.trim()})` : r.url.trim());
+    const oldRefObjs = (originalValues.external_references || []).filter((r) => r.url);
+    const newRefObjs = (formData.external_references || []).filter((r) => r.url);
+    const oldRefKeys = oldRefObjs.map(formatRefKey);
+    const newRefKeys = newRefObjs.map(formatRefKey);
+    const addedRefObjs = newRefObjs.filter((r) => !oldRefKeys.includes(formatRefKey(r)));
+    const removedRefObjs = oldRefObjs.filter((r) => !newRefKeys.includes(formatRefKey(r)));
 
-    if (addedRefs.length > 0 || removedRefs.length > 0) {
+    if (addedRefObjs.length > 0 || removedRefObjs.length > 0) {
       diffs.push({
         field: 'external_references',
         label: FIELD_LABELS.external_references,
-        oldValue: oldRefs.join('، ') || '(خالی)',
-        newValue: newRefs.join('، ') || '(خالی)',
-        addedRefs,
-        removedRefs,
+        oldValue: oldRefObjs.map(formatRefLabel).join('، ') || '(خالی)',
+        newValue: newRefObjs.map(formatRefLabel).join('، ') || '(خالی)',
+        addedRefs: addedRefObjs.map(formatRefLabel),
+        removedRefs: removedRefObjs.map(formatRefLabel),
       });
     }
 
@@ -294,182 +312,187 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
 
   // ===== SUBMIT CHANGES =====
   const onConfirmSubmit = async () => {
+    if (!supabase) {
+      toast.error('اتصال به پایگاه داده برقرار نیست.');
+      return;
+    }
     setSubmitting(true);
 
     try {
+      const worksTableFields = ['playwright_fa', 'playwright_latin', 'original_title', 'title_en', 'source_language', 'alternative_titles'];
+      const arrayFields = ['translator_fa', 'playwright_fa', 'playwright_latin', 'alternative_titles'];
+      const latinFields = ['playwright_latin', 'title_en'];
+      const boolFields = ['is_in_collection', 'is_verified'];
+
+      const worksBatchPayload = {};
+      const editionBatchPayload = {};
+      const historyEntries = [];
+
+      for (const change of changes) {
+        if (change.field === 'tags' || change.field === 'external_references') continue;
+
+        const isWorksField = worksTableFields.includes(change.field);
+        if (isWorksField) {
+          const normalizeValue = (v) => (latinFields.includes(change.field) ? normalizeLatinText(v) : normalizeFarsi(v));
+          if (arrayFields.includes(change.field)) {
+            worksBatchPayload[change.field] =
+              change.newValue === '(خالی)'
+                ? []
+                : change.newValue.split(/[,،]/).map((s) => normalizeValue(s)).filter(Boolean);
+          } else {
+            worksBatchPayload[change.field] = change.newValue === '(خالی)' ? null : normalizeValue(change.newValue);
+          }
+        } else if (change.field === 'cast_age_groups') {
+          editionBatchPayload.cast_age_groups = change.newRawValues || [];
+        } else if (change.field === 'original_year_calendar') {
+          const rawCal = change.newRawValue || 'gregorian';
+          const rawYrStr = String(getValues('original_year') || '').trim();
+          const parsedYr = rawYrStr ? parseInt(parseFlexibleDigits(rawYrStr), 10) : null;
+          editionBatchPayload.original_year_calendar = rawCal === 'solar' ? 'solar' : 'gregorian';
+          if (parsedYr !== null && !Number.isNaN(parsedYr)) {
+            editionBatchPayload.original_year = rawCal === 'bce' ? -Math.abs(parsedYr) : Math.abs(parsedYr);
+          }
+        } else if (change.field === 'original_year') {
+          if (change.newValue === '(خالی)') {
+            editionBatchPayload.original_year = null;
+            editionBatchPayload.original_year_calendar = null;
+          } else {
+            const parsed = parseInt(parseFlexibleDigits(change.newValue), 10);
+            const cal = getValues('original_year_calendar') || 'gregorian';
+            if (Number.isNaN(parsed)) {
+              editionBatchPayload.original_year = null;
+              editionBatchPayload.original_year_calendar = null;
+            } else {
+              editionBatchPayload.original_year = cal === 'bce' || parsed < 0 ? -Math.abs(parsed) : Math.abs(parsed);
+              editionBatchPayload.original_year_calendar = cal === 'solar' && parsed > 0 ? 'solar' : 'gregorian';
+            }
+          }
+        } else if (INT_FIELDS.includes(change.field)) {
+          if (change.newValue === '(خالی)') {
+            editionBatchPayload[change.field] = null;
+          } else {
+            const parsed = parseInt(parseFlexibleDigits(change.newValue), 10);
+            editionBatchPayload[change.field] = Number.isNaN(parsed) ? null : parsed;
+          }
+        } else if (boolFields.includes(change.field)) {
+          editionBatchPayload[change.field] = change.newValue === 'true' || change.newValue === 'بله';
+        } else if (arrayFields.includes(change.field)) {
+          editionBatchPayload[change.field] =
+            change.newValue === '(خالی)'
+              ? []
+              : change.newValue.split(/[,،]/).map((s) => normalizeFarsi(s)).filter(Boolean);
+        } else {
+          editionBatchPayload[change.field] = change.newValue === '(خالی)' ? null : normalizeFarsi(change.newValue);
+        }
+
+        historyEntries.push({
+          edition_id: edition.id,
+          field_name: change.field,
+          old_value: JSON.stringify(change.oldValue),
+          new_value: JSON.stringify(change.newValue),
+          changed_by: user?.id || null,
+        });
+      }
+
+      if (Object.keys(worksBatchPayload).length > 0 && edition.works?.id) {
+        const { error: workUpdateError } = await supabase
+          .from('works')
+          .update(worksBatchPayload)
+          .eq('id', edition.works.id);
+        if (workUpdateError) throw workUpdateError;
+      }
+
+      if (Object.keys(editionBatchPayload).length > 0) {
+        const { error: updateError } = await supabase
+          .from('farsi_editions')
+          .update(editionBatchPayload)
+          .eq('id', edition.id);
+        if (updateError) throw updateError;
+      }
 
       for (const change of changes) {
         if (change.field === 'tags') {
           if (change.addedTags?.length > 0) {
             for (const tagLabel of change.addedTags) {
-              let { data: taxData } = await supabase
+              let { data: taxData, error: taxLookupErr } = await supabase
                 .from('taxonomy')
                 .select('id')
                 .eq('label_fa', tagLabel)
                 .maybeSingle();
+              if (taxLookupErr) throw taxLookupErr;
 
               if (!taxData) {
-                const { data: newTax } = await supabase
+                const { data: newTax, error: newTaxErr } = await supabase
                   .from('taxonomy')
                   .insert({ label_fa: tagLabel, category: 'user_tag', is_approved: false })
                   .select('id')
                   .single();
+                if (newTaxErr) throw newTaxErr;
                 taxData = newTax;
               }
 
               if (taxData) {
-                await supabase.from('edition_tags').upsert({
+                const { error: tagErr } = await supabase.from('edition_tags').upsert({
                   farsi_edition_id: edition.id,
                   taxonomy_id: taxData.id,
                 });
+                if (tagErr) throw tagErr;
               }
             }
           }
 
           if (change.removedTags?.length > 0) {
             for (const tagLabel of change.removedTags) {
-              const { data: taxData } = await supabase
+              const { data: taxData, error: taxLookupErr } = await supabase
                 .from('taxonomy')
                 .select('id')
                 .eq('label_fa', tagLabel)
                 .maybeSingle();
+              if (taxLookupErr) throw taxLookupErr;
 
               if (taxData) {
-                await supabase
+                const { error: delTagErr } = await supabase
                   .from('edition_tags')
                   .delete()
                   .eq('farsi_edition_id', edition.id)
                   .eq('taxonomy_id', taxData.id);
+                if (delTagErr) throw delTagErr;
               }
             }
           }
 
-          await supabase.from('edit_history').insert({
+          historyEntries.push({
             edition_id: edition.id,
             field_name: 'tags',
             old_value: JSON.stringify(change.oldValue),
             new_value: JSON.stringify(change.newValue),
             changed_by: user?.id || null,
           });
-
         } else if (change.field === 'external_references') {
-          if (change.addedRefs?.length > 0) {
-            const formData = getValues();
-            const newRefsToAdd = (formData.external_references || [])
-              .filter(r => r.url && /^https?:\/\//i.test(r.url.trim()) && change.addedRefs.includes(r.url))
-              .map(r => ({
-                farsi_edition_id: edition.id,
-                url: r.url.trim(),
-                ref_type: r.ref_type || 'other',
-              }));
+          const formData = getValues();
+          const { error: delRefErr } = await supabase
+            .from('external_references')
+            .delete()
+            .eq('farsi_edition_id', edition.id);
+          if (delRefErr) throw delRefErr;
 
-            if (newRefsToAdd.length > 0) {
-              await supabase.from('external_references').insert(newRefsToAdd);
-            }
+          const refsToInsert = (formData.external_references || [])
+            .filter((r) => isValidHttpUrl(r?.url))
+            .map((r) => ({
+              farsi_edition_id: edition.id,
+              url: r.url.trim(),
+              ref_type: r.ref_type || 'other',
+              title: normalizeFarsi(r.title) || null,
+            }));
+
+          if (refsToInsert.length > 0) {
+            const { error: insRefErr } = await supabase.from('external_references').insert(refsToInsert);
+            if (insRefErr) throw insRefErr;
           }
 
-          if (change.removedRefs?.length > 0) {
-            await supabase
-              .from('external_references')
-              .delete()
-              .eq('farsi_edition_id', edition.id)
-              .in('url', change.removedRefs);
-          }
-
-          await supabase.from('edit_history').insert({
+          historyEntries.push({
             edition_id: edition.id,
             field_name: 'external_references',
-            old_value: JSON.stringify(change.oldValue),
-            new_value: JSON.stringify(change.newValue),
-            changed_by: user?.id || null,
-          });
-
-        } else {
-          const worksTableFields = ['playwright_fa', 'playwright_latin', 'original_title', 'title_en', 'source_language', 'alternative_titles'];
-          const isWorksField = worksTableFields.includes(change.field);
-
-          const arrayFields = ['translator_fa', 'playwright_fa', 'playwright_latin', 'alternative_titles'];
-          const latinFields = ['playwright_latin', 'title_en'];
-          const boolFields = ['is_in_collection', 'is_verified'];
-
-          if (isWorksField) {
-            const workId = edition.works?.id;
-            if (!workId) continue;
-
-            const normalizeValue = (v) => latinFields.includes(change.field) ? normalizeLatinText(v) : normalizeFarsi(v);
-
-            const updatePayload = {};
-            if (arrayFields.includes(change.field)) {
-              updatePayload[change.field] = change.newValue === '(خالی)'
-                ? []
-                : change.newValue.split(/[,،]/).map(s => normalizeValue(s)).filter(Boolean);
-            } else {
-              updatePayload[change.field] = change.newValue === '(خالی)' ? null : normalizeValue(change.newValue);
-            }
-
-            const { error: workUpdateError } = await supabase
-              .from('works')
-              .update(updatePayload)
-              .eq('id', workId);
-
-            if (workUpdateError) throw workUpdateError;
-
-          } else {
-            const updatePayload = {};
-
-            if (change.field === 'cast_age_groups') {
-              updatePayload.cast_age_groups = change.newRawValues || [];
-            } else if (change.field === 'original_year_calendar') {
-              const rawCal = change.newRawValue || 'gregorian';
-              const rawYrStr = String(getValues('original_year') || '').trim();
-              const parsedYr = rawYrStr ? parseInt(parseFlexibleDigits(rawYrStr), 10) : null;
-              updatePayload.original_year_calendar = rawCal === 'solar' ? 'solar' : 'gregorian';
-              if (parsedYr !== null && !Number.isNaN(parsedYr)) {
-                updatePayload.original_year = rawCal === 'bce' ? -Math.abs(parsedYr) : Math.abs(parsedYr);
-              }
-            } else if (change.field === 'original_year') {
-              if (change.newValue === '(خالی)') {
-                updatePayload.original_year = null;
-                updatePayload.original_year_calendar = null;
-              } else {
-                const parsed = parseInt(parseFlexibleDigits(change.newValue), 10);
-                const cal = getValues('original_year_calendar') || 'gregorian';
-                if (Number.isNaN(parsed)) {
-                  updatePayload.original_year = null;
-                  updatePayload.original_year_calendar = null;
-                } else {
-                  updatePayload.original_year = cal === 'bce' || parsed < 0 ? -Math.abs(parsed) : Math.abs(parsed);
-                  updatePayload.original_year_calendar = cal === 'solar' && parsed > 0 ? 'solar' : 'gregorian';
-                }
-              }
-            } else if (INT_FIELDS.includes(change.field)) {
-              if (change.newValue === '(خالی)') {
-                updatePayload[change.field] = null;
-              } else {
-                const parsed = parseInt(parseFlexibleDigits(change.newValue), 10);
-                updatePayload[change.field] = Number.isNaN(parsed) ? null : parsed;
-              }
-            } else if (boolFields.includes(change.field)) {
-              updatePayload[change.field] = change.newValue === 'true' || change.newValue === 'بله';
-            } else if (arrayFields.includes(change.field)) {
-              updatePayload[change.field] = change.newValue === '(خالی)'
-                ? []
-                : change.newValue.split(/[,،]/).map(s => normalizeFarsi(s)).filter(Boolean);
-            } else {
-              updatePayload[change.field] = change.newValue === '(خالی)' ? null : normalizeFarsi(change.newValue);
-            }
-
-            const { error: updateError } = await supabase
-              .from('farsi_editions')
-              .update(updatePayload)
-              .eq('id', edition.id);
-
-            if (updateError) throw updateError;
-          }
-
-          await supabase.from('edit_history').insert({
-            edition_id: edition.id,
-            field_name: change.field,
             old_value: JSON.stringify(change.oldValue),
             new_value: JSON.stringify(change.newValue),
             changed_by: user?.id || null,
@@ -477,16 +500,21 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
         }
       }
 
-      toast.success(`${changes.length} تغییر مستقیماً اعمال شد.`);
+      if (historyEntries.length > 0) {
+        const { error: histErr } = await supabase.from('edit_history').insert(historyEntries);
+        if (histErr) throw histErr;
+      }
+
+      toast.success(`${formatPersianNumber(changes.length)} تغییر مستقیماً اعمال شد.`);
       invalidateCatalogQueries(queryClient);
 
-      setTimeout(() => {
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = setTimeout(() => {
         reset();
         setShowOptional(false);
         onSubmitted?.();
         onClose();
       }, 1500);
-
     } catch (err) {
       toast.error(`خطا در اعمال تغییرات: ${err.message}`);
     } finally {
@@ -509,7 +537,7 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
           <button
             type="button"
             onClick={handleUndoAll}
-            className="px-3 py-1.5 text-sm text-warning bg-warning-soft border border-border rounded-lg hover:bg-warning-soft transition-colors"
+            className="min-h-[36px] px-3 py-1.5 text-sm text-warning bg-warning-soft border border-warning/25 rounded-lg hover:opacity-85 transition-opacity cursor-pointer"
           >
             برگرداندن همه
           </button>
@@ -520,8 +548,8 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
       {showConfirmation ? (
         <div className="p-6">
           <h3 className="text-lg font-bold text-ink mb-4">تایید تغییرات</h3>
-          <p className="text-sm text-ink-muted mb-4">
-            {changes.length} فیلد تغییر کرده است. لطفاً تایید کنید:
+          <p className="text-sm text-ink-muted mb-4 tabular-nums">
+            {formatPersianNumber(changes.length)} فیلد تغییر کرده است. لطفاً تایید کنید:
           </p>
 
           <div className="space-y-3 mb-6 max-h-80 overflow-y-auto">
@@ -530,13 +558,14 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
                 <div className="flex justify-between items-start mb-2">
                   <span className="font-bold text-ink text-sm">{change.label}</span>
                   <button
+                    type="button"
                     onClick={() => {
                       handleUndoField(change.field);
                       const updated = calculateChanges(getValues());
                       setChanges(updated);
                       if (updated.length === 0) setShowConfirmation(false);
                     }}
-                    className="text-xs text-warning hover:text-warning"
+                    className="text-xs text-warning hover:underline cursor-pointer"
                   >
                     برگرداندن
                   </button>

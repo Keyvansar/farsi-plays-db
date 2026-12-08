@@ -88,6 +88,7 @@ export const editionSchema = z.object({
         { message: 'لینک نامعتبر است (فقط http یا https مجاز است)' }
       ),
     ref_type: z.string().default('other'),
+    title: z.string().max(120, 'عنوان لینک بیش از حد طولانی است').optional().default(''),
   })).default([]),
   submitter_name: z.string().optional().default(''),
   submitter_email: z.string().email('ایمیل نامعتبر است').or(z.literal('')).optional().default(''),

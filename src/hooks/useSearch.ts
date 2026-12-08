@@ -313,11 +313,13 @@ export function useSearch(options?: { enabled?: boolean }) {
       if (filters.inCollection) params.set('col', '1');
       if (filters.hasLinks) params.set('lnk', '1');
 
-      setSearchParams(params, { replace: true });
+      if (params.toString() !== searchParams.toString()) {
+        setSearchParams(params, { replace: true });
+      }
     }, 400);
 
     return () => clearTimeout(timer);
-  }, [searchTerm, searchScope, filters, page, pageSize, sortBy, setSearchParams]);
+  }, [searchTerm, searchScope, filters, page, pageSize, sortBy, searchParams, setSearchParams]);
 
   const debouncedSearchTerm = useDebouncedValue(searchTerm, 300);
   const debouncedFilters = useDebouncedValue(filters, 300);

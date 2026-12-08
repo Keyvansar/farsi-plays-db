@@ -9,9 +9,11 @@ import {
   PUBLICATION_STATUS_OPTIONS,
 } from '../../constants/editionConstants';
 
-const inputClass =
-  'w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl focus:border-accent focus:ring-2 focus:ring-accent/20 bg-surface text-ink placeholder:text-ink-muted transition-colors';
+const inputBase =
+  'w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl focus:border-accent focus:ring-2 focus:ring-accent/20 placeholder:text-ink-muted transition-colors';
+const unlockedClass = 'bg-surface text-ink';
 const lockedClass = 'bg-subtle text-ink-muted cursor-not-allowed';
+const fieldClass = (locked, extra = '') => `${inputBase} ${locked ? lockedClass : unlockedClass} ${extra}`.trim();
 
 function SectionHeading({ number, title }) {
   return (
@@ -67,7 +69,7 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
               disabled={isLocked('publication_status')}
               aria-invalid={!!errors.publication_status}
               aria-describedby="publication_status-error"
-              className={`${inputClass} ${isLocked('publication_status') ? lockedClass : ''}`}
+              className={fieldClass(isLocked('publication_status'))}
             >
               {PUBLICATION_STATUS_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -89,7 +91,7 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
               disabled={isLocked('publisher')}
               aria-invalid={!!errors.publisher}
               aria-describedby="publisher-error"
-              className={`${inputClass} ${isLocked('publisher') ? lockedClass : ''}`}
+              className={fieldClass(isLocked('publisher'))}
               placeholder="مثال: انتشارات نیلا"
             />
             <FieldError id="publisher-error" message={errors.publisher?.message} />
@@ -103,7 +105,7 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
               type="checkbox"
               {...register('is_in_collection')}
               disabled={isLocked('is_in_collection')}
-              className="w-4 h-4 rounded text-accent focus:ring-accent"
+              className="w-4 h-4 rounded accent-accent focus:ring-accent"
             />
             <span className="text-sm font-semibold text-ink">این اثر بخشی از یک مجموعه است</span>
           </label>
@@ -120,7 +122,7 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
                 disabled={isLocked('collection_title')}
                 aria-invalid={!!errors.collection_title}
                 aria-describedby="collection_title-error"
-                className={`${inputClass} ${isLocked('collection_title') ? lockedClass : ''}`}
+                className={fieldClass(isLocked('collection_title'))}
                 placeholder="مثال: مجموعه نمایشنامه‌های معاصر"
               />
               <FieldError id="collection_title-error" message={errors.collection_title?.message} />
@@ -136,13 +138,15 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
             </label>
             <input
               id="publication_year_solar"
-              type="number"
+              type="text"
+              inputMode="numeric"
               {...register('publication_year_solar')}
               disabled={isLocked('publication_year_solar')}
               aria-invalid={!!errors.publication_year_solar}
-              aria-describedby="publication_year_solar-error"
-              className={`${inputClass} ${isLocked('publication_year_solar') ? lockedClass : ''}`}
+              aria-describedby={errors.publication_year_solar ? 'publication_year_solar-error' : undefined}
+              className={fieldClass(isLocked('publication_year_solar'), 'tabular-nums')}
               placeholder="مثال: ۱۴۰۲"
+              dir="ltr"
             />
             <FieldError id="publication_year_solar-error" message={errors.publication_year_solar?.message} />
           </div>
@@ -153,12 +157,13 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
             </label>
             <input
               id="publication_year_gregorian"
-              type="number"
+              type="text"
+              inputMode="numeric"
               {...register('publication_year_gregorian')}
               disabled={isLocked('publication_year_gregorian')}
               aria-invalid={!!errors.publication_year_gregorian}
-              aria-describedby="publication_year_gregorian-error"
-              className={`${inputClass} ${isLocked('publication_year_gregorian') ? lockedClass : ''}`}
+              aria-describedby={errors.publication_year_gregorian ? 'publication_year_gregorian-error' : undefined}
+              className={fieldClass(isLocked('publication_year_gregorian'), 'tabular-nums')}
               placeholder="2023"
               dir="ltr"
             />
@@ -171,13 +176,15 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
             </label>
             <input
               id="page_count"
-              type="number"
+              type="text"
+              inputMode="numeric"
               {...register('page_count')}
               disabled={isLocked('page_count')}
               aria-invalid={!!errors.page_count}
-              aria-describedby="page_count-error"
-              className={`${inputClass} ${isLocked('page_count') ? lockedClass : ''}`}
+              aria-describedby={errors.page_count ? 'page_count-error' : undefined}
+              className={fieldClass(isLocked('page_count'), 'tabular-nums')}
               placeholder="مثال: ۱۲۰"
+              dir="ltr"
             />
             <FieldError id="page_count-error" message={errors.page_count?.message} />
           </div>
@@ -190,18 +197,19 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
               تاریخ نگارش اثر (سال)
             </label>
             <div
-              className={`flex items-stretch border border-border-strong rounded-xl overflow-hidden bg-surface focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20 transition-colors ${
-                isLocked('original_year') ? lockedClass : ''
+              className={`flex items-stretch border border-border-strong rounded-xl overflow-hidden focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20 transition-colors ${
+                isLocked('original_year') ? lockedClass : 'bg-surface'
               }`}
             >
               <input
                 id="original_year"
-                type="number"
+                type="text"
+                inputMode="numeric"
                 {...register('original_year')}
                 disabled={isLocked('original_year')}
                 aria-invalid={!!errors.original_year}
-                aria-describedby="original_year-error"
-                className="flex-1 min-w-0 min-h-[44px] px-3.5 py-2.5 bg-transparent text-ink placeholder:text-ink-muted outline-none disabled:cursor-not-allowed"
+                aria-describedby={errors.original_year ? 'original_year-error' : undefined}
+                className="flex-1 min-w-0 min-h-[44px] px-3.5 py-2.5 bg-transparent text-ink placeholder:text-ink-muted outline-none disabled:cursor-not-allowed tabular-nums"
                 placeholder="1899"
                 dir="ltr"
               />
@@ -231,7 +239,7 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
               disabled={isLocked('isbn')}
               aria-invalid={!!errors.isbn}
               aria-describedby="isbn-error"
-              className={`${inputClass} ${isLocked('isbn') ? lockedClass : ''}`}
+              className={fieldClass(isLocked('isbn'))}
               placeholder="978-600-123-456-7"
               dir="ltr"
             />
@@ -256,7 +264,7 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
               disabled={isLocked('original_title')}
               aria-invalid={!!errors.original_title}
               aria-describedby="original_title-error"
-              className={`${inputClass} ${isLocked('original_title') ? lockedClass : ''}`}
+              className={fieldClass(isLocked('original_title'))}
               placeholder="Вишнёвый сад / Hamlet"
               dir="auto"
             />
@@ -274,7 +282,7 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
               disabled={isLocked('title_en')}
               aria-invalid={!!errors.title_en}
               aria-describedby="title_en-error"
-              className={`${inputClass} ${isLocked('title_en') ? lockedClass : ''}`}
+              className={fieldClass(isLocked('title_en'))}
               placeholder="The Cherry Orchard / Hamlet"
               dir="ltr"
             />
@@ -293,7 +301,7 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
             disabled={isLocked('playwright_latin')}
             aria-invalid={!!errors.playwright_latin}
             aria-describedby="playwright_latin-error"
-            className={`${inputClass} ${isLocked('playwright_latin') ? lockedClass : ''}`}
+            className={fieldClass(isLocked('playwright_latin'))}
             placeholder="Anton Chekhov, William Shakespeare"
             dir="ltr"
           />
@@ -311,7 +319,7 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
             disabled={isLocked('alternative_titles')}
             aria-invalid={!!errors.alternative_titles}
             aria-describedby="alternative_titles-error"
-            className={`${inputClass} ${isLocked('alternative_titles') ? lockedClass : ''}`}
+            className={fieldClass(isLocked('alternative_titles'))}
             placeholder="مثال: ادیپوس شهریار، اودیپ شهریار"
           />
           <FieldError id="alternative_titles-error" message={errors.alternative_titles?.message} />
@@ -331,9 +339,18 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
           <label className="flex items-center gap-2 cursor-pointer mb-3">
             <input
               type="checkbox"
-              {...register('cast_unknown')}
+              {...register('cast_unknown', {
+                onChange: (e) => {
+                  if (e.target.checked) {
+                    setValue('cast_men', '', { shouldDirty: true });
+                    setValue('cast_women', '', { shouldDirty: true });
+                    setValue('cast_nonspecific', '', { shouldDirty: true });
+                    setValue('cast_total', '', { shouldDirty: true });
+                  }
+                },
+              })}
               disabled={isLocked('cast_unknown')}
-              className="w-4 h-4 rounded text-accent focus:ring-accent"
+              className="w-4 h-4 rounded accent-accent focus:ring-accent"
             />
             <span className="text-sm text-ink">تعداد بازیگران نامشخص است</span>
           </label>
@@ -345,12 +362,14 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
               </label>
               <input
                 id="cast_men"
-                type="number"
+                type="text"
+                inputMode="numeric"
                 {...register('cast_men')}
                 disabled={castUnknown || isLocked('cast_men')}
                 aria-invalid={!!errors.cast_men}
-                aria-describedby="cast_men-error"
-                className={`${inputClass} ${castUnknown || isLocked('cast_men') ? lockedClass : ''}`}
+                aria-describedby={errors.cast_men ? 'cast_men-error' : undefined}
+                className={fieldClass(castUnknown || isLocked('cast_men'), 'tabular-nums')}
+                dir="ltr"
               />
               <FieldError id="cast_men-error" message={errors.cast_men?.message} />
             </div>
@@ -361,12 +380,14 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
               </label>
               <input
                 id="cast_women"
-                type="number"
+                type="text"
+                inputMode="numeric"
                 {...register('cast_women')}
                 disabled={castUnknown || isLocked('cast_women')}
                 aria-invalid={!!errors.cast_women}
-                aria-describedby="cast_women-error"
-                className={`${inputClass} ${castUnknown || isLocked('cast_women') ? lockedClass : ''}`}
+                aria-describedby={errors.cast_women ? 'cast_women-error' : undefined}
+                className={fieldClass(castUnknown || isLocked('cast_women'), 'tabular-nums')}
+                dir="ltr"
               />
               <FieldError id="cast_women-error" message={errors.cast_women?.message} />
             </div>
@@ -377,12 +398,14 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
               </label>
               <input
                 id="cast_nonspecific"
-                type="number"
+                type="text"
+                inputMode="numeric"
                 {...register('cast_nonspecific')}
                 disabled={castUnknown || isLocked('cast_nonspecific')}
                 aria-invalid={!!errors.cast_nonspecific}
-                aria-describedby="cast_nonspecific-error"
-                className={`${inputClass} ${castUnknown || isLocked('cast_nonspecific') ? lockedClass : ''}`}
+                aria-describedby={errors.cast_nonspecific ? 'cast_nonspecific-error' : undefined}
+                className={fieldClass(castUnknown || isLocked('cast_nonspecific'), 'tabular-nums')}
+                dir="ltr"
               />
               <FieldError id="cast_nonspecific-error" message={errors.cast_nonspecific?.message} />
             </div>
@@ -393,12 +416,14 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
               </label>
               <input
                 id="cast_total"
-                type="number"
+                type="text"
+                inputMode="numeric"
                 {...register('cast_total')}
                 disabled={castUnknown || isLocked('cast_total')}
                 aria-invalid={!!errors.cast_total}
-                aria-describedby="cast_total-error"
-                className={`${inputClass} ${castUnknown || isLocked('cast_total') ? lockedClass : ''}`}
+                aria-describedby={errors.cast_total ? 'cast_total-error' : undefined}
+                className={fieldClass(castUnknown || isLocked('cast_total'), 'tabular-nums')}
+                dir="ltr"
               />
               <FieldError id="cast_total-error" message={errors.cast_total?.message} />
             </div>
@@ -420,15 +445,15 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
             </label>
             <input
               id="duration_minutes"
-              type="number"
-              min={1}
-              max={1440}
+              type="text"
+              inputMode="numeric"
               {...register('duration_minutes')}
               disabled={isLocked('duration_minutes')}
               aria-invalid={!!errors.duration_minutes}
-              aria-describedby="duration_minutes-error"
-              className={`${inputClass} ${isLocked('duration_minutes') ? lockedClass : ''}`}
+              aria-describedby={errors.duration_minutes ? 'duration_minutes-error' : undefined}
+              className={fieldClass(isLocked('duration_minutes'), 'tabular-nums')}
               placeholder="مثال: ۷۵"
+              dir="ltr"
             />
             <FieldError id="duration_minutes-error" message={errors.duration_minutes?.message} />
           </div>

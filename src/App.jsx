@@ -4,15 +4,18 @@ import { BrowserRouter, Routes, Route, Link, Navigate, useLocation, useNavigate 
 import { useQueryClient } from '@tanstack/react-query';
 import { Toaster, toast } from 'sonner';
 import {
+  Building2,
   ClipboardCheck,
   LogIn,
   LogOut,
+  Menu,
   Moon,
   PlusCircle,
   Search,
   Sun,
   User,
   Users,
+  X,
 } from 'lucide-react';
 import { supabase, initializationError } from './lib/supabase';
 import { normalizeFarsi } from './utils/textUtils';
@@ -25,6 +28,8 @@ import Modal from './components/ui/Modal';
 const SearchView = lazy(() => import('./components/search/SearchView'));
 const PeopleDirectoryView = lazy(() => import('./components/people/PeopleDirectoryView'));
 const PersonProfileView = lazy(() => import('./components/people/PersonProfileView'));
+const PublishersDirectoryView = lazy(() => import('./components/publishers/PublishersDirectoryView'));
+const PublisherProfileView = lazy(() => import('./components/publishers/PublisherProfileView'));
 const SubmitView = lazy(() => import('./components/SubmitView'));
 const ModerationView = lazy(() => import('./components/ModerationView'));
 const AccountView = lazy(() => import('./components/AccountView'));
@@ -58,6 +63,11 @@ function AppContent() {
   const [setupPassword, setSetupPassword] = useState('');
   const [setupPasswordConfirm, setSetupPasswordConfirm] = useState('');
   const [isUpdatingProfile, setIsUpdatingProfile] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [location.pathname]);
   const [profileSetupError, setProfileSetupError] = useState('');
 
   // ===== LIFECYCLE & AUTHENTICATION =====
@@ -165,6 +175,7 @@ function AppContent() {
     location.pathname.startsWith('/people') ||
     location.pathname.startsWith('/playwright') ||
     location.pathname.startsWith('/translator');
+  const isPublishersActive = location.pathname.startsWith('/publishers');
 
   const navLinkClass = (active) =>
     `inline-flex items-center gap-1.5 min-h-[40px] ps-2.5 pe-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-150 ${
@@ -282,19 +293,19 @@ function AppContent() {
         {user && (
           <div className="h-0.5 w-full bg-success" aria-hidden="true" />
         )}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 min-h-[60px] py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-[60px] flex items-center justify-between gap-3">
           {/* Brand */}
           <Link
             to="/"
-            className="inline-flex items-center text-ink hover:text-accent transition-colors duration-150 shrink-0"
+            className="inline-flex items-center text-ink hover:text-accent transition-colors duration-150 shrink-0 min-w-0"
           >
-            <span className="font-bold text-base tracking-normal">
+            <span className="font-bold text-sm sm:text-base tracking-normal truncate">
               بانک اطلاعات نمایشنامه‌های فارسی
             </span>
           </Link>
 
-          {/* Primary Navigation (4-5 flat destinations) */}
-          <nav aria-label="ناوبری اصلی" className="flex items-center gap-1 flex-wrap">
+          {/* Desktop Primary Navigation */}
+          <nav aria-label="ناوبری اصلی" className="hidden md:flex items-center gap-1">
             <Link
               to="/"
               aria-current={isActive('/') ? 'page' : undefined}
@@ -311,6 +322,15 @@ function AppContent() {
             >
               <Users className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
               <span>نویسندگان و مترجمان</span>
+            </Link>
+
+            <Link
+              to="/publishers"
+              aria-current={isPublishersActive ? 'page' : undefined}
+              className={navLinkClass(isPublishersActive)}
+            >
+              <Building2 className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>ناشران</span>
             </Link>
 
             <Link
@@ -339,7 +359,7 @@ function AppContent() {
           </nav>
 
           {/* Utilities anchored at inline-end */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={handleToggleTheme}
@@ -358,7 +378,7 @@ function AppContent() {
               <Link
                 to="/login"
                 aria-current={isActive('/login') ? 'page' : undefined}
-                className={`inline-flex items-center gap-1.5 min-h-[40px] ps-3 pe-3.5 py-1.5 rounded-lg text-sm font-semibold transition-colors duration-150 ${
+                className={`hidden sm:inline-flex items-center gap-1.5 min-h-[40px] ps-3 pe-3.5 py-1.5 rounded-lg text-sm font-semibold transition-colors duration-150 ${
                   isActive('/login')
                     ? 'bg-accent text-accent-fg'
                     : 'border border-border bg-surface text-ink hover:border-border-strong'
@@ -368,7 +388,7 @@ function AppContent() {
                 <span>ورود همکاران</span>
               </Link>
             ) : (
-              <div className="flex items-center gap-1.5">
+              <div className="hidden sm:flex items-center gap-1.5">
                 <Link
                   to="/account"
                   aria-current={isActive('/account') ? 'page' : undefined}
@@ -387,12 +407,87 @@ function AppContent() {
                   className="inline-flex items-center gap-1 min-h-[40px] px-2.5 py-1.5 rounded-lg text-sm font-medium bg-danger-soft text-danger hover:opacity-90 transition-opacity duration-150 cursor-pointer"
                 >
                   <LogOut className="w-4 h-4 shrink-0 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
-                  <span className="hidden sm:inline">خروج</span>
+                  <span className="hidden lg:inline">خروج</span>
                 </button>
               </div>
             )}
+
+            {/* Mobile Menu Button */}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-expanded={mobileMenuOpen}
+              aria-label={mobileMenuOpen ? 'بستن منو' : 'باز کردن منو'}
+              className="md:hidden w-10 h-10 inline-flex items-center justify-center rounded-lg border border-border bg-surface text-ink hover:border-border-strong transition-colors cursor-pointer"
+            >
+              {mobileMenuOpen ? (
+                <X className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
+              ) : (
+                <Menu className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
+              )}
+            </button>
           </div>
         </div>
+
+        {/* Collapsible Mobile Navigation Drawer */}
+        {mobileMenuOpen && (
+          <nav
+            aria-label="منوی موبایل"
+            className="md:hidden border-t border-border bg-elevated px-4 py-3 space-y-1"
+          >
+            <Link to="/" aria-current={isActive('/') ? 'page' : undefined} className={`${navLinkClass(isActive('/'))} w-full`}>
+              <Search className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>جست‌وجو</span>
+            </Link>
+            <Link to="/people" aria-current={isPeopleActive ? 'page' : undefined} className={`${navLinkClass(isPeopleActive)} w-full`}>
+              <Users className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>نویسندگان و مترجمان</span>
+            </Link>
+            <Link to="/publishers" aria-current={isPublishersActive ? 'page' : undefined} className={`${navLinkClass(isPublishersActive)} w-full`}>
+              <Building2 className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>ناشران</span>
+            </Link>
+            <Link to="/submit" aria-current={isActive('/submit') ? 'page' : undefined} className={`${navLinkClass(isActive('/submit'))} w-full`}>
+              <PlusCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>ثبت اثر جدید</span>
+            </Link>
+            {user && canModerate && (
+              <Link
+                to="/moderate"
+                aria-current={isActive('/moderate') ? 'page' : undefined}
+                className={`flex items-center gap-1.5 min-h-[40px] ps-2.5 pe-3 py-1.5 rounded-lg text-sm font-medium w-full ${
+                  isActive('/moderate') ? 'bg-success-soft text-success font-semibold' : 'text-success hover:bg-success-soft'
+                }`}
+              >
+                <ClipboardCheck className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>کارتابل بررسی</span>
+              </Link>
+            )}
+            <div className="pt-2 mt-2 border-t border-border sm:hidden">
+              {!user ? (
+                <Link to="/login" className={`${navLinkClass(isActive('/login'))} w-full`}>
+                  <LogIn className="w-4 h-4 shrink-0 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
+                  <span>ورود همکاران</span>
+                </Link>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <Link to="/account" className={`${navLinkClass(isActive('/account'))} flex-1`}>
+                    <User className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <span className="truncate"><bdi>{user.user_metadata?.display_name || user.email?.split('@')[0] || 'حساب کاربری'}</bdi></span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    className="inline-flex items-center gap-1 min-h-[40px] px-3 py-1.5 rounded-lg text-sm font-medium bg-danger-soft text-danger cursor-pointer"
+                  >
+                    <LogOut className="w-4 h-4 shrink-0 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
+                    <span>خروج</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </nav>
+        )}
       </header>
 
       {/* PAGE CONTENT (Opens directly on the characteristic artifact) */}
@@ -412,6 +507,8 @@ function AppContent() {
             <Route path="/people" element={<ErrorBoundary><PeopleDirectoryView /></ErrorBoundary>} />
             <Route path="/playwright/:name" element={<ErrorBoundary><PersonProfileView role="playwright" user={user} canModerate={canModerate} /></ErrorBoundary>} />
             <Route path="/translator/:name" element={<ErrorBoundary><PersonProfileView role="translator" user={user} canModerate={canModerate} /></ErrorBoundary>} />
+            <Route path="/publishers" element={<ErrorBoundary><PublishersDirectoryView /></ErrorBoundary>} />
+            <Route path="/publishers/:name" element={<ErrorBoundary><PublisherProfileView user={user} canModerate={canModerate} /></ErrorBoundary>} />
             <Route path="/submit" element={<ErrorBoundary><SubmitView user={user} /></ErrorBoundary>} />
             <Route
               path="/moderate"
@@ -438,7 +535,29 @@ function AppContent() {
               }
             />
             <Route path="/reset-password" element={<ErrorBoundary><ResetPasswordView /></ErrorBoundary>} />
-            <Route path="/login" element={<ErrorBoundary><LoginForm /></ErrorBoundary>} />
+            <Route
+              path="/login"
+              element={
+                user ? <Navigate to="/" replace /> : <ErrorBoundary><LoginForm /></ErrorBoundary>
+              }
+            />
+            <Route
+              path="*"
+              element={
+                <main className="max-w-lg mx-auto py-16 text-center space-y-4" dir="rtl">
+                  <h1 className="text-2xl font-bold text-ink">صفحه یافت نشد</h1>
+                  <p className="text-sm text-ink-muted">
+                    نشانی واردشده وجود ندارد یا جابه‌جا شده است.
+                  </p>
+                  <Link
+                    to="/"
+                    className="inline-flex items-center justify-center min-h-[42px] px-5 py-2.5 rounded-xl bg-accent text-accent-fg text-sm font-bold hover:bg-accent-hover transition-colors"
+                  >
+                    بازگشت به صفحه اصلی
+                  </Link>
+                </main>
+              }
+            />
           </Routes>
         </Suspense>
       </div>

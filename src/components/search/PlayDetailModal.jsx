@@ -291,19 +291,35 @@ export default function PlayDetailModal({
           <section className="pt-4 border-t border-border">
             <h3 className="text-sm font-bold text-accent mb-3">لینک‌های خارجی</h3>
             <div className="space-y-2">
-              {refs.map(ref => (
-                <a
-                  key={ref.id}
-                  href={sanitizeUrl(ref.url)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-2 text-sm text-accent hover:underline truncate"
-                  dir="ltr"
-                >
-                  <ExternalLink className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                  <span className="truncate">{ref.url}</span>
-                </a>
-              ))}
+              {refs.map((ref, idx) => {
+                const safeHref = sanitizeUrl(ref.url);
+                if (safeHref === 'about:blank') return null;
+                let host = '';
+                try {
+                  host = new URL(safeHref).hostname.replace(/^www\./, '');
+                } catch {
+                  host = ref.url;
+                }
+                return (
+                  <a
+                    key={ref.id || `${ref.url}-${idx}`}
+                    href={safeHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl bg-subtle hover:bg-accent-soft border border-border hover:border-accent/30 transition-colors group"
+                  >
+                    <span className="inline-flex items-center gap-2 min-w-0">
+                      <ExternalLink className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                      <span className="text-sm font-medium text-ink group-hover:text-accent truncate">
+                        {ref.title ? <bdi>{ref.title}</bdi> : <bdi dir="ltr">{host}</bdi>}
+                      </span>
+                    </span>
+                    <span className="text-xs text-ink-muted shrink-0 truncate max-w-[160px]" dir="ltr">
+                      {host}
+                    </span>
+                  </a>
+                );
+              })}
             </div>
           </section>
         )}

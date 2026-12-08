@@ -70,7 +70,7 @@ export default function Modal({
         if (!hideClose) onClose();
       }}
       onClick={handleBackdropClick}
-      className={`app-dialog rounded-2xl ${maxWidth} w-full overflow-hidden`}
+      className={`app-dialog rounded-2xl ${maxWidth} w-[calc(100vw-2rem)] overflow-hidden`}
     >
       <div className="max-h-[90dvh] overflow-y-auto bg-overlay text-ink">
         {/* Sticky Header */}

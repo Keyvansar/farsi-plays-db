@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { X } from 'lucide-react';
 import { normalizeFarsi } from '../../utils/textUtils';
@@ -6,6 +6,7 @@ import { normalizeFarsi } from '../../utils/textUtils';
 export default function TagsSection({ lockedFields = {} }) {
   const { control, setValue } = useFormContext();
   const [inputValue, setInputValue] = useState('');
+  const inputId = useId();
 
   const watchedTags = useWatch({ control, name: 'tags' });
   const tags = Array.isArray(watchedTags)
@@ -39,7 +40,7 @@ export default function TagsSection({ lockedFields = {} }) {
 
   return (
     <div>
-      <label className="block text-sm font-semibold text-ink mb-1.5">
+      <label htmlFor={!isLocked ? inputId : undefined} className="block text-sm font-semibold text-ink mb-1.5">
         برچسب‌ها
         {isLocked && <span className="text-xs text-ink-muted ms-2">(موجود)</span>}
       </label>
@@ -49,16 +50,16 @@ export default function TagsSection({ lockedFields = {} }) {
         {tags.map((tag) => (
           <span
             key={tag}
-            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-medium ${
-              isLocked ? 'bg-subtle text-ink-muted' : 'bg-accent-soft text-accent'
+            className={`inline-flex items-center gap-1 ps-3 pe-1.5 py-1 rounded-full text-sm font-medium ${
+              isLocked ? 'bg-subtle text-ink-muted pe-3' : 'bg-accent-soft text-accent'
             }`}
           >
-            {tag}
+            <bdi>{tag}</bdi>
             {!isLocked && (
               <button
                 type="button"
                 onClick={() => handleRemove(tag)}
-                className="text-accent hover:opacity-70 transition-opacity cursor-pointer"
+                className="w-6 h-6 inline-flex items-center justify-center rounded-full text-accent hover:bg-accent/15 transition-colors cursor-pointer"
                 aria-label={`حذف برچسب ${tag}`}
               >
                 <X className="w-3.5 h-3.5" strokeWidth={2.25} aria-hidden="true" />
@@ -72,6 +73,7 @@ export default function TagsSection({ lockedFields = {} }) {
       {!isLocked && (
         <div className="flex gap-2">
           <input
+            id={inputId}
             type="text"
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}

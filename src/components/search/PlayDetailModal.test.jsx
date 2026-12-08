@@ -56,7 +56,7 @@ const sampleEdition = {
   },
   edition_tags: [{ taxonomy: { label_fa: 'تراژدی' } }],
   external_references: [
-    { id: 'ref-safe', url: 'https://example.com/hamlet', ref_type: 'review' },
+    { id: 'ref-safe', url: 'https://example.com/hamlet', ref_type: 'review', title: 'صفحه در سایت ناشر' },
     { id: 'ref-xss', url: 'javascript:alert(1)', ref_type: 'other' },
   ],
 };
@@ -108,7 +108,7 @@ describe('PlayDetailModal', () => {
     expect(onEdit).toHaveBeenCalledWith(sampleEdition);
   });
 
-  it('sanitizes unsafe external reference URLs', () => {
+  it('suppresses unsafe external reference URLs and displays link titles', () => {
     renderModal({
       edition: sampleEdition,
       canModerate: false,
@@ -116,7 +116,8 @@ describe('PlayDetailModal', () => {
     });
 
     const links = screen.getAllByRole('link');
+    expect(links).toHaveLength(1);
     expect(links[0]).toHaveAttribute('href', 'https://example.com/hamlet');
-    expect(links[1]).toHaveAttribute('href', 'about:blank');
+    expect(screen.getByText('صفحه در سایت ناشر')).toBeInTheDocument();
   });
 });
