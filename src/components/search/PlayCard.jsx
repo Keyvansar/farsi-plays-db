@@ -234,18 +234,18 @@ export default function PlayCard({ edition, onClick, onOpenEditionId, onCompareW
               </button>
             </h3>
             <span
-              className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full shrink-0 ${
-                edition.is_verified
-                  ? 'bg-success-soft text-success'
-                  : 'bg-warning-soft text-warning'
+              title={statusText}
+              aria-label={statusText}
+              className={`inline-flex items-center justify-center shrink-0 ${
+                edition.is_verified ? 'text-success' : 'text-warning'
               }`}
             >
               {edition.is_verified ? (
-                <CheckCircle2 className="w-3 h-3 shrink-0" strokeWidth={2} aria-hidden="true" />
+                <CheckCircle2 className="w-4 h-4 shrink-0" strokeWidth={2} aria-hidden="true" />
               ) : (
-                <Hourglass className="w-3 h-3 shrink-0" strokeWidth={2} aria-hidden="true" />
+                <Hourglass className="w-4 h-4 shrink-0" strokeWidth={2} aria-hidden="true" />
               )}
-              <span>{statusText}</span>
+              <span className="sr-only">{statusText}</span>
             </span>
           </div>
           {(work.original_title || work.title_en) && (
@@ -343,20 +343,23 @@ export default function PlayCard({ edition, onClick, onOpenEditionId, onCompareW
                     e.stopPropagation();
                     setCastExpanded((prev) => !prev);
                   }}
-                  className="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 bg-accent-soft text-accent rounded-lg text-xs font-semibold hover:opacity-90 transition-opacity duration-150 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1 bg-accent-soft text-accent rounded-lg text-xs font-semibold hover:opacity-90 transition-opacity duration-150 cursor-pointer"
                 >
                   <Users className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <span>{castLabel}</span>
-                  {castExpanded ? (
+                  {castExpanded && (
                     <span className="border-s border-accent/30 ps-1.5 font-normal">
                       {castBreakdownParts.join('، ')}
                     </span>
-                  ) : (
-                    <ChevronDown className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
                   )}
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${castExpanded ? 'rotate-180' : ''}`}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
                 </button>
               ) : (
-                <span className="inline-flex items-center gap-1.5 min-h-[34px] px-2.5 py-1 bg-accent-soft text-accent rounded-lg text-xs font-semibold">
+                <span className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 bg-accent-soft text-accent rounded-lg text-xs font-semibold">
                   <Users className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <span>{castLabel}</span>
                 </span>
@@ -371,7 +374,7 @@ export default function PlayCard({ edition, onClick, onOpenEditionId, onCompareW
                   e.stopPropagation();
                   setVersionsExpanded((prev) => !prev);
                 }}
-                className={`inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
                   versionsExpanded
                     ? 'bg-accent text-accent-fg border-accent'
                     : 'bg-subtle text-ink border-border hover:border-accent/50 hover:text-accent'

@@ -16,7 +16,7 @@ export default function DuplicateWarning({
   // Loading state while checking for duplicates
   if (isChecking) {
     return (
-      <div className="p-4 mb-6 bg-accent-soft border border-border rounded-xl text-sm text-accent">
+      <div role="status" aria-live="polite" className="p-4 mb-6 bg-accent-soft border border-border rounded-xl text-sm text-accent">
         در حال بررسی موارد تکراری...
       </div>
     );
@@ -33,7 +33,7 @@ export default function DuplicateWarning({
   };
 
   return (
-    <div className="mb-6 bg-warning-soft border-2 border-warning rounded-xl p-5">
+    <div className="mb-6 bg-warning-soft border border-warning rounded-xl p-5">
       {/* Header */}
       <div className="flex items-start gap-3 mb-4">
         <AlertTriangle className="w-5 h-5 text-warning shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
@@ -61,6 +61,7 @@ export default function DuplicateWarning({
             <button
               key={match.id}
               type="button"
+              aria-pressed={isSelected}
               onClick={() => onSelect(isSelected ? null : match)}
               className={`w-full text-start p-4 rounded-xl border transition-colors duration-150 cursor-pointer ${isSelected
                   ? 'bg-warning-soft border-warning'
@@ -69,7 +70,7 @@ export default function DuplicateWarning({
             >
               <div className="flex justify-between items-start gap-3">
                 <div className="min-w-0">
-                  <p className="font-bold text-ink">{match.title_fa}</p>
+                  <p className="font-bold text-ink"><bdi>{match.title_fa}</bdi></p>
 
                   <p className="text-sm text-ink-muted mt-1">
                     <bdi>{joinNamesFromArray(work.playwright_fa) || 'نامشخص'}</bdi>
@@ -127,10 +128,10 @@ export default function DuplicateWarning({
 
       {/* 🆕 Edition Mode Selection (appears when a match is selected) */}
       {selectedMatch && (
-        <div className="mt-4 p-4 bg-surface border border-warning/40 rounded-xl space-y-3">
-          <p className="text-sm font-bold text-warning mb-2">
+        <fieldset className="mt-4 p-4 bg-surface border border-warning/40 rounded-xl space-y-3">
+          <legend className="text-sm font-bold text-warning px-1">
             چه کاری می‌خواهید انجام دهید؟
-          </p>
+          </legend>
 
           {/* Option 1: Complete existing record */}
           <label className="flex items-start gap-3 cursor-pointer hover:bg-warning-soft p-2.5 rounded-lg transition-colors">
@@ -177,7 +178,7 @@ export default function DuplicateWarning({
               جدید (مترجم، ناشر، سال، شابک و...) را وارد می‌کنید.
             </p>
           )}
-        </div>
+        </fieldset>
       )}
     </div>
   );

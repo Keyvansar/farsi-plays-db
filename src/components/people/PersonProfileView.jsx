@@ -1,7 +1,16 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
-import { Search, X } from 'lucide-react';
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import {
+  Calendar,
+  ExternalLink,
+  Globe,
+  MapPin,
+  Pencil,
+  RotateCcw,
+  Search,
+  X,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '../../lib/supabase';
 import { getEditionFull } from '../submit/submitActions';
@@ -12,10 +21,11 @@ import CompareEditionsModal from '../search/CompareEditionsModal';
 import EditModal from '../search/EditModal';
 import EditSuggestModal from '../search/EditSuggestModal';
 import DeleteConfirmModal from '../search/DeleteConfirmModal';
+import Modal from '../ui/Modal';
 import SortControl from '../ui/SortControl';
 import { PUBLICATION_STATUS_OPTIONS } from '../../constants/editionConstants';
 import { formatPersianNumber } from '../../utils/bilingual';
-import { normalizeFarsi } from '../../utils/textUtils';
+import { isValidHttpUrl, normalizeFarsi, sanitizeUrl } from '../../utils/textUtils';
 import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
 
 async function fetchPersonEditions(role, personName, sortBy = 'newest') {
@@ -85,6 +95,23 @@ async function fetchPersonEditions(role, personName, sortBy = 'newest') {
   };
 }
 
+async function fetchPersonBioProfile(role, personName) {
+  if (!supabase || !personName) return null;
+  const norm = normalizeFarsi(personName);
+  const { data, error } = await supabase
+    .from('person_profiles')
+    .select('*')
+    .eq('person_name_norm', norm)
+    .eq('role', role)
+    .maybeSingle();
+
+  if (error) {
+    // Table may not be migrated yet in some environments; fail gracefully
+    return null;
+  }
+  return data || null;
+}
+
 export default function PersonProfileView({ role = 'playwright', user, canModerate = false }) {
   const { name } = useParams();
   const navigate = useNavigate();
@@ -92,6 +119,7 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
 
   const personName = name || '';
   const isTranslator = role === 'translator';
+  const personNorm = normalizeFarsi(personName);
 
   const [sortBy, setSortBy] = useState('newest');
   const [filterText, setFilterText] = useState('');
@@ -106,6 +134,18 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
   const [editMode, setEditMode] = useState('edit');
   const [deleteTarget, setDeleteTarget] = useState(null);
 
+  // Bio editor state (moderators/admins)
+  const [showBioModal, setShowBioModal] = useState(false);
+  const [bioForm, setBioForm] = useState({
+    bio: '',
+    birth_year: '',
+    death_year: '',
+    nationality: '',
+    latin_name: '',
+    wikipedia_url: '',
+    website_url: '',
+  });
+
   useEffect(() => {
     setSortBy('newest');
     setFilterText('');
@@ -115,15 +155,77 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
     setSelectedEdition(null);
     setSelectedBook(null);
     setCompareTarget(null);
+    setShowBioModal(false);
   }, [isTranslator, personName]);
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['person_profile', role, personName, sortBy],
     queryFn: () => fetchPersonEditions(role, personName, sortBy),
     enabled: Boolean(personName),
     placeholderData: keepPreviousData,
     staleTime: 30 * 1000,
   });
+
+  const { data: bioProfile } = useQuery({
+    queryKey: ['person_bio_profile', role, personNorm],
+    queryFn: () => fetchPersonBioProfile(role, personName),
+    enabled: Boolean(personName),
+    staleTime: 60 * 1000,
+  });
+
+  const saveBioMutation = useMutation({
+    mutationFn: async (form) => {
+      if (!supabase) throw new Error('اتصال به پایگاه داده برقرار نیست.');
+      const wiki = form.wikipedia_url.trim();
+      const web = form.website_url.trim();
+      if (wiki && !isValidHttpUrl(wiki)) {
+        throw new Error('لینک ویکی‌پدیا باید با http:// یا https:// شروع شود.');
+      }
+      if (web && !isValidHttpUrl(web)) {
+        throw new Error('لینک وب‌سایت باید با http:// یا https:// شروع شود.');
+      }
+
+      const { error: upsertErr } = await supabase.from('person_profiles').upsert(
+        {
+          person_name: personName,
+          person_name_norm: personNorm,
+          role,
+          bio: normalizeFarsi(form.bio) || null,
+          birth_year: normalizeFarsi(form.birth_year) || null,
+          death_year: normalizeFarsi(form.death_year) || null,
+          nationality: normalizeFarsi(form.nationality) || null,
+          latin_name: form.latin_name.trim() || null,
+          wikipedia_url: wiki || null,
+          website_url: web || null,
+          updated_at: new Date().toISOString(),
+          updated_by: user?.id || null,
+        },
+        { onConflict: 'person_name_norm,role' }
+      );
+      if (upsertErr) throw upsertErr;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['person_bio_profile', role, personNorm] });
+      toast.success('بیوگرافی و مشخصات با موفقیت ذخیره شد.');
+      setShowBioModal(false);
+    },
+    onError: (err) => {
+      toast.error(`خطا در ذخیرهٔ بیوگرافی: ${err.message}`);
+    },
+  });
+
+  const openBioModal = () => {
+    setBioForm({
+      bio: bioProfile?.bio || '',
+      birth_year: bioProfile?.birth_year || '',
+      death_year: bioProfile?.death_year || '',
+      nationality: bioProfile?.nationality || '',
+      latin_name: bioProfile?.latin_name || latinNames.join(', ') || '',
+      wikipedia_url: bioProfile?.wikipedia_url || '',
+      website_url: bioProfile?.website_url || '',
+    });
+    setShowBioModal(true);
+  };
 
   const results = useMemo(() => data?.results || [], [data]);
   const totalCount = data?.totalCount || 0;
@@ -143,6 +245,13 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
   const hasActiveFilters = Boolean(
     filterText.trim() || filterPublisher || filterStatus !== 'all' || filterMonologue
   );
+
+  const resetLocalFilters = () => {
+    setFilterText('');
+    setFilterPublisher('');
+    setFilterStatus('all');
+    setFilterMonologue(false);
+  };
 
   const filteredAndSortedResults = useMemo(() => {
     const q = normalizeFarsi(filterText.trim()).toLowerCase();
@@ -169,6 +278,7 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
       return true;
     });
   }, [results, filterText, filterPublisher, filterStatus, filterMonologue]);
+
   const latinNames = useMemo(() => {
     if (isTranslator) return [];
     const set = new Set();
@@ -181,6 +291,20 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
     }
     return [...set];
   }, [results, isTranslator, personName]);
+
+  const displayLatinName = bioProfile?.latin_name || (latinNames.length > 0 ? latinNames.join(', ') : '');
+  const lifespanText =
+    bioProfile?.birth_year || bioProfile?.death_year
+      ? bioProfile.death_year
+        ? `${bioProfile.birth_year || '؟'} – ${bioProfile.death_year}`
+        : `تولد: ${bioProfile.birth_year}`
+      : null;
+
+  const safeWikiUrl = bioProfile?.wikipedia_url ? sanitizeUrl(bioProfile.wikipedia_url) : 'about:blank';
+  const safeWebsiteUrl = bioProfile?.website_url ? sanitizeUrl(bioProfile.website_url) : 'about:blank';
+  const hasBioContent = Boolean(
+    bioProfile?.bio || lifespanText || bioProfile?.nationality || safeWikiUrl !== 'about:blank' || safeWebsiteUrl !== 'about:blank'
+  );
 
   const refreshProfile = () => {
     invalidateCatalogQueries(queryClient);
@@ -211,60 +335,151 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
     : `/?pw=${encodeURIComponent(personName)}`;
 
   return (
-    <div className="space-y-6" dir="rtl">
+    <main className="space-y-6" dir="rtl">
       {/* Breadcrumb */}
-      <div className="flex items-center gap-2 text-sm text-ink-muted">
-        <Link to="/" className="hover:text-accent">صفحه اصلی</Link>
-        <span>/</span>
-        <Link
-          to={isTranslator ? '/people?tab=translator' : '/people'}
-          className="hover:text-accent"
-        >
-          {isTranslator ? 'مترجمان' : 'نمایشنامه‌نویسان'}
-        </Link>
-        <span>/</span>
-        <span className="text-ink font-semibold">{personName}</span>
-      </div>
+      <nav aria-label="مسیر صفحه">
+        <ol className="flex items-center gap-2 text-sm text-ink-muted flex-wrap">
+          <li>
+            <Link to="/" className="hover:text-accent transition-colors">صفحه اصلی</Link>
+          </li>
+          <li aria-hidden="true">/</li>
+          <li>
+            <Link
+              to={isTranslator ? '/people?tab=translator' : '/people'}
+              className="hover:text-accent transition-colors"
+            >
+              {isTranslator ? 'مترجمان' : 'نمایشنامه‌نویسان'}
+            </Link>
+          </li>
+          <li aria-hidden="true">/</li>
+          <li aria-current="page" className="text-ink font-semibold">
+            <bdi>{personName}</bdi>
+          </li>
+        </ol>
+      </nav>
 
-      {/* Profile Header */}
-      <div className="bg-surface rounded-xl shadow-sm border border-border p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <span className="inline-block text-xs font-bold px-2.5 py-1 rounded-full bg-accent-soft text-accent border border-indigo-100 mb-2">
+      {/* Profile Header + Biography */}
+      <section className="surface-card rounded-xl p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+          <div className="min-w-0">
+            <span className="inline-block text-xs font-bold px-2.5 py-1 rounded-full bg-accent-soft text-accent border border-accent/25 mb-2">
               {isTranslator ? 'مترجم' : 'نمایشنامه‌نویس'}
             </span>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-ink">{personName}</h2>
-            {latinNames.length > 0 && (
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
+              <bdi>{personName}</bdi>
+            </h1>
+            {displayLatinName && (
               <p className="text-sm text-ink-muted mt-1" dir="ltr">
-                {latinNames.join(', ')}
+                <bdi>{displayLatinName}</bdi>
               </p>
             )}
             {!isLoading && (
-              <div className="flex flex-wrap items-center gap-3 mt-3 text-sm text-ink-muted">
+              <div className="flex flex-wrap items-center gap-2.5 mt-3 text-sm tabular-nums">
                 <span className="px-3 py-1 bg-accent-soft text-accent rounded-lg font-semibold">
-                  {distinctWorksCount} اثر متمایز
+                  {formatPersianNumber(distinctWorksCount)} اثر متمایز
                 </span>
                 <span className="px-3 py-1 bg-subtle text-ink rounded-lg font-semibold">
-                  {totalCount} نسخه / ترجمه ثبت‌شده
+                  {formatPersianNumber(totalCount)} نسخه / ترجمه ثبت‌شده
                 </span>
               </div>
             )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {canModerate && (
+              <button
+                type="button"
+                onClick={openBioModal}
+                className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-surface border border-border-strong text-ink hover:bg-subtle transition-colors cursor-pointer"
+              >
+                <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                <span>{hasBioContent ? 'ویرایش بیوگرافی' : 'افزودن بیوگرافی'}</span>
+              </button>
+            )}
             <Link
               to={advancedSearchUrl}
-              className="px-4 py-2.5 rounded-xl text-xs font-bold bg-accent-soft text-accent hover:bg-accent-soft border border-border transition-colors"
+              className="inline-flex items-center min-h-[40px] px-4 py-2 rounded-xl text-xs font-bold bg-accent-soft text-accent border border-accent/25 hover:opacity-85 transition-opacity"
             >
               فیلتر پیشرفته روی این آثار
             </Link>
           </div>
         </div>
-      </div>
+
+        {/* Biography & Public Info Block */}
+        <div className="pt-4 border-t border-border space-y-3">
+          {(lifespanText || bioProfile?.nationality || safeWikiUrl !== 'about:blank' || safeWebsiteUrl !== 'about:blank') && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-ink-muted tabular-nums">
+              {lifespanText && (
+                <span className="inline-flex items-center gap-1.5 text-ink font-medium">
+                  <Calendar className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span>{lifespanText}</span>
+                </span>
+              )}
+              {bioProfile?.nationality && (
+                <span className="inline-flex items-center gap-1.5 text-ink font-medium">
+                  <MapPin className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span><bdi>{bioProfile.nationality}</bdi></span>
+                </span>
+              )}
+              {safeWikiUrl !== 'about:blank' && (
+                <a
+                  href={safeWikiUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-accent hover:underline font-medium"
+                >
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span>ویکی‌پدیا / منبع</span>
+                </a>
+              )}
+              {safeWebsiteUrl !== 'about:blank' && (
+                <a
+                  href={safeWebsiteUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-accent hover:underline font-medium"
+                >
+                  <Globe className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span>وب‌سایت رسمی</span>
+                </a>
+              )}
+            </div>
+          )}
+
+          {bioProfile?.bio ? (
+            <p className="text-sm text-ink leading-relaxed max-w-[72ch]">
+              <bdi>{bioProfile.bio}</bdi>
+            </p>
+          ) : (
+            <p className="text-xs text-ink-muted">
+              زندگینامهٔ کوتاه و مشخصات عمومی برای <bdi className="font-semibold text-ink">{personName}</bdi> هنوز تکمیل نشده است.
+            </p>
+          )}
+        </div>
+      </section>
 
       {error && (
-        <div className="p-4 bg-danger-soft text-danger border border-border rounded-xl text-sm">
-          خطا در بارگذاری آثار. لطفاً دوباره تلاش کنید.
+        <div role="alert" className="surface-card p-4 border-danger rounded-xl flex items-center justify-between gap-3">
+          <p className="text-sm text-danger">خطا در بارگذاری آثار. لطفاً دوباره تلاش کنید.</p>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg bg-accent text-accent-fg text-xs font-semibold cursor-pointer shrink-0"
+          >
+            <RotateCcw className="w-3.5 h-3.5 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
+            <span>تلاش مجدد</span>
+          </button>
+        </div>
+      )}
+
+      {totalCount > results.length && !isLoading && (
+        <div className="p-3.5 rounded-xl bg-accent-soft border border-accent/25 text-xs text-accent flex flex-wrap items-center justify-between gap-2 tabular-nums">
+          <span>
+            نمایش {formatPersianNumber(results.length)} مورد از {formatPersianNumber(totalCount)} نسخهٔ ثبت‌شده.
+          </span>
+          <Link to={advancedSearchUrl} className="font-bold underline">
+            مشاهدهٔ همه در جست‌وجوی پیشرفته
+          </Link>
         </div>
       )}
 
@@ -279,20 +494,21 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
             />
             <input
               type="text"
+              dir="auto"
               value={filterText}
               onChange={(e) => setFilterText(e.target.value)}
               placeholder="فیلتر در عنوان، ناشر یا مترجم…"
               aria-label="فیلتر متنی در آثار"
-              className="w-full min-h-[36px] ps-9 pe-8 py-1.5 border border-border rounded-lg bg-surface text-sm text-ink placeholder:text-ink-muted focus:border-accent"
+              className="w-full min-h-[38px] ps-9 pe-10 py-1.5 border border-border rounded-lg bg-surface text-sm text-ink placeholder:text-ink-muted focus:border-accent"
             />
             {filterText && (
               <button
                 type="button"
                 onClick={() => setFilterText('')}
                 aria-label="پاک کردن جست‌وجو"
-                className="absolute top-1/2 -translate-y-1/2 end-2 text-ink-muted hover:text-ink cursor-pointer"
+                className="w-9 h-9 inline-flex items-center justify-center rounded-lg absolute top-1/2 -translate-y-1/2 end-0.5 text-ink-muted hover:text-ink hover:bg-subtle cursor-pointer transition-colors"
               >
-                <X className="w-3.5 h-3.5" aria-hidden="true" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             )}
           </div>
@@ -302,7 +518,7 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
               value={filterPublisher}
               onChange={(e) => setFilterPublisher(e.target.value)}
               aria-label="فیلتر بر اساس ناشر"
-              className="min-h-[36px] px-2.5 py-1.5 border border-border rounded-lg text-xs font-medium bg-surface text-ink focus:border-accent cursor-pointer"
+              className="min-h-[38px] px-2.5 py-1.5 border border-border rounded-lg text-xs font-medium bg-surface text-ink focus:border-accent cursor-pointer"
             >
               <option value="">همهٔ ناشران</option>
               {publisherOptions.map((pub) => (
@@ -315,7 +531,7 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
             aria-label="فیلتر بر اساس وضعیت انتشار"
-            className="min-h-[36px] px-2.5 py-1.5 border border-border rounded-lg text-xs font-medium bg-surface text-ink focus:border-accent cursor-pointer"
+            className="min-h-[38px] px-2.5 py-1.5 border border-border rounded-lg text-xs font-medium bg-surface text-ink focus:border-accent cursor-pointer"
           >
             <option value="all">همهٔ وضعیت‌ها</option>
             {PUBLICATION_STATUS_OPTIONS.map((opt) => (
@@ -323,7 +539,7 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
             ))}
           </select>
 
-          <label className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1.5 border border-border rounded-lg bg-surface text-xs font-medium text-ink cursor-pointer select-none">
+          <label className="inline-flex items-center gap-1.5 min-h-[38px] px-2.5 py-1.5 border border-border rounded-lg bg-surface text-xs font-medium text-ink cursor-pointer select-none">
             <input
               type="checkbox"
               checked={filterMonologue}
@@ -336,13 +552,8 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
           {hasActiveFilters && (
             <button
               type="button"
-              onClick={() => {
-                setFilterText('');
-                setFilterPublisher('');
-                setFilterStatus('all');
-                setFilterMonologue(false);
-              }}
-              className="min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-semibold text-danger bg-danger-soft hover:opacity-90 transition-opacity cursor-pointer"
+              onClick={resetLocalFilters}
+              className="min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold text-danger bg-danger-soft hover:opacity-90 transition-opacity cursor-pointer"
             >
               پاک کردن فیلترها
             </button>
@@ -350,7 +561,7 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
         </div>
 
         <div className="flex items-center justify-between gap-3 flex-wrap pt-2 border-t border-border/60">
-          <p className="text-xs text-ink-muted tabular-nums">
+          <p role="status" aria-live="polite" className="text-xs text-ink-muted tabular-nums">
             {isLoading
               ? 'در حال بارگذاری آثار…'
               : hasActiveFilters
@@ -366,12 +577,154 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
       <SearchResults
         results={filteredAndSortedResults}
         loading={isLoading}
+        hasActiveFilters={hasActiveFilters}
+        onResetFilters={resetLocalFilters}
         viewMode="editions"
         onCardClick={setSelectedEdition}
         onOpenPlayFromBook={handleOpenPlayById}
         onCompareWork={(work, currentEditionId) => setCompareTarget({ work, currentEditionId })}
         onSelectPerson={handleSelectPerson}
       />
+
+      {/* Bio Editor Modal (Moderators/Admins) */}
+      {showBioModal && (
+        <Modal
+          onClose={() => setShowBioModal(false)}
+          title={hasBioContent ? 'ویرایش بیوگرافی و مشخصات' : 'افزودن بیوگرافی و مشخصات'}
+          subtitle={personName}
+          maxWidth="max-w-xl"
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              saveBioMutation.mutate(bioForm);
+            }}
+            className="p-6 space-y-4"
+          >
+            <div>
+              <label htmlFor="person-bio-text" className="block text-sm font-semibold text-ink mb-1.5">
+                بیوگرافی کوتاه
+              </label>
+              <textarea
+                id="person-bio-text"
+                rows={4}
+                value={bioForm.bio}
+                onChange={(e) => setBioForm((p) => ({ ...p, bio: e.target.value }))}
+                placeholder="معرفی کوتاهی از نویسنده یا مترجم، سبک کاری و مهم‌ترین آثار…"
+                className="w-full px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 text-sm"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="person-birth-year" className="block text-sm font-semibold text-ink mb-1.5">
+                  سال تولد
+                </label>
+                <input
+                  id="person-birth-year"
+                  type="text"
+                  value={bioForm.birth_year}
+                  onChange={(e) => setBioForm((p) => ({ ...p, birth_year: e.target.value }))}
+                  placeholder="مثال: ۱۳۱۷ یا ۱۸۶۰ م."
+                  className="w-full min-h-[42px] px-3.5 py-2 border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 text-sm"
+                />
+              </div>
+              <div>
+                <label htmlFor="person-death-year" className="block text-sm font-semibold text-ink mb-1.5">
+                  سال درگذشت (اختیاری)
+                </label>
+                <input
+                  id="person-death-year"
+                  type="text"
+                  value={bioForm.death_year}
+                  onChange={(e) => setBioForm((p) => ({ ...p, death_year: e.target.value }))}
+                  placeholder="مثال: ۱۳۸۶ یا ۱۹۰۴ م."
+                  className="w-full min-h-[42px] px-3.5 py-2 border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="person-nationality" className="block text-sm font-semibold text-ink mb-1.5">
+                  ملیت / زادگاه
+                </label>
+                <input
+                  id="person-nationality"
+                  type="text"
+                  value={bioForm.nationality}
+                  onChange={(e) => setBioForm((p) => ({ ...p, nationality: e.target.value }))}
+                  placeholder="مثال: ایران، تهران"
+                  className="w-full min-h-[42px] px-3.5 py-2 border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 text-sm"
+                />
+              </div>
+              <div>
+                <label htmlFor="person-latin-name" className="block text-sm font-semibold text-ink mb-1.5">
+                  نام به حروف لاتین
+                </label>
+                <input
+                  id="person-latin-name"
+                  type="text"
+                  dir="ltr"
+                  value={bioForm.latin_name}
+                  onChange={(e) => setBioForm((p) => ({ ...p, latin_name: e.target.value }))}
+                  placeholder="Bahram Beyzaie"
+                  className="w-full min-h-[42px] px-3.5 py-2 border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="person-wiki-url" className="block text-sm font-semibold text-ink mb-1.5">
+                  لینک ویکی‌پدیا یا منبع معتبر
+                </label>
+                <input
+                  id="person-wiki-url"
+                  type="url"
+                  dir="ltr"
+                  value={bioForm.wikipedia_url}
+                  onChange={(e) => setBioForm((p) => ({ ...p, wikipedia_url: e.target.value }))}
+                  placeholder="https://fa.wikipedia.org/..."
+                  className="w-full min-h-[42px] px-3.5 py-2 border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 text-sm"
+                />
+              </div>
+              <div>
+                <label htmlFor="person-website-url" className="block text-sm font-semibold text-ink mb-1.5">
+                  وب‌سایت رسمی (اختیاری)
+                </label>
+                <input
+                  id="person-website-url"
+                  type="url"
+                  dir="ltr"
+                  value={bioForm.website_url}
+                  onChange={(e) => setBioForm((p) => ({ ...p, website_url: e.target.value }))}
+                  placeholder="https://example.com"
+                  className="w-full min-h-[42px] px-3.5 py-2 border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-3 pt-3 border-t border-border">
+              <button
+                type="button"
+                onClick={() => setShowBioModal(false)}
+                className="min-h-[42px] px-4 py-2 rounded-xl border border-border-strong bg-surface text-ink-muted hover:text-ink hover:bg-subtle text-sm font-semibold transition-colors cursor-pointer"
+              >
+                انصراف
+              </button>
+              <button
+                type="submit"
+                disabled={saveBioMutation.isPending}
+                aria-busy={saveBioMutation.isPending}
+                className="min-h-[42px] px-6 py-2 rounded-xl bg-accent text-accent-fg font-bold text-sm hover:bg-accent-hover disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                {saveBioMutation.isPending ? 'در حال ذخیره…' : 'ذخیرهٔ مشخصات'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
 
       {/* Modals */}
       {selectedEdition && (
@@ -443,6 +796,6 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
           onSubmitted={() => { setDeleteTarget(null); refreshProfile(); }}
         />
       )}
-    </div>
+    </main>
   );
 }

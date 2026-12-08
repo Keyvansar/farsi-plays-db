@@ -1,18 +1,10 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight, Feather, Languages, RotateCcw, Search, SearchX, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { formatPersianNumber, mirrorHorizontalInRTL } from '../../utils/bilingual';
-
-function useDebounced(value, delay = 250) {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const t = setTimeout(() => setDebounced(value), delay);
-    return () => clearTimeout(t);
-  }, [value, delay]);
-  return debounced;
-}
 
 async function fetchPeopleDirectory(role, search) {
   if (!supabase) return [];
@@ -32,14 +24,12 @@ const ROLE_TABS = [
 
 export default function PeopleDirectoryView() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialTab = searchParams.get('tab') === 'translator' ? 'translator' : 'playwright';
-  const [role, setRole] = useState(initialTab);
+  const role = searchParams.get('tab') === 'translator' ? 'translator' : 'playwright';
   const [searchTerm, setSearchTerm] = useState('');
-  const debouncedSearch = useDebounced(searchTerm, 250);
+  const debouncedSearch = useDebouncedValue(searchTerm, 250);
   const tabRefs = useRef([]);
 
   const handleTabChange = (nextRole) => {
-    setRole(nextRole);
     setSearchParams(nextRole === 'translator' ? { tab: 'translator' } : {}, { replace: true });
   };
 
@@ -124,7 +114,7 @@ export default function PeopleDirectoryView() {
           <input
             id="people-search"
             type="text"
-            dir="rtl"
+            dir="auto"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder={isTranslator ? 'جست‌وجوی نام مترجم…' : 'جست‌وجوی نام نویسنده (فارسی یا لاتین)…'}
@@ -172,7 +162,7 @@ export default function PeopleDirectoryView() {
           <button
             type="button"
             onClick={() => refetch()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent text-accent-fg text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg bg-accent text-accent-fg text-xs font-semibold cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
             <span>تلاش مجدد</span>

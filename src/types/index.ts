@@ -75,6 +75,7 @@ export interface ExternalReference {
   id?: string;
   url: string;
   ref_type: string;
+  title?: string | null;
 }
 
 export interface BookPlaySummary {
@@ -189,6 +190,45 @@ export interface SearchFilters {
 export interface ExternalReferenceInput {
   url: string;
   ref_type: string;
+  title?: string;
+}
+
+export interface PersonProfile {
+  id: string;
+  person_name: string;
+  person_name_norm: string;
+  role: 'playwright' | 'translator';
+  bio: string | null;
+  birth_year: string | null;
+  death_year: string | null;
+  nationality: string | null;
+  latin_name: string | null;
+  wikipedia_url: string | null;
+  website_url: string | null;
+  updated_at?: string;
+}
+
+export interface PublisherSummary {
+  publisher_name: string;
+  edition_count: number;
+  book_count: number;
+  latest_year: number | null;
+  description: string | null;
+  city: string | null;
+  founded_year: string | null;
+  website_url: string | null;
+  total_count?: number;
+}
+
+export interface PublisherProfile {
+  id: string;
+  publisher_name: string;
+  publisher_name_norm: string;
+  description: string | null;
+  city: string | null;
+  founded_year: string | null;
+  website_url: string | null;
+  updated_at?: string;
 }
 
 export interface EditionSubmissionPayload {

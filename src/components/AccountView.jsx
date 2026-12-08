@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 import { normalizeFarsi } from '../utils/textUtils';
@@ -14,11 +14,16 @@ export default function AccountView({ user }) {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
 
-  const { role: userRole } = useUserRole(user);
+  useEffect(() => {
+    setDisplayName(user?.user_metadata?.display_name || '');
+  }, [user?.user_metadata?.display_name]);
+
+  const { role: userRole, isLoading: roleLoading } = useUserRole(user);
 
   // 🆕 Name update mutation
   const updateNameMutation = useMutation({
     mutationFn: async (normalizedName) => {
+      if (!supabase) throw new Error('اتصال به سرور در دسترس نیست.');
       const { error } = await supabase.auth.updateUser({
         data: { display_name: normalizedName }
       });
@@ -27,7 +32,7 @@ export default function AccountView({ user }) {
     onSuccess: () => {
       toast.success('نام با موفقیت به‌روزرسانی شد.');
       // Refresh the auth session to get updated metadata
-      supabase.auth.getSession().then(({ data: { session } }) => {
+      supabase?.auth.getSession().then(({ data: { session } }) => {
         if (session?.user) {
           queryClient.invalidateQueries({ queryKey: USER_ROLE_QUERY_KEY(user.id) });
         }
@@ -42,6 +47,7 @@ export default function AccountView({ user }) {
   // 🆕 Password update mutation
   const updatePasswordMutation = useMutation({
     mutationFn: async (password) => {
+      if (!supabase) throw new Error('اتصال به سرور در دسترس نیست.');
       const { error } = await supabase.auth.updateUser({
         password: password
       });
@@ -95,25 +101,27 @@ export default function AccountView({ user }) {
   };
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6" dir="rtl">
-      <h2 className="text-2xl font-bold text-ink">حساب کاربری</h2>
+    <main className="max-w-2xl mx-auto space-y-6" dir="rtl">
+      <h1 className="text-2xl font-bold text-ink">حساب کاربری</h1>
 
       {/* Profile Info Card */}
-      <div className="bg-surface rounded-xl shadow-sm border border-border p-6">
-        <h3 className="text-lg font-bold text-ink mb-4">اطلاعات حساب</h3>
+      <div className="surface-card rounded-xl p-6">
+        <h2 className="text-lg font-bold text-ink mb-4">اطلاعات حساب</h2>
 
         <div className="space-y-3 text-sm">
           <div className="flex justify-between py-2 border-b border-border">
             <span className="text-ink-muted">ایمیل:</span>
-            <span className="font-medium" dir="ltr">{user?.email}</span>
+            <span className="font-medium text-ink" dir="ltr">{user?.email}</span>
           </div>
           <div className="flex justify-between py-2 border-b border-border">
             <span className="text-ink-muted">نقش:</span>
-            <span className="font-medium text-accent">{ROLE_LABELS[userRole] || userRole}</span>
+            <span className="font-medium text-accent">
+              {roleLoading ? 'در حال بررسی…' : (ROLE_LABELS[userRole] || userRole)}
+            </span>
           </div>
           <div className="flex justify-between py-2">
             <span className="text-ink-muted">عضویت از:</span>
-            <span className="font-medium">
+            <span className="font-medium text-ink tabular-nums">
               {user?.created_at ? new Date(user.created_at).toLocaleDateString('fa-IR') : '—'}
             </span>
           </div>
@@ -121,8 +129,8 @@ export default function AccountView({ user }) {
       </div>
 
       {/* Display Name Update */}
-      <div className="bg-surface rounded-xl shadow-sm border border-border p-6">
-        <h3 className="text-lg font-bold text-ink mb-4">تغییر نام نمایشی</h3>
+      <div className="surface-card rounded-xl p-6">
+        <h2 className="text-lg font-bold text-ink mb-4">تغییر نام نمایشی</h2>
 
         <form onSubmit={handleUpdateName} className="space-y-4">
           <div>
@@ -132,16 +140,18 @@ export default function AccountView({ user }) {
             <input
               id="account-display-name"
               type="text"
+              autoComplete="name"
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              className="w-full px-4 py-3 border-2 border-border-strong rounded-xl focus:border-accent focus:ring-0"
+              className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors"
               placeholder="مثال: بهرام بیضایی"
             />
           </div>
           <button
             type="submit"
             disabled={updateNameMutation.isPending}
-            className="w-full py-3 bg-accent text-accent-fg rounded-xl font-bold hover:bg-accent-hover disabled:opacity-50 transition-colors"
+            aria-busy={updateNameMutation.isPending}
+            className="w-full min-h-[44px] py-2.5 bg-accent text-accent-fg rounded-xl font-bold hover:bg-accent-hover disabled:opacity-50 transition-colors cursor-pointer disabled:cursor-not-allowed"
           >
             {updateNameMutation.isPending ? 'در حال ذخیره...' : 'ذخیره نام'}
           </button>
@@ -149,8 +159,8 @@ export default function AccountView({ user }) {
       </div>
 
       {/* Password Change */}
-      <div className="bg-surface rounded-xl shadow-sm border border-border p-6">
-        <h3 className="text-lg font-bold text-ink mb-4">تغییر رمز عبور</h3>
+      <div className="surface-card rounded-xl p-6">
+        <h2 className="text-lg font-bold text-ink mb-4">تغییر رمز عبور</h2>
 
         <form onSubmit={handleUpdatePassword} className="space-y-4">
           <div>
@@ -160,9 +170,10 @@ export default function AccountView({ user }) {
             <input
               id="account-new-password"
               type="password"
+              autoComplete="new-password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              className="w-full px-4 py-3 border-2 border-border-strong rounded-xl focus:border-accent focus:ring-0"
+              className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors"
               placeholder="حداقل ۶ کاراکتر"
               dir="ltr"
               required
@@ -176,9 +187,10 @@ export default function AccountView({ user }) {
             <input
               id="account-confirm-password"
               type="password"
+              autoComplete="new-password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              className="w-full px-4 py-3 border-2 border-border-strong rounded-xl focus:border-accent focus:ring-0"
+              className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors"
               placeholder="رمز عبور جدید را دوباره وارد کنید"
               dir="ltr"
               required
@@ -188,7 +200,8 @@ export default function AccountView({ user }) {
           <button
             type="submit"
             disabled={updatePasswordMutation.isPending}
-            className="w-full py-3 bg-accent text-accent-fg rounded-xl font-bold hover:bg-accent-hover disabled:opacity-50 transition-colors"
+            aria-busy={updatePasswordMutation.isPending}
+            className="w-full min-h-[44px] py-2.5 bg-accent text-accent-fg rounded-xl font-bold hover:bg-accent-hover disabled:opacity-50 transition-colors cursor-pointer disabled:cursor-not-allowed"
           >
             {updatePasswordMutation.isPending ? 'در حال تغییر...' : 'تغییر رمز عبور'}
           </button>
@@ -196,15 +209,15 @@ export default function AccountView({ user }) {
       </div>
 
       {/* Sign Out */}
-      <div className="bg-surface rounded-xl shadow-sm border border-border p-6">
+      <div className="surface-card rounded-xl p-6">
         <button
           type="button"
           onClick={handleSignOut}
-          className="w-full py-3 bg-danger-soft text-danger border border-border rounded-xl font-bold hover:bg-danger-soft transition-colors cursor-pointer"
+          className="w-full min-h-[44px] py-2.5 bg-danger-soft text-danger border border-danger/25 rounded-xl font-bold hover:opacity-85 transition-opacity cursor-pointer"
         >
           خروج از حساب
         </button>
       </div>
-    </div>
+    </main>
   );
 }

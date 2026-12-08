@@ -109,11 +109,10 @@ export default function ResetPasswordView() {
 
       if (error) throw error;
 
-      toast.success('رمز عبور با موفقیت تغییر کرد. در حال انتقال به صفحه ورود...');
+      toast.success('رمز عبور با موفقیت تغییر کرد. در حال انتقال به صفحه اصلی...');
 
-      // Redirect to login after 2 seconds
       redirectTimerRef.current = setTimeout(() => {
-        navigate('/login');
+        navigate('/');
       }, 2000);
 
     } catch (err) {
@@ -126,20 +125,20 @@ export default function ResetPasswordView() {
 
   if (isChecking) {
     return (
-      <div className="flex justify-center items-center min-h-[400px]">
+      <main role="status" aria-live="polite" className="flex justify-center items-center min-h-[400px]">
         <p className="text-ink-muted">در حال بررسی لینک بازیابی...</p>
-      </div>
+      </main>
     );
   }
 
   return (
-    <div className="max-w-md mx-auto" dir="rtl">
-      <div className="bg-surface rounded-2xl shadow-lg p-8">
+    <main className="max-w-md mx-auto" dir="rtl">
+      <div className="surface-card rounded-2xl p-8">
         <div className="text-center mb-6">
           <div className="w-16 h-16 bg-accent-soft text-accent rounded-full flex items-center justify-center mx-auto mb-4">
             <KeyRound className="w-8 h-8" strokeWidth={1.75} aria-hidden="true" />
           </div>
-          <h2 className="text-2xl font-bold text-ink">بازیابی رمز عبور</h2>
+          <h1 className="text-2xl font-bold text-ink">بازیابی رمز عبور</h1>
           <p className="text-sm text-ink-muted mt-2">
             رمز عبور جدید خود را وارد کنید
           </p>
@@ -147,13 +146,13 @@ export default function ResetPasswordView() {
 
         {!isValidSession ? (
           <div className="text-center space-y-4">
-            {/* Kept as a persistent inline message for broken/expired links */}
-            <div className="p-3 rounded-lg text-sm border bg-danger-soft text-danger border-border">
+            <div role="alert" className="p-3 rounded-lg text-sm border bg-danger-soft text-danger border-danger/25">
               لینک بازیابی معتبر نیست یا منقضی شده است. لطفاً دوباره درخواست بازیابی رمز عبور دهید.
             </div>
             <button
+              type="button"
               onClick={() => navigate('/login')}
-              className="px-6 py-3 bg-accent text-accent-fg rounded-xl font-bold hover:bg-accent-hover transition-colors"
+              className="min-h-[44px] px-6 py-2.5 bg-accent text-accent-fg rounded-xl font-bold hover:bg-accent-hover transition-colors cursor-pointer"
             >
               بازگشت به صفحه ورود
             </button>
@@ -167,9 +166,10 @@ export default function ResetPasswordView() {
               <input
                 id="reset-new-password"
                 type="password"
+                autoComplete="new-password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                className="w-full px-4 py-3 border-2 border-border-strong rounded-xl focus:border-accent focus:ring-0"
+                className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors"
                 placeholder="حداقل ۶ کاراکتر"
                 dir="ltr"
                 required
@@ -183,9 +183,10 @@ export default function ResetPasswordView() {
               <input
                 id="reset-confirm-password"
                 type="password"
+                autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full px-4 py-3 border-2 border-border-strong rounded-xl focus:border-accent focus:ring-0"
+                className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors"
                 placeholder="رمز عبور را دوباره وارد کنید"
                 dir="ltr"
                 required
@@ -195,13 +196,14 @@ export default function ResetPasswordView() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full py-3.5 bg-accent text-accent-fg rounded-xl font-bold hover:bg-accent-hover disabled:opacity-50 transition-colors"
+              aria-busy={isSubmitting}
+              className="w-full min-h-[44px] py-3 bg-accent text-accent-fg rounded-xl font-bold hover:bg-accent-hover disabled:opacity-50 transition-colors cursor-pointer disabled:cursor-not-allowed"
             >
               {isSubmitting ? 'در حال ذخیره...' : 'ذخیره رمز عبور جدید'}
             </button>
           </form>
         )}
       </div>
-    </div>
+    </main>
   );
 }

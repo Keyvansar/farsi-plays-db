@@ -15,6 +15,7 @@ export function useSubmitDraft(
   emptyFormValues: EditionFormData
 ) {
   const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const skipDraftSave = useRef<boolean>(false);
   const isClearing = useRef<boolean>(false);
   const draftRestored = useRef<boolean>(false);
@@ -53,6 +54,7 @@ export function useSubmitDraft(
     return () => {
       subscription.unsubscribe();
       if (draftTimer.current) clearTimeout(draftTimer.current);
+      if (clearTimer.current) clearTimeout(clearTimer.current);
     };
   }, [watch]);
 
@@ -69,9 +71,11 @@ export function useSubmitDraft(
     reset(emptyFormValues);
     localStorage.removeItem(DRAFT_KEY);
 
-    setTimeout(() => {
+    if (clearTimer.current) clearTimeout(clearTimer.current);
+    clearTimer.current = setTimeout(() => {
       isClearing.current = false;
       skipDraftSave.current = false;
+      clearTimer.current = null;
     }, 1200);
   };
 

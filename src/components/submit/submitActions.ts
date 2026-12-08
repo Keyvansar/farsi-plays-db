@@ -1,5 +1,5 @@
 import { supabase } from '../../lib/supabase';
-import { normalizeFarsi, normalizeLatinText } from '../../utils/textUtils';
+import { isValidHttpUrl, normalizeFarsi, normalizeLatinText } from '../../utils/textUtils';
 import { parseFlexibleDigits } from '../../utils/bilingual';
 import type { EditionFormData, EditionFormInput } from '../../schemas/editionSchema';
 import type {
@@ -22,6 +22,7 @@ const SUGGESTABLE_FIELDS = [
   'publication_year_solar',
   'publication_year_gregorian',
   'original_year',
+  'original_year_calendar',
   'isbn',
   'page_count',
   'cast_men',
@@ -60,8 +61,7 @@ const parseNullableInt = (val: string | null | undefined): number | null => {
   return Number.isNaN(parsed) ? null : parsed;
 };
 
-const isSafeHttpUrl = (url: string | null | undefined): boolean =>
-  typeof url === 'string' && /^https?:\/\//i.test(url.trim());
+const isSafeHttpUrl = (url: string | null | undefined): boolean => isValidHttpUrl(url);
 
 const normalizeOptionalText = (val: string | null | undefined): string | null => {
   const normalized = normalizeFarsi(val);
@@ -148,10 +148,11 @@ export const buildPayload = (
     synopsis: normalizeOptionalText(formData.synopsis),
     tags: (formData.tags || []).map((t) => normalizeFarsi(t)).filter(Boolean),
     external_references: (formData.external_references || [])
-      .filter((r): r is { url: string; ref_type?: string } => Boolean(r && r.url))
+      .filter((r): r is { url: string; ref_type?: string; title?: string } => Boolean(r && r.url))
       .map((r) => ({
         url: r.url.trim(),
         ref_type: r.ref_type || 'other',
+        title: normalizeFarsi(r.title) || undefined,
       })),
     submitter_name: normalizeOptionalText(formData.submitter_name),
     submitter_email: formData.submitter_email?.trim() || null,
@@ -168,38 +169,43 @@ export const attachTagsAndLinks = async (
   const client = requireSupabase();
 
   for (const label of p.tags) {
-    let { data: tax } = await client
+    let { data: tax, error: taxLookupErr } = await client
       .from('taxonomy')
       .select('id')
       .eq('label_fa', label)
       .maybeSingle();
+    if (taxLookupErr) throw taxLookupErr;
 
     if (!tax) {
-      const { data: newTax } = await client
+      const { data: newTax, error: newTaxErr } = await client
         .from('taxonomy')
         .insert({ label_fa: label, category: 'user_tag', is_approved: false })
         .select('id')
         .single();
+      if (newTaxErr) throw newTaxErr;
       tax = newTax;
     }
 
     if (tax) {
-      await client.from('edition_tags').upsert({
+      const { error: tagErr } = await client.from('edition_tags').upsert({
         farsi_edition_id: editionId,
         taxonomy_id: tax.id,
       });
+      if (tagErr) throw tagErr;
     }
   }
 
   const safeRefs = p.external_references.filter((r) => isSafeHttpUrl(r.url));
   if (safeRefs.length > 0) {
-    await client.from('external_references').insert(
+    const { error: refErr } = await client.from('external_references').insert(
       safeRefs.map((r) => ({
         farsi_edition_id: editionId,
         url: r.url.trim(),
         ref_type: r.ref_type || 'other',
+        title: r.title?.trim() || null,
       }))
     );
+    if (refErr) throw refErr;
   }
 };
 
@@ -376,36 +382,41 @@ export const updateExisting = async (
     (r) => isSafeHttpUrl(r.url) && !existingUrls.includes(r.url.trim())
   );
   if (newRefs.length > 0) {
-    await client.from('external_references').insert(
+    const { error: refErr } = await client.from('external_references').insert(
       newRefs.map((r) => ({
         farsi_edition_id: ed.id,
         url: r.url.trim(),
         ref_type: r.ref_type || 'other',
+        title: r.title?.trim() || null,
       }))
     );
+    if (refErr) throw refErr;
   }
 
   for (const label of p.tags) {
-    let { data: tax } = await client
+    let { data: tax, error: taxLookupErr } = await client
       .from('taxonomy')
       .select('id')
       .eq('label_fa', label)
       .maybeSingle();
+    if (taxLookupErr) throw taxLookupErr;
 
     if (!tax) {
-      const { data: newTax } = await client
+      const { data: newTax, error: newTaxErr } = await client
         .from('taxonomy')
         .insert({ label_fa: label, category: 'user_tag', is_approved: false })
         .select('id')
         .single();
+      if (newTaxErr) throw newTaxErr;
       tax = newTax;
     }
 
     if (tax) {
-      await client.from('edition_tags').upsert({
+      const { error: tagErr } = await client.from('edition_tags').upsert({
         farsi_edition_id: ed.id,
         taxonomy_id: tax.id,
       });
+      if (tagErr) throw tagErr;
     }
   }
 
@@ -445,6 +456,8 @@ export const queueCompletionSuggestions = async (
         return ed.publication_year_gregorian?.toString() || '';
       case 'original_year':
         return ed.original_year?.toString() || '';
+      case 'original_year_calendar':
+        return ed.original_year_calendar || '';
       case 'isbn':
         return ed.isbn || '';
       case 'page_count':
@@ -496,6 +509,8 @@ export const queueCompletionSuggestions = async (
         return p.publication_year_gregorian?.toString() || '';
       case 'original_year':
         return p.original_year?.toString() || '';
+      case 'original_year_calendar':
+        return p.original_year_calendar || '';
       case 'isbn':
         return p.isbn || '';
       case 'page_count':
@@ -532,7 +547,7 @@ export const queueCompletionSuggestions = async (
     const newValue = getNewValue(field);
     if (!newValue) continue;
 
-    await client.from('pending_submissions').insert({
+    const { error: qErr } = await client.from('pending_submissions').insert({
       action_type: 'edit_suggestion',
       edition_id: ed.id,
       field_name: field,
@@ -545,6 +560,7 @@ export const queueCompletionSuggestions = async (
         note: 'تکمیل اثر از فرم ثبت',
       },
     });
+    if (qErr) throw qErr;
   }
 };
 

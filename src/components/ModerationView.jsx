@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Check, ChevronDown, RefreshCw, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { sanitizeUrl } from '../utils/textUtils';
-import { formatPersianNumber, formatPersianYear, formatWrittenYear } from '../utils/bilingual';
+import { formatPersianNumber, formatPersianYear, formatWrittenYear, mirrorHorizontalInRTL } from '../utils/bilingual';
 import {
   getCastAgeGroupLabel,
   getFlagTypeLabel,
@@ -32,19 +32,19 @@ function formatDiffValue(fieldName, val) {
 }
 
 const TABS = [
-  { key: 'all', label: 'همه', icon: '' },
-  { key: 'edit_suggestion', label: 'پیشنهاد ویرایش', icon: '' },
-  { key: 'new_submission', label: 'ثبت جدید', icon: '' },
-  { key: 'delete_suggestion', label: 'پیشنهاد حذف', icon: '' },
-  { key: 'flag', label: 'گزارش خطا', icon: '' },
+  { key: 'all', label: 'همه' },
+  { key: 'edit_suggestion', label: 'پیشنهاد ویرایش' },
+  { key: 'new_submission', label: 'ثبت جدید' },
+  { key: 'delete_suggestion', label: 'پیشنهاد حذف' },
+  { key: 'flag', label: 'گزارش خطا' },
 ];
 
 const TYPE_STYLES = {
-  direct_edit: { badge: 'bg-success-soft text-success', border: 'border-border', label: 'ویرایش مستقیم', icon: '' },
-  edit_suggestion: { badge: 'bg-accent-soft text-accent', border: 'border-border', label: 'پیشنهاد ویرایش', icon: '' },
-  new_submission: { badge: 'bg-accent-soft text-accent', border: 'border-border', label: 'ثبت اثر جدید', icon: '' },
-  delete_suggestion: { badge: 'bg-warning-soft text-warning', border: 'border-border', label: 'پیشنهاد حذف', icon: '' },
-  flag: { badge: 'bg-danger-soft text-danger', border: 'border-border', label: 'گزارش خطا', icon: '' },
+  direct_edit: { badge: 'bg-success-soft text-success', border: 'border-border', label: 'ویرایش مستقیم' },
+  edit_suggestion: { badge: 'bg-accent-soft text-accent', border: 'border-border', label: 'پیشنهاد ویرایش' },
+  new_submission: { badge: 'bg-accent-soft text-accent', border: 'border-border', label: 'ثبت اثر جدید' },
+  delete_suggestion: { badge: 'bg-warning-soft text-warning', border: 'border-border', label: 'پیشنهاد حذف' },
+  flag: { badge: 'bg-danger-soft text-danger', border: 'border-border', label: 'گزارش خطا' },
 };
 
 // 🆕 Query key for cache management
@@ -77,40 +77,47 @@ export default function ModerationView() {
   // 🆕 Approve mutation
   const approveMutation = useMutation({
     mutationFn: async (ids) => {
+      if (!supabase) throw new Error('اتصال به پایگاه داده برقرار نیست');
       const results = [];
       for (const id of ids) {
         const { data, error } = await supabase.rpc('approve_pending_submission', { submission_id: id });
-        results.push({ id, success: !error && data?.success });
+        const ok = !error && Boolean(data?.success);
+        if (!ok) {
+          console.error('Approve RPC failed:', id, error?.message || data?.error);
+        }
+        results.push({ id, success: ok, errorMessage: error?.message || data?.error || null });
       }
       return results;
     },
     onMutate: async (ids) => {
-      // Cancel any outgoing refetches
       await queryClient.cancelQueries({ queryKey: PENDING_QUERY_KEY });
-
-      // Snapshot previous value
       const previousSubmissions = queryClient.getQueryData(PENDING_QUERY_KEY);
-
-      // 🚀 Optimistic update: remove items immediately
       queryClient.setQueryData(PENDING_QUERY_KEY, (old) =>
         (old || []).filter((s) => !ids.includes(s.id))
       );
-
       return { previousSubmissions };
     },
-    onSuccess: (results) => {
-      const successCount = results.filter((r) => r.success).length;
-      const errorCount = results.length - successCount;
+    onSuccess: (results, _ids, context) => {
+      const failedIds = new Set(results.filter((r) => !r.success).map((r) => r.id));
+      const successCount = results.length - failedIds.size;
+      const errorCount = failedIds.size;
+
+      if (failedIds.size > 0 && context?.previousSubmissions) {
+        const failedItems = context.previousSubmissions.filter((s) => failedIds.has(s.id));
+        queryClient.setQueryData(PENDING_QUERY_KEY, (old) => [...failedItems, ...(old || [])]);
+      }
 
       if (errorCount === 0) {
-        toast.success(`${successCount} مورد با موفقیت تایید شد.`);
+        toast.success(`${formatPersianNumber(successCount)} مورد با موفقیت تایید شد.`);
+      } else if (successCount === 0) {
+        const firstErr = results.find((r) => r.errorMessage)?.errorMessage;
+        toast.error(firstErr ? `خطا در تایید: ${firstErr}` : 'تایید موارد انتخاب‌شده ناموفق بود.');
       } else {
-        toast.warning(`${successCount} تایید شد، ${errorCount} خطا داشت.`);
+        toast.warning(`${formatPersianNumber(successCount)} تایید شد، ${formatPersianNumber(errorCount)} خطا داشت.`);
       }
       setSelectedIds(new Set());
     },
-    onError: (err, ids, context) => {
-      // Rollback on error
+    onError: (err, _ids, context) => {
       if (context?.previousSubmissions !== undefined) {
         queryClient.setQueryData(PENDING_QUERY_KEY, context.previousSubmissions);
       }
@@ -118,7 +125,6 @@ export default function ModerationView() {
       toast.error('خطا در پردازش درخواست‌ها. لطفاً دوباره تلاش کنید.');
     },
     onSettled: () => {
-      // Always refetch to ensure sync with server
       queryClient.invalidateQueries({ queryKey: PENDING_QUERY_KEY });
       invalidateCatalogQueries(queryClient);
       setProcessingIds(new Set());
@@ -128,10 +134,15 @@ export default function ModerationView() {
   // 🆕 Reject mutation
   const rejectMutation = useMutation({
     mutationFn: async ({ ids, reason }) => {
+      if (!supabase) throw new Error('اتصال به پایگاه داده برقرار نیست');
       const results = [];
       for (const id of ids) {
         const { data, error } = await supabase.rpc('reject_pending_submission', { submission_id: id, reason });
-        results.push({ id, success: !error && data?.success });
+        const ok = !error && Boolean(data?.success);
+        if (!ok) {
+          console.error('Reject RPC failed:', id, error?.message || data?.error);
+        }
+        results.push({ id, success: ok, errorMessage: error?.message || data?.error || null });
       }
       return results;
     },
@@ -143,13 +154,23 @@ export default function ModerationView() {
       );
       return { previousSubmissions };
     },
-    onSuccess: (results) => {
-      const successCount = results.filter((r) => r.success).length;
-      const errorCount = results.length - successCount;
+    onSuccess: (results, _variables, context) => {
+      const failedIds = new Set(results.filter((r) => !r.success).map((r) => r.id));
+      const successCount = results.length - failedIds.size;
+      const errorCount = failedIds.size;
+
+      if (failedIds.size > 0 && context?.previousSubmissions) {
+        const failedItems = context.previousSubmissions.filter((s) => failedIds.has(s.id));
+        queryClient.setQueryData(PENDING_QUERY_KEY, (old) => [...failedItems, ...(old || [])]);
+      }
+
       if (errorCount === 0) {
-        toast.success(`${successCount} مورد رد شد.`);
+        toast.success(`${formatPersianNumber(successCount)} مورد رد شد.`);
+      } else if (successCount === 0) {
+        const firstErr = results.find((r) => r.errorMessage)?.errorMessage;
+        toast.error(firstErr ? `خطا در رد درخواست: ${firstErr}` : 'رد کردن موارد انتخاب‌شده ناموفق بود.');
       } else {
-        toast.warning(`${successCount} مورد رد شد، ${errorCount} مورد خطا داشت.`);
+        toast.warning(`${formatPersianNumber(successCount)} مورد رد شد، ${formatPersianNumber(errorCount)} مورد خطا داشت.`);
       }
       setSelectedIds(new Set());
     },
@@ -343,13 +364,36 @@ export default function ModerationView() {
         {p.external_references?.length > 0 && (
           <div className="bg-subtle rounded-lg p-3 border border-border">
             <p className="text-xs font-bold text-accent mb-2">لینک‌های خارجی</p>
-            <div className="space-y-1">
-              {p.external_references.map((ref, i) => (
-                <a key={i} href={sanitizeUrl(ref.url)} target="_blank" rel="noopener noreferrer"
-                  className="block text-xs text-accent hover:underline truncate" dir="ltr">
-                   {ref.url}
-                </a>
-              ))}
+            <div className="space-y-1.5">
+              {p.external_references.map((ref, i) => {
+                const safeHref = sanitizeUrl(ref.url);
+                if (safeHref === 'about:blank') {
+                  return (
+                    <span key={i} className="block text-xs text-ink-muted truncate" dir="ltr">
+                      {ref.url}
+                    </span>
+                  );
+                }
+                return (
+                  <a
+                    key={i}
+                    href={safeHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block text-xs text-accent hover:underline truncate"
+                  >
+                    {ref.title ? (
+                      <>
+                        <span className="font-semibold text-ink">{ref.title}</span>
+                        <span className="text-ink-muted mx-1.5" aria-hidden="true">•</span>
+                        <bdi dir="ltr">{ref.url}</bdi>
+                      </>
+                    ) : (
+                      <bdi dir="ltr">{ref.url}</bdi>
+                    )}
+                  </a>
+                );
+              })}
             </div>
           </div>
         )}
@@ -365,41 +409,61 @@ export default function ModerationView() {
     );
   };
 
-  if (loading) return <div className="text-center py-12 text-ink-muted">در حال بارگذاری...</div>;
+  if (loading) {
+    return (
+      <main role="status" aria-live="polite" className="text-center py-12 text-ink-muted">
+        در حال بارگذاری...
+      </main>
+    );
+  }
 
   if (isError) {
     return (
-      <div className="surface-card rounded-xl p-8 text-center space-y-4" dir="rtl">
+      <main role="alert" className="surface-card rounded-xl p-8 text-center space-y-4" dir="rtl">
         <p className="text-sm font-medium text-danger">
           خطا در بارگذاری کارتابل بررسی. لطفاً اتصال را بررسی کنید و دوباره تلاش کنید.
         </p>
         <button
           type="button"
           onClick={() => refetch()}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-sm font-medium transition-colors cursor-pointer"
+          className="inline-flex items-center gap-2 min-h-[40px] px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-sm font-medium transition-colors cursor-pointer"
         >
           <RefreshCw className="w-4 h-4" aria-hidden="true" />
           <span>تلاش مجدد</span>
         </button>
-      </div>
+      </main>
     );
   }
 
-  return (
-    <div className="surface-card rounded-xl p-5 sm:p-6" dir="rtl">
-      <h2 className="text-2xl font-bold text-ink mb-6">کارتابل بررسی</h2>
+  const handleTabKeyDown = (e, idx) => {
+    const dir = mirrorHorizontalInRTL(e.key, true);
+    if (dir === 'next' || dir === 'prev') {
+      e.preventDefault();
+      const nextIdx = dir === 'next' ? (idx + 1) % TABS.length : (idx - 1 + TABS.length) % TABS.length;
+      setActiveTab(TABS[nextIdx].key);
+      setSelectedIds(new Set());
+    }
+  };
 
-      <div className="flex gap-2 mb-4 overflow-x-auto pb-2">
-        {TABS.map((tab) => {
+  return (
+    <main className="surface-card rounded-xl p-5 sm:p-6" dir="rtl">
+      <h1 className="text-2xl font-bold text-ink mb-6">کارتابل بررسی</h1>
+
+      <div role="tablist" aria-label="فیلتر نوع درخواست‌ها" className="flex gap-2 mb-4 overflow-x-auto pb-2">
+        {TABS.map((tab, idx) => {
           const count = tab.key === 'all'
             ? submissions.length
             : submissions.filter((s) => s.action_type === tab.key).length;
+          const isSelected = activeTab === tab.key;
           return (
             <button
               key={tab.key}
               type="button"
+              role="tab"
+              aria-selected={isSelected}
               onClick={() => { setActiveTab(tab.key); setSelectedIds(new Set()); }}
-              className={`px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors cursor-pointer ${activeTab === tab.key
+              onKeyDown={(e) => handleTabKeyDown(e, idx)}
+              className={`min-h-[38px] px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors cursor-pointer ${isSelected
                   ? 'bg-accent text-accent-fg'
                   : 'bg-subtle text-ink-muted hover:text-ink hover:bg-border/40'
                 }`}
@@ -408,7 +472,7 @@ export default function ModerationView() {
               {count > 0 && (
                 <span
                   className={`ms-1.5 px-1.5 py-0.5 rounded text-xs tabular-nums ${
-                    activeTab === tab.key ? 'bg-accent-fg/20' : 'bg-surface border border-border text-ink'
+                    isSelected ? 'bg-accent-fg/20' : 'bg-surface border border-border text-ink'
                   }`}
                 >
                   {formatPersianNumber(count)}
@@ -431,7 +495,7 @@ export default function ModerationView() {
             <span>انتخاب همه</span>
           </label>
 
-          <span className="text-border-strong">|</span>
+          <span className="h-4 w-px bg-border-strong" aria-hidden="true" />
           <span className="text-sm text-ink-muted tabular-nums">{formatPersianNumber(selectedIds.size)} انتخاب شده</span>
 
           <div className="flex gap-2 ms-auto flex-wrap">
@@ -441,7 +505,7 @@ export default function ModerationView() {
                   type="button"
                   onClick={() => bulkApprove([...selectedIds])}
                   disabled={processingIds.size > 0}
-                  className="px-3 py-1.5 bg-success text-accent-fg rounded-lg text-xs font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity cursor-pointer tabular-nums"
+                  className="min-h-[36px] px-3 py-1.5 bg-success text-accent-fg rounded-lg text-xs font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity cursor-pointer tabular-nums"
                 >
                   تایید انتخاب‌شده‌ها ({formatPersianNumber(selectedIds.size)})
                 </button>
@@ -449,14 +513,14 @@ export default function ModerationView() {
                   type="button"
                   onClick={() => bulkReject([...selectedIds])}
                   disabled={processingIds.size > 0}
-                  className="px-3 py-1.5 bg-danger text-accent-fg rounded-lg text-xs font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity cursor-pointer tabular-nums"
+                  className="min-h-[36px] px-3 py-1.5 bg-danger text-accent-fg rounded-lg text-xs font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity cursor-pointer tabular-nums"
                 >
                   رد انتخاب‌شده‌ها ({formatPersianNumber(selectedIds.size)})
                 </button>
                 <button
                   type="button"
                   onClick={() => setSelectedIds(new Set())}
-                  className="px-3 py-1.5 bg-surface border border-border text-ink-muted hover:text-ink rounded-lg text-xs font-medium transition-colors cursor-pointer"
+                  className="min-h-[36px] px-3 py-1.5 bg-surface border border-border text-ink-muted hover:text-ink rounded-lg text-xs font-medium transition-colors cursor-pointer"
                 >
                   لغو انتخاب
                 </button>
@@ -466,7 +530,7 @@ export default function ModerationView() {
               type="button"
               onClick={() => bulkApprove(filtered.map((s) => s.id))}
               disabled={processingIds.size > 0}
-              className="px-3 py-1.5 bg-success-soft text-success border border-success/25 rounded-lg text-xs font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity cursor-pointer tabular-nums"
+              className="min-h-[36px] px-3 py-1.5 bg-success-soft text-success border border-success/25 rounded-lg text-xs font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity cursor-pointer tabular-nums"
             >
               تایید همه ({formatPersianNumber(filtered.length)})
             </button>
@@ -474,7 +538,7 @@ export default function ModerationView() {
               type="button"
               onClick={() => bulkReject(filtered.map((s) => s.id))}
               disabled={processingIds.size > 0}
-              className="px-3 py-1.5 bg-danger-soft text-danger border border-danger/25 rounded-lg text-xs font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity cursor-pointer tabular-nums"
+              className="min-h-[36px] px-3 py-1.5 bg-danger-soft text-danger border border-danger/25 rounded-lg text-xs font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity cursor-pointer tabular-nums"
             >
               رد همه ({formatPersianNumber(filtered.length)})
             </button>
@@ -483,7 +547,7 @@ export default function ModerationView() {
       )}
 
       {filtered.length === 0 && !loading && (
-        <div className="text-center py-12 text-ink-muted border-2 border-dashed border-border-strong rounded-xl">
+        <div className="text-center py-12 text-ink-muted border border-dashed border-border-strong rounded-xl">
           موردی برای بررسی وجود ندارد.
         </div>
       )}
@@ -606,6 +670,6 @@ export default function ModerationView() {
           </form>
         </Modal>
       )}
-    </div>
+    </main>
   );
 }

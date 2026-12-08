@@ -27,6 +27,7 @@ async function fetchDuplicateMatches(titleQuery: string): Promise<DuplicateMatch
     publication_year_solar: (row.publication_year_solar as number | null) ?? null,
     publication_year_gregorian: (row.publication_year_gregorian as number | null) ?? null,
     original_year: (row.original_year as number | null) ?? null,
+    original_year_calendar: (row.original_year_calendar as DuplicateMatch['original_year_calendar']) ?? null,
     page_count: (row.page_count as number | null) ?? null,
     isbn: (row.isbn as string | null) ?? null,
     synopsis: (row.synopsis as string | null) ?? null,

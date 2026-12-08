@@ -1,8 +1,8 @@
-import React, { useId, useState } from 'react';
+import React, { useId, useState, useRef, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../../lib/supabase';
 import Modal from '../ui/Modal';
-import { formatPersianNumber, formatPersianYear, parseFlexibleDigits } from '../../utils/bilingual';
+import { formatPersianNumber, formatPersianYear, formatWrittenYear, parseFlexibleDigits } from '../../utils/bilingual';
 import { invalidateModerationQueries } from '../../utils/cacheInvalidation';
 import {
   CAST_AGE_GROUP_OPTIONS,
@@ -60,6 +60,13 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', onCl
   const [flagType, setFlagType] = useState('wrong_info');
   const [description, setDescription] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const closeTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    };
+  }, []);
 
   const isFlag = mode === 'flag';
 
@@ -79,7 +86,7 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', onCl
       case 'collection_title': return ed.collection_title || '';
       case 'publication_year_solar': return ed.publication_year_solar ? formatPersianYear(ed.publication_year_solar) : '';
       case 'publication_year_gregorian': return ed.publication_year_gregorian ? formatPersianYear(ed.publication_year_gregorian) : '';
-      case 'original_year': return ed.original_year ? formatPersianYear(ed.original_year) : '';
+      case 'original_year': return ed.original_year != null ? formatWrittenYear(ed.original_year, work.source_language, ed.original_year_calendar) : '';
       case 'isbn': return ed.isbn || '';
       case 'page_count': return ed.page_count ? formatPersianNumber(ed.page_count) : '';
       case 'cast_men': return ed.cast_men != null ? formatPersianNumber(ed.cast_men) : '';
@@ -161,7 +168,8 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', onCl
         toast.success('پیشنهاد شما برای بررسی ثبت شد. سپاس!');
       }
 
-      setTimeout(() => {
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = setTimeout(() => {
         onSubmitted?.();
         onClose();
       }, 1200);

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useForm, FormProvider, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
@@ -83,6 +83,15 @@ export default function SubmitView({ user }) {
   const [showOptional, setShowOptional] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [lastSubmitTime, setLastSubmitTime] = useState(0);
+  const modeTimerRef = useRef(null);
+  const resetTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (modeTimerRef.current) clearTimeout(modeTimerRef.current);
+      if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+    };
+  }, []);
 
   // ===== CAST MISMATCH WARNING =====
   const castMen = useWatch({ control, name: 'cast_men' });
@@ -130,10 +139,14 @@ export default function SubmitView({ user }) {
       const work = ed.works || {};
 
       const editionTags = ed.edition_tags?.map(et => et.taxonomy?.label_fa).filter(Boolean) || [];
-      const editionRefs = ed.external_references?.filter(r => r.url).map(r => ({
-        url: r.url,
-        ref_type: r.ref_type || 'other',
-      })) || [];
+      const editionRefs =
+        ed.external_references
+          ?.filter((r) => r.url)
+          .map((r) => ({
+            url: r.url,
+            ref_type: r.ref_type || 'other',
+            title: r.title || '',
+          })) || [];
 
       const locks = {
         title_fa: !!ed.title_fa,
@@ -147,7 +160,8 @@ export default function SubmitView({ user }) {
         publisher: !!ed.publisher,
         publication_year_solar: !!ed.publication_year_solar,
         publication_year_gregorian: !!ed.publication_year_gregorian,
-        original_year: !!ed.original_year,
+        original_year: ed.original_year != null,
+        original_year_calendar: ed.original_year != null,
         isbn: !!ed.isbn,
         page_count: !!ed.page_count,
         synopsis: !!ed.synopsis,
@@ -165,6 +179,11 @@ export default function SubmitView({ user }) {
       };
       dup.setLockedFields(locks);
 
+      const resolvedCalendar =
+        ed.original_year != null && ed.original_year < 0
+          ? 'bce'
+          : ed.original_year_calendar || (work.source_language === 'fa' ? 'solar' : 'gregorian');
+
       draft.blockSave();
       reset({
         title_fa: ed.title_fa || '',
@@ -181,14 +200,15 @@ export default function SubmitView({ user }) {
         alternative_titles: work.alternative_titles?.join('، ') || '',
         publication_year_solar: ed.publication_year_solar?.toString() || '',
         publication_year_gregorian: ed.publication_year_gregorian?.toString() || '',
-        original_year: ed.original_year?.toString() || '',
+        original_year: ed.original_year != null ? String(Math.abs(ed.original_year)) : '',
+        original_year_calendar: resolvedCalendar,
         isbn: ed.isbn || '',
         page_count: ed.page_count?.toString() || '',
         cast_men: ed.cast_men?.toString() || '',
         cast_women: ed.cast_women?.toString() || '',
         cast_nonspecific: ed.cast_nonspecific?.toString() || '',
         cast_total: ed.cast_total?.toString() || '',
-        cast_unknown: !ed.cast_total && !ed.cast_men && !ed.cast_women && !ed.cast_nonspecific,
+        cast_unknown: false,
         duration_minutes: ed.duration_minutes?.toString() || '',
         cast_age_groups: Array.isArray(ed.cast_age_groups) ? ed.cast_age_groups : [],
         synopsis: ed.synopsis || '',
@@ -197,7 +217,8 @@ export default function SubmitView({ user }) {
         submitter_name: '',
         submitter_email: '',
       });
-      setTimeout(() => draft.unblockSave(), 1200);
+      if (modeTimerRef.current) clearTimeout(modeTimerRef.current);
+      modeTimerRef.current = setTimeout(() => draft.unblockSave(), 1200);
       setShowOptional(true);
 
     } else if (mode === 'new_edition' && dup.selectedMergeTarget) {
@@ -214,7 +235,8 @@ export default function SubmitView({ user }) {
         title_en: work.title_en || '',
         alternative_titles: work.alternative_titles?.join('، ') || '',
       });
-      setTimeout(() => draft.unblockSave(), 1200);
+      if (modeTimerRef.current) clearTimeout(modeTimerRef.current);
+      modeTimerRef.current = setTimeout(() => draft.unblockSave(), 1200);
       setShowOptional(true);
 
     } else {
@@ -274,6 +296,7 @@ export default function SubmitView({ user }) {
         invalidateCatalogQueries(queryClient);
         toast.success('اثر با موفقیت ثبت و تایید شد.');
       } else {
+        if (!supabase) throw new Error('اتصال به پایگاه داده برقرار نیست');
         const { error: qErr } = await supabase.from('pending_submissions').insert({
           action_type: 'new_submission',
           submitted_by: user?.id || null,
@@ -287,7 +310,8 @@ export default function SubmitView({ user }) {
       draft.deleteDraft();
       dup.resetDuplicateState();
 
-      setTimeout(() => {
+      if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+      resetTimerRef.current = setTimeout(() => {
         draft.clearDraft();
         setShowOptional(false);
         draft.reEnableSave();
@@ -392,7 +416,7 @@ export default function SubmitView({ user }) {
                 {...methods.register('synopsis')}
                 rows={4}
                 disabled={!!dup.lockedFields.synopsis}
-                className={`w-full px-3.5 py-2.5 border border-border-strong rounded-xl focus:border-accent focus:ring-2 focus:ring-accent/20 bg-surface text-ink placeholder:text-ink-muted transition-colors ${dup.lockedFields.synopsis ? 'bg-subtle text-ink-muted' : ''}`}
+                className={`w-full px-3.5 py-2.5 border border-border-strong rounded-xl focus:border-accent focus:ring-2 focus:ring-accent/20 placeholder:text-ink-muted transition-colors ${dup.lockedFields.synopsis ? 'bg-subtle text-ink-muted cursor-not-allowed' : 'bg-surface text-ink'}`}
                 placeholder="خلاصه‌ای از داستان..."
               />
               <FieldError id="synopsis-error" message={methods.formState.errors.synopsis?.message} />
