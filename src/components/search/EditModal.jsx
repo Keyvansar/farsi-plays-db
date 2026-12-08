@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { useForm, FormProvider } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
+import { ChevronDown } from 'lucide-react';
 import { editionSchema } from '../../schemas/editionSchema';
 import RequiredFields from '../submit/RequiredFields';
 import OptionalFields from '../submit/OptionalFields';
@@ -9,7 +10,7 @@ import Modal from '../ui/Modal';
 import { supabase } from '../../lib/supabase';
 import { useCastTotal } from '../../hooks/useCastTotal';
 import { normalizeFarsi, normalizeLatinText } from '../../utils/textUtils';
-import { parseFlexibleDigits } from '../../utils/bilingual';
+import { formatPersianNumber, parseFlexibleDigits } from '../../utils/bilingual';
 import { invalidateCatalogQueries } from '../../utils/cacheInvalidation';
 import { getCastAgeGroupLabel } from '../../constants/editionConstants';
 import FieldError from '../ui/FieldError';
@@ -560,13 +561,13 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
                     )}
                   </div>
                 ) : (
-                  <div className="grid grid-cols-2 gap-2 text-sm">
-                    <div className="p-2 bg-danger-soft rounded border border-border">
-                      <p className="text-xs text-danger mb-1">قبلی:</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
+                    <div className="p-2.5 bg-danger-soft rounded-lg border border-danger/20">
+                      <p className="text-xs font-semibold text-danger mb-1">قبلی:</p>
                       <p className="text-ink break-words">{change.oldValue}</p>
                     </div>
-                    <div className="p-2 bg-success-soft rounded border border-green-100">
-                      <p className="text-xs text-success mb-1">جدید:</p>
+                    <div className="p-2.5 bg-success-soft rounded-lg border border-success/20">
+                      <p className="text-xs font-semibold text-success mb-1">جدید:</p>
                       <p className="text-ink break-words">{change.newValue}</p>
                     </div>
                   </div>
@@ -575,17 +576,19 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
             ))}
           </div>
 
-          <div className="flex gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-border">
             <button
+              type="button"
               onClick={() => setShowConfirmation(false)}
-              className="flex-1 py-3 bg-subtle text-ink rounded-xl font-medium hover:bg-subtle transition-colors"
+              className="min-h-[42px] px-4 py-2 bg-surface hover:bg-subtle border border-border-strong text-ink-muted hover:text-ink rounded-xl text-sm font-semibold transition-colors cursor-pointer"
             >
               بازگشت به ویرایش
             </button>
             <button
+              type="button"
               onClick={onConfirmSubmit}
               disabled={submitting}
-              className="flex-1 py-3 bg-green-600 text-white rounded-xl font-bold hover:bg-green-700 disabled:opacity-50 transition-colors"
+              className="min-h-[42px] px-6 py-2 bg-success text-accent-fg rounded-xl text-sm font-bold hover:opacity-90 disabled:opacity-50 transition-opacity cursor-pointer disabled:cursor-not-allowed"
             >
               {submitting ? 'در حال ثبت...' : 'تایید و اعمال تغییرات'}
             </button>
@@ -599,10 +602,16 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
 
             <button
               type="button"
+              aria-expanded={showOptional}
               onClick={() => setShowOptional(!showOptional)}
-              className="w-full py-2 px-4 bg-subtle hover:bg-accent-soft border border-border rounded-xl text-sm font-medium text-ink-muted hover:text-ink transition-colors duration-150 cursor-pointer"
+              className="w-full min-h-[42px] py-2 px-4 bg-subtle hover:bg-accent-soft border border-border rounded-xl text-sm font-medium text-ink-muted hover:text-ink transition-colors duration-150 inline-flex items-center justify-center gap-2 cursor-pointer"
             >
-              {showOptional ? '▲ بستن فیلدهای اختیاری' : '▼ فیلدهای اختیاری'}
+              <span>{showOptional ? 'بستن فیلدهای اختیاری' : 'فیلدهای اختیاری'}</span>
+              <ChevronDown
+                className={`w-4 h-4 transition-transform duration-150 ${showOptional ? 'rotate-180' : ''}`}
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
             </button>
 
             {showOptional && <OptionalFields castWarning="" lockedFields={{}} />}
@@ -613,7 +622,7 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
                 id="edit-synopsis"
                 {...methods.register('synopsis')}
                 rows={4}
-                className="w-full px-4 py-3 border-2 border-border-strong rounded-xl focus:border-accent focus:ring-0 bg-surface focus:bg-surface text-ink placeholder:text-ink-muted"
+                className="w-full px-3.5 py-2.5 border border-border-strong rounded-xl focus:border-accent focus:ring-2 focus:ring-accent/20 bg-surface text-ink placeholder:text-ink-muted transition-colors"
                 placeholder="خلاصه‌ای از داستان..."
               />
               <FieldError id="synopsis-error" message={methods.formState.errors.synopsis?.message} />
@@ -623,15 +632,20 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
             <div className="border-t border-border pt-4">
               <button
                 type="button"
+                aria-expanded={showLinkSection}
                 onClick={() => setShowLinkSection(!showLinkSection)}
-                className="w-full py-2 px-4 bg-subtle hover:bg-accent-soft border border-border rounded-xl text-sm font-medium text-ink-muted hover:text-ink transition-colors duration-150 flex items-center justify-between cursor-pointer"
+                className="w-full min-h-[42px] py-2 px-4 bg-subtle hover:bg-accent-soft border border-border rounded-xl text-sm font-medium text-ink-muted hover:text-ink transition-colors duration-150 flex items-center justify-between cursor-pointer"
               >
                 <span>اتصال به نسخه‌های دیگر</span>
-                <span>{showLinkSection ? '▲' : '▼'}</span>
+                <ChevronDown
+                  className={`w-4 h-4 transition-transform duration-150 ${showLinkSection ? 'rotate-180' : ''}`}
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
               </button>
 
               {showLinkSection && (
-                <div className="mt-3 p-4 bg-subtle rounded-xl border border-border-strong space-y-3">
+                <div className="mt-3 p-4 bg-subtle/50 rounded-xl border border-border space-y-3">
                   {/* Current work info */}
                   <div className="p-3 bg-surface rounded-lg border border-border">
                     <p className="text-xs text-ink-muted mb-1">اثر فعلی:</p>
@@ -662,14 +676,14 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
                             handleLinkSearch();
                           }
                         }}
-                        className="flex-1 px-3 py-2 border-2 border-border-strong rounded-lg text-sm focus:border-accent focus:ring-0"
+                        className="flex-1 min-h-[40px] px-3 py-2 border border-border-strong rounded-xl text-sm bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors"
                         placeholder="عنوان اثر یا نام نویسنده..."
                       />
                       <button
                         type="button"
                         onClick={handleLinkSearch}
                         disabled={linkSearching || !linkSearchTerm.trim()}
-                        className="px-4 py-2 bg-accent text-accent-fg rounded-lg text-sm font-medium hover:bg-accent-hover disabled:opacity-50"
+                        className="min-h-[40px] px-4 py-2 bg-accent text-accent-fg rounded-xl text-sm font-semibold hover:bg-accent-hover disabled:opacity-50 transition-colors cursor-pointer disabled:cursor-not-allowed"
                       >
                         {linkSearching ? '…' : 'جست‌وجو'}
                       </button>
@@ -690,21 +704,29 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
                               <p className="text-sm font-bold text-ink">
                                 {result.title_fa}
                               </p>
-                              <p className="text-xs text-ink-muted mt-0.5">
+                              <p className="text-xs text-ink-muted mt-0.5 flex flex-wrap items-center gap-x-1.5">
                                 {result.works?.playwright_fa?.length > 0 && (
-                                  <span>{result.works.playwright_fa.join('، ')} | </span>
+                                  <span>{result.works.playwright_fa.join('، ')}</span>
                                 )}
                                 {result.works?.original_title && (
-                                  <span dir="ltr">{result.works.original_title} | </span>
+                                  <>
+                                    {result.works?.playwright_fa?.length > 0 && <span aria-hidden="true">•</span>}
+                                    <bdi dir="auto">{result.works.original_title}</bdi>
+                                  </>
                                 )}
-                                {result.publisher && <span>{result.publisher}</span>}
+                                {result.publisher && (
+                                  <>
+                                    {(result.works?.playwright_fa?.length > 0 || result.works?.original_title) && <span aria-hidden="true">•</span>}
+                                    <span>{result.publisher}</span>
+                                  </>
+                                )}
                               </p>
                             </div>
                             <button
                               type="button"
                               onClick={() => handleLinkToWork(result.works?.id, result.title_fa)}
                               disabled={linking}
-                              className="shrink-0 px-3 py-1.5 bg-green-600 text-white rounded-lg text-xs font-bold hover:bg-green-700 disabled:opacity-50"
+                              className="shrink-0 min-h-[34px] px-3 py-1.5 bg-success text-accent-fg rounded-lg text-xs font-bold hover:opacity-90 disabled:opacity-50 transition-opacity cursor-pointer disabled:cursor-not-allowed"
                             >
                               {linking ? '…' : 'اتصال'}
                             </button>
@@ -724,20 +746,20 @@ export default function EditModal({ edition, user, onClose, onSubmitted }) {
             </div>
 
             {/* Submit */}
-            <div className="flex gap-3 pt-4 border-t border-border">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-border">
               <button
                 type="button"
                 onClick={onClose}
-                className="flex-1 py-3 bg-subtle text-ink rounded-xl font-medium hover:bg-subtle transition-colors"
+                className="min-h-[44px] px-4 py-2.5 bg-surface hover:bg-subtle border border-border-strong text-ink-muted hover:text-ink rounded-xl text-sm font-semibold transition-colors cursor-pointer"
               >
                 انصراف
               </button>
               <button
                 type="submit"
                 disabled={!hasChanges}
-                className="flex-1 py-3 bg-accent text-accent-fg rounded-xl font-bold hover:bg-accent-hover disabled:opacity-50 transition-colors"
+                className="min-h-[44px] px-6 py-2.5 bg-accent text-accent-fg rounded-xl text-sm font-bold hover:bg-accent-hover disabled:opacity-50 transition-colors cursor-pointer disabled:cursor-not-allowed tabular-nums"
               >
-                {hasChanges ? `پیش‌نمایش ${currentChanges.length} تغییر` : 'بدون تغییر'}
+                {hasChanges ? `پیش‌نمایش ${formatPersianNumber(currentChanges.length)} تغییر` : 'بدون تغییر'}
               </button>
             </div>
           </form>
