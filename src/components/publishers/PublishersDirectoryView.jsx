@@ -210,7 +210,9 @@ export default function PublishersDirectoryView() {
           <div className="w-11 h-11 rounded-full bg-subtle text-ink-muted inline-flex items-center justify-center mx-auto">
             <SearchX className="w-5 h-5" strokeWidth={1.5} aria-hidden="true" />
           </div>
-          <p className="text-sm text-ink-muted font-medium">ناشری با این نام یافت نشد.</p>
+          <p className="text-sm text-ink-muted font-medium">
+            {searchTerm.trim() ? 'ناشری با این نام یافت نشد.' : 'هنوز ناشری ثبت نشده است.'}
+          </p>
           {searchTerm && (
             <button
               type="button"
