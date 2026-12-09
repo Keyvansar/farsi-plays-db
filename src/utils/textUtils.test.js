@@ -58,10 +58,20 @@ describe('normalizeFarsi', () => {
     expect(normalizeFarsi('‌ گفت‌وگو ‌')).toBe('گفت‌وگو');
   });
 
-  it('returns empty string for falsy input', () => {
+  it('returns empty string for falsy, whitespace-only, or ZWNJ-only input', () => {
     expect(normalizeFarsi(null)).toBe('');
     expect(normalizeFarsi(undefined)).toBe('');
     expect(normalizeFarsi('')).toBe('');
+    expect(normalizeFarsi('   \t\n  ')).toBe('');
+    expect(normalizeFarsi('\u200c\u200c')).toBe('');
+    expect(normalizeFarsi(' \u200c \t ')).toBe('');
+  });
+
+  it('preserves Latin search queries while normalizing Arabic yeh/kaf', () => {
+    expect(normalizeFarsi('  William   Shakespeare  ')).toBe('William Shakespeare');
+    expect(normalizeFarsi('Hamlet')).toBe('Hamlet');
+    expect(normalizeFarsi('ب\u064Aضا\u064A\u064A')).toBe('بیضایی');
+    expect(normalizeFarsi('ش\u0643سپ\u064Aر')).toBe('شکسپیر');
   });
 });
 

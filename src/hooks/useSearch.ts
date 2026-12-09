@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 import { useDebouncedValue } from './useDebouncedValue';
+import { normalizeFarsi } from '../utils/textUtils';
 import type {
   Edition,
   EditionTag,
@@ -135,7 +136,7 @@ async function fetchSearchResults(params: SearchQueryParams): Promise<SearchResu
   }
 
   const { data, error } = await supabase.rpc('search_editions', {
-    search_term: params.searchTerm.trim(),
+    search_term: normalizeFarsi(params.searchTerm),
     search_scope: params.searchScope,
     playwrights: params.filters.playwrights,
     translators: params.filters.translators,

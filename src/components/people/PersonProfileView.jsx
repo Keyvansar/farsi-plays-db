@@ -31,12 +31,14 @@ import { invalidateCatalogQueries, invalidateModerationQueries } from '../../uti
 
 async function fetchPersonEditions(role, personName, sortBy = 'newest') {
   if (!supabase || !personName) return { results: [], totalCount: 0 };
+  const targetName = normalizeFarsi(personName) || personName.trim();
+  if (!targetName) return { results: [], totalCount: 0 };
 
   const { data, error } = await supabase.rpc('search_editions', {
     search_term: '',
     search_scope: 'all',
-    playwrights: role === 'playwright' ? [personName] : [],
-    translators: role === 'translator' ? [personName] : [],
+    playwrights: role === 'playwright' ? [targetName] : [],
+    translators: role === 'translator' ? [targetName] : [],
     page_number: 1,
     page_size: 200,
     sort_by: sortBy,
@@ -167,7 +169,7 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
   }, [isTranslator, personName]);
 
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ['person_profile', role, personName, sortBy],
+    queryKey: ['person_profile', role, personNorm, sortBy],
     queryFn: () => fetchPersonEditions(role, personName, sortBy),
     enabled: Boolean(personName),
     placeholderData: keepPreviousData,
@@ -293,12 +295,12 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
     for (const ed of results) {
       const pws = ed.works?.playwright_fa || [];
       const lats = ed.works?.playwright_latin || [];
-      const idx = pws.indexOf(personName);
+      const idx = pws.findIndex((p) => normalizeFarsi(p) === personNorm);
       if (idx !== -1 && lats[idx]) set.add(lats[idx]);
       else if (pws.length === 1 && lats[0]) set.add(lats[0]);
     }
     return [...set];
-  }, [results, isTranslator, personName]);
+  }, [results, isTranslator, personNorm]);
 
   const displayLatinName = bioProfile?.latin_name || (latinNames.length > 0 ? latinNames.join(', ') : '');
   const lifespanText =
