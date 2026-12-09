@@ -26,7 +26,13 @@ import Modal from '../ui/Modal';
 import SortControl from '../ui/SortControl';
 import { PUBLICATION_STATUS_OPTIONS } from '../../constants/editionConstants';
 import { formatPersianNumber } from '../../utils/bilingual';
-import { isValidHttpUrl, normalizeFarsi, sanitizeUrl } from '../../utils/textUtils';
+import {
+  canonicalizePublisher,
+  isValidHttpUrl,
+  normalizeFarsi,
+  normalizePublisherKey,
+  sanitizeUrl,
+} from '../../utils/textUtils';
 import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
 
 function mapRpcRow(row) {
@@ -102,8 +108,8 @@ async function fetchPublisherEditions(publisherName) {
   });
   if (fbErr) throw fbErr;
 
-  const targetNorm = normalizeFarsi(publisherName);
-  const exactRows = (fbData || []).filter((r) => normalizeFarsi(r.publisher) === targetNorm);
+  const targetKey = normalizePublisherKey(publisherName);
+  const exactRows = (fbData || []).filter((r) => normalizePublisherKey(r.publisher) === targetKey);
   return {
     results: exactRows.map(mapRpcRow),
     totalCount: exactRows.length,
@@ -129,14 +135,8 @@ export default function PublisherProfileView({ user, canModerate = false }) {
   const queryClient = useQueryClient();
 
   const publisherName = name || '';
-  const publisherNorm = normalizeFarsi(publisherName);
-
-  usePageMeta({
-    title: publisherName ? `${publisherName} — ناشر` : 'ناشر',
-    description: publisherName
-      ? `فهرست نمایشنامه‌ها و کتاب‌های منتشرشده توسط ${publisherName} در بانک اطلاعات نمایشنامه‌های فارسی.`
-      : undefined,
-  });
+  const initialCanonicalName = canonicalizePublisher(publisherName) || publisherName;
+  const publisherKey = normalizePublisherKey(publisherName);
 
   const [sortBy, setSortBy] = useState('newest');
   const [filterText, setFilterText] = useState('');
@@ -168,18 +168,30 @@ export default function PublisherProfileView({ user, canModerate = false }) {
   }, [publisherName]);
 
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ['publisher_editions', publisherNorm],
+    queryKey: ['publisher_editions', publisherKey || publisherName],
     queryFn: () => fetchPublisherEditions(publisherName),
     enabled: Boolean(publisherName),
     placeholderData: keepPreviousData,
     staleTime: 30 * 1000,
   });
 
+  const resolvedCanonicalName = data?.results?.[0]?.publisher || initialCanonicalName;
+  const resolvedCanonicalNorm = normalizeFarsi(resolvedCanonicalName);
+
   const { data: pubProfile } = useQuery({
-    queryKey: ['publisher_profile', publisherNorm],
-    queryFn: () => fetchPublisherProfile(publisherName),
-    enabled: Boolean(publisherName),
+    queryKey: ['publisher_profile', resolvedCanonicalNorm],
+    queryFn: () => fetchPublisherProfile(resolvedCanonicalName),
+    enabled: Boolean(resolvedCanonicalName),
     staleTime: 60 * 1000,
+  });
+
+  const displayPublisherName = pubProfile?.publisher_name || resolvedCanonicalName;
+
+  usePageMeta({
+    title: displayPublisherName ? `${displayPublisherName} — ناشر` : 'ناشر',
+    description: displayPublisherName
+      ? `فهرست نمایشنامه‌ها و کتاب‌های منتشرشده توسط ${displayPublisherName} در بانک اطلاعات نمایشنامه‌های فارسی.`
+      : undefined,
   });
 
   const saveInfoMutation = useMutation({
@@ -189,10 +201,11 @@ export default function PublisherProfileView({ user, canModerate = false }) {
       if (web && !isValidHttpUrl(web)) {
         throw new Error('لینک وب‌سایت باید با http:// یا https:// شروع شود.');
       }
+      const canonicalToSave = canonicalizePublisher(displayPublisherName) || displayPublisherName;
       const { error: upsertErr } = await supabase.from('publisher_profiles').upsert(
         {
-          publisher_name: publisherName,
-          publisher_name_norm: publisherNorm,
+          publisher_name: canonicalToSave,
+          publisher_name_norm: normalizeFarsi(canonicalToSave),
           description: normalizeFarsi(form.description) || null,
           city: normalizeFarsi(form.city) || null,
           founded_year: normalizeFarsi(form.founded_year) || null,
@@ -205,7 +218,7 @@ export default function PublisherProfileView({ user, canModerate = false }) {
       if (upsertErr) throw upsertErr;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['publisher_profile', publisherNorm] });
+      queryClient.invalidateQueries({ queryKey: ['publisher_profile', resolvedCanonicalNorm] });
       queryClient.invalidateQueries({ queryKey: ['publishers_directory'] });
       toast.success('اطلاعات ناشر با موفقیت ذخیره شد.');
       setShowInfoModal(false);
@@ -300,7 +313,7 @@ export default function PublisherProfileView({ user, canModerate = false }) {
   const refreshProfile = () => {
     invalidateCatalogQueries(queryClient);
     invalidateModerationQueries(queryClient);
-    queryClient.invalidateQueries({ queryKey: ['publisher_editions', publisherNorm] });
+    queryClient.invalidateQueries({ queryKey: ['publisher_editions', publisherKey || publisherName] });
   };
 
   const handleOpenPlayById = async (editionId) => {
@@ -322,7 +335,7 @@ export default function PublisherProfileView({ user, canModerate = false }) {
     navigate(`/${targetRole}/${encodeURIComponent(targetName)}`);
   };
 
-  const advancedSearchUrl = `/?q=${encodeURIComponent(publisherName)}&scope=publisher`;
+  const advancedSearchUrl = `/?q=${encodeURIComponent(displayPublisherName)}&scope=publisher`;
 
   return (
     <main className="space-y-6" dir="rtl">
@@ -338,7 +351,7 @@ export default function PublisherProfileView({ user, canModerate = false }) {
           </li>
           <li aria-hidden="true">/</li>
           <li aria-current="page" className="text-ink font-semibold">
-            <bdi>{publisherName}</bdi>
+            <bdi>{displayPublisherName}</bdi>
           </li>
         </ol>
       </nav>
@@ -352,7 +365,7 @@ export default function PublisherProfileView({ user, canModerate = false }) {
               <span>ناشر</span>
             </span>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
-              <bdi>{publisherName}</bdi>
+              <bdi>{displayPublisherName}</bdi>
             </h1>
             {!isLoading && (
               <div className="flex flex-wrap items-center gap-2.5 mt-3 text-sm tabular-nums">

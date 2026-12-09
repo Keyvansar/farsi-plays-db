@@ -44,7 +44,7 @@ export default function BookPageView() {
     description: book
       ? [
           `کتاب «${book.title_fa}»`,
-          book.publisher ? `انتشارات ${book.publisher}` : null,
+          book.publisher ? `ناشر: ${book.publisher}` : null,
           book.play_count ? `شامل ${formatPersianNumber(book.play_count)} نمایشنامه` : null,
         ]
           .filter(Boolean)

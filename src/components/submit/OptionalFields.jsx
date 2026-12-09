@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { AlertTriangle, Check } from 'lucide-react';
 import FieldError from '../ui/FieldError';
 import TagsSection from './TagsSection';
 import ExternalLinksSection from './ExternalLinksSection';
+import { supabase } from '../../lib/supabase';
 import {
   CAST_AGE_GROUP_OPTIONS,
   PUBLICATION_STATUS_OPTIONS,
@@ -43,6 +44,25 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
   const watchedAgeGroups = useWatch({ control, name: 'cast_age_groups' });
   const selectedAgeGroups = Array.isArray(watchedAgeGroups) ? watchedAgeGroups : [];
   const isLocked = (name) => !!lockedFields[name];
+  const publisherListId = useId();
+  const [publisherSuggestions, setPublisherSuggestions] = useState([]);
+
+  useEffect(() => {
+    if (typeof supabase?.rpc !== 'function') return;
+    let active = true;
+    supabase
+      .rpc('search_publishers', { search_term: '', limit_val: 200 })
+      .then(({ data, error }) => {
+        if (!active || error || !Array.isArray(data)) return;
+        setPublisherSuggestions(data.map((row) => row.name).filter(Boolean));
+      })
+      .catch(() => {
+        // Non-critical autocomplete list; fail silently
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const toggleAgeGroup = (groupValue) => {
     if (isLocked('cast_age_groups')) return;
@@ -87,13 +107,21 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
             <input
               id="publisher"
               type="text"
+              list={publisherSuggestions.length > 0 ? publisherListId : undefined}
               {...register('publisher')}
               disabled={isLocked('publisher')}
               aria-invalid={!!errors.publisher}
               aria-describedby="publisher-error"
               className={fieldClass(isLocked('publisher'))}
-              placeholder="مثال: انتشارات نیلا"
+              placeholder="مثال: نشر نی، انتشارات نیلا، نشر نوروز هنر"
             />
+            {publisherSuggestions.length > 0 && (
+              <datalist id={publisherListId}>
+                {publisherSuggestions.map((pubName) => (
+                  <option key={pubName} value={pubName} />
+                ))}
+              </datalist>
+            )}
             <FieldError id="publisher-error" message={errors.publisher?.message} />
           </div>
         </div>

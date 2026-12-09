@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
   normalizeFarsi,
+  normalizePublisherKey,
+  canonicalizePublisher,
   parseNamesToArray,
   joinNamesFromArray,
   sanitizeUrl
@@ -113,5 +115,39 @@ describe('sanitizeUrl', () => {
   it('returns about:blank for empty or null input', () => {
     expect(sanitizeUrl('')).toBe('about:blank');
     expect(sanitizeUrl(null)).toBe('about:blank');
+  });
+});
+
+describe('publisher canonicalization', () => {
+  it('unifies all Norooz Honar variants to نشر نوروز هنر', () => {
+    expect(canonicalizePublisher('نشر نوروز هنر')).toBe('نشر نوروز هنر');
+    expect(canonicalizePublisher('مؤسسهٔ فرهنگی و هنری نوروز هنر')).toBe('نشر نوروز هنر');
+    expect(canonicalizePublisher('مؤسسه فرهنگی هنری نوروز هنر')).toBe('نشر نوروز هنر');
+    expect(canonicalizePublisher('انتشارات فرهنگی هنری نوروز هنر')).toBe('نشر نوروز هنر');
+    expect(canonicalizePublisher('انتشارات نوروز هنر')).toBe('نشر نوروز هنر');
+    expect(canonicalizePublisher('نوروز هنر')).toBe('نشر نوروز هنر');
+    expect(normalizePublisherKey('مؤسسهٔ فرهنگی و هنری نوروز هنر')).toBe('نوروز هنر');
+  });
+
+  it('unifies Qatreh, Nila, Nil, Roshangaran, and Shiraz Arts Festival variants accurately', () => {
+    expect(canonicalizePublisher('قطره')).toBe('نشر قطره');
+    expect(canonicalizePublisher('انتشارات قطره')).toBe('نشر قطره');
+    expect(canonicalizePublisher('نیلا')).toBe('انتشارات نیلا');
+    expect(canonicalizePublisher('انتشارات نیلا')).toBe('انتشارات نیلا');
+    expect(canonicalizePublisher('نیل')).toBe('انتشارات نیل');
+    expect(canonicalizePublisher('انتشارات روشنگران')).toBe('انتشارات روشنگران و مطالعات زنان');
+    expect(canonicalizePublisher('انتشارات روشنگران و مطالعات زبان')).toBe('انتشارات روشنگران و مطالعات زنان');
+    expect(canonicalizePublisher('روشنگران و مطالعات زنان')).toBe('انتشارات روشنگران و مطالعات زنان');
+    expect(canonicalizePublisher('انتشارات سازمان نشر هنر شیراز')).toBe('سازمان جشن هنر شیراز');
+    expect(canonicalizePublisher('سازمان جشن هنر شیراز')).toBe('سازمان جشن هنر شیراز');
+    expect(canonicalizePublisher('هنوز/قطره')).toBe('نشر هنوز و نشر قطره');
+  });
+
+  it('applies fallback standard cleanly to unseen publishers and empty values', () => {
+    expect(canonicalizePublisher('')).toBe('');
+    expect(canonicalizePublisher('   ')).toBe('');
+    expect(canonicalizePublisher('اطراف')).toBe('نشر اطراف');
+    expect(canonicalizePublisher('مؤسسهٔ فرهنگی و هنری تستی')).toBe('نشر تستی');
+    expect(canonicalizePublisher('دانشگاه تهران')).toBe('دانشگاه تهران');
   });
 });
