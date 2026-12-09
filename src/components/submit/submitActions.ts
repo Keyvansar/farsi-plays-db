@@ -1,5 +1,5 @@
 import { supabase } from '../../lib/supabase';
-import { isValidHttpUrl, normalizeFarsi, normalizeLatinText } from '../../utils/textUtils';
+import { canonicalizePublisher, isValidHttpUrl, normalizeFarsi, normalizeLatinText } from '../../utils/textUtils';
 import { parseFlexibleDigits } from '../../utils/bilingual';
 import type { EditionFormData, EditionFormInput } from '../../schemas/editionSchema';
 import type {
@@ -127,7 +127,7 @@ export const buildPayload = (
     translator_fa:
       sourceLanguage !== 'fa' ? splitAndNormalizeCommaList(formData.translator_fa) : [],
     publication_status: formData.publication_status || 'published',
-    publisher: normalizeOptionalText(formData.publisher),
+    publisher: canonicalizePublisher(formData.publisher) || null,
     is_in_collection: isInCollection,
     collection_title: isInCollection ? normalizeOptionalText(formData.collection_title) : null,
     original_title: normalizeOptionalText(formData.original_title),

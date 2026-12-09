@@ -109,7 +109,7 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
           `نمایشنامه «${edition.title_fa}»`,
           playwrightNames.length > 0 ? `اثر ${joinNamesFromArray(playwrightNames)}` : null,
           translatorNames.length > 0 ? `ترجمهٔ ${joinNamesFromArray(translatorNames)}` : null,
-          edition.publisher ? `انتشارات ${edition.publisher}` : null,
+          edition.publisher ? `ناشر: ${edition.publisher}` : null,
           edition.synopsis || null,
         ]
           .filter(Boolean)

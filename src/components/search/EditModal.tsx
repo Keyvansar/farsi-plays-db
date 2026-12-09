@@ -9,7 +9,7 @@ import OptionalFields from '../submit/OptionalFields';
 import Modal from '../ui/Modal';
 import { supabase } from '../../lib/supabase';
 import { useCastTotal } from '../../hooks/useCastTotal';
-import { isValidHttpUrl, normalizeFarsi, normalizeLatinText } from '../../utils/textUtils';
+import { canonicalizePublisher, isValidHttpUrl, normalizeFarsi, normalizeLatinText } from '../../utils/textUtils';
 import { formatPersianNumber, parseFlexibleDigits } from '../../utils/bilingual';
 import { invalidateCatalogQueries } from '../../utils/cacheInvalidation';
 import { getCastAgeGroupLabel } from '../../constants/editionConstants';
@@ -218,8 +218,16 @@ export default function EditModal({ edition, user, onClose, onSubmitted }: EditM
         key === 'collection_title' && !formData.is_in_collection
           ? ''
           : String(formMap[key] || '').trim();
-      const oldVal = INT_FIELDS.includes(key) ? parseFlexibleDigits(rawOldVal).trim() : rawOldVal;
-      const newVal = INT_FIELDS.includes(key) ? parseFlexibleDigits(rawNewVal).trim() : rawNewVal;
+      const oldVal = INT_FIELDS.includes(key)
+        ? parseFlexibleDigits(rawOldVal).trim()
+        : key === 'publisher'
+          ? canonicalizePublisher(rawOldVal)
+          : rawOldVal;
+      const newVal = INT_FIELDS.includes(key)
+        ? parseFlexibleDigits(rawNewVal).trim()
+        : key === 'publisher'
+          ? canonicalizePublisher(rawNewVal)
+          : rawNewVal;
       if (oldVal !== newVal) {
         diffs.push({
           field: key,
@@ -411,6 +419,8 @@ export default function EditModal({ edition, user, onClose, onSubmitted }: EditM
             change.newValue === '(خالی)'
               ? []
               : change.newValue.split(/[,،]/).map((s) => normalizeFarsi(s)).filter(Boolean);
+        } else if (change.field === 'publisher') {
+          editionBatchPayload.publisher = change.newValue === '(خالی)' ? null : canonicalizePublisher(change.newValue) || null;
         } else {
           editionBatchPayload[change.field] = change.newValue === '(خالی)' ? null : normalizeFarsi(change.newValue);
         }
