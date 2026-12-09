@@ -1,10 +1,11 @@
 import React, { useMemo } from 'react';
-import { AlertCircle, RotateCcw, SearchX } from 'lucide-react';
+import { AlertCircle, RotateCcw, SearchX, Sparkles } from 'lucide-react';
 import PlayCard from './PlayCard';
 import WorkGroupCard from './WorkGroupCard';
 import BookCard from './BookCard';
 import SearchSkeleton from './SearchSkeleton';
 import { groupEditionsByWork } from '../../utils/groupEditionsByWork';
+import { SUGGESTION_CATEGORY_LABELS } from '../../hooks/useSearchSuggestions';
 
 export default function SearchResults({
   results,
@@ -20,6 +21,8 @@ export default function SearchResults({
   onCompareWork,
   viewMode = 'editions',
   onSelectPerson,
+  suggestions = [],
+  onSelectSuggestion,
 }) {
   const workGroups = useMemo(
     () => (viewMode === 'works' ? groupEditionsByWork(results || []) : []),
@@ -73,6 +76,34 @@ export default function SearchResults({
             ? 'با عبارت جست‌وجو یا فیلترهای فعلی کتابی پیدا نشد.'
             : 'با عبارت جست‌وجو یا فیلترهای فعلی نمایشنامه‌ای پیدا نشد.'}
         </p>
+        {suggestions.length > 0 && onSelectSuggestion && (
+          <div className="pt-2 space-y-2.5 max-w-lg mx-auto">
+            <p className="text-xs font-semibold text-ink-muted inline-flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-accent" strokeWidth={1.75} aria-hidden="true" />
+              <span>آیا منظورتان یکی از این موارد است؟</span>
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {suggestions.map((item) => {
+                const catLabel = SUGGESTION_CATEGORY_LABELS[item.category];
+                return (
+                  <button
+                    key={`${item.category}-${item.suggestion}`}
+                    type="button"
+                    onClick={() => onSelectSuggestion(item.suggestion)}
+                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-xl border border-border-strong bg-surface hover:border-accent hover:bg-accent-soft text-xs font-semibold text-ink hover:text-accent transition-colors duration-150 cursor-pointer"
+                  >
+                    <bdi>{item.suggestion}</bdi>
+                    {catLabel && (
+                      <span className="text-[11px] font-medium text-ink-muted px-1.5 py-0.5 rounded-md bg-subtle">
+                        {catLabel}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
         {hasActiveFilters && onResetFilters && (
           <button
             type="button"

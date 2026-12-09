@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Building2, ChevronRight, MapPin, RotateCcw, Search, SearchX, X } from 'lucide-react';
+import { Building2, ChevronRight, MapPin, RotateCcw, Search, SearchX, Sparkles, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { useSearchSuggestions } from '../../hooks/useSearchSuggestions';
 import { formatPersianNumber, formatPersianYear } from '../../utils/bilingual';
 import { normalizeFarsi } from '../../utils/textUtils';
 
@@ -96,6 +97,14 @@ export default function PublishersDirectoryView() {
     queryKey: ['publishers_directory', debouncedSearch, sortBy],
     queryFn: () => fetchPublishersDirectory(debouncedSearch, sortBy),
     staleTime: 60 * 1000,
+  });
+
+  const normalizedDebouncedSearch = normalizeFarsi(debouncedSearch);
+  const { suggestions } = useSearchSuggestions({
+    searchTerm: normalizedDebouncedSearch,
+    searchScope: 'publisher',
+    enabled: !isLoading && !error && publishers.length === 0 && normalizedDebouncedSearch.length >= 2,
+    maxResults: 4,
   });
 
   return (
@@ -213,6 +222,26 @@ export default function PublishersDirectoryView() {
           <p className="text-sm text-ink-muted font-medium">
             {normalizeFarsi(searchTerm) ? 'ناشری با این نام یافت نشد.' : 'هنوز ناشری ثبت نشده است.'}
           </p>
+          {suggestions.length > 0 && (
+            <div className="pt-1 space-y-2 max-w-md mx-auto">
+              <p className="text-xs font-semibold text-ink-muted inline-flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-accent" strokeWidth={1.75} aria-hidden="true" />
+                <span>آیا منظورتان این ناشر بود؟</span>
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {suggestions.map((item) => (
+                  <button
+                    key={item.suggestion}
+                    type="button"
+                    onClick={() => setSearchTerm(item.suggestion)}
+                    className="min-h-[34px] px-3 py-1 rounded-xl border border-border-strong bg-surface hover:border-accent hover:bg-accent-soft text-xs font-semibold text-ink hover:text-accent transition-colors cursor-pointer"
+                  >
+                    <bdi>{item.suggestion}</bdi>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {searchTerm && (
             <button
               type="button"
