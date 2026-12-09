@@ -5,6 +5,7 @@ import { BookOpen, ChevronDown, Library, Search, SlidersHorizontal, X } from 'lu
 import { toast } from 'sonner';
 import { PAGE_SIZE_OPTIONS, useSearch } from '../../hooks/useSearch';
 import { useSearchBooks } from '../../hooks/useSearchBooks';
+import { useSearchSuggestions } from '../../hooks/useSearchSuggestions';
 import { getEditionFull } from '../submit/submitActions';
 import { formatPersianNumber, mirrorHorizontalInRTL } from '../../utils/bilingual';
 import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
@@ -92,6 +93,14 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
   const activeTotalCount = isBooksView ? booksTotalCount : totalCount;
   const activeTotalPages = isBooksView ? booksTotalPages : totalPages;
   const activeRefetch = isBooksView ? refetchBooks : fetchResults;
+
+  const isEmptyResults = !activeLoading && !activeError && (isBooksView ? books.length === 0 : results.length === 0);
+  const { suggestions } = useSearchSuggestions({
+    searchTerm,
+    searchScope,
+    enabled: isEmptyResults && Boolean(searchTerm.trim()),
+    maxResults: 5,
+  });
 
   const booksActiveCount = [
     filters.playwrights.length > 0,
@@ -337,6 +346,11 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
           onOpenPlayFromBook={handleOpenPlayFromBook}
           onCompareWork={(work: Work, currentEditionId: string) => setCompareTarget({ work, currentEditionId })}
           onSelectPerson={handleSelectPerson}
+          suggestions={suggestions as never[]}
+          onSelectSuggestion={(text: string) => {
+            setSearchTerm(text);
+            setPage(1);
+          }}
         />
 
         {/* Pagination */}
