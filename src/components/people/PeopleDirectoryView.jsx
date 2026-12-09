@@ -5,12 +5,13 @@ import { ChevronRight, Feather, Languages, RotateCcw, Search, SearchX, X } from 
 import { supabase } from '../../lib/supabase';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { formatPersianNumber, mirrorHorizontalInRTL } from '../../utils/bilingual';
+import { normalizeFarsi } from '../../utils/textUtils';
 
 async function fetchPeopleDirectory(role, search) {
   if (!supabase) return [];
   const { data, error } = await supabase.rpc('list_people_directory', {
     p_role: role,
-    p_search: search.trim(),
+    p_search: normalizeFarsi(search),
     p_limit: 250,
   });
   if (error) throw error;
@@ -45,9 +46,11 @@ export default function PeopleDirectoryView() {
     tabRefs.current[nextIdx]?.focus();
   };
 
+  const normalizedDebouncedSearch = normalizeFarsi(debouncedSearch);
+
   const { data: people = [], isLoading, error, refetch } = useQuery({
-    queryKey: ['people_directory', role, debouncedSearch],
-    queryFn: () => fetchPeopleDirectory(role, debouncedSearch),
+    queryKey: ['people_directory', role, normalizedDebouncedSearch],
+    queryFn: () => fetchPeopleDirectory(role, normalizedDebouncedSearch),
     staleTime: 60 * 1000,
   });
 
@@ -182,7 +185,13 @@ export default function PeopleDirectoryView() {
           <div className="w-11 h-11 rounded-full bg-subtle text-ink-muted inline-flex items-center justify-center mx-auto">
             <SearchX className="w-5 h-5" strokeWidth={1.5} aria-hidden="true" />
           </div>
-          <p className="text-sm text-ink-muted font-medium">موردی با این نام یافت نشد.</p>
+          <p className="text-sm text-ink-muted font-medium">
+            {normalizeFarsi(searchTerm)
+              ? 'موردی با این نام یافت نشد.'
+              : isTranslator
+                ? 'هنوز مترجمی ثبت نشده است.'
+                : 'هنوز نمایشنامه‌نویسی ثبت نشده است.'}
+          </p>
           {searchTerm && (
             <button
               type="button"

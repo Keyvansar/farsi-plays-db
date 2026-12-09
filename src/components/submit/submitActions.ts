@@ -615,9 +615,12 @@ export interface WorkLinkSearchResult {
 export const searchWorksForLinking = async (
   searchTerm: string
 ): Promise<WorkLinkSearchResult[]> => {
+  const normalized = normalizeFarsi(searchTerm);
+  if (!normalized) return [];
+
   const client = requireSupabase();
   const { data, error } = await client.rpc('search_editions_for_linking', {
-    search_term: searchTerm,
+    search_term: normalized,
   });
 
   if (error) throw error;

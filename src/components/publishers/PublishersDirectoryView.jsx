@@ -19,7 +19,7 @@ async function fetchPublishersDirectory(search, sortBy) {
   if (!supabase) return [];
 
   const { data, error } = await supabase.rpc('get_publishers_directory', {
-    search_query: search.trim(),
+    search_query: normalizeFarsi(search),
     sort_by: sortBy,
     page_num: 1,
     page_size: 250,
@@ -211,7 +211,7 @@ export default function PublishersDirectoryView() {
             <SearchX className="w-5 h-5" strokeWidth={1.5} aria-hidden="true" />
           </div>
           <p className="text-sm text-ink-muted font-medium">
-            {searchTerm.trim() ? 'ناشری با این نام یافت نشد.' : 'هنوز ناشری ثبت نشده است.'}
+            {normalizeFarsi(searchTerm) ? 'ناشری با این نام یافت نشد.' : 'هنوز ناشری ثبت نشده است.'}
           </p>
           {searchTerm && (
             <button

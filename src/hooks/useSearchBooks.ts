@@ -1,6 +1,7 @@
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 import { useDebouncedValue } from './useDebouncedValue';
+import { normalizeFarsi } from '../utils/textUtils';
 import type { Book, BookPlaySummary, ExternalReference, SearchFilters, SearchScope } from '../types';
 
 const BOOKS_PER_PAGE = 20;
@@ -96,7 +97,7 @@ export function useSearchBooks({
     queryKey: [
       'search_books',
       {
-        searchTerm: debouncedSearchTerm.trim(),
+        searchTerm: normalizeFarsi(debouncedSearchTerm),
         searchScope,
         playwrights: debouncedFilters.playwrights,
         translators: debouncedFilters.translators,
@@ -114,7 +115,7 @@ export function useSearchBooks({
     queryFn: async () => {
       if (!supabase) throw new Error('Supabase client is not initialized');
       const { data: rowsData, error } = await supabase.rpc('search_books', {
-        search_term: debouncedSearchTerm.trim(),
+        search_term: normalizeFarsi(debouncedSearchTerm),
         search_scope: searchScope,
         playwrights: debouncedFilters.playwrights,
         translators: debouncedFilters.translators,

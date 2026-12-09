@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useId } from 'react';
 import { X } from 'lucide-react';
 import { formatPersianNumber } from '../../utils/bilingual';
+import { normalizeFarsi } from '../../utils/textUtils';
 
 export default function AutocompleteSelect({
   label,
@@ -83,7 +84,7 @@ export default function AutocompleteSelect({
       const reqId = ++requestIdRef.current;
       setLoading(true);
       try {
-        const results = (await searchFnRef.current?.(searchTerm)) || [];
+        const results = (await searchFnRef.current?.(normalizeFarsi(searchTerm))) || [];
         if (cancelled || reqId !== requestIdRef.current) return;
         setOptions(results);
         setHighlightIndex(-1);
