@@ -312,6 +312,50 @@ export default function ModerationView() {
       );
     }
 
+    if (p.submission_kind === 'collection' && p.book && Array.isArray(p.plays)) {
+      const colBook = p.book as Record<string, unknown>;
+      const colPlays = p.plays as Array<Record<string, unknown>>;
+      return (
+        <div className="mt-3 space-y-3">
+          <div className="bg-accent-soft/40 rounded-lg p-3 border border-accent/25">
+            <p className="text-xs font-bold text-accent mb-2">
+              کتاب مجموعه ({formatPersianNumber(colPlays.length)} نمایشنامهٔ مجزا ساخته می‌شود)
+            </p>
+            <Field label="عنوان کتاب" value={colBook.title_fa} />
+            {Boolean(colBook.publisher) && <Field label="ناشر" value={colBook.publisher} />}
+            {Boolean(colBook.publication_year_solar) && (
+              <Field label="سال شمسی" value={formatPersianYear(colBook.publication_year_solar as number)} />
+            )}
+            {Boolean(colBook.isbn) && <Field label="شابک" value={colBook.isbn} dir="ltr" />}
+            {Boolean(colBook.total_page_count) && (
+              <Field label="کل صفحات" value={formatPersianNumber(colBook.total_page_count as number)} />
+            )}
+          </div>
+          <div className="bg-subtle rounded-lg p-3 border border-border space-y-2">
+            <p className="text-xs font-bold text-accent">نمایشنامه‌های داخل کتاب:</p>
+            <ol className="space-y-1.5 text-sm">
+              {colPlays.map((pl, idx) => (
+                <li key={idx} className="p-2 rounded-lg bg-surface border border-border/70">
+                  <span className="font-bold text-ink">
+                    {formatPersianNumber(idx + 1)}. {String(pl.title_fa || '')}
+                  </span>
+                  <div className="text-xs text-ink-muted mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5">
+                    {Array.isArray(pl.playwright_fa) && pl.playwright_fa.length > 0 && (
+                      <span>نویسنده: {(pl.playwright_fa as string[]).join('، ')}</span>
+                    )}
+                    {Array.isArray(pl.translator_fa) && pl.translator_fa.length > 0 && (
+                      <span>مترجم: {(pl.translator_fa as string[]).join('، ')}</span>
+                    )}
+                    {Boolean(pl.page_range) && <span>صفحات: {String(pl.page_range)}</span>}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="mt-3 space-y-3">
         <div className="bg-subtle rounded-lg p-3 border border-border">

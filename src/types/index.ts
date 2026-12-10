@@ -52,6 +52,7 @@ export type FlagType =
   | 'spam'
   | 'copyright'
   | 'inappropriate_content'
+  | 'collection_split'
   | 'other';
 
 export type SearchScope = 'all' | 'title' | 'author' | 'translator' | 'publisher' | 'synopsis';

@@ -109,6 +109,7 @@ export const FLAG_TYPE_OPTIONS: SelectOption<FlagType>[] = [
   { value: 'spam', label: 'اسپم' },
   { value: 'copyright', label: 'نقض حق نشر' },
   { value: 'inappropriate_content', label: 'محتوای نامناسب' },
+  { value: 'collection_split', label: 'کتاب مجموعه (نیاز به تفکیک نمایشنامه‌ها)' },
   { value: 'other', label: 'سایر' },
 ];
 

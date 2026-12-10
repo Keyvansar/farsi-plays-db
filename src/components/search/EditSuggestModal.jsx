@@ -50,14 +50,14 @@ const SUGGESTABLE_FIELDS = [
   { key: 'synopsis', label: 'خلاصه' },
 ];
 
-export default function EditSuggestModal({ edition, user, mode = 'suggest', onClose, onSubmitted }) {
+export default function EditSuggestModal({ edition, user, mode = 'suggest', initialFlagType = 'wrong_info', onClose, onSubmitted }) {
   const queryClient = useQueryClient();
   const baseId = useId();
   const [selectedField, setSelectedField] = useState('');
   const [newValue, setNewValue] = useState('');
   const [selectedAgeGroups, setSelectedAgeGroups] = useState([]);
   const [note, setNote] = useState('');
-  const [flagType, setFlagType] = useState('wrong_info');
+  const [flagType, setFlagType] = useState(initialFlagType);
   const [description, setDescription] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const closeTimerRef = useRef(null);

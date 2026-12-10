@@ -1,0 +1,416 @@
+import React, { useEffect, useId, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Library, Send } from 'lucide-react';
+import { toast } from 'sonner';
+import { supabase } from '../../lib/supabase';
+import {
+  PUBLICATION_STATUS_OPTIONS,
+  SOURCE_LANGUAGE_OPTIONS,
+} from '../../constants/editionConstants';
+import { formatPersianNumber, parseFlexibleDigits } from '../../utils/bilingual';
+import { canonicalizePublisher, isValidHttpUrl, normalizeFarsi } from '../../utils/textUtils';
+import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
+import PlayItemsEditor from './PlayItemsEditor';
+import {
+  createEmptyPlayDraft,
+  serializePlayDraftsForRpc,
+  validatePlayDrafts,
+  type CollectionPlayDraft,
+} from './playDraftHelpers';
+
+interface CollectionSubmitFormProps {
+  user: { id?: string; email?: string } | null;
+  canModerate: boolean;
+}
+
+const inputCls =
+  'w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface text-ink focus:border-accent focus:ring-2 focus:ring-accent/20 placeholder:text-ink-muted transition-colors text-sm';
+
+export default function CollectionSubmitForm({ user, canModerate }: CollectionSubmitFormProps) {
+  const queryClient = useQueryClient();
+  const publisherListId = useId();
+  const [publisherSuggestions, setPublisherSuggestions] = useState<string[]>([]);
+  const [submitting, setSubmitting] = useState(false);
+
+  // Shared book fields
+  const [bookTitle, setBookTitle] = useState('');
+  const [publisher, setPublisher] = useState('');
+  const [pubStatus, setPubStatus] = useState('published');
+  const [isbn, setIsbn] = useState('');
+  const [yearSolar, setYearSolar] = useState('');
+  const [yearGreg, setYearGreg] = useState('');
+  const [totalPages, setTotalPages] = useState('');
+  const [refUrl, setRefUrl] = useState('');
+  const [refTitle, setRefTitle] = useState('صفحه در سایت ناشر');
+
+  // Optional defaults for quick fill across plays
+  const [defaultPlaywright, setDefaultPlaywright] = useState('');
+  const [defaultTranslator, setDefaultTranslator] = useState('');
+  const [defaultLang, setDefaultLang] = useState('fa');
+
+  const [plays, setPlays] = useState<CollectionPlayDraft[]>([
+    createEmptyPlayDraft(),
+    createEmptyPlayDraft(),
+  ]);
+
+  useEffect(() => {
+    if (!supabase || typeof supabase.rpc !== 'function') return;
+    let active = true;
+    supabase
+      .rpc('search_publishers', { search_term: '', limit_val: 200 })
+      .then(
+        ({ data, error }) => {
+          if (!active || error || !Array.isArray(data)) return;
+          setPublisherSuggestions(data.map((r: { name?: string }) => r.name || '').filter(Boolean));
+        },
+        () => {}
+      );
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const applyDefaultsToPlays = () => {
+    setPlays((prev) =>
+      prev.map((p) => ({
+        ...p,
+        playwright_fa: p.playwright_fa || defaultPlaywright,
+        translator_fa: p.translator_fa || (defaultLang === 'fa' ? '' : defaultTranslator),
+        source_language: p.playwright_fa ? p.source_language : defaultLang,
+        original_year_calendar:
+          p.playwright_fa ? p.original_year_calendar : defaultLang === 'fa' ? 'solar' : 'gregorian',
+      }))
+    );
+    toast.success('نویسنده/مترجم پیش‌فرض روی ردیف‌های خالی اعمال شد.');
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!supabase) {
+      toast.error('اتصال به سرور برقرار نیست.');
+      return;
+    }
+    const cleanTitle = normalizeFarsi(bookTitle);
+    if (!cleanTitle) {
+      toast.error('عنوان کتاب مجموعه الزامی است.');
+      return;
+    }
+    const playErr = validatePlayDrafts(plays);
+    if (playErr) {
+      toast.error(playErr);
+      return;
+    }
+    if (refUrl.trim() && !isValidHttpUrl(refUrl.trim())) {
+      toast.error('لینک خارجی واردشده معتبر نیست (باید با http:// یا https:// شروع شود).');
+      return;
+    }
+
+    const parseIntOrNull = (v: string) => {
+      const cleaned = parseFlexibleDigits(v).trim();
+      if (!cleaned) return null;
+      const n = parseInt(cleaned, 10);
+      return Number.isNaN(n) ? null : n;
+    };
+
+    const bookPayload = {
+      title_fa: cleanTitle,
+      publisher: canonicalizePublisher(publisher) || null,
+      publication_status: pubStatus,
+      isbn: isbn.trim() || null,
+      publication_year_solar: parseIntOrNull(yearSolar),
+      publication_year_gregorian: parseIntOrNull(yearGreg),
+      total_page_count: parseIntOrNull(totalPages),
+      external_references: refUrl.trim()
+        ? [{ url: refUrl.trim(), ref_type: 'other', title: normalizeFarsi(refTitle) || 'صفحه در سایت ناشر' }]
+        : [],
+    };
+    const playsPayload = serializePlayDraftsForRpc(plays);
+
+    setSubmitting(true);
+    try {
+      if (canModerate) {
+        const { data, error } = await supabase.rpc('create_collection_book', {
+          p_book: bookPayload,
+          p_plays: playsPayload,
+        });
+        if (error || !data?.success) {
+          throw new Error(error?.message || data?.error || 'خطا در ثبت کتاب مجموعه');
+        }
+        toast.success(
+          `کتاب مجموعه «${cleanTitle}» همراه با ${formatPersianNumber(data.play_count || playsPayload.length)} کارت نمایشنامهٔ مجزا با موفقیت ثبت شد.`
+        );
+        invalidateCatalogQueries(queryClient);
+      } else {
+        const { error } = await supabase.from('pending_submissions').insert({
+          action_type: 'new_submission',
+          submitted_by: user?.id || null,
+          status: 'pending',
+          payload: {
+            submission_kind: 'collection',
+            title_fa: cleanTitle,
+            publisher: bookPayload.publisher,
+            book: bookPayload,
+            plays: playsPayload,
+          },
+        });
+        if (error) throw error;
+        toast.success(
+          `کتاب مجموعه «${cleanTitle}» (${formatPersianNumber(playsPayload.length)} نمایشنامه) برای بررسی ناظر ارسال شد.`
+        );
+        invalidateModerationQueries(queryClient);
+      }
+
+      // Reset form
+      setBookTitle('');
+      setPublisher('');
+      setIsbn('');
+      setYearSolar('');
+      setYearGreg('');
+      setTotalPages('');
+      setRefUrl('');
+      setDefaultPlaywright('');
+      setDefaultTranslator('');
+      setDefaultLang('fa');
+      setPlays([createEmptyPlayDraft(), createEmptyPlayDraft()]);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'خطا در ثبت کتاب مجموعه');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-6" dir="rtl">
+      <div className="p-4 rounded-xl bg-accent-soft/40 border border-accent/20 flex items-start gap-3">
+        <Library className="w-5 h-5 text-accent shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
+        <div className="text-xs sm:text-sm text-ink space-y-1">
+          <p className="font-bold text-accent">ثبت کتاب مجموعه و ساخت خودکار کارت‌های نمایشنامه</p>
+          <p className="text-ink-muted leading-relaxed">
+            مشخصات مشترک کتاب را یک‌بار وارد کنید و سپس نمایشنامه‌های داخل کتاب را اضافه کنید. پس از ثبت، هم یک کارت در بخش «کتاب‌ها» و هم کارت‌های مجزا برای تک‌تک نمایشنامه‌ها ساخته می‌شود.
+          </p>
+        </div>
+      </div>
+
+      {/* Section 1: Book shared metadata */}
+      <div className="space-y-4 p-4 sm:p-5 rounded-xl bg-subtle/40 border border-border">
+        <h3 className="text-sm font-bold text-accent">۱. مشخصات مشترک کتاب مجموعه</h3>
+
+        <div>
+          <label htmlFor="col-book-title" className="block text-sm font-semibold text-ink mb-1.5">
+            عنوان کتاب مجموعه <span className="text-danger">*</span>
+          </label>
+          <input
+            id="col-book-title"
+            type="text"
+            value={bookTitle}
+            onChange={(e) => setBookTitle(e.target.value)}
+            className={inputCls}
+            placeholder="مثال: آسید کاظم و تیغ و ترنا"
+            required
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="col-publisher" className="block text-sm font-semibold text-ink mb-1.5">
+              ناشر
+            </label>
+            <input
+              id="col-publisher"
+              type="text"
+              list={publisherSuggestions.length > 0 ? publisherListId : undefined}
+              value={publisher}
+              onChange={(e) => setPublisher(e.target.value)}
+              className={inputCls}
+              placeholder="مثال: نشر چشمه، انتشارات نیلا"
+            />
+            {publisherSuggestions.length > 0 && (
+              <datalist id={publisherListId}>
+                {publisherSuggestions.map((p) => (
+                  <option key={p} value={p} />
+                ))}
+              </datalist>
+            )}
+          </div>
+
+          <div>
+            <label htmlFor="col-status" className="block text-sm font-semibold text-ink mb-1.5">
+              وضعیت انتشار
+            </label>
+            <select
+              id="col-status"
+              value={pubStatus}
+              onChange={(e) => setPubStatus(e.target.value)}
+              className={inputCls}
+            >
+              {PUBLICATION_STATUS_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="col-isbn" className="block text-sm font-semibold text-ink mb-1.5">
+              شابک (ISBN)
+            </label>
+            <input
+              id="col-isbn"
+              type="text"
+              dir="ltr"
+              value={isbn}
+              onChange={(e) => setIsbn(e.target.value)}
+              className={inputCls}
+              placeholder="978-..."
+            />
+          </div>
+
+          <div>
+            <label htmlFor="col-pages" className="block text-sm font-semibold text-ink mb-1.5">
+              تعداد کل صفحات کتاب
+            </label>
+            <input
+              id="col-pages"
+              type="text"
+              inputMode="numeric"
+              value={totalPages}
+              onChange={(e) => setTotalPages(e.target.value)}
+              className={inputCls}
+              placeholder="مثال: ۱۸۰"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="col-year-solar" className="block text-sm font-semibold text-ink mb-1.5">
+              سال نشر (شمسی)
+            </label>
+            <input
+              id="col-year-solar"
+              type="text"
+              inputMode="numeric"
+              value={yearSolar}
+              onChange={(e) => setYearSolar(e.target.value)}
+              className={inputCls}
+              placeholder="مثال: ۱۴۰۳"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="col-year-greg" className="block text-sm font-semibold text-ink mb-1.5">
+              سال نشر (میلادی - اختیاری)
+            </label>
+            <input
+              id="col-year-greg"
+              type="text"
+              inputMode="numeric"
+              value={yearGreg}
+              onChange={(e) => setYearGreg(e.target.value)}
+              className={inputCls}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="col-ref-title" className="block text-sm font-semibold text-ink mb-1.5">
+              عنوان لینک خارجی (اختیاری)
+            </label>
+            <input
+              id="col-ref-title"
+              type="text"
+              value={refTitle}
+              onChange={(e) => setRefTitle(e.target.value)}
+              className={inputCls}
+              placeholder="صفحه در سایت ناشر"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="col-ref-url" className="block text-sm font-semibold text-ink mb-1.5">
+              نشانی لینک خارجی (اختیاری)
+            </label>
+            <input
+              id="col-ref-url"
+              type="url"
+              dir="ltr"
+              value={refUrl}
+              onChange={(e) => setRefUrl(e.target.value)}
+              className={inputCls}
+              placeholder="https://..."
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Section 2: Optional default author/translator */}
+      <div className="space-y-3 p-4 rounded-xl bg-subtle/40 border border-border">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-accent">۲. نویسنده و مترجم پیش‌فرض (اختیاری — برای پرکردن سریع)</h3>
+          <button
+            type="button"
+            onClick={applyDefaultsToPlays}
+            className="text-xs font-semibold text-accent hover:underline cursor-pointer"
+          >
+            اعمال روی ردیف‌های خالی
+          </button>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <input
+            type="text"
+            value={defaultPlaywright}
+            onChange={(e) => setDefaultPlaywright(e.target.value)}
+            className={inputCls}
+            placeholder="نویسندهٔ پیش‌فرض"
+          />
+          <select
+            value={defaultLang}
+            onChange={(e) => setDefaultLang(e.target.value)}
+            className={inputCls}
+          >
+            {SOURCE_LANGUAGE_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+          <input
+            type="text"
+            value={defaultTranslator}
+            onChange={(e) => setDefaultTranslator(e.target.value)}
+            disabled={defaultLang === 'fa'}
+            className={`${inputCls} ${defaultLang === 'fa' ? 'opacity-50 cursor-not-allowed' : ''}`}
+            placeholder="مترجم پیش‌فرض (برای آثار ترجمه‌ای)"
+          />
+        </div>
+      </div>
+
+      {/* Section 3: Individual plays inside the book */}
+      <div className="space-y-3">
+        <h3 className="text-sm font-bold text-accent">
+          ۳. فهرست نمایشنامه‌های داخل این کتاب ({formatPersianNumber(plays.length)} نمایشنامه)
+        </h3>
+        <PlayItemsEditor
+          items={plays}
+          onChange={setPlays}
+          defaultPlaywright={defaultPlaywright}
+          defaultTranslator={defaultTranslator}
+          defaultSourceLanguage={defaultLang}
+        />
+      </div>
+
+      <button
+        type="submit"
+        disabled={submitting}
+        className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-accent text-accent-fg font-bold text-sm hover:bg-accent-hover disabled:opacity-50 transition-colors cursor-pointer shadow-sm"
+      >
+        <Send className="w-4 h-4 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
+        <span>
+          {submitting
+            ? 'در حال ثبت...'
+            : canModerate
+              ? 'ثبت مستقیم کتاب مجموعه و ساخت کارت‌های نمایشنامه'
+              : 'ارسال کتاب مجموعه برای بررسی ناظر'}
+        </span>
+      </button>
+    </form>
+  );
+}

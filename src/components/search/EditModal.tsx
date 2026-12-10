@@ -2,10 +2,17 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { useForm, FormProvider } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Layers } from 'lucide-react';
 import { editionSchema, type EditionFormData } from '../../schemas/editionSchema';
 import RequiredFields from '../submit/RequiredFields';
 import OptionalFields from '../submit/OptionalFields';
+import PlayItemsEditor from '../submit/PlayItemsEditor';
+import {
+  createEmptyPlayDraft,
+  serializePlayDraftsForRpc,
+  validatePlayDrafts,
+  type CollectionPlayDraft,
+} from '../submit/playDraftHelpers';
 import Modal from '../ui/Modal';
 import { supabase } from '../../lib/supabase';
 import { useCastTotal } from '../../hooks/useCastTotal';
@@ -108,6 +115,61 @@ export default function EditModal({ edition, user, onClose, onSubmitted }: EditM
 
   // 🆕 Work linking state
   const [showLinkSection, setShowLinkSection] = useState(false);
+
+  // 🆕 Convert to collection & extract plays state
+  const [showExtractSection, setShowExtractSection] = useState(false);
+  const [extractBookTitle, setExtractBookTitle] = useState(
+    edition.collection_title || edition.title_fa || ''
+  );
+  const [replaceCurrentEdition, setReplaceCurrentEdition] = useState(true);
+  const [extracting, setExtracting] = useState(false);
+  const defaultExtractAuthor = (edition.works?.playwright_fa || []).join('، ');
+  const defaultExtractTranslator = (edition.translator_fa || []).join('، ');
+  const defaultExtractLang = edition.works?.source_language || 'fa';
+  const [extractPlays, setExtractPlays] = useState<CollectionPlayDraft[]>(() => [
+    createEmptyPlayDraft({
+      playwright_fa: defaultExtractAuthor,
+      translator_fa: defaultExtractTranslator,
+      source_language: defaultExtractLang,
+    }),
+    createEmptyPlayDraft({
+      playwright_fa: defaultExtractAuthor,
+      translator_fa: defaultExtractTranslator,
+      source_language: defaultExtractLang,
+    }),
+  ]);
+
+  const handleExtractFromEdition = async () => {
+    if (!supabase) return;
+    const validationErr = validatePlayDrafts(extractPlays);
+    if (validationErr) {
+      toast.error(validationErr);
+      return;
+    }
+    const serialized = serializePlayDraftsForRpc(extractPlays);
+    setExtracting(true);
+    try {
+      const { data, error } = await supabase.rpc('extract_plays_from_book', {
+        p_book_id: edition.book_id || null,
+        p_replace_edition_id: replaceCurrentEdition ? edition.id : null,
+        p_book_title: normalizeFarsi(extractBookTitle) || edition.title_fa,
+        p_plays: serialized,
+      });
+      if (error || !data?.success) {
+        throw new Error(error?.message || data?.error || 'خطا در تبدیل و استخراج نمایشنامه‌ها');
+      }
+      toast.success(
+        `کتاب مجموعه با ${formatPersianNumber(data.play_count || serialized.length)} کارت نمایشنامهٔ مجزا ساخته شد.`
+      );
+      invalidateCatalogQueries(queryClient);
+      onSubmitted?.();
+      onClose();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'خطا در تبدیل و استخراج نمایشنامه‌ها');
+    } finally {
+      setExtracting(false);
+    }
+  };
   const [linkSearchTerm, setLinkSearchTerm] = useState('');
   const [linkSearchResults, setLinkSearchResults] = useState<WorkLinkSearchResult[]>([]);
   const [linkSearching, setLinkSearching] = useState(false);
@@ -811,6 +873,80 @@ export default function EditModal({ edition, user, onClose, onSubmitted }: EditM
                       اثری یافت نشد.
                     </p>
                   )}
+                </div>
+              )}
+            </div>
+
+            {/* 🆕 Convert Play -> Collection Book & Extract Plays */}
+            <div className="border-t border-border pt-4">
+              <button
+                type="button"
+                onClick={() => setShowExtractSection((prev) => !prev)}
+                aria-expanded={showExtractSection}
+                className="w-full min-h-[44px] flex items-center justify-between px-4 py-2.5 bg-subtle hover:bg-subtle/80 border border-border rounded-xl text-sm font-semibold text-ink transition-colors cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Layers className="w-4 h-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
+                  <span>تبدیل به کتاب مجموعه و استخراج نمایشنامه‌ها</span>
+                </span>
+                <ChevronDown
+                  className={`w-4 h-4 text-ink-muted transition-transform duration-150 ${showExtractSection ? 'rotate-180' : ''}`}
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {showExtractSection && (
+                <div className="mt-3 p-4 rounded-xl bg-subtle/50 border border-border space-y-4">
+                  <p className="text-xs text-ink-muted leading-relaxed">
+                    اگر این اثر در واقع یک کتاب مجموعه با چند نمایشنامه است، عنوان هر نمایشنامه را در زیر وارد کنید تا به‌صورت خودکار یک کتاب مجموعه و کارت‌های مجزا برای هر نمایشنامه ساخته شود.
+                  </p>
+
+                  <div>
+                    <label htmlFor="edit-extract-book-title" className="block text-xs font-semibold text-ink mb-1">
+                      عنوان کتاب مجموعه
+                    </label>
+                    <input
+                      id="edit-extract-book-title"
+                      type="text"
+                      value={extractBookTitle}
+                      onChange={(e) => setExtractBookTitle(e.target.value)}
+                      className="w-full min-h-[40px] px-3 py-2 text-sm border border-border-strong rounded-xl bg-surface text-ink focus:border-accent focus:ring-2 focus:ring-accent/20"
+                    />
+                  </div>
+
+                  <label className="flex items-start gap-2.5 p-3 rounded-xl bg-warning-soft/50 border border-warning/30 text-xs cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={replaceCurrentEdition}
+                      onChange={(e) => setReplaceCurrentEdition(e.target.checked)}
+                      className="mt-0.5 accent-accent w-4 h-4"
+                    />
+                    <span className="text-ink leading-relaxed">
+                      کارت فعلی («<strong>{edition.title_fa}</strong>») حذف و با نمایشنامه‌های مجزای زیر جایگزین شود (توصیه‌شده برای جلوگیری از تکرار).
+                    </span>
+                  </label>
+
+                  <PlayItemsEditor
+                    items={extractPlays}
+                    onChange={setExtractPlays}
+                    defaultPlaywright={defaultExtractAuthor}
+                    defaultTranslator={defaultExtractTranslator}
+                    defaultSourceLanguage={defaultExtractLang}
+                    compact
+                  />
+
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={handleExtractFromEdition}
+                      disabled={extracting}
+                      className="min-h-[42px] inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-accent text-accent-fg text-sm font-bold hover:bg-accent-hover disabled:opacity-50 transition-colors cursor-pointer"
+                    >
+                      <Layers className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                      <span>{extracting ? 'در حال تبدیل و ساخت کارت‌ها...' : 'تبدیل به مجموعه و ساخت کارت‌های مجزا'}</span>
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
