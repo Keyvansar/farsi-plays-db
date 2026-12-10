@@ -33,7 +33,11 @@ export type SourceLanguage =
   | 'ca'
   | 'ro'
   | 'fi'
-  | 'nl';
+  | 'nl'
+  | 'sv'
+  | 'pt'
+  | 'hy'
+  | 'is';
 
 export type ExternalRefType = 'ebook' | 'article' | 'review' | 'video' | 'other';
 
