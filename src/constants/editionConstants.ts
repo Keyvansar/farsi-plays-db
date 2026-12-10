@@ -56,6 +56,7 @@ export const SOURCE_LANGUAGE_OPTIONS: SelectOption<SourceLanguage>[] = [
   { value: 'pt', label: 'پرتغالی' },
   { value: 'hy', label: 'ارمنی' },
   { value: 'is', label: 'ایسلندی' },
+  { value: 'hu', label: 'مجاری' },
 ];
 
 export const SOURCE_LANGUAGE_LABELS: Record<string, string> = Object.fromEntries(
