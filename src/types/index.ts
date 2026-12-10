@@ -37,7 +37,8 @@ export type SourceLanguage =
   | 'sv'
   | 'pt'
   | 'hy'
-  | 'is';
+  | 'is'
+  | 'hu';
 
 export type ExternalRefType = 'ebook' | 'article' | 'review' | 'video' | 'other';
 
