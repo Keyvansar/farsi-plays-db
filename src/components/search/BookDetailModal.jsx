@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -7,12 +7,18 @@ import {
   ChevronLeft,
   ExternalLink,
   Feather,
+  Flag,
   Languages,
   Library,
   Link2,
+  Pencil,
   Users,
 } from 'lucide-react';
 import Modal from '../ui/Modal';
+import BookEditModal from './BookEditModal';
+import EditSuggestModal from './EditSuggestModal';
+import { supabase } from '../../lib/supabase';
+import { useUserRole } from '../../hooks/useUserRole';
 import { getBookDetail } from '../../hooks/useSearchBooks';
 import { getEditionFull } from '../submit/submitActions';
 import { joinNamesFromArray, sanitizeUrl } from '../../utils/textUtils';
@@ -28,10 +34,28 @@ function arraysDiffer(a = [], b = []) {
   return normA.some((val, idx) => val !== normB[idx]);
 }
 
-export default function BookDetailModal({ bookId, initialBook = null, onClose, onOpenPlay }) {
+export default function BookDetailModal({ bookId, initialBook = null, user = null, onClose, onOpenPlay }) {
   const inRouter = useInRouterContext();
   const [expandedPlayId, setExpandedPlayId] = useState(null);
   const [openingPlayId, setOpeningPlayId] = useState(null);
+  const [sessionUser, setSessionUser] = useState(user);
+  const [showEditBook, setShowEditBook] = useState(false);
+  const [flagEdition, setFlagEdition] = useState(null);
+
+  useEffect(() => {
+    if (user) {
+      setSessionUser(user);
+      return;
+    }
+    if (!supabase?.auth?.getUser) return;
+    let active = true;
+    supabase.auth.getUser().then(({ data }) => {
+      if (active && data?.user) setSessionUser(data.user);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [user]);
+
+  const { canModerate } = useUserRole(sessionUser);
 
   const { data: fetchedBook, isLoading, isError, refetch } = useQuery({
     queryKey: ['book_detail', bookId],
@@ -76,7 +100,19 @@ export default function BookDetailModal({ bookId, initialBook = null, onClose, o
     }
   };
 
+  const handleOpenFlagReport = async () => {
+    const firstEdId = plays[0]?.edition_id;
+    if (!firstEdId) return;
+    try {
+      const fullEd = await getEditionFull(firstEdId);
+      if (fullEd) setFlagEdition(fullEd);
+    } catch {
+      toast.error('خطا در باز کردن فرم گزارش.');
+    }
+  };
+
   return (
+    <>
     <Modal
       onClose={onClose}
       title={book?.title_fa || 'جزئیات کتاب'}
@@ -84,6 +120,29 @@ export default function BookDetailModal({ bookId, initialBook = null, onClose, o
       headerActions={
         resolvedBookId ? (
           <div className="flex items-center gap-1.5">
+            {canModerate && book && (
+              <button
+                type="button"
+                onClick={() => setShowEditBook(true)}
+                title="ویرایش کتاب و استخراج نمایشنامه‌ها"
+                aria-label="ویرایش کتاب و استخراج نمایشنامه‌ها"
+                className="h-9 px-2.5 inline-flex items-center gap-1.5 rounded-lg border border-accent/30 bg-accent-soft text-accent hover:opacity-90 text-xs font-semibold transition-colors cursor-pointer"
+              >
+                <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                <span className="hidden sm:inline">ویرایش کتاب</span>
+              </button>
+            )}
+            {!canModerate && sessionUser && plays.length > 0 && (
+              <button
+                type="button"
+                onClick={handleOpenFlagReport}
+                title="گزارش خطا یا تفکیک مجموعه"
+                aria-label="گزارش خطا یا تفکیک مجموعه"
+                className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-border bg-surface hover:bg-subtle text-ink-muted hover:text-warning transition-colors cursor-pointer"
+              >
+                <Flag className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            )}
             <button
               type="button"
               onClick={handleCopyPermalink}
@@ -347,5 +406,27 @@ export default function BookDetailModal({ bookId, initialBook = null, onClose, o
         )}
       </div>
     </Modal>
+
+    {showEditBook && book && (
+      <BookEditModal
+        book={book}
+        onClose={() => setShowEditBook(false)}
+        onSaved={() => {
+          refetch();
+        }}
+      />
+    )}
+
+    {flagEdition && (
+      <EditSuggestModal
+        edition={flagEdition}
+        user={sessionUser}
+        mode="flag"
+        initialFlagType="collection_split"
+        onClose={() => setFlagEdition(null)}
+        onSubmitted={() => setFlagEdition(null)}
+      />
+    )}
+    </>
   );
 }

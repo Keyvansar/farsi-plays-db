@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useForm, FormProvider, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
-import { ChevronDown } from 'lucide-react';
+import { BookOpen, ChevronDown, Library } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { formatPersianNumber } from '../utils/bilingual';
 import { editionSchema, type EditionFormData } from '../schemas/editionSchema';
@@ -22,6 +22,7 @@ import {
 import RequiredFields from './submit/RequiredFields';
 import OptionalFields from './submit/OptionalFields';
 import DuplicateWarning from './submit/DuplicateWarning';
+import CollectionSubmitForm from './submit/CollectionSubmitForm';
 import FieldError from './ui/FieldError';
 import { toast } from 'sonner';
 import { invalidateCatalogQueries, invalidateModerationQueries } from '../utils/cacheInvalidation';
@@ -84,6 +85,7 @@ export default function SubmitView({ user }: SubmitViewProps) {
   const dup = useDuplicateDetection(watchedTitle);
 
   // ===== UI STATE =====
+  const [submitKind, setSubmitKind] = useState<'single' | 'collection'>('single');
   const [showOptional, setShowOptional] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [lastSubmitTime, setLastSubmitTime] = useState(0);
@@ -343,12 +345,52 @@ export default function SubmitView({ user }: SubmitViewProps) {
     <main className="max-w-3xl mx-auto" dir="rtl">
       <div className="surface-card rounded-2xl p-6 sm:p-8">
         <h1 className="text-2xl font-bold text-ink mb-2">ثبت اثر جدید</h1>
-        <p className="text-sm text-ink-muted mb-6">
+        <p className="text-sm text-ink-muted mb-5">
           {user
-            ? 'اطلاعات اثر را وارد کنید. فیلدهای ستاره‌دار الزامی هستند.'
+            ? 'نوع اثر را انتخاب کنید و اطلاعات را وارد نمایید. فیلدهای ستاره‌دار الزامی هستند.'
             : 'شما به عنوان مهمان ثبت می‌کنید؛ اثر پس از بررسی ویراستاران منتشر خواهد شد.'}
         </p>
 
+        {/* Segmented mode selector: Single Play vs Collection Book */}
+        <div
+          className="grid grid-cols-2 gap-2 p-1 bg-subtle rounded-xl border border-border mb-6"
+          role="tablist"
+          aria-label="نوع ثبت اثر"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={submitKind === 'single'}
+            onClick={() => setSubmitKind('single')}
+            className={`min-h-[42px] inline-flex items-center justify-center gap-2 rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
+              submitKind === 'single'
+                ? 'bg-surface text-accent shadow-sm'
+                : 'text-ink-muted hover:text-ink'
+            }`}
+          >
+            <BookOpen className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+            <span>تک‌نمایشنامه</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={submitKind === 'collection'}
+            onClick={() => setSubmitKind('collection')}
+            className={`min-h-[42px] inline-flex items-center justify-center gap-2 rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
+              submitKind === 'collection'
+                ? 'bg-surface text-accent shadow-sm'
+                : 'text-ink-muted hover:text-ink'
+            }`}
+          >
+            <Library className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+            <span>کتاب مجموعه (چند نمایشنامه)</span>
+          </button>
+        </div>
+
+        {submitKind === 'collection' ? (
+          <CollectionSubmitForm user={user} canModerate={roleCanModerate} />
+        ) : (
+          <>
         {/* Duplicate Warning */}
         {(dup.isCheckingDuplicate || dup.duplicateMatches.length > 0) && (
           <DuplicateWarning
@@ -479,6 +521,8 @@ export default function SubmitView({ user }: SubmitViewProps) {
             </div>
           </form>
         </FormProvider>
+          </>
+        )}
       </div>
     </main>
   );

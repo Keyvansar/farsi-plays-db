@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -7,21 +7,47 @@ import {
   Check,
   ChevronLeft,
   ExternalLink,
+  Flag,
   Library,
   Link2,
+  Pencil,
   RotateCcw,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { supabase } from '../../lib/supabase';
+import { useUserRole } from '../../hooks/useUserRole';
 import { getBookDetail } from '../../hooks/useSearchBooks';
+import { getEditionFull } from '../submit/submitActions';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { joinNamesFromArray, sanitizeUrl } from '../../utils/textUtils';
 import { formatPersianNumber, formatPersianYear } from '../../utils/bilingual';
 import { getPublicationStatusLabel } from '../../constants/editionConstants';
-import type { Book } from '../../types';
+import BookEditModal from './BookEditModal';
+import EditSuggestModal from './EditSuggestModal';
+import type { Book, Edition } from '../../types';
 
 export default function BookPageView() {
   const { id } = useParams<{ id: string }>();
   const [copied, setCopied] = useState(false);
+  const [sessionUser, setSessionUser] = useState<{ id?: string; email?: string } | null>(null);
+  const [showEditBook, setShowEditBook] = useState(false);
+  const [flagEdition, setFlagEdition] = useState<Edition | null>(null);
+
+  useEffect(() => {
+    if (!supabase?.auth?.getUser) return;
+    let active = true;
+    supabase.auth
+      .getUser()
+      .then(({ data }) => {
+        if (active && data?.user) setSessionUser(data.user);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const { canModerate } = useUserRole(sessionUser);
 
   const {
     data: book,
@@ -139,18 +165,47 @@ export default function BookPageView() {
             </h1>
           </div>
 
-          <button
-            type="button"
-            onClick={handleCopyPermalink}
-            className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl border border-border-strong bg-surface hover:bg-subtle text-xs font-semibold text-ink transition-colors cursor-pointer shrink-0"
-          >
-            {copied ? (
-              <Check className="w-4 h-4 text-success" strokeWidth={2} aria-hidden="true" />
-            ) : (
-              <Link2 className="w-4 h-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {canModerate && (
+              <button
+                type="button"
+                onClick={() => setShowEditBook(true)}
+                className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl bg-accent text-accent-fg hover:bg-accent-hover text-xs font-bold transition-colors cursor-pointer"
+              >
+                <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                <span>ویرایش کتاب</span>
+              </button>
             )}
-            <span>{copied ? 'کپی شد' : 'کپی لینک مستقیم'}</span>
-          </button>
+            {!canModerate && sessionUser && plays.length > 0 && (
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const fullEd = await getEditionFull(plays[0].edition_id);
+                    if (fullEd) setFlagEdition(fullEd);
+                  } catch {
+                    toast.error('خطا در باز کردن فرم گزارش.');
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl border border-border-strong bg-surface hover:bg-subtle text-xs font-semibold text-ink-muted hover:text-warning transition-colors cursor-pointer"
+              >
+                <Flag className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                <span>گزارش خطا / تفکیک مجموعه</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleCopyPermalink}
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl border border-border-strong bg-surface hover:bg-subtle text-xs font-semibold text-ink transition-colors cursor-pointer"
+            >
+              {copied ? (
+                <Check className="w-4 h-4 text-success" strokeWidth={2} aria-hidden="true" />
+              ) : (
+                <Link2 className="w-4 h-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
+              )}
+              <span>{copied ? 'کپی شد' : 'کپی لینک مستقیم'}</span>
+            </button>
+          </div>
         </header>
 
         <div className="p-6 space-y-6">
@@ -273,6 +328,27 @@ export default function BookPageView() {
           )}
         </div>
       </article>
+
+      {showEditBook && book && (
+        <BookEditModal
+          book={book}
+          onClose={() => setShowEditBook(false)}
+          onSaved={() => {
+            refetch();
+          }}
+        />
+      )}
+
+      {flagEdition && (
+        <EditSuggestModal
+          edition={flagEdition}
+          user={sessionUser}
+          mode="flag"
+          initialFlagType="collection_split"
+          onClose={() => setFlagEdition(null)}
+          onSubmitted={() => setFlagEdition(null)}
+        />
+      )}
     </main>
   );
 }
