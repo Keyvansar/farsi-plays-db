@@ -1,10 +1,8 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { AlertCircle, RotateCcw, SearchX, Sparkles } from 'lucide-react';
 import PlayCard from './PlayCard';
-import WorkGroupCard from './WorkGroupCard';
 import BookCard from './BookCard';
 import SearchSkeleton from './SearchSkeleton';
-import { groupEditionsByWork } from '../../utils/groupEditionsByWork';
 import { SUGGESTION_CATEGORY_LABELS } from '../../hooks/useSearchSuggestions';
 
 export default function SearchResults({
@@ -20,14 +18,9 @@ export default function SearchResults({
   onOpenPlayFromBook,
   onCompareWork,
   viewMode = 'editions',
-  onSelectPerson,
   suggestions = [],
   onSelectSuggestion,
 }) {
-  const workGroups = useMemo(
-    () => (viewMode === 'works' ? groupEditionsByWork(results || []) : []),
-    [results, viewMode]
-  );
 
   // Loading state (layout-matched skeleton)
   if (loading) {
@@ -127,21 +120,6 @@ export default function SearchResults({
             book={book}
             onClick={() => onBookClick?.(book)}
             onOpenPlay={onOpenPlayFromBook}
-          />
-        ))}
-      </div>
-    );
-  }
-
-  if (viewMode === 'works') {
-    return (
-      <div className="space-y-4">
-        {workGroups.map((group) => (
-          <WorkGroupCard
-            key={group.workId}
-            group={group}
-            onSelectEdition={onCardClick}
-            onSelectPerson={onSelectPerson}
           />
         ))}
       </div>

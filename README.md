@@ -132,8 +132,8 @@ The project uses a relational PostgreSQL schema managed via Supabase. Key tables
 
 ### راه‌اندازی اولیه | Initial Setup
 
-1. Create a new Supabase project.
-2. In the **SQL Editor**, run the full contents of `supabase_schema.sql` — it creates tables, RLS policies, RPC functions (`search_editions`, autocomplete, moderation), and triggers.
+1. Create a new Supabase project and link it with the Supabase CLI (`supabase link --project-ref <your-ref>`).
+2. Apply the ordered schema migrations in `supabase/migrations/` with `supabase db push` (or `supabase db reset` locally) — these create all tables, indexes, RLS policies, PL/pgSQL RPC functions, and triggers. (`supabase_schema.sql` is a historical snapshot only; `supabase/migrations/` is the single source of truth.)
 3. In **Authentication → URL Configuration**, set the Site URL to your deployed app (e.g. `https://farsiplays.netlify.app`) and add `/reset-password` to the redirect URLs.
 4. In **Authentication → Email Templates**, point the reset link to `{{ .SiteURL }}/reset-password`.
 5. Invite moderators via **Authentication → Users → Invite user**.
@@ -169,7 +169,7 @@ We welcome contributions! You can help by:
 ### راهنمای ارسال Pull Request | PR Guidelines
 
 1. Fork the repository and create a feature branch: `git checkout -b feature/my-feature`
-2. Ensure checks pass: `pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build`
+2. Ensure checks pass: `pnpm run lint && pnpm run typecheck && pnpm run check:migrations && pnpm run test && pnpm run build`
 3. Keep components small and focused
 4. Write clear commit messages in English
 5. Link related issues in your PR description

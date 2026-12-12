@@ -5,9 +5,40 @@ import type { EditionFormData } from '../schemas/editionSchema';
 
 const DRAFT_KEY = 'submission_draft';
 
+function stripContributorPii(
+  draft: Partial<EditionFormData>
+): Omit<Partial<EditionFormData>, 'submitter_name' | 'submitter_email'> {
+  const { submitter_name: _name, submitter_email: _email, ...safeDraft } = draft;
+  return safeDraft;
+}
+
+function safeReadDraft(): string | null {
+  try {
+    return localStorage.getItem(DRAFT_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function safeWriteDraft(value: Partial<EditionFormData>): void {
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(stripContributorPii(value)));
+  } catch {
+    // Ignore storage quota or private-browsing security errors
+  }
+}
+
+function safeRemoveDraft(): void {
+  try {
+    localStorage.removeItem(DRAFT_KEY);
+  } catch {
+    // Ignore storage access errors in restricted environments
+  }
+}
+
 /**
  * Custom hook for managing form draft persistence via localStorage.
- * Handles: load on mount, debounced save, clear with race-condition protection.
+ * Handles: load on mount, debounced save (stripping contributor PII), clear with race-condition protection.
  */
 export function useSubmitDraft(
   watch: UseFormWatch<EditionFormData>,
@@ -25,14 +56,14 @@ export function useSubmitDraft(
     if (draftRestored.current) return;
     draftRestored.current = true;
 
-    const draft = localStorage.getItem(DRAFT_KEY);
+    const draft = safeReadDraft();
     if (draft) {
       try {
         const parsed = JSON.parse(draft) as Partial<EditionFormData>;
-        reset({ ...emptyFormValues, ...parsed });
+        reset({ ...emptyFormValues, ...stripContributorPii(parsed) });
         toast.info('پیش‌نویس قبلی بازیابی شد.');
       } catch {
-        localStorage.removeItem(DRAFT_KEY);
+        safeRemoveDraft();
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -47,7 +78,7 @@ export function useSubmitDraft(
       if (draftTimer.current) clearTimeout(draftTimer.current);
       draftTimer.current = setTimeout(() => {
         if (!skipDraftSave.current && !isClearing.current) {
-          localStorage.setItem(DRAFT_KEY, JSON.stringify(value));
+          safeWriteDraft(value as Partial<EditionFormData>);
         }
       }, 800);
     });
@@ -69,7 +100,7 @@ export function useSubmitDraft(
     }
 
     reset(emptyFormValues);
-    localStorage.removeItem(DRAFT_KEY);
+    safeRemoveDraft();
 
     if (clearTimer.current) clearTimeout(clearTimer.current);
     clearTimer.current = setTimeout(() => {
@@ -83,7 +114,7 @@ export function useSubmitDraft(
   const deleteDraft = () => {
     if (draftTimer.current) clearTimeout(draftTimer.current);
     skipDraftSave.current = true;
-    localStorage.removeItem(DRAFT_KEY);
+    safeRemoveDraft();
   };
 
   // ===== RE-ENABLE SAVE (called after reset in submission) =====

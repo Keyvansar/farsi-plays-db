@@ -33,8 +33,8 @@ const optionalIntString = ({
 
 // ===== ZOD SCHEMA =====
 export const editionSchema = z.object({
-  title_fa: z.string().min(3, 'عنوان باید حداقل ۳ حرف باشد'),
-  playwright_fa: z.string().min(3, 'نام نویسنده الزامی است'),
+  title_fa: z.string().trim().min(3, 'عنوان باید حداقل ۳ حرف باشد'),
+  playwright_fa: z.string().trim().min(3, 'نام نویسنده الزامی است'),
   playwright_latin: z.string().optional().default(''),
   source_language: z.string().default('fa'),
   translator_fa: z.string().optional().default(''),

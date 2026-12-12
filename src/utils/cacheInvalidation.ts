@@ -9,6 +9,14 @@ const CATALOG_QUERY_KEYS = [
   'compare_work_editions',
   'people_directory',
   'person_profile',
+  'publishers_directory',
+  'publisher_editions',
+  'publisher_profile',
+  'catalog_stats',
+  'play_page',
+  'play_other_editions',
+  'edit_history',
+  'search_suggestions',
   'duplicate_detection',
 ] as const;
 

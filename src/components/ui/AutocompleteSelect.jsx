@@ -179,7 +179,7 @@ export default function AutocompleteSelect({
       <div ref={containerRef} className="relative">
         {/* Selected Chips + Input Container */}
         <div
-          className={`min-h-[44px] w-full px-3 py-1.5 border rounded-lg bg-surface focus-within:border-accent transition-colors duration-150 cursor-text ${
+          className={`min-h-[44px] w-full px-3 py-1.5 border rounded-lg bg-surface focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/30 transition-colors duration-150 cursor-text ${
             isOpen ? 'border-accent' : 'border-border-strong'
           }`}
           onClick={() => inputRef.current?.focus()}

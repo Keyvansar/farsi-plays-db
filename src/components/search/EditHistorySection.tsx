@@ -82,28 +82,34 @@ async function fetchEditHistory(editionId: string): Promise<EditHistoryRow[]> {
   if (!supabase || !editionId) return [];
   const { data, error } = await supabase
     .from('edit_history')
-    .select('id, field_name, old_value, new_value, created_at')
+    .select('id, field_name, old_value, new_value, changed_at')
     .eq('edition_id', editionId)
-    .order('created_at', { ascending: false })
+    .order('changed_at', { ascending: false })
     .limit(20);
 
   if (error) {
-    return [];
+    throw error;
   }
   return (data || []) as EditHistoryRow[];
 }
 
-export default function EditHistorySection({ editionId }: { editionId?: string | null }) {
+export default function EditHistorySection({
+  editionId,
+  canModerate = false,
+}: {
+  editionId?: string | null;
+  canModerate?: boolean;
+}) {
   const [expanded, setExpanded] = useState(false);
 
-  const { data: history = [], isLoading } = useQuery<EditHistoryRow[]>({
+  const { data: history = [], isLoading, isError, refetch } = useQuery<EditHistoryRow[]>({
     queryKey: ['edit_history', editionId],
     queryFn: () => fetchEditHistory(editionId!),
-    enabled: Boolean(expanded && editionId),
+    enabled: Boolean(canModerate && expanded && editionId),
     staleTime: 60 * 1000,
   });
 
-  if (!editionId) return null;
+  if (!editionId || !canModerate) return null;
 
   return (
     <section className="pt-4 border-t border-border">
@@ -116,7 +122,7 @@ export default function EditHistorySection({ editionId }: { editionId?: string |
         <span className="inline-flex items-center gap-1.5">
           <History className="w-4 h-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
           <span>تاریخچهٔ تغییرات</span>
-          {expanded && !isLoading && history.length > 0 && (
+          {expanded && !isLoading && !isError && history.length > 0 && (
             <span className="text-xs font-normal text-ink-muted tabular-nums">
               ({formatPersianNumber(history.length)})
             </span>
@@ -135,6 +141,17 @@ export default function EditHistorySection({ editionId }: { editionId?: string |
             <p role="status" className="text-xs text-ink-muted py-2">
               در حال بارگذاری تاریخچه…
             </p>
+          ) : isError ? (
+            <div role="alert" className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-danger-soft text-danger text-xs">
+              <span>خطا در دریافت تاریخچهٔ تغییرات.</span>
+              <button
+                type="button"
+                onClick={() => refetch()}
+                className="text-accent font-semibold hover:underline cursor-pointer shrink-0"
+              >
+                تلاش مجدد
+              </button>
+            </div>
           ) : history.length === 0 ? (
             <p className="text-xs text-ink-muted py-2">
               هنوز تاریخچهٔ ویرایشی برای این نسخه ثبت نشده است.
@@ -142,7 +159,7 @@ export default function EditHistorySection({ editionId }: { editionId?: string |
           ) : (
             <ul className="space-y-2">
               {history.map((item) => {
-                const ts = item.created_at || item.changed_at;
+                const ts = item.changed_at || item.created_at;
                 return (
                   <li
                     key={item.id}

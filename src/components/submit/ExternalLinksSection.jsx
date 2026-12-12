@@ -46,7 +46,7 @@ export default function ExternalLinksSection({ lockedFields = {} }) {
   };
 
   return (
-    <div className="bg-surface p-4 rounded-xl border border-border-strong">
+    <div id="external_references" tabIndex={-1} className="bg-surface p-4 rounded-xl border border-border-strong focus:outline-none">
       <h3 className="text-sm font-bold text-ink mb-1">
         لینک‌های خارجی (صفحهٔ ناشر، طاقچه، فیدیبو، مقاله و...)
         {isLocked && <span className="text-xs text-ink-muted ms-2 font-normal">(موجود)</span>}

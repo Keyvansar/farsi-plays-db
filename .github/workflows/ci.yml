@@ -29,6 +29,9 @@ jobs:
       - name: Typecheck
         run: pnpm run typecheck
 
+      - name: Migration invariants
+        run: pnpm run check:migrations
+
       - name: Test
         run: pnpm run test
 

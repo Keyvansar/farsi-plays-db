@@ -30,15 +30,6 @@ export default defineConfig({
             return 'vendor-react';
           }
 
-          // Form libraries
-          if (
-            id.includes('/react-hook-form/') ||
-            id.includes('/@hookform/') ||
-            id.includes('/zod/')
-          ) {
-            return 'vendor-forms';
-          }
-
           // React Query
           if (id.includes('/@tanstack/')) {
             return 'vendor-query';

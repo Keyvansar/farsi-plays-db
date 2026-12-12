@@ -50,11 +50,19 @@ const SUGGESTABLE_FIELDS = [
   { key: 'synopsis', label: 'خلاصه' },
 ];
 
+function getDefaultYearCalendar(edition) {
+  if (edition?.original_year != null && Number(edition.original_year) < 0) return 'bce';
+  if (edition?.original_year_calendar === 'solar') return 'solar';
+  if (edition?.original_year_calendar === 'gregorian') return 'gregorian';
+  return edition?.works?.source_language === 'fa' ? 'solar' : 'gregorian';
+}
+
 export default function EditSuggestModal({ edition, user, mode = 'suggest', initialFlagType = 'wrong_info', onClose, onSubmitted }) {
   const queryClient = useQueryClient();
   const baseId = useId();
   const [selectedField, setSelectedField] = useState('');
   const [newValue, setNewValue] = useState('');
+  const [yearCalendar, setYearCalendar] = useState(() => getDefaultYearCalendar(edition));
   const [selectedAgeGroups, setSelectedAgeGroups] = useState([]);
   const [note, setNote] = useState('');
   const [flagType, setFlagType] = useState(initialFlagType);
@@ -118,15 +126,25 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', init
       return;
     }
 
+    let submittedValue = effectiveNewValue;
+    let submittedYearCalendar = null;
+
     if (!isFlag && INT_SUGGEST_FIELDS.has(selectedField)) {
       const pattern = selectedField === 'original_year' ? /^-?\d+$/ : /^\d+$/;
       const parsed = parseInt(effectiveNewValue, 10);
-      if (
-        !pattern.test(effectiveNewValue) ||
-        (selectedField === 'original_year' && (parsed === 0 || parsed < -1000 || parsed > 2200))
-      ) {
+      if (!pattern.test(effectiveNewValue) || Number.isNaN(parsed)) {
         toast.error('لطفاً یک عدد صحیح معتبر وارد کنید.');
         return;
+      }
+
+      if (selectedField === 'original_year') {
+        const normalizedYear = yearCalendar === 'bce' ? -Math.abs(parsed) : parsed;
+        if (normalizedYear === 0 || normalizedYear < -1000 || normalizedYear > 2200) {
+          toast.error('لطفاً یک سال نگارش معتبر وارد کنید.');
+          return;
+        }
+        submittedValue = String(normalizedYear);
+        submittedYearCalendar = normalizedYear < 0 || yearCalendar === 'bce' ? 'gregorian' : yearCalendar;
       }
     }
 
@@ -150,18 +168,22 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', init
         toast.success('گزارش شما برای بررسی ثبت شد. سپاس!');
       } else {
         const fieldDef = SUGGESTABLE_FIELDS.find(f => f.key === selectedField);
+        const payload = {
+          title_fa: edition.title_fa,
+          field_label: fieldDef?.label || selectedField,
+          current_value: String(getCurrentValue(selectedField)),
+          new_value: submittedValue,
+          note: note.trim() || null,
+        };
+        if (selectedField === 'original_year' && submittedYearCalendar) {
+          payload.original_year_calendar = submittedYearCalendar;
+        }
         const { error } = await supabase.from('pending_submissions').insert({
           action_type: 'edit_suggestion',
           edition_id: edition.id,
           field_name: selectedField,
           submitted_by: user?.id || null,
-          payload: {
-            title_fa: edition.title_fa,
-            field_label: fieldDef?.label || selectedField,
-            current_value: String(getCurrentValue(selectedField)),
-            new_value: effectiveNewValue,
-            note: note.trim() || null,
-          },
+          payload,
         });
         if (error) throw error;
         invalidateModerationQueries(queryClient);
@@ -234,6 +256,7 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', init
                 onChange={(e) => {
                   setSelectedField(e.target.value);
                   setNewValue('');
+                  setYearCalendar(getDefaultYearCalendar(edition));
                   setSelectedAgeGroups([]);
                 }}
                 className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl focus:border-accent focus:ring-2 focus:ring-accent/20 bg-surface text-ink transition-colors"
@@ -313,6 +336,39 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', init
                       </label>
                     );
                   })}
+                </div>
+              ) : selectedField === 'original_year' ? (
+                <div className="space-y-3">
+                  <div>
+                    <label htmlFor={`${baseId}-year-calendar`} className="block text-xs font-medium text-ink-muted mb-1">
+                      تقویم سال نگارش
+                    </label>
+                    <select
+                      id={`${baseId}-year-calendar`}
+                      value={yearCalendar}
+                      onChange={(e) => setYearCalendar(e.target.value)}
+                      className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl focus:border-accent focus:ring-2 focus:ring-accent/20 bg-surface text-ink transition-colors"
+                    >
+                      <option value="solar">خورشیدی (ه‍.ش)</option>
+                      <option value="gregorian">میلادی</option>
+                      <option value="bce">پیش از میلاد</option>
+                    </select>
+                  </div>
+                  <input
+                    id={`${baseId}-new-value`}
+                    type="text"
+                    inputMode="numeric"
+                    value={newValue}
+                    onChange={(e) => setNewValue(e.target.value)}
+                    className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl focus:border-accent focus:ring-2 focus:ring-accent/20 bg-surface text-ink placeholder:text-ink-muted transition-colors tabular-nums"
+                    placeholder={
+                      yearCalendar === 'solar'
+                        ? 'مثلاً ۱۳۴۲'
+                        : yearCalendar === 'bce'
+                          ? 'مثلاً ۴۴۱ (بدون علامت منفی)'
+                          : 'مثلاً ۱۹۵۲'
+                    }
+                  />
                 </div>
               ) : (
                 <input

@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "check:migrations": "node scripts/check-migration-invariants.mjs",
     "mrc:scan": "node scripts/mrc-enrich.mjs scan",
     "mrc:match": "node scripts/mrc-enrich.mjs match",
     "mrc:translate": "node scripts/mrc-enrich.mjs translate",

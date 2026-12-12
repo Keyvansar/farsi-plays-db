@@ -1,4 +1,4 @@
-# Farsi Plays Database — Project State (2026-12-05)
+# Farsi Plays Database — Project State (2026-12-12)
 
 > Purpose: seed document for a fresh AI chat session or developer onboarding. Contains everything needed to continue work without prior context.
 
@@ -7,25 +7,25 @@
 ## 1. Overview
 
 - **Project:** بانک اطلاعات نمایشنامه‌های فارسی / Farsi Plays Database
-- **Mission:** open-source, research-oriented catalog of Persian-language plays and performance texts
+- **Mission:** open-source, research-oriented catalog of Persian-language plays, books/anthologies, playwrights, translators, and publishers
 - **Live:** https://farsiplays.netlify.app
 - **Repo:** https://github.com/Keyvansar/farsi-plays-db
 - **Version:** 0.1.0
-- **UI:** Persian, RTL (`dir="rtl"` on containers). No i18n yet. Bilingual README.
+- **UI:** Persian, RTL (`dir="rtl"` on root `<html>`), light/dark theme synced via `tokens.dtcg.json` and `src/index.css`. Bilingual README.
 
 ## 2. Tech Stack
 
 | Layer | Tech |
 | --- | --- |
-| Frontend | React 19 + Vite 8 (manual vendor chunk splitting) |
-| Styling | Tailwind CSS 4 + self-hosted `IRANSans` `.woff2` |
-| Data Fetching / Cache | TanStack React Query 5 (`staleTime: 30s`, `retry: 1`) |
-| Forms / Validation | React Hook Form 7 + Zod 4 |
+| Frontend | React 19 + Vite 8 (vendor chunk splitting + lazy route & modal bundles) |
+| Styling | Tailwind CSS 4 + metric-harmonized `IBM Plex Sans` (Latin) & `Vazirmatn` Variable (Arabic/Persian) |
+| Data Fetching / Cache | TanStack React Query 5 (`staleTime: 30s`, `retry: 1`, centralized invalidation in `cacheInvalidation.ts`) |
+| Forms / Validation | React Hook Form 7 + Zod 4 (loaded lazily only on Submit & Edit flows) |
 | Routing | React Router DOM 7 (lazy route bundles) |
-| Backend / DB | Supabase (PostgreSQL + Auth + RLS + PL/pgSQL RPCs) |
-| Types / Linting | TypeScript 7 (`strict: true`, `allowJs: true`) + Oxlint |
-| Testing | Vitest 4 + React Testing Library + jsdom |
-| Package Manager & Hosting | pnpm (`pnpm-lock.yaml`) + Netlify (`netlify.toml`) |
+| Backend / DB | Supabase (PostgreSQL + Auth + RLS + PL/pgSQL RPCs, schema governed by `supabase/migrations/`) |
+| Types / Linting | TypeScript 7 (`strict: true`, `allowJs: true`) + Oxlint (`0 warnings, 0 errors`) |
+| Testing | Vitest 4 + React Testing Library + jsdom + SQL migration invariant verifier |
+| Package Manager & Hosting | pnpm (`pnpm-lock.yaml`) + Netlify (`netlify.toml` with CSP & security headers) |
 
 ## 3. Repository Structure
 
@@ -33,101 +33,118 @@
 src/
 ├── App.jsx                         # Auth state, lazy routes, role-gated /moderate, ProfileSetupGate
 ├── main.jsx                        # QueryClientProvider setup
+├── index.css                       # Semantic design tokens, Tailwind CSS 4, IBM Plex Sans + Vazirmatn
 ├── vite-env.d.ts                   # Vite import.meta.env type declarations
-├── types/index.ts                  # Shared domain & filter TypeScript interfaces
-├── constants/editionConstants.ts   # Canonical status, language, ref-type, and role labels/options
+├── types/index.ts                  # Shared domain, book, edition, moderation, & filter TypeScript interfaces
+├── constants/editionConstants.ts   # Canonical status, language, ref-type, age-group, flag, & role labels
 ├── lib/supabase.ts                 # Typed Supabase client (import.meta.env)
 ├── schemas/editionSchema.ts        # Shared Zod schema (Submit + Edit single source of truth)
-├── utils/textUtils.ts              # normalizeFarsi, parseNamesToArray, joinNamesFromArray, sanitizeUrl
+├── utils/
+│   ├── bilingual.ts                # Persian numerals, written-year formatting, RTL arrow mirroring
+│   ├── cacheInvalidation.ts        # Centralized React Query invalidation helpers
+│   ├── formErrorUtils.ts           # Deterministic RHF error summary builder
+│   ├── textUtils.ts                # normalizeFarsi, parseNamesToArray, joinNamesFromArray, sanitizeUrl
+│   └── theme.ts                    # Theme toggle & persistence
 ├── hooks/
-│   ├── useSearch.ts                # URL-synced search/filters + React Query search_editions RPC
-│   ├── useDuplicateDetection.ts    # React Query duplicate title search + merge/edition mode state
-│   ├── useSubmitDraft.ts           # Debounced localStorage draft persistence
+│   ├── useSearch.ts                # URL-synced play search/filters + search_editions RPC
+│   ├── useSearchBooks.ts           # URL-synced book search/filters + search_books RPC
+│   ├── useSearchSuggestions.ts     # Fuzzy "Did you mean?" suggestions RPC
+│   ├── useDuplicateDetection.ts    # Duplicate title search + merge/edition mode state
+│   ├── usePageMeta.ts              # Dynamic document title & meta description per route
+│   ├── useSubmitDraft.ts           # Debounced localStorage draft persistence (strips PII, storage-safe)
 │   ├── useCastTotal.ts             # Shared cast auto-calculation (men + women + nonspecific)
+│   ├── useDebouncedValue.ts        # Generic debounce hook
 │   └── useUserRole.ts              # React Query get_user_role RPC hook ({ role, canModerate, isAdmin })
 └── components/
     ├── LoginForm.jsx
-    ├── SubmitView.jsx              # Draft persistence, duplicate detection, role-aware submission
-    ├── ModerationView.jsx          # Pending queue, optimistic bulk approve/reject via RPC
+    ├── SubmitView.tsx              # Single play & collection book submission, drafts, duplicate detection
+    ├── ModerationView.tsx          # Pending queue, optimistic bulk approve/reject via RPC
     ├── AccountView.jsx             # Profile display, display name + password update
     ├── ResetPasswordView.jsx       # /reset-password route (Supabase recovery token)
+    ├── people/                     # PeopleDirectoryView, PersonProfileView (/people, /playwright/:name, /translator/:name)
+    ├── publishers/                 # PublishersDirectoryView, PublisherProfileView (/publishers, /publisher/:name)
+    ├── stats/StatsView.tsx         # Catalog statistics dashboard (/stats via get_catalog_stats RPC)
     ├── ui/
-    │   ├── Modal.jsx               # Focus trap, Escape, aria-modal, backdrop click
+    │   ├── Modal.jsx               # Focus trap, Escape (nested-safe), aria-modal, backdrop click
     │   ├── ErrorBoundary.jsx       # Class error boundary wrapping each route
     │   ├── FieldError.jsx          # role="alert" error text, aria-describedby wiring
+    │   ├── FormErrorSummary.tsx    # Accessible RHF validation error summary banner
+    │   ├── SortControl.jsx         # Reusable sort selector
     │   └── AutocompleteSelect.jsx  # Debounced multi-select autocomplete
     ├── search/
-    │   ├── SearchView.jsx          # Search bar, role-aware sidebar & modals
+    │   ├── SearchView.tsx          # Unified plays/books search (?view=plays|books), lazy modals
     │   ├── FilterSidebar.jsx       # RPC-backed autocomplete + scalar/boolean filters
-    │   ├── SearchResults.jsx / PlayCard.jsx / SearchSkeleton.jsx / Pagination.jsx
-    │   ├── PlayDetailModal.jsx     # Full details, sanitized links, other editions switcher, role-gated Edit
-    │   ├── EditModal.jsx           # Moderators: direct edit with diff confirmation + work linking
-    │   ├── EditSuggestModal.jsx    # mode: 'suggest' | 'flag' (Sonner toast feedback)
+    │   ├── SearchResults.jsx / PlayCard.jsx / BookCard.jsx / SearchSkeleton.jsx / Pagination.jsx
+    │   ├── PlayDetailModal.jsx / PlayPageView.tsx  # Play details, edition switcher, edit history
+    │   ├── BookDetailModal.jsx / BookPageView.tsx  # Book details, plays list, moderator editing & extraction
+    │   ├── CompareEditionsModal.jsx                # Side-by-side edition comparison
+    │   ├── EditModal.tsx           # Moderators: transactional direct edit (update_edition_direct RPC)
+    │   ├── BookEditModal.tsx       # Moderators: book edit & play extraction
+    │   ├── EditSuggestModal.jsx    # mode: 'suggest' (with original_year calendar) | 'flag'
+    │   ├── EditHistorySection.tsx  # Audit trail renderer
     │   └── DeleteConfirmModal.jsx  # Structured delete_suggestion proposals
     └── submit/
-        ├── submitActions.ts        # Typed payload builder, direct writes, queued proposals, linking, getEditionFull
-        ├── RequiredFields.jsx      # Title, playwright, source language, translator
-        ├── OptionalFields.jsx      # Publication status, collection, years, ISBN, cast, tags, links
-        ├── TagsSection.jsx         # Controlled tag list via useWatch/setValue + normalizeFarsi
-        ├── ExternalLinksSection.jsx# Validated http(s) references with lockedFields support
-        └── DuplicateWarning.jsx    # Match picker + complete / new_edition mode selector
+        ├── submitActions.ts        # Payload builders, transactional direct writes, queued proposals, linking
+        ├── CollectionSubmitForm.tsx / PlayItemsEditor.tsx / playDraftHelpers.ts
+        ├── RequiredFields.jsx / OptionalFields.jsx / TagsSection.jsx / ExternalLinksSection.jsx / DuplicateWarning.jsx
 ```
 
-Root & DB files: `README.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `SECURITY.md`, `LICENSE` (MIT), `.env.example`, `.prettierrc`, `.oxlintrc.json`, `netlify.toml`, `tsconfig.json`, `vite.config.js`, `.github/workflows/ci.yml` (lint, typecheck, test, build), `supabase/migrations/`, and synced `supabase_schema.sql`.
+Root & DB files: `README.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `SECURITY.md`, `LICENSE` (MIT), `tokens.dtcg.json`, `docs/ui-spec.md`, `.env.example`, `.prettierrc`, `.oxlintrc.json`, `netlify.toml`, `tsconfig.json`, `vite.config.js`, `.github/workflows/ci.yml` (lint, typecheck, migration invariants, test, build), `scripts/check-migration-invariants.mjs`, `scripts/mrc-enrich.mjs`, `scripts/mrcParser.mjs`, and `supabase/migrations/` (single source of truth; `supabase_schema.sql` is a historical `2026-12-05` snapshot).
 
 ## 4. Database & Security Model (Supabase PostgreSQL)
 
 ### Core Tables
-- `works` (`playwright_fa[]`, `source_language`, `original_title`, `alternative_titles[]`)
-- `farsi_editions` (`work_id` FK, `title_fa`, `translator_fa[]`, `publisher`, `publication_status`, years solar/gregorian/original, `isbn`, `page_count`, `cast_*`, `synopsis`, `is_verified`, `flag_count`, `is_in_collection`, `collection_title`)
+- `works` (`playwright_fa[]`, `playwright_latin[]`, `playwright_aliases[]`, `source_language`, `original_title`, `title_en`, `alternative_titles[]`, `written_year`, `written_year_calendar`)
+- `books` (`title_fa`, `publisher`, `isbn`, `publication_year_solar`, `publication_year_gregorian`, `total_page_count`, `is_collection`, `publication_status`)
+- `farsi_editions` (`work_id` FK, `book_id` FK, `title_fa`, `translator_fa[]`, `publisher`, `publication_status`, years solar/gregorian/original, `original_year_calendar`, `isbn`, `page_count`, `page_range`, `position_in_book`, `cast_*`, `duration_minutes`, `cast_age_groups[]`, `synopsis`, `is_verified`, `flag_count`, `is_in_collection`, `collection_title`)
 - `taxonomy` (`label_fa`, `category`, `is_approved`) & `edition_tags` (M2M)
-- `external_references` (`url` CHECK `^https?://`, `ref_type`)
-- `pending_submissions` (`action_type`: `new_submission` | `edit_suggestion` | `flag` | `delete_suggestion`; `payload` jsonb)
+- `external_references` (`url` CHECK `^https?://`, `ref_type`, `title`)
+- `person_profiles` & `publisher_profiles` (bios/metadata for directory & profile pages)
+- `pending_submissions` (`action_type`: `new_submission` | `edit_suggestion` | `flag` | `delete_suggestion`; `payload` jsonb; hardened RLS with insert rate limit)
 - `edit_history`, `flags` (unique index on `(edition_id, user_id, flag_type) WHERE user_id IS NOT NULL`), `user_roles` (`guest` | `contributor` | `moderator` | `admin`), `contributor_stats`
 
-### RPCs (`SECURITY DEFINER` with `SET search_path TO 'public'`) & Permissions
-- `search_editions(...)` — server-side filtering, pagination, `total_count`; forces `verified_only = true` for non-moderators (`20260825141753`).
-- `get_edition_full(p_edition_id)` — full edition + work + tags + links; returns empty for unverified rows unless caller is `moderator`/`admin` (`20260825141753`).
+### Key RPCs (`SECURITY DEFINER` with `SET search_path TO 'public'`) & Permissions
+- `search_editions(...)`, `search_books(...)` — server-side filtering, normalized Farsi/publisher trigram search, `book_written_years` CTE sort optimization, bounded `page_number`/`page_size`, LIKE wildcard escaping (`escape_like_pattern`), and enforced `verified_only = true` for non-moderators.
+- `get_edition_full(p_edition_id)`, `get_book_detail(p_book_id)` — full play/book detail including `external_references.title`; gated for unverified rows unless moderator/admin.
+- `get_people_directory`, `get_person_profile`, `get_publishers_directory`, `get_publisher_profile`, `get_catalog_stats`, `suggest_search_terms` — public discovery and stats RPCs with bounded pagination and LIKE escaping.
 - `search_playwrights`, `search_translators`, `search_tags` — prefix/approved autocomplete RPCs.
-- `search_duplicates`, `search_editions_for_linking` — restricted to `authenticated` (revoked from `PUBLIC`/`anon`).
-- `get_user_role()` — returns caller's `user_role_enum` (0-argument RPC used by `useUserRole`).
-- `approve_pending_submission(submission_id)` — moderator/admin only; strict field whitelist (`v_allowed_fields` including `alternative_titles` routed to `works`), honors `existing_work_id`, splits comma/Persian-comma arrays (`20261125000000`).
-- `reject_pending_submission(submission_id, reason)` — moderator/admin only.
-- `resolve_flag(flag_id, resolution)` — moderator/admin only (`20260824212103` + `20261125000000` fix).
+- `search_duplicates` (authenticated) and `search_editions_for_linking` (moderator/admin only).
+- `get_user_role()` — returns caller's `user_role_enum`.
+- `create_edition_direct`, `update_edition_direct`, `create_collection_book`, `update_book_direct`, `extract_plays_from_book` — atomic moderator/admin write RPCs with URL validation, tag approval, `cast_total` fallback, and structured `edit_history`.
+- `approve_pending_submission(submission_id)` — moderator/admin only; `FOR UPDATE` row lock, strict `v_allowed_fields` whitelist, `original_year_calendar` sync on `original_year` edits, admin-only hard delete, `flag_count` increment, and `edit_history` audit rows.
+- `reject_pending_submission(submission_id, reason)`, `resolve_flag(flag_id, resolution)` — moderator/admin only.
 
-### Triggers
+### Triggers & Indexes
 - `handle_new_user` — invited users (`invited_at IS NOT NULL`) auto-receive `moderator` role in `user_roles`.
-- Farsi normalization and `updated_at` triggers on `works`, `farsi_editions`, and `taxonomy`.
+- Bidirectional written-year & calendar sync triggers between `works` and `farsi_editions`.
+- Farsi/ZWNJ normalization, publisher canonicalization, and `updated_at` triggers.
+- Functional B-tree indexes on `normalize_publisher_key(...)` and `pg_trgm` GIN indexes on `normalize_farsi_search_key(...)` / `normalize_publisher_key(...)` / `title_en` (`20261212020000`).
 
 ## 5. React Query Cache Keys
 
-- `['search_editions', debouncedSearchTerm, searchScope, debouncedFilters, page]`
+- `['search_editions', ...]` / `['search_books', ...]`
+- `['edition_full', editionId]` / `['book_detail', bookId]` / `['other_editions', workId, editionId]` / `['edit_history', editionId]`
+- `['people_directory', ...]` / `['person_profile', ...]` / `['publishers_directory', ...]` / `['publisher_profile', ...]` / `['catalog_stats']`
 - `['duplicate_detection', normalizedTitle]`
-- `['other_editions', workId, editionId]`
 - `['pending_submissions']`
 - `['user_role', userId]`
 
-Write mutations (`EditModal`, `ModerationView`, `SubmitView`) invalidate `['search_editions']` and `['other_editions']` as appropriate so views stay fresh without manual reloads.
+Write mutations use `src/utils/cacheInvalidation.ts` (`invalidateCatalogQueries`, `invalidateEditionQueries`, `invalidateBookQueries`, `invalidateModerationQueries`) to keep all search, profile, detail, and stats caches consistent.
 
 ## 6. Deployment & Operational Notes
 
-- **Migrations:** All 8 migrations (through `20261205140000_work_title_en_and_playwright_latin.sql`) are applied and synced on remote Supabase (`fznjnpbomymaufuskeyt`).
+- **Migrations:** Managed solely via `supabase/migrations/` (37 migrations through `20261212020000_pillar5_indexes_search_opt_and_calendar.sql`). Apply pending migrations to remote Supabase (`fznjnpbomymaufuskeyt`) with `supabase db push`.
+- **Migration Invariants:** `pnpm run check:migrations` validates the latest chronological definition of critical RPCs and required indexes (runs in CI and Vitest).
 - **Auth config:** Supabase Site URL `https://farsiplays.netlify.app`, redirect includes `/reset-password`; first-login `ProfileSetupGate` in `App.jsx` requires `display_name` + password.
 
-## 7. Next Priorities (see `ROADMAP.md`)
-
-1. **Completed — Sprint 1:** `duration_minutes`, `cast_age_groups`, `unofficial`/`online` statuses, local DramaOnline `.mrc` CLI (`scripts/mrc-enrich.mjs`), and first batch of 6 enriched editions applied.
-2. **Completed — Sprint 2:** Gender-specific cast filters (`cast_women`, `cast_men`, `cast_nonspecific`), quick monologue toggle, duration & age-group filters, work-grouped editions view (`WorkGroupCard`), and Playwright/Translator directory & profile pages (`/people`, `/playwright/:name`, `/translator/:name`).
-3. **Sprint 3:** Server-side rate limiting, open contributor signup with email verification, unverified badges for Phase 2/3, 3-flag auto-hide, and Phase 2 (`productions` table + staged unpublished plays).
-4. **Sprint 4:** Phase 3 (unproduced scripts with mandatory synopsis + sample excerpt upload + privacy-preserving study/staging request relay across all phases).
-
-## 8. Quick Commands
+## 7. Quick Commands
 
 ```bash
-pnpm install        # install dependencies
-pnpm run dev        # local Vite dev server
-pnpm run lint       # oxlint (0 warnings, 0 errors)
-pnpm run typecheck  # tsc --noEmit
-pnpm run test       # vitest run
-pnpm run build      # production bundle
+pnpm install             # install dependencies
+pnpm run dev             # local Vite dev server
+pnpm run lint            # oxlint (0 warnings, 0 errors)
+pnpm run typecheck       # tsc --noEmit
+pnpm run check:migrations# verify SQL RPC & index invariants
+pnpm run test            # vitest run
+pnpm run build           # production bundle
 ```

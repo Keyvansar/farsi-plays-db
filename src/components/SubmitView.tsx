@@ -1,10 +1,10 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useForm, FormProvider, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { BookOpen, ChevronDown, Library } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { formatPersianNumber } from '../utils/bilingual';
+import { formatPersianNumber, mirrorHorizontalInRTL, parseFlexibleDigits } from '../utils/bilingual';
 import { editionSchema, type EditionFormData } from '../schemas/editionSchema';
 import { useCastTotal } from '../hooks/useCastTotal';
 import { useSubmitDraft } from '../hooks/useSubmitDraft';
@@ -24,8 +24,26 @@ import OptionalFields from './submit/OptionalFields';
 import DuplicateWarning from './submit/DuplicateWarning';
 import CollectionSubmitForm from './submit/CollectionSubmitForm';
 import FieldError from './ui/FieldError';
+import FormErrorSummary from './ui/FormErrorSummary';
+import { extractFormErrorItems } from '../utils/formErrorUtils';
 import { toast } from 'sonner';
 import { invalidateCatalogQueries, invalidateModerationQueries } from '../utils/cacheInvalidation';
+
+const SUBMIT_ERROR_ID_MAP: Record<string, string> = {
+  synopsis: 'submit-synopsis',
+  submitter_name: 'submit-guest-name',
+  submitter_email: 'submit-guest-email',
+};
+
+const SUBMIT_PRIMARY_FIELD_IDS = new Set([
+  'title_fa',
+  'playwright_fa',
+  'source_language',
+  'translator_fa',
+  'submit-synopsis',
+  'submit-guest-name',
+  'submit-guest-email',
+]);
 
 // Single source of truth for empty form values
 const EMPTY_FORM_VALUES: EditionFormData = {
@@ -81,7 +99,7 @@ export default function SubmitView({ user }: SubmitViewProps) {
 
   const draft = useSubmitDraft(watch, reset, EMPTY_FORM_VALUES);
 
-  const watchedTitle = watch('title_fa');
+  const watchedTitle = useWatch({ control, name: 'title_fa' });
   const dup = useDuplicateDetection(watchedTitle);
 
   // ===== UI STATE =====
@@ -89,8 +107,37 @@ export default function SubmitView({ user }: SubmitViewProps) {
   const [showOptional, setShowOptional] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [lastSubmitTime, setLastSubmitTime] = useState(0);
+  const [errorFocusTrigger, setErrorFocusTrigger] = useState(0);
+  const singleTabRef = useRef<HTMLButtonElement>(null);
+  const collectionTabRef = useRef<HTMLButtonElement>(null);
   const modeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const errorSummaryItems = extractFormErrorItems(methods.formState.errors, SUBMIT_ERROR_ID_MAP);
+
+  const handleInvalidSubmit = (errors: typeof methods.formState.errors) => {
+    const items = extractFormErrorItems(errors, SUBMIT_ERROR_ID_MAP);
+    if (items.some((item) => !SUBMIT_PRIMARY_FIELD_IDS.has(item.fieldId))) {
+      setShowOptional(true);
+    }
+    setErrorFocusTrigger((prev) => prev + 1);
+  };
+
+  const handleSubmitKindKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    const action = mirrorHorizontalInRTL(e.key, e.currentTarget);
+    let nextKind: 'single' | 'collection' | null = null;
+    if (action === 'next' || action === 'prev') {
+      nextKind = submitKind === 'single' ? 'collection' : 'single';
+    } else if (e.key === 'Home') {
+      nextKind = 'single';
+    } else if (e.key === 'End') {
+      nextKind = 'collection';
+    }
+    if (!nextKind) return;
+    e.preventDefault();
+    setSubmitKind(nextKind);
+    (nextKind === 'single' ? singleTabRef : collectionTabRef).current?.focus();
+  };
 
   useEffect(() => {
     return () => {
@@ -105,22 +152,23 @@ export default function SubmitView({ user }: SubmitViewProps) {
   const castNonspecific = useWatch({ control, name: 'cast_nonspecific' });
   const castTotal = useWatch({ control, name: 'cast_total' });
   const castUnknown = useWatch({ control, name: 'cast_unknown' });
-  const [castWarning, setCastWarning] = useState('');
-
-  useEffect(() => {
-    if (castUnknown) { setCastWarning(''); return; }
-    const sum = (parseInt(String(castMen ?? ''), 10) || 0) + (parseInt(String(castWomen ?? ''), 10) || 0) + (parseInt(String(castNonspecific ?? ''), 10) || 0);
-    const total = parseInt(String(castTotal ?? ''), 10) || 0;
+  const castWarning = useMemo(() => {
+    if (castUnknown) return '';
+    const parseCount = (val: unknown) => {
+      const parsed = parseInt(parseFlexibleDigits(String(val ?? '')), 10);
+      return Number.isNaN(parsed) ? 0 : parsed;
+    };
+    const sum = parseCount(castMen) + parseCount(castWomen) + parseCount(castNonspecific);
+    const total = parseCount(castTotal);
     if (castTotal && sum > 0 && total !== sum) {
-      setCastWarning(`مجموع بازیگران (${formatPersianNumber(total)}) با جمع جزئیات (${formatPersianNumber(sum)}) مطابقت ندارد.`);
-    } else {
-      setCastWarning('');
+      return `مجموع بازیگران (${formatPersianNumber(total)}) با جمع جزئیات (${formatPersianNumber(sum)}) مطابقت ندارد.`;
     }
+    return '';
   }, [castMen, castWomen, castNonspecific, castTotal, castUnknown]);
 
   // ===== 🆕 AUTO-FILL original_title FOR PERSIAN WORKS (respects manual edits) =====
-  const sourceLanguage = watch('source_language');
-  const titleFa = watch('title_fa');
+  const sourceLanguage = useWatch({ control, name: 'source_language' });
+  const titleFa = watchedTitle;
 
   // 🛛 FIX: Detect if user manually edited original_title
   const isOriginalTitleDirty = !!methods.formState.dirtyFields.original_title;
@@ -358,10 +406,15 @@ export default function SubmitView({ user }: SubmitViewProps) {
           aria-label="نوع ثبت اثر"
         >
           <button
+            ref={singleTabRef}
+            id="submit-tab-single"
             type="button"
             role="tab"
             aria-selected={submitKind === 'single'}
+            aria-controls="submit-panel-single"
+            tabIndex={submitKind === 'single' ? 0 : -1}
             onClick={() => setSubmitKind('single')}
+            onKeyDown={handleSubmitKindKeyDown}
             className={`min-h-[42px] inline-flex items-center justify-center gap-2 rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
               submitKind === 'single'
                 ? 'bg-surface text-accent shadow-sm'
@@ -372,10 +425,15 @@ export default function SubmitView({ user }: SubmitViewProps) {
             <span>تک‌نمایشنامه</span>
           </button>
           <button
+            ref={collectionTabRef}
+            id="submit-tab-collection"
             type="button"
             role="tab"
             aria-selected={submitKind === 'collection'}
+            aria-controls="submit-panel-collection"
+            tabIndex={submitKind === 'collection' ? 0 : -1}
             onClick={() => setSubmitKind('collection')}
+            onKeyDown={handleSubmitKindKeyDown}
             className={`min-h-[42px] inline-flex items-center justify-center gap-2 rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
               submitKind === 'collection'
                 ? 'bg-surface text-accent shadow-sm'
@@ -388,9 +446,11 @@ export default function SubmitView({ user }: SubmitViewProps) {
         </div>
 
         {submitKind === 'collection' ? (
-          <CollectionSubmitForm user={user} canModerate={roleCanModerate} />
+          <div id="submit-panel-collection" role="tabpanel" aria-labelledby="submit-tab-collection">
+            <CollectionSubmitForm user={user} canModerate={roleCanModerate} />
+          </div>
         ) : (
-          <>
+          <div id="submit-panel-single" role="tabpanel" aria-labelledby="submit-tab-single">
         {/* Duplicate Warning */}
         {(dup.isCheckingDuplicate || dup.duplicateMatches.length > 0) && (
           <DuplicateWarning
@@ -405,7 +465,22 @@ export default function SubmitView({ user }: SubmitViewProps) {
         )}
 
         <FormProvider {...methods}>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+          <form
+            noValidate
+            onSubmit={(e) => {
+              void handleSubmit(onSubmit, handleInvalidSubmit)(e);
+            }}
+            className="space-y-6"
+          >
+            <FormErrorSummary
+              items={errorSummaryItems}
+              focusTrigger={errorFocusTrigger}
+              onBeforeFocusField={(fieldId) => {
+                if (!SUBMIT_PRIMARY_FIELD_IDS.has(fieldId)) {
+                  setShowOptional(true);
+                }
+              }}
+            />
 
             {/* 🆕 Visual indicator: new edition linking */}
             {dup.isNewEdition && dup.selectedMergeTarget && (
@@ -521,7 +596,7 @@ export default function SubmitView({ user }: SubmitViewProps) {
             </div>
           </form>
         </FormProvider>
-          </>
+          </div>
         )}
       </div>
     </main>

@@ -43,75 +43,12 @@ async function fetchCatalogStats(): Promise<CatalogStats> {
   }
 
   const { data, error } = await supabase.rpc('get_catalog_stats');
-  if (!error && data) {
-    return data as CatalogStats;
+  if (error) throw error;
+  if (!data) {
+    throw new Error('پاسخی از سرویس آمار دریافت نشد.');
   }
 
-  // Graceful fallback if get_catalog_stats migration hasn't been applied yet
-  const { data: rows, error: fbErr } = await supabase
-    .from('farsi_editions')
-    .select('id, work_id, book_id, publisher, publication_year_solar, translator_fa, works(source_language, playwright_fa)')
-    .limit(5000);
-
-  if (fbErr) throw fbErr;
-
-  const worksSet = new Set<string>();
-  const booksSet = new Set<string>();
-  const pwCount = new Map<string, number>();
-  const trCount = new Map<string, number>();
-  const pubCount = new Map<string, number>();
-  const langCount = new Map<string, number>();
-  const decCount = new Map<string, number>();
-
-  for (const row of (rows || []) as Array<Record<string, unknown>>) {
-    if (row.work_id) worksSet.add(String(row.work_id));
-    if (row.book_id) booksSet.add(String(row.book_id));
-
-    const pub = typeof row.publisher === 'string' ? row.publisher.trim() : '';
-    if (pub) pubCount.set(pub, (pubCount.get(pub) || 0) + 1);
-
-    const yr = typeof row.publication_year_solar === 'number' ? row.publication_year_solar : null;
-    if (yr && yr >= 1300 && yr <= 1499) {
-      const decade = Math.floor(yr / 10) * 10;
-      const label = `دههٔ ${formatPersianNumber(decade)}`;
-      decCount.set(label, (decCount.get(label) || 0) + 1);
-    }
-
-    const work = row.works as { source_language?: string; playwright_fa?: string[] } | null;
-    if (work?.source_language) {
-      langCount.set(work.source_language, (langCount.get(work.source_language) || 0) + 1);
-    }
-    for (const pw of work?.playwright_fa || []) {
-      if (pw) pwCount.set(pw, (pwCount.get(pw) || 0) + 1);
-    }
-    for (const tr of (row.translator_fa as string[]) || []) {
-      if (tr) trCount.set(tr, (trCount.get(tr) || 0) + 1);
-    }
-  }
-
-  const topN = (map: Map<string, number>, n: number): StatBucket[] =>
-    [...map.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, n)
-      .map(([label, count]) => ({ label, count }));
-
-  return {
-    totals: {
-      editions: (rows || []).length,
-      works: worksSet.size,
-      books: booksSet.size,
-      playwrights: pwCount.size,
-      translators: trCount.size,
-      publishers: pubCount.size,
-    },
-    by_language: topN(langCount, 10),
-    by_decade: [...decCount.entries()]
-      .sort((a, b) => a[0].localeCompare(b[0], 'fa'))
-      .map(([label, count]) => ({ label, count })),
-    top_publishers: topN(pubCount, 10),
-    top_playwrights: topN(pwCount, 10),
-    top_translators: topN(trCount, 10),
-  };
+  return data as CatalogStats;
 }
 
 function BarListCard({
@@ -192,7 +129,7 @@ export default function StatsView() {
     ? [
         { label: 'نمایشنامه‌ها و نسخه‌ها', value: stats.totals.editions, Icon: BookOpen, to: '/' },
         { label: 'آثار متمایز', value: stats.totals.works, Icon: Feather, to: '/' },
-        { label: 'کتاب‌های ثبت‌شده', value: stats.totals.books, Icon: Library, to: '/' },
+        { label: 'کتاب‌های ثبت‌شده', value: stats.totals.books, Icon: Library, to: '/?view=books' },
         { label: 'نمایشنامه‌نویسان', value: stats.totals.playwrights, Icon: Feather, to: '/people' },
         { label: 'مترجمان', value: stats.totals.translators, Icon: Languages, to: '/people?tab=translator' },
         { label: 'ناشران', value: stats.totals.publishers, Icon: Building2, to: '/publishers' },

@@ -34,6 +34,11 @@ describe('editionSchema', () => {
         expect(result.error.issues[0].path).toContain('playwright_fa');
     });
 
+    it('rejects whitespace-only title_fa and playwright_fa', () => {
+        expect(editionSchema.safeParse({ ...validPersianPlay, title_fa: '     ' }).success).toBe(false);
+        expect(editionSchema.safeParse({ ...validPersianPlay, playwright_fa: '   ' }).success).toBe(false);
+    });
+
     describe('translator_fa validation (refine logic)', () => {
         it('requires translator_fa if source_language is NOT "fa"', () => {
             const translatedPlay = { ...validPersianPlay, source_language: 'en', translator_fa: '' };

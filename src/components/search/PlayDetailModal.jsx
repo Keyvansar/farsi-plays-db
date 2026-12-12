@@ -449,8 +449,8 @@ export default function PlayDetailModal({
           </section>
         )}
 
-        {/* Edit History (lazy-loaded on expand) */}
-        <EditHistorySection editionId={edition.id} />
+        {/* Edit History (lazy-loaded on expand, moderators only) */}
+        <EditHistorySection editionId={edition.id} canModerate={canModerate} />
       </div>
 
       {/* Action Buttons: Primary on start, compact secondary/destructive on end */}

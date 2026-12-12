@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { Suspense, lazy, useState, useMemo } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import {
@@ -18,10 +18,6 @@ import { getEditionFull } from '../submit/submitActions';
 import SearchResults from '../search/SearchResults';
 import PlayDetailModal from '../search/PlayDetailModal';
 import BookDetailModal from '../search/BookDetailModal';
-import CompareEditionsModal from '../search/CompareEditionsModal';
-import EditModal from '../search/EditModal';
-import EditSuggestModal from '../search/EditSuggestModal';
-import DeleteConfirmModal from '../search/DeleteConfirmModal';
 import Modal from '../ui/Modal';
 import SortControl from '../ui/SortControl';
 import { PUBLICATION_STATUS_OPTIONS } from '../../constants/editionConstants';
@@ -34,6 +30,11 @@ import {
   sanitizeUrl,
 } from '../../utils/textUtils';
 import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
+
+const CompareEditionsModal = lazy(() => import('../search/CompareEditionsModal'));
+const EditModal = lazy(() => import('../search/EditModal'));
+const EditSuggestModal = lazy(() => import('../search/EditSuggestModal'));
+const DeleteConfirmModal = lazy(() => import('../search/DeleteConfirmModal'));
 
 function mapRpcRow(row) {
   return {
@@ -157,7 +158,9 @@ export default function PublisherProfileView({ user, canModerate = false }) {
     website_url: '',
   });
 
-  useEffect(() => {
+  const [prevPublisherName, setPrevPublisherName] = useState(publisherName);
+  if (prevPublisherName !== publisherName) {
+    setPrevPublisherName(publisherName);
     setSortBy('newest');
     setFilterText('');
     setFilterStatus('all');
@@ -165,7 +168,7 @@ export default function PublisherProfileView({ user, canModerate = false }) {
     setSelectedBook(null);
     setCompareTarget(null);
     setShowInfoModal(false);
-  }, [publisherName]);
+  }
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['publisher_editions', publisherKey || publisherName],
@@ -653,6 +656,8 @@ export default function PublisherProfileView({ user, canModerate = false }) {
         <BookDetailModal
           bookId={selectedBook.id}
           initialBook={selectedBook.initialBook}
+          user={user}
+          canModerate={canModerate}
           onClose={() => setSelectedBook(null)}
           onOpenPlay={(fullEdition) => {
             setSelectedBook(null);
@@ -661,45 +666,47 @@ export default function PublisherProfileView({ user, canModerate = false }) {
         />
       )}
 
-      {compareTarget && (
-        <CompareEditionsModal
-          work={compareTarget.work}
-          currentEditionId={compareTarget.currentEditionId}
-          onClose={() => setCompareTarget(null)}
-          onOpenFullEdition={(fullEdition) => {
-            setCompareTarget(null);
-            setSelectedEdition(fullEdition);
-          }}
-        />
-      )}
+      <Suspense fallback={null}>
+        {compareTarget && (
+          <CompareEditionsModal
+            work={compareTarget.work}
+            currentEditionId={compareTarget.currentEditionId}
+            onClose={() => setCompareTarget(null)}
+            onOpenFullEdition={(fullEdition) => {
+              setCompareTarget(null);
+              setSelectedEdition(fullEdition);
+            }}
+          />
+        )}
 
-      {editModalTarget && (
-        <EditModal
-          edition={editModalTarget}
-          user={user}
-          onClose={() => setEditModalTarget(null)}
-          onSubmitted={() => { setEditModalTarget(null); refreshProfile(); }}
-        />
-      )}
+        {editModalTarget && (
+          <EditModal
+            edition={editModalTarget}
+            user={user}
+            onClose={() => setEditModalTarget(null)}
+            onSubmitted={() => { setEditModalTarget(null); refreshProfile(); }}
+          />
+        )}
 
-      {editTarget && (
-        <EditSuggestModal
-          edition={editTarget}
-          user={user}
-          mode={editMode}
-          onClose={() => setEditTarget(null)}
-          onSubmitted={() => { setEditTarget(null); refreshProfile(); }}
-        />
-      )}
+        {editTarget && (
+          <EditSuggestModal
+            edition={editTarget}
+            user={user}
+            mode={editMode}
+            onClose={() => setEditTarget(null)}
+            onSubmitted={() => { setEditTarget(null); refreshProfile(); }}
+          />
+        )}
 
-      {deleteTarget && (
-        <DeleteConfirmModal
-          edition={deleteTarget}
-          user={user}
-          onClose={() => setDeleteTarget(null)}
-          onSubmitted={() => { setDeleteTarget(null); refreshProfile(); }}
-        />
-      )}
+        {deleteTarget && (
+          <DeleteConfirmModal
+            edition={deleteTarget}
+            user={user}
+            onClose={() => setDeleteTarget(null)}
+            onSubmitted={() => { setDeleteTarget(null); refreshProfile(); }}
+          />
+        )}
+      </Suspense>
     </main>
   );
 }
