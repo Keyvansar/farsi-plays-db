@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 import { normalizeFarsi } from '../utils/textUtils';
@@ -73,26 +73,14 @@ export function useDuplicateDetection(watchedTitle?: string) {
   const [isNewEdition, setIsNewEdition] = useState<boolean>(false);
   const [lockedFields, setLockedFields] = useState<LockedFieldsMap>({});
 
-  useEffect(() => {
-    if (!shouldSearch) {
-      setSelectedMergeTarget(null);
-      setIsCompletingDuplicate(false);
-      setIsNewEdition(false);
-      setLockedFields({});
-      return;
-    }
+  const effectiveMergeTarget = useMemo(() => {
+    if (!shouldSearch || !selectedMergeTarget) return null;
+    return duplicateMatches.some((m) => m.id === selectedMergeTarget.id) ? selectedMergeTarget : null;
+  }, [shouldSearch, selectedMergeTarget, duplicateMatches]);
 
-    if (selectedMergeTarget) {
-      const stillPresent = duplicateMatches.some((m) => m.id === selectedMergeTarget.id);
-      if (!stillPresent) {
-        setSelectedMergeTarget(null);
-        setIsCompletingDuplicate(false);
-        setIsNewEdition(false);
-        setLockedFields({});
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [duplicateMatches, shouldSearch]);
+  const effectiveCompleting = effectiveMergeTarget ? isCompletingDuplicate : false;
+  const effectiveNewEdition = effectiveMergeTarget ? isNewEdition : false;
+  const effectiveLockedFields: LockedFieldsMap = effectiveMergeTarget ? lockedFields : {};
 
   const handleModeChange = (mode: DuplicateMode) => {
     if (mode === 'complete') {
@@ -126,11 +114,11 @@ export function useDuplicateDetection(watchedTitle?: string) {
 
   return {
     duplicateMatches,
-    selectedMergeTarget,
-    isCompletingDuplicate,
-    isNewEdition,
+    selectedMergeTarget: effectiveMergeTarget,
+    isCompletingDuplicate: effectiveCompleting,
+    isNewEdition: effectiveNewEdition,
     isCheckingDuplicate,
-    lockedFields,
+    lockedFields: effectiveLockedFields,
     setLockedFields,
     handleSelectMatch,
     handleModeChange,

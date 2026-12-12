@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { Suspense, lazy, useState, useMemo } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import {
@@ -18,16 +18,17 @@ import { getEditionFull } from '../submit/submitActions';
 import SearchResults from '../search/SearchResults';
 import PlayDetailModal from '../search/PlayDetailModal';
 import BookDetailModal from '../search/BookDetailModal';
-import CompareEditionsModal from '../search/CompareEditionsModal';
-import EditModal from '../search/EditModal';
-import EditSuggestModal from '../search/EditSuggestModal';
-import DeleteConfirmModal from '../search/DeleteConfirmModal';
 import Modal from '../ui/Modal';
 import SortControl from '../ui/SortControl';
 import { PUBLICATION_STATUS_OPTIONS } from '../../constants/editionConstants';
 import { formatPersianNumber } from '../../utils/bilingual';
 import { isValidHttpUrl, normalizeFarsi, sanitizeUrl } from '../../utils/textUtils';
 import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
+
+const CompareEditionsModal = lazy(() => import('../search/CompareEditionsModal'));
+const EditModal = lazy(() => import('../search/EditModal'));
+const EditSuggestModal = lazy(() => import('../search/EditSuggestModal'));
+const DeleteConfirmModal = lazy(() => import('../search/DeleteConfirmModal'));
 
 async function fetchPersonEditions(role, personName, sortBy = 'newest') {
   if (!supabase || !personName) return { results: [], totalCount: 0 };
@@ -156,7 +157,10 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
     website_url: '',
   });
 
-  useEffect(() => {
+  const profileKey = `${role}:${personName}`;
+  const [prevProfileKey, setPrevProfileKey] = useState(profileKey);
+  if (prevProfileKey !== profileKey) {
+    setPrevProfileKey(profileKey);
     setSortBy('newest');
     setFilterText('');
     setFilterPublisher('');
@@ -166,7 +170,7 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
     setSelectedBook(null);
     setCompareTarget(null);
     setShowBioModal(false);
-  }, [isTranslator, personName]);
+  }
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['person_profile', role, personNorm, sortBy],
@@ -224,6 +228,26 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
     },
   });
 
+  const results = useMemo(() => data?.results || [], [data]);
+  const totalCount = data?.totalCount || 0;
+  const distinctWorksCount = useMemo(
+    () => new Set(results.map((r) => r.work_id).filter(Boolean)).size,
+    [results]
+  );
+
+  const latinNames = useMemo(() => {
+    if (isTranslator) return [];
+    const set = new Set();
+    for (const ed of results) {
+      const pws = ed.works?.playwright_fa || [];
+      const lats = ed.works?.playwright_latin || [];
+      const idx = pws.findIndex((p) => normalizeFarsi(p) === personNorm);
+      if (idx !== -1 && lats[idx]) set.add(lats[idx]);
+      else if (pws.length === 1 && lats[0]) set.add(lats[0]);
+    }
+    return [...set];
+  }, [results, isTranslator, personNorm]);
+
   const openBioModal = () => {
     setBioForm({
       bio: bioProfile?.bio || '',
@@ -236,13 +260,6 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
     });
     setShowBioModal(true);
   };
-
-  const results = useMemo(() => data?.results || [], [data]);
-  const totalCount = data?.totalCount || 0;
-  const distinctWorksCount = useMemo(
-    () => new Set(results.map((r) => r.work_id).filter(Boolean)).size,
-    [results]
-  );
 
   const publisherOptions = useMemo(() => {
     const set = new Set();
@@ -288,19 +305,6 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
       return true;
     });
   }, [results, filterText, filterPublisher, filterStatus, filterMonologue]);
-
-  const latinNames = useMemo(() => {
-    if (isTranslator) return [];
-    const set = new Set();
-    for (const ed of results) {
-      const pws = ed.works?.playwright_fa || [];
-      const lats = ed.works?.playwright_latin || [];
-      const idx = pws.findIndex((p) => normalizeFarsi(p) === personNorm);
-      if (idx !== -1 && lats[idx]) set.add(lats[idx]);
-      else if (pws.length === 1 && lats[0]) set.add(lats[0]);
-    }
-    return [...set];
-  }, [results, isTranslator, personNorm]);
 
   const displayLatinName = bioProfile?.latin_name || (latinNames.length > 0 ? latinNames.join(', ') : '');
   const lifespanText =
@@ -759,6 +763,8 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
         <BookDetailModal
           bookId={selectedBook.id}
           initialBook={selectedBook.initialBook}
+          user={user}
+          canModerate={canModerate}
           onClose={() => setSelectedBook(null)}
           onOpenPlay={(fullEdition) => {
             setSelectedBook(null);
@@ -767,45 +773,47 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
         />
       )}
 
-      {compareTarget && (
-        <CompareEditionsModal
-          work={compareTarget.work}
-          currentEditionId={compareTarget.currentEditionId}
-          onClose={() => setCompareTarget(null)}
-          onOpenFullEdition={(fullEdition) => {
-            setCompareTarget(null);
-            setSelectedEdition(fullEdition);
-          }}
-        />
-      )}
+      <Suspense fallback={null}>
+        {compareTarget && (
+          <CompareEditionsModal
+            work={compareTarget.work}
+            currentEditionId={compareTarget.currentEditionId}
+            onClose={() => setCompareTarget(null)}
+            onOpenFullEdition={(fullEdition) => {
+              setCompareTarget(null);
+              setSelectedEdition(fullEdition);
+            }}
+          />
+        )}
 
-      {editModalTarget && (
-        <EditModal
-          edition={editModalTarget}
-          user={user}
-          onClose={() => setEditModalTarget(null)}
-          onSubmitted={() => { setEditModalTarget(null); refreshProfile(); }}
-        />
-      )}
+        {editModalTarget && (
+          <EditModal
+            edition={editModalTarget}
+            user={user}
+            onClose={() => setEditModalTarget(null)}
+            onSubmitted={() => { setEditModalTarget(null); refreshProfile(); }}
+          />
+        )}
 
-      {editTarget && (
-        <EditSuggestModal
-          edition={editTarget}
-          user={user}
-          mode={editMode}
-          onClose={() => setEditTarget(null)}
-          onSubmitted={() => { setEditTarget(null); refreshProfile(); }}
-        />
-      )}
+        {editTarget && (
+          <EditSuggestModal
+            edition={editTarget}
+            user={user}
+            mode={editMode}
+            onClose={() => setEditTarget(null)}
+            onSubmitted={() => { setEditTarget(null); refreshProfile(); }}
+          />
+        )}
 
-      {deleteTarget && (
-        <DeleteConfirmModal
-          edition={deleteTarget}
-          user={user}
-          onClose={() => setDeleteTarget(null)}
-          onSubmitted={() => { setDeleteTarget(null); refreshProfile(); }}
-        />
-      )}
+        {deleteTarget && (
+          <DeleteConfirmModal
+            edition={deleteTarget}
+            user={user}
+            onClose={() => setDeleteTarget(null)}
+            onSubmitted={() => { setDeleteTarget(null); refreshProfile(); }}
+          />
+        )}
+      </Suspense>
     </main>
   );
 }

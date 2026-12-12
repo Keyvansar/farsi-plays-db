@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { Suspense, lazy, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { BookOpen, ChevronDown, Library, Search, SlidersHorizontal, X } from 'lucide-react';
@@ -13,14 +13,15 @@ import FilterSidebar from './FilterSidebar';
 import SearchResults from './SearchResults';
 import PlayDetailModal from './PlayDetailModal';
 import BookDetailModal from './BookDetailModal';
-import CompareEditionsModal from './CompareEditionsModal';
-import EditModal from './EditModal';
-import EditSuggestModal from './EditSuggestModal';
-import DeleteConfirmModal from './DeleteConfirmModal';
 import Pagination from './Pagination';
 import SortControl from '../ui/SortControl';
 import type { Book, Edition, SearchScope, Work } from '../../types';
 import type { SortOption } from '../../hooks/useSearch';
+
+const CompareEditionsModal = lazy(() => import('./CompareEditionsModal'));
+const EditModal = lazy(() => import('./EditModal'));
+const EditSuggestModal = lazy(() => import('./EditSuggestModal'));
+const DeleteConfirmModal = lazy(() => import('./DeleteConfirmModal'));
 
 interface SearchViewProps {
   user: { id?: string; email?: string } | null;
@@ -33,8 +34,8 @@ const VIEW_MODES = [
 ];
 
 export default function SearchView({ user, canModerate = false }: SearchViewProps) {
-  const [viewMode, setViewMode] = useState<'editions' | 'books'>('editions');
   const {
+    viewMode, setViewMode,
     searchTerm, setSearchTerm,
     searchScope, setSearchScope,
     filters, setFilters,
@@ -43,7 +44,7 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
     activeCount,
     fetchResults,
     defaultFilters,
-  } = useSearch({ enabled: viewMode !== 'books' });
+  } = useSearch();
 
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -307,10 +308,12 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
               return (
                 <button
                   key={id}
+                  id={`catalog-tab-${id}`}
                   ref={(el) => { viewTabRefs.current[idx] = el; }}
                   type="button"
                   role="tab"
                   aria-selected={active}
+                  aria-controls="catalog-results-panel"
                   tabIndex={active ? 0 : -1}
                   onClick={() => {
                     setViewMode(id);
@@ -332,29 +335,34 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
         </div>
 
         {/* Results */}
-        <SearchResults
-          results={results}
-          books={books as never[]}
-          loading={activeLoading}
-          error={activeError}
-          onRetry={activeRefetch}
-          onResetFilters={handleResetAll}
-          hasActiveFilters={displayActiveCount > 0 || Boolean(searchTerm.trim())}
-          viewMode={viewMode}
-          onCardClick={setSelectedEdition}
-          onBookClick={(book: Book) => setSelectedBook({ id: book.id, initialBook: book })}
-          onOpenPlayFromBook={handleOpenPlayFromBook}
-          onCompareWork={(work: Work, currentEditionId: string) => setCompareTarget({ work, currentEditionId })}
-          onSelectPerson={handleSelectPerson}
-          suggestions={suggestions as never[]}
-          onSelectSuggestion={(text: string) => {
-            setSearchTerm(text);
-            setPage(1);
-          }}
-        />
+        <div
+          id="catalog-results-panel"
+          role="tabpanel"
+          aria-labelledby={`catalog-tab-${viewMode}`}
+        >
+          <SearchResults
+            results={results}
+            books={books as never[]}
+            loading={activeLoading}
+            error={activeError}
+            onRetry={activeRefetch}
+            onResetFilters={handleResetAll}
+            hasActiveFilters={displayActiveCount > 0 || Boolean(searchTerm.trim())}
+            viewMode={viewMode}
+            onCardClick={setSelectedEdition}
+            onBookClick={(book: Book) => setSelectedBook({ id: book.id, initialBook: book })}
+            onOpenPlayFromBook={handleOpenPlayFromBook}
+            onCompareWork={(work: Work, currentEditionId: string) => setCompareTarget({ work, currentEditionId })}
+            suggestions={suggestions as never[]}
+            onSelectSuggestion={(text: string) => {
+              setSearchTerm(text);
+              setPage(1);
+            }}
+          />
 
-        {/* Pagination */}
-        <Pagination page={page} totalPages={activeTotalPages} onPageChange={setPage} />
+          {/* Pagination */}
+          <Pagination page={page} totalPages={activeTotalPages} onPageChange={setPage} />
+        </div>
       </main>
 
       {/* ===== MODALS ===== */}
@@ -380,6 +388,8 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
         <BookDetailModal
           bookId={selectedBook.id}
           initialBook={selectedBook.initialBook as never}
+          user={user}
+          canModerate={canModerate}
           onClose={() => setSelectedBook(null)}
           onOpenPlay={(fullEdition: Edition) => {
             setSelectedBook(null);
@@ -388,45 +398,47 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
         />
       )}
 
-      {compareTarget && (
-        <CompareEditionsModal
-          work={compareTarget.work}
-          currentEditionId={compareTarget.currentEditionId as never}
-          onClose={() => setCompareTarget(null)}
-          onOpenFullEdition={(fullEdition: Edition) => {
-            setCompareTarget(null);
-            setSelectedEdition(fullEdition);
-          }}
-        />
-      )}
+      <Suspense fallback={null}>
+        {compareTarget && (
+          <CompareEditionsModal
+            work={compareTarget.work}
+            currentEditionId={compareTarget.currentEditionId as never}
+            onClose={() => setCompareTarget(null)}
+            onOpenFullEdition={(fullEdition: Edition) => {
+              setCompareTarget(null);
+              setSelectedEdition(fullEdition);
+            }}
+          />
+        )}
 
-      {editModalTarget && (
-        <EditModal
-          edition={editModalTarget}
-          user={user}
-          onClose={() => setEditModalTarget(null)}
-          onSubmitted={() => { setEditModalTarget(null); handleDataMutated(); }}
-        />
-      )}
+        {editModalTarget && (
+          <EditModal
+            edition={editModalTarget}
+            user={user}
+            onClose={() => setEditModalTarget(null)}
+            onSubmitted={() => { setEditModalTarget(null); handleDataMutated(); }}
+          />
+        )}
 
-      {editTarget && (
-        <EditSuggestModal
-          edition={editTarget}
-          user={user}
-          mode={editMode}
-          onClose={() => setEditTarget(null)}
-          onSubmitted={() => { setEditTarget(null); handleDataMutated(); }}
-        />
-      )}
+        {editTarget && (
+          <EditSuggestModal
+            edition={editTarget}
+            user={user}
+            mode={editMode}
+            onClose={() => setEditTarget(null)}
+            onSubmitted={() => { setEditTarget(null); handleDataMutated(); }}
+          />
+        )}
 
-      {deleteTarget && (
-        <DeleteConfirmModal
-          edition={deleteTarget}
-          user={user}
-          onClose={() => setDeleteTarget(null)}
-          onSubmitted={() => { setDeleteTarget(null); handleDataMutated(); }}
-        />
-      )}
+        {deleteTarget && (
+          <DeleteConfirmModal
+            edition={deleteTarget}
+            user={user}
+            onClose={() => setDeleteTarget(null)}
+            onSubmitted={() => { setDeleteTarget(null); handleDataMutated(); }}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

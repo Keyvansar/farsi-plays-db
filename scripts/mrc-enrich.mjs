@@ -21,9 +21,21 @@ import {
   parseMarcBuffer,
 } from './mrcParser.mjs';
 
-const DEFAULT_MRC_DIR = 'c:/DEV/DATABASE/Data Packages';
 const DEFAULT_MATCH_OUT = 'backups/mrc-matches.json';
 const DEFAULT_TRANSLATED_OUT = 'backups/mrc-translated.json';
+
+function resolveMarcDir(flags) {
+  const dir =
+    typeof flags.dir === 'string' && flags.dir.trim()
+      ? flags.dir.trim()
+      : (process.env.MRC_DATA_DIR || '').trim();
+  if (!dir) {
+    throw new Error(
+      'Missing MARC directory. Pass --dir "<path-to-mrc-folder>" or set the MRC_DATA_DIR environment variable.'
+    );
+  }
+  return dir;
+}
 
 function loadEnvFiles() {
   for (const filename of ['.env', '.env.local']) {
@@ -68,10 +80,13 @@ function printHelp() {
 DramaOnline .mrc Enrichment CLI (farsi-plays-db)
 
 Usage:
-  node scripts/mrc-enrich.mjs scan      [--dir "<mrc-folder>"]
-  node scripts/mrc-enrich.mjs match     [--dir "<mrc-folder>"] [--out backups/mrc-matches.json] [--works-json <file>]
+  node scripts/mrc-enrich.mjs scan      --dir "<mrc-folder>"
+  node scripts/mrc-enrich.mjs match     --dir "<mrc-folder>" [--out backups/mrc-matches.json] [--works-json <file>]
   node scripts/mrc-enrich.mjs translate [--in backups/mrc-matches.json] [--out backups/mrc-translated.json] [--model gemini-2.5-flash] [--manual]
   node scripts/mrc-enrich.mjs apply     [--in backups/mrc-translated.json] [--execute] [--include-doi]
+
+Environment:
+  MRC_DATA_DIR  Optional fallback directory when --dir is omitted for scan/match.
 
 Safety guarantees:
   - Strictly enriches EXISTING records matched by original_title; never creates new works/editions.
@@ -105,7 +120,10 @@ function loadMarcDirectory(dirPath) {
 
 async function fetchWorksFromSupabase() {
   const url = process.env.VITE_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_ANON_KEY;
+  const key =
+    process.env.SUPABASE_SECRET_KEY ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.VITE_SUPABASE_ANON_KEY;
 
   if (!url || !key) {
     throw new Error('Missing VITE_SUPABASE_URL or Supabase key in .env / .env.local.');
@@ -114,23 +132,32 @@ async function fetchWorksFromSupabase() {
   const select = encodeURIComponent(
     'id,original_title,title_en,playwright_fa,playwright_latin,source_language,farsi_editions(id,title_fa,original_year,synopsis,duration_minutes,cast_age_groups)'
   );
-  const res = await fetch(`${url}/rest/v1/works?select=${select}&limit=5000`, {
-    headers: {
-      apikey: key,
-      Authorization: `Bearer ${key}`,
-    },
-  });
+  const pageSize = 1000;
+  const headers = buildServiceHeaders(key);
+  const allWorks = [];
 
-  if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`Supabase fetch failed (${res.status}): ${body}`);
+  for (let offset = 0; ; offset += pageSize) {
+    const res = await fetch(
+      `${url}/rest/v1/works?select=${select}&order=id.asc&limit=${pageSize}&offset=${offset}`,
+      { headers }
+    );
+
+    if (!res.ok) {
+      const body = await res.text();
+      throw new Error(`Supabase fetch failed (${res.status}): ${body}`);
+    }
+
+    const batch = await res.json();
+    if (!Array.isArray(batch) || batch.length === 0) break;
+    allWorks.push(...batch);
+    if (batch.length < pageSize) break;
   }
 
-  return res.json();
+  return allWorks;
 }
 
 function runScan(flags) {
-  const dir = flags.dir || DEFAULT_MRC_DIR;
+  const dir = resolveMarcDir(flags);
   const { files, rawRecords, uniqueRecords } = loadMarcDirectory(dir);
 
   const withSynopsis = uniqueRecords.filter((r) => r.synopsis_en).length;
@@ -162,7 +189,7 @@ function runScan(flags) {
 }
 
 async function runMatch(flags) {
-  const dir = flags.dir || DEFAULT_MRC_DIR;
+  const dir = resolveMarcDir(flags);
   const outPath = path.resolve(process.cwd(), flags.out || DEFAULT_MATCH_OUT);
 
   const { files, rawRecords, uniqueRecords } = loadMarcDirectory(dir);
@@ -198,7 +225,10 @@ async function runMatch(flags) {
 }
 
 async function translateWithGemini(item, apiKey, model) {
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  if (typeof model !== 'string' || !/^[a-zA-Z0-9._-]+$/.test(model)) {
+    throw new Error(`Invalid Gemini model identifier: ${String(model)}`);
+  }
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   const prompt = [
     'You are translating theatrical play catalog metadata into natural, concise literary Persian (Farsi) for Iranian theater practitioners.',
     'Return ONLY valid JSON with keys: "synopsis_fa" (string) and "suggested_tags_fa" (array of 1-5 concise Persian thematic/genre tags).',
@@ -213,7 +243,10 @@ async function translateWithGemini(item, apiKey, model) {
 
   const res = await fetch(endpoint, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': apiKey,
+    },
     body: JSON.stringify({
       contents: [{ parts: [{ text: prompt }] }],
       generationConfig: {
@@ -276,6 +309,7 @@ async function runTranslate(flags) {
   }
 
   let translatedCount = 0;
+  let failedCount = 0;
   for (const item of workbook.matches || []) {
     const needsSynopsis = item.missing_fields.includes('synopsis') && !item.enrichment.synopsis_fa;
     const needsTags =
@@ -285,20 +319,25 @@ async function runTranslate(flags) {
     if (!needsSynopsis && !needsTags) continue;
 
     console.log(`Translating: ${item.title_fa} (${item.marc.title_en})...`);
-    const result = await translateWithGemini(item, process.env.GEMINI_API_KEY, model);
-    if (needsSynopsis && result.synopsis_fa) {
-      item.enrichment.synopsis_fa = result.synopsis_fa;
-    }
-    if (needsTags && result.suggested_tags_fa.length > 0) {
-      item.enrichment.suggested_tags_fa = result.suggested_tags_fa;
-    }
-    translatedCount++;
+    try {
+      const result = await translateWithGemini(item, process.env.GEMINI_API_KEY, model);
+      if (needsSynopsis && result.synopsis_fa) {
+        item.enrichment.synopsis_fa = result.synopsis_fa;
+      }
+      if (needsTags && result.suggested_tags_fa.length > 0) {
+        item.enrichment.suggested_tags_fa = result.suggested_tags_fa;
+      }
+      translatedCount++;
 
-    fs.mkdirSync(path.dirname(outPath), { recursive: true });
-    fs.writeFileSync(outPath, JSON.stringify(workbook, null, 2), 'utf8');
+      fs.mkdirSync(path.dirname(outPath), { recursive: true });
+      fs.writeFileSync(outPath, JSON.stringify(workbook, null, 2), 'utf8');
+    } catch (err) {
+      failedCount++;
+      console.error(`Translation failed for ${item.title_fa} (${item.edition_id}): ${err.message}`);
+    }
   }
 
-  console.log(`Done. Translated ${translatedCount} items -> ${outPath}`);
+  console.log(`Done. Translated ${translatedCount} items (${failedCount} failed) -> ${outPath}`);
 }
 
 function buildServiceHeaders(serviceKey, extra = {}) {
@@ -402,11 +441,16 @@ async function runApply(flags) {
         old_value: null,
         new_value: String(new_value),
       }));
-      await fetch(`${url}/rest/v1/edit_history`, {
+      const histRes = await fetch(`${url}/rest/v1/edit_history`, {
         method: 'POST',
         headers,
         body: JSON.stringify(historyRows),
       });
+      if (!histRes.ok) {
+        console.error(
+          `Audit history insert failed for ${item.edition_id} (${histRes.status}): ${await histRes.text()}`
+        );
+      }
 
       updatedEditions++;
       console.log(`Updated ${item.title_fa} (${item.edition_id}): ${Object.keys(patch).join(', ')}`);
@@ -417,17 +461,28 @@ async function runApply(flags) {
         `${url}/rest/v1/external_references?farsi_edition_id=eq.${encodeURIComponent(item.edition_id)}&url=eq.${encodeURIComponent(item.enrichment.dramaonline_url)}&select=id`,
         { headers: readHeaders }
       );
-      const existingRefs = refCheck.ok ? await refCheck.json() : [];
-      if (existingRefs.length === 0) {
-        await fetch(`${url}/rest/v1/external_references`, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({
-            farsi_edition_id: item.edition_id,
-            url: item.enrichment.dramaonline_url,
-            ref_type: 'other',
-          }),
-        });
+      if (!refCheck.ok) {
+        console.error(
+          `Reference lookup failed for ${item.edition_id} (${refCheck.status}): ${await refCheck.text()}`
+        );
+      } else {
+        const existingRefs = await refCheck.json();
+        if (Array.isArray(existingRefs) && existingRefs.length === 0) {
+          const refRes = await fetch(`${url}/rest/v1/external_references`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              farsi_edition_id: item.edition_id,
+              url: item.enrichment.dramaonline_url,
+              ref_type: 'other',
+            }),
+          });
+          if (!refRes.ok) {
+            console.error(
+              `Reference insert failed for ${item.edition_id} (${refRes.status}): ${await refRes.text()}`
+            );
+          }
+        }
       }
     }
   }

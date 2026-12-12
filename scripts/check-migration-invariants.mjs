@@ -1,0 +1,244 @@
+#!/usr/bin/env node
+/**
+ * Static invariant verifier for supabase/migrations/*.sql.
+ *
+ * Prevents silent security or data-integrity regressions when a later
+ * migration overwrites an RPC via CREATE OR REPLACE FUNCTION (as happened
+ * historically between overlapping migrations).
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const DEFAULT_MIGRATIONS_DIR = path.resolve(__dirname, '../supabase/migrations');
+
+/**
+ * Extracts all CREATE [OR REPLACE] FUNCTION public.<name>(...) blocks from SQL
+ * text using their matching PostgreSQL dollar-quote delimiter ($tag$...$tag$).
+ */
+export function extractFunctionsFromSql(sql, filename = '<inline>') {
+  const results = [];
+  const headerRe =
+    /CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+(?:"?public"?\.)?"?([a-zA-Z_][a-zA-Z0-9_]*)"?\s*\(/gi;
+
+  let match;
+  while ((match = headerRe.exec(sql)) !== null) {
+    const fnName = match[1].toLowerCase();
+    const startIdx = match.index;
+    const afterHeader = sql.slice(startIdx);
+    const asMatch = /\bAS\s+(\$[a-zA-Z0-9_]*\$)/i.exec(afterHeader);
+    if (!asMatch) continue;
+
+    const delimiter = asMatch[1];
+    const bodyStart = startIdx + asMatch.index + asMatch[0].length;
+    const bodyEnd = sql.indexOf(delimiter, bodyStart);
+    if (bodyEnd === -1) continue;
+
+    const fullDef = sql.slice(startIdx, bodyEnd + delimiter.length);
+    results.push({
+      name: fnName,
+      file: filename,
+      definition: fullDef,
+    });
+    headerRe.lastIndex = bodyEnd + delimiter.length;
+  }
+
+  return results;
+}
+
+export function loadLatestFunctionDefinitions(migrationsDir = DEFAULT_MIGRATIONS_DIR) {
+  const files = fs
+    .readdirSync(migrationsDir)
+    .filter((f) => f.endsWith('.sql'))
+    .sort();
+
+  const latest = new Map();
+  let allSql = '';
+
+  for (const file of files) {
+    const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
+    allSql += `\n-- FILE: ${file}\n${sql}\n`;
+    for (const fn of extractFunctionsFromSql(sql, file)) {
+      latest.set(fn.name, fn);
+    }
+  }
+
+  return { files, latest, allSql };
+}
+
+const RPC_INVARIANTS = [
+  {
+    fn: 'approve_pending_submission',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'moderator/admin role check', pattern: /v_caller_role\s+NOT\s+IN\s*\(\s*'moderator'/i },
+      { label: 'FOR UPDATE row lock', pattern: /\bFOR\s+UPDATE\b/i },
+      { label: 'admin-only hard delete', pattern: /v_caller_role\s*=\s*'admin'[\s\S]*?DELETE\s+FROM\s+public\.farsi_editions/i },
+      { label: 'flag_count increment', pattern: /SET\s+flag_count\s*=\s*COALESCE\(flag_count,\s*0\)\s*\+\s*1/i },
+      { label: 'http(s) external_references validation', pattern: /\^https\?:\/\// },
+      { label: 'comma and Persian-comma array splitting', pattern: /regexp_split_to_array/i },
+      { label: 'edit_history audit logging', pattern: /INSERT\s+INTO\s+public\.edit_history/i },
+      { label: 'is_approved = true on moderator tags', pattern: /is_approved\s*=\s*true/i },
+      { label: 'cast_total fallback computation', pattern: /v_cast_total\s*:=/i },
+      { label: 'original_year_calendar persistence on original_year edits', pattern: /v_field_name\s*=\s*'original_year'[\s\S]*?original_year_calendar/i },
+    ],
+  },
+  {
+    fn: 'create_collection_book',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'moderator/admin role check', pattern: /get_user_role\(\)\s+NOT\s+IN|v_role\s+NOT\s+IN/i },
+      { label: 'http(s) external_references validation', pattern: /\^https\?:\/\// },
+      { label: 'cast_total fallback computation', pattern: /v_cast_total\s*:=/i },
+      { label: 'text publication_status (no enum cast regression)', pattern: /v_pub_status\s+text/i },
+    ],
+  },
+  {
+    fn: 'extract_plays_from_book',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'moderator/admin role check', pattern: /get_user_role\(\)\s+NOT\s+IN|v_role\s+NOT\s+IN/i },
+      { label: 'cast_total fallback computation', pattern: /v_cast_total\s*:=/i },
+      { label: 'orphaned work cleanup on replacement', pattern: /DELETE\s+FROM\s+public\.works\s+WHERE\s+id\s*=\s*v_old_work_id/i },
+    ],
+  },
+  {
+    fn: 'search_editions',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'verified_only gating for non-moderators', pattern: /verified_only\s*:=\s*true/i },
+      { label: 'pagination upper bound (LEAST)', pattern: /LEAST\(/i },
+      { label: 'LIKE wildcard escaping', pattern: /escape_like_pattern/i },
+    ],
+  },
+  {
+    fn: 'search_books',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'verified_only gating for non-moderators', pattern: /verified_only\s*:=\s*true/i },
+      { label: 'pagination upper bound (LEAST)', pattern: /LEAST\(/i },
+      { label: 'LIKE wildcard escaping', pattern: /escape_like_pattern/i },
+      { label: 'pre-aggregated book_written_years CTE', pattern: /\bbook_written_years\s+AS\s*\(/i },
+    ],
+  },
+  {
+    fn: 'search_editions_for_linking',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'moderator/admin role check', pattern: /get_user_role\(\)\s+NOT\s+IN\s*\(\s*'moderator'/i },
+      { label: 'LIKE wildcard escaping', pattern: /escape_like_pattern/i },
+    ],
+  },
+  {
+    fn: 'get_book_detail',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'external_references title included', pattern: /'title',\s*er\.title/i },
+    ],
+  },
+  {
+    fn: 'create_edition_direct',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'moderator/admin role check', pattern: /v_role\s+NOT\s+IN\s*\(\s*'moderator'/i },
+      { label: 'http(s) external_references validation', pattern: /\^https\?:\/\// },
+      { label: 'is_approved = true on moderator tags', pattern: /is_approved\s*=\s*true/i },
+    ],
+  },
+  {
+    fn: 'update_edition_direct',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'moderator/admin role check', pattern: /v_role\s+NOT\s+IN\s*\(\s*'moderator'/i },
+      { label: 'FOR UPDATE row lock', pattern: /\bFOR\s+UPDATE\b/i },
+      { label: 'http(s) external_references validation', pattern: /\^https\?:\/\// },
+      { label: 'is_approved = true on moderator tags', pattern: /is_approved\s*=\s*true/i },
+    ],
+  },
+];
+
+const REQUIRED_INDEXES = [
+  'idx_farsi_editions_publisher_key',
+  'idx_books_publisher_key',
+  'idx_publisher_profiles_name_key',
+  'idx_farsi_editions_collection_title_search_key_trgm',
+  'idx_works_original_title_search_key_trgm',
+  'idx_works_title_en_trgm',
+  'idx_books_publisher_search_key_trgm',
+];
+
+export function verifyMigrationInvariants(migrationsDir = DEFAULT_MIGRATIONS_DIR) {
+  const { files, latest, allSql } = loadLatestFunctionDefinitions(migrationsDir);
+  const errors = [];
+
+  if (files.length === 0) {
+    errors.push(`No SQL migration files found in ${migrationsDir}`);
+    return { ok: false, filesChecked: 0, errors };
+  }
+
+  // Ensure migration timestamp prefixes are unique
+  const seenPrefixes = new Map();
+  for (const file of files) {
+    const prefixMatch = /^(\d{14})_/.exec(file);
+    if (!prefixMatch) {
+      errors.push(`Migration filename does not follow YYYYMMDDHHMMSS_name.sql convention: ${file}`);
+      continue;
+    }
+    const prefix = prefixMatch[1];
+    if (seenPrefixes.has(prefix)) {
+      errors.push(`Duplicate migration timestamp prefix ${prefix}: ${seenPrefixes.get(prefix)} and ${file}`);
+    } else {
+      seenPrefixes.set(prefix, file);
+    }
+  }
+
+  // Verify RPC invariants against the latest chronological definition of each function
+  for (const check of RPC_INVARIANTS) {
+    const fnDef = latest.get(check.fn);
+    if (!fnDef) {
+      errors.push(`Missing function definition for public.${check.fn}`);
+      continue;
+    }
+
+    for (const rule of check.rules) {
+      if (!rule.pattern.test(fnDef.definition)) {
+        errors.push(
+          `Invariant failed for public.${check.fn} (latest in ${fnDef.file}): missing ${rule.label}`
+        );
+      }
+    }
+  }
+
+  // Verify required search/trigger indexes exist in migration history
+  for (const indexName of REQUIRED_INDEXES) {
+    const indexRe = new RegExp(`CREATE\\s+(?:UNIQUE\\s+)?INDEX\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${indexName}\\b`, 'i');
+    if (!indexRe.test(allSql)) {
+      errors.push(`Missing required index in migrations: ${indexName}`);
+    }
+  }
+
+  return {
+    ok: errors.length === 0,
+    filesChecked: files.length,
+    functionsChecked: RPC_INVARIANTS.length,
+    indexesChecked: REQUIRED_INDEXES.length,
+    errors,
+  };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+  const result = verifyMigrationInvariants();
+  if (!result.ok) {
+    console.error('Migration invariant check FAILED:');
+    for (const err of result.errors) {
+      console.error(`  - ${err}`);
+    }
+    process.exit(1);
+  }
+  console.log(
+    `Migration invariants OK (${result.filesChecked} migrations, ${result.functionsChecked} RPCs, ${result.indexesChecked} required indexes verified).`
+  );
+}

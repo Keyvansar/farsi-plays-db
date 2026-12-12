@@ -11,7 +11,7 @@ export default function ResetPasswordView() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isValidSession, setIsValidSession] = useState(false);
-  const [isChecking, setIsChecking] = useState(true);
+  const [isChecking, setIsChecking] = useState(Boolean(supabase));
 
   useEffect(() => {
     return () => {
@@ -23,11 +23,7 @@ export default function ResetPasswordView() {
 
   // Check if we have a valid recovery session
   useEffect(() => {
-    if (!supabase) {
-      setIsValidSession(false);
-      setIsChecking(false);
-      return;
-    }
+    if (!supabase) return;
 
     let settled = false;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
@@ -169,7 +165,7 @@ export default function ResetPasswordView() {
                 autoComplete="new-password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted placeholder:text-right focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors"
+                className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted placeholder:text-end focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors"
                 placeholder="حداقل ۶ کاراکتر"
                 dir="ltr"
                 required
@@ -186,7 +182,7 @@ export default function ResetPasswordView() {
                 autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted placeholder:text-right focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors"
+                className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted placeholder:text-end focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors"
                 placeholder="رمز عبور را دوباره وارد کنید"
                 dir="ltr"
                 required

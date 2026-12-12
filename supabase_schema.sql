@@ -1,5 +1,16 @@
-
-
+-- ============================================================================
+-- HISTORICAL SCHEMA SNAPSHOT (2026-12-05) — DO NOT USE TO BOOTSTRAP NEW DBs
+-- ============================================================================
+-- The single source of truth for the database schema, tables, RLS policies,
+-- triggers, indexes, and PL/pgSQL RPCs is `supabase/migrations/`.
+--
+-- To provision or update a Supabase database, apply the ordered migrations:
+--   supabase db push      (against a linked remote Supabase project)
+--   supabase db reset     (against a local Supabase stack)
+--
+-- To refresh this dump from a linked Supabase database:
+--   supabase db dump --schema public > supabase_schema.sql
+-- ============================================================================
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -14,40 +14,34 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { supabase } from '../../lib/supabase';
-import { useUserRole } from '../../hooks/useUserRole';
 import { getBookDetail } from '../../hooks/useSearchBooks';
 import { getEditionFull } from '../submit/submitActions';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { joinNamesFromArray, sanitizeUrl } from '../../utils/textUtils';
 import { formatPersianNumber, formatPersianYear } from '../../utils/bilingual';
 import { getPublicationStatusLabel } from '../../constants/editionConstants';
-import BookEditModal from './BookEditModal';
-import EditSuggestModal from './EditSuggestModal';
 import type { Book, Edition } from '../../types';
 
-export default function BookPageView() {
+const BookEditModal = lazy(() => import('./BookEditModal'));
+const EditSuggestModal = lazy(() => import('./EditSuggestModal'));
+
+interface BookPageViewProps {
+  user?: { id?: string; email?: string } | null;
+  canModerate?: boolean;
+}
+
+export default function BookPageView({ user = null, canModerate = false }: BookPageViewProps) {
   const { id } = useParams<{ id: string }>();
   const [copied, setCopied] = useState(false);
-  const [sessionUser, setSessionUser] = useState<{ id?: string; email?: string } | null>(null);
   const [showEditBook, setShowEditBook] = useState(false);
   const [flagEdition, setFlagEdition] = useState<Edition | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    if (!supabase?.auth?.getUser) return;
-    let active = true;
-    supabase.auth
-      .getUser()
-      .then(({ data }) => {
-        if (active && data?.user) setSessionUser(data.user);
-      })
-      .catch(() => {});
     return () => {
-      active = false;
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     };
   }, []);
-
-  const { canModerate } = useUserRole(sessionUser);
 
   const {
     data: book,
@@ -83,7 +77,8 @@ export default function BookPageView() {
       await navigator.clipboard.writeText(window.location.href);
       setCopied(true);
       toast.success('لینک مستقیم کتاب کپی شد.');
-      setTimeout(() => setCopied(false), 2000);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
     } catch {
       toast.error('کپی لینک ممکن نشد.');
     }
@@ -176,7 +171,7 @@ export default function BookPageView() {
                 <span>ویرایش کتاب</span>
               </button>
             )}
-            {!canModerate && sessionUser && plays.length > 0 && (
+            {!canModerate && plays.length > 0 && (
               <button
                 type="button"
                 onClick={async () => {
@@ -329,26 +324,28 @@ export default function BookPageView() {
         </div>
       </article>
 
-      {showEditBook && book && (
-        <BookEditModal
-          book={book}
-          onClose={() => setShowEditBook(false)}
-          onSaved={() => {
-            refetch();
-          }}
-        />
-      )}
+      <Suspense fallback={null}>
+        {showEditBook && book && (
+          <BookEditModal
+            book={book}
+            onClose={() => setShowEditBook(false)}
+            onSaved={() => {
+              refetch();
+            }}
+          />
+        )}
 
-      {flagEdition && (
-        <EditSuggestModal
-          edition={flagEdition}
-          user={sessionUser}
-          mode="flag"
-          initialFlagType="collection_split"
-          onClose={() => setFlagEdition(null)}
-          onSubmitted={() => setFlagEdition(null)}
-        />
-      )}
+        {flagEdition && (
+          <EditSuggestModal
+            edition={flagEdition}
+            user={user}
+            mode="flag"
+            initialFlagType="collection_split"
+            onClose={() => setFlagEdition(null)}
+            onSubmitted={() => setFlagEdition(null)}
+          />
+        )}
+      </Suspense>
     </main>
   );
 }

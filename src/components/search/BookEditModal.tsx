@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { BookOpen, Layers, Library, Save } from 'lucide-react';
 import { toast } from 'sonner';
@@ -12,7 +12,7 @@ import {
 } from '../submit/playDraftHelpers';
 import { supabase } from '../../lib/supabase';
 import { PUBLICATION_STATUS_OPTIONS } from '../../constants/editionConstants';
-import { formatPersianNumber, parseFlexibleDigits } from '../../utils/bilingual';
+import { formatPersianNumber, mirrorHorizontalInRTL, parseFlexibleDigits } from '../../utils/bilingual';
 import { canonicalizePublisher, normalizeFarsi } from '../../utils/textUtils';
 import { invalidateCatalogQueries } from '../../utils/cacheInvalidation';
 import type { Book } from '../../types';
@@ -26,14 +26,32 @@ interface BookEditModalProps {
 const inputCls =
   'w-full min-h-[42px] px-3.5 py-2 text-sm border border-border-strong rounded-xl bg-surface text-ink focus:border-accent focus:ring-2 focus:ring-accent/20 placeholder:text-ink-muted transition-colors';
 
+const BOOK_EDIT_TABS = [
+  { id: 'details' as const, label: 'مشخصات کتاب', Icon: BookOpen },
+  { id: 'extract' as const, label: 'استخراج / افزودن نمایشنامه‌ها', Icon: Layers },
+];
+
 export default function BookEditModal({ book, onClose, onSaved }: BookEditModalProps) {
   const queryClient = useQueryClient();
   const plays = book.plays || [];
   const publisherListId = useId();
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const [activeTab, setActiveTab] = useState<'details' | 'extract'>('details');
   const [saving, setSaving] = useState(false);
   const [publisherSuggestions, setPublisherSuggestions] = useState<string[]>([]);
+
+  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    const action = mirrorHorizontalInRTL(e.key, e.currentTarget);
+    if (!action) return;
+    e.preventDefault();
+    const nextIdx =
+      action === 'next'
+        ? (idx + 1) % BOOK_EDIT_TABS.length
+        : (idx - 1 + BOOK_EDIT_TABS.length) % BOOK_EDIT_TABS.length;
+    setActiveTab(BOOK_EDIT_TABS[nextIdx].id);
+    tabRefs.current[nextIdx]?.focus();
+  };
 
   // Book metadata fields
   const [titleFa, setTitleFa] = useState(book.title_fa || '');
@@ -169,39 +187,46 @@ export default function BookEditModal({ book, onClose, onSaved }: BookEditModalP
     <Modal onClose={onClose} title={`ویرایش کتاب: ${book.title_fa}`} maxWidth="max-w-2xl">
       <div className="space-y-5" dir="rtl">
         {/* Mode tabs */}
-        <div className="grid grid-cols-2 gap-2 p-1 bg-subtle rounded-xl border border-border" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'details'}
-            onClick={() => setActiveTab('details')}
-            className={`min-h-[40px] inline-flex items-center justify-center gap-2 rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
-              activeTab === 'details'
-                ? 'bg-surface text-accent shadow-sm'
-                : 'text-ink-muted hover:text-ink'
-            }`}
-          >
-            <BookOpen className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-            <span>مشخصات کتاب</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'extract'}
-            onClick={() => setActiveTab('extract')}
-            className={`min-h-[40px] inline-flex items-center justify-center gap-2 rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
-              activeTab === 'extract'
-                ? 'bg-surface text-accent shadow-sm'
-                : 'text-ink-muted hover:text-ink'
-            }`}
-          >
-            <Layers className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-            <span>استخراج / افزودن نمایشنامه‌ها</span>
-          </button>
+        <div
+          className="grid grid-cols-2 gap-2 p-1 bg-subtle rounded-xl border border-border"
+          role="tablist"
+          aria-label="بخش‌های ویرایش کتاب"
+        >
+          {BOOK_EDIT_TABS.map(({ id, label, Icon }, idx) => {
+            const active = activeTab === id;
+            return (
+              <button
+                key={id}
+                id={`book-edit-tab-${id}`}
+                ref={(el) => { tabRefs.current[idx] = el; }}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                aria-controls={`book-edit-panel-${id}`}
+                tabIndex={active ? 0 : -1}
+                onClick={() => setActiveTab(id)}
+                onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                className={`min-h-[40px] inline-flex items-center justify-center gap-2 rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-surface text-accent shadow-sm'
+                    : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                <Icon className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
         </div>
 
         {activeTab === 'details' ? (
-          <form onSubmit={handleSaveDetails} className="space-y-4">
+          <form
+            id="book-edit-panel-details"
+            role="tabpanel"
+            aria-labelledby="book-edit-tab-details"
+            onSubmit={handleSaveDetails}
+            className="space-y-4"
+          >
             <div>
               <label htmlFor="book-edit-title" className="block text-sm font-semibold text-ink mb-1.5">
                 عنوان کتاب <span className="text-danger">*</span>
@@ -373,7 +398,13 @@ export default function BookEditModal({ book, onClose, onSaved }: BookEditModalP
             </div>
           </form>
         ) : (
-          <form onSubmit={handleExtractPlays} className="space-y-4">
+          <form
+            id="book-edit-panel-extract"
+            role="tabpanel"
+            aria-labelledby="book-edit-tab-extract"
+            onSubmit={handleExtractPlays}
+            className="space-y-4"
+          >
             <div className="p-3.5 rounded-xl bg-accent-soft/40 border border-accent/20 text-xs text-ink space-y-1.5">
               <p className="font-bold text-accent">
                 ساخت کارت‌های مجزا برای هر نمایشنامهٔ این کتاب

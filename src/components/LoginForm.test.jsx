@@ -8,6 +8,7 @@ vi.mock('../lib/supabase', () => ({
     supabase: {
         auth: {
             signInWithPassword: vi.fn(),
+            resetPasswordForEmail: vi.fn(),
         },
     },
 }));
@@ -111,5 +112,26 @@ describe('LoginForm', () => {
         await waitFor(() => {
             expect(toast.error).toHaveBeenCalledWith('Network error');
         });
+    });
+
+    it('switches to password recovery mode and calls resetPasswordForEmail with /reset-password redirect', async () => {
+        supabase.auth.resetPasswordForEmail.mockResolvedValue({ data: {}, error: null });
+        render(<LoginForm />);
+
+        await userEvent.click(screen.getByRole('button', { name: 'فراموشی رمز عبور؟' }));
+        expect(screen.getByText('بازیابی رمز عبور')).toBeInTheDocument();
+
+        await userEvent.type(screen.getByLabelText('ایمیل'), 'editor@example.com');
+        await userEvent.click(screen.getByRole('button', { name: 'ارسال لینک بازیابی' }));
+
+        await waitFor(() => {
+            expect(supabase.auth.resetPasswordForEmail).toHaveBeenCalledWith('editor@example.com', {
+                redirectTo: `${window.location.origin}/reset-password`,
+            });
+            expect(toast.success).toHaveBeenCalled();
+        });
+
+        await userEvent.click(screen.getByRole('button', { name: 'بازگشت به صفحه ورود' }));
+        expect(screen.getByText('ورود همکاران')).toBeInTheDocument();
     });
 });

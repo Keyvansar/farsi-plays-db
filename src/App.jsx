@@ -67,19 +67,13 @@ function AppContent() {
   const [setupPassword, setSetupPassword] = useState('');
   const [setupPasswordConfirm, setSetupPasswordConfirm] = useState('');
   const [isUpdatingProfile, setIsUpdatingProfile] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  useEffect(() => {
-    setMobileMenuOpen(false);
-  }, [location.pathname]);
+  const [menuOpenPath, setMenuOpenPath] = useState(null);
+  const mobileMenuOpen = menuOpenPath === location.pathname;
   const [profileSetupError, setProfileSetupError] = useState('');
 
   // ===== LIFECYCLE & AUTHENTICATION =====
   useEffect(() => {
-    if (!supabase) {
-      setAuthLoading(false);
-      return;
-    }
+    if (!supabase) return;
 
     let isMounted = true;
     supabase.auth.getSession()
@@ -428,7 +422,7 @@ function AppContent() {
             {/* Mobile Menu Button */}
             <button
               type="button"
-              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              onClick={() => setMenuOpenPath((prev) => (prev === location.pathname ? null : location.pathname))}
               aria-expanded={mobileMenuOpen}
               aria-label={mobileMenuOpen ? 'بستن منو' : 'باز کردن منو'}
               className="md:hidden w-10 h-10 inline-flex items-center justify-center rounded-lg border border-border bg-surface text-ink hover:border-border-strong transition-colors cursor-pointer"
@@ -527,7 +521,7 @@ function AppContent() {
             <Route path="/publishers" element={<ErrorBoundary><PublishersDirectoryView /></ErrorBoundary>} />
             <Route path="/publishers/:name" element={<ErrorBoundary><PublisherProfileView user={user} canModerate={canModerate} /></ErrorBoundary>} />
             <Route path="/play/:id" element={<ErrorBoundary><PlayPageView user={user} canModerate={canModerate} /></ErrorBoundary>} />
-            <Route path="/book/:id" element={<ErrorBoundary><BookPageView /></ErrorBoundary>} />
+            <Route path="/book/:id" element={<ErrorBoundary><BookPageView user={user} canModerate={canModerate} /></ErrorBoundary>} />
             <Route path="/stats" element={<ErrorBoundary><StatsView /></ErrorBoundary>} />
             <Route path="/submit" element={<ErrorBoundary><SubmitView user={user} /></ErrorBoundary>} />
             <Route

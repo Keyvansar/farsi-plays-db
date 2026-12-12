@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useCallback, type SetStateAction } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
@@ -29,6 +29,7 @@ export const SORT_OPTIONS = [
 ] as const;
 
 export type SortOption = (typeof SORT_OPTIONS)[number]['value'];
+export type CatalogViewMode = 'editions' | 'books';
 const DEFAULT_SORT: SortOption = 'newest';
 
 const parsePageSize = (raw: string | null): number => {
@@ -226,6 +227,7 @@ function parseInitialSearchState(searchParams: URLSearchParams) {
     rawSourceType === 'fa' || rawSourceType === 'translated' ? rawSourceType : 'all';
 
   return {
+    viewMode: (searchParams.get('view') === 'books' ? 'books' : 'editions') as CatalogViewMode,
     searchTerm: searchParams.get('q') || '',
     searchScope: (searchParams.get('scope') || 'all') as SearchScope | string,
     page: Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1),
@@ -263,27 +265,81 @@ export function useSearch(options?: { enabled?: boolean }) {
   const queryEnabled = options?.enabled ?? true;
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialStateRef = useRef<ReturnType<typeof parseInitialSearchState> | null>(null);
-  if (initialStateRef.current === null) {
-    initialStateRef.current = parseInitialSearchState(searchParams);
-  }
-  const initial = initialStateRef.current;
+  const currentUrlQuery = searchParams.toString();
 
-  const [searchTerm, setSearchTerm] = useState<string>(initial.searchTerm);
-  const [searchScope, setSearchScope] = useState<SearchScope | string>(initial.searchScope);
-  const [filters, setFilters] = useState<SearchFilters>(initial.filters);
-  const [page, setPage] = useState<number>(initial.page);
-  const [pageSize, setPageSize] = useState<number>(initial.pageSize);
-  const [sortBy, setSortBy] = useState<SortOption>(initial.sortBy);
-  const prevQueryKeyRef = useRef<string>(
-    JSON.stringify([initial.searchTerm, initial.searchScope, initial.filters, initial.pageSize, initial.sortBy])
-  );
+  const [syncedQuery, setSyncedQuery] = useState<string>(currentUrlQuery);
+  const [searchState, setSearchState] = useState(() => parseInitialSearchState(searchParams));
+
+  // Sync state when URL changes externally (e.g., browser Back/Forward or filter links)
+  if (currentUrlQuery !== syncedQuery) {
+    setSyncedQuery(currentUrlQuery);
+    setSearchState(parseInitialSearchState(searchParams));
+  }
+
+  const { viewMode, searchTerm, searchScope, filters, page, pageSize, sortBy } = searchState;
+
+  const setViewMode = useCallback((next: SetStateAction<CatalogViewMode>) => {
+    setSearchState((prev) => {
+      const nextVal = typeof next === 'function' ? next(prev.viewMode) : next;
+      if (nextVal === prev.viewMode) return prev;
+      return { ...prev, viewMode: nextVal, page: 1 };
+    });
+  }, []);
+
+  const setSearchTerm = useCallback((next: SetStateAction<string>) => {
+    setSearchState((prev) => {
+      const nextVal = typeof next === 'function' ? next(prev.searchTerm) : next;
+      if (nextVal === prev.searchTerm) return prev;
+      return { ...prev, searchTerm: nextVal, page: 1 };
+    });
+  }, []);
+
+  const setSearchScope = useCallback((next: SetStateAction<SearchScope | string>) => {
+    setSearchState((prev) => {
+      const nextVal = typeof next === 'function' ? next(prev.searchScope) : next;
+      if (nextVal === prev.searchScope) return prev;
+      return { ...prev, searchScope: nextVal, page: 1 };
+    });
+  }, []);
+
+  const setFilters = useCallback((next: SetStateAction<SearchFilters>) => {
+    setSearchState((prev) => {
+      const nextVal = typeof next === 'function' ? next(prev.filters) : next;
+      if (nextVal === prev.filters) return prev;
+      return { ...prev, filters: nextVal, page: 1 };
+    });
+  }, []);
+
+  const setPage = useCallback((next: SetStateAction<number>) => {
+    setSearchState((prev) => {
+      const nextVal = typeof next === 'function' ? next(prev.page) : next;
+      if (nextVal === prev.page) return prev;
+      return { ...prev, page: nextVal };
+    });
+  }, []);
+
+  const setPageSize = useCallback((next: SetStateAction<number>) => {
+    setSearchState((prev) => {
+      const nextVal = typeof next === 'function' ? next(prev.pageSize) : next;
+      if (nextVal === prev.pageSize) return prev;
+      return { ...prev, pageSize: nextVal, page: 1 };
+    });
+  }, []);
+
+  const setSortBy = useCallback((next: SetStateAction<SortOption>) => {
+    setSearchState((prev) => {
+      const nextVal = typeof next === 'function' ? next(prev.sortBy) : next;
+      if (nextVal === prev.sortBy) return prev;
+      return { ...prev, sortBy: nextVal, page: 1 };
+    });
+  }, []);
 
   // ===== SYNC STATE TO URL =====
   useEffect(() => {
     const timer = setTimeout(() => {
       const params = new URLSearchParams();
 
+      if (viewMode === 'books') params.set('view', 'books');
       if (searchTerm) params.set('q', searchTerm);
       if (searchScope !== 'all') params.set('scope', searchScope);
       if (page > 1) params.set('page', String(page));
@@ -314,13 +370,15 @@ export function useSearch(options?: { enabled?: boolean }) {
       if (filters.inCollection) params.set('col', '1');
       if (filters.hasLinks) params.set('lnk', '1');
 
-      if (params.toString() !== searchParams.toString()) {
+      const nextQuery = params.toString();
+      if (nextQuery !== currentUrlQuery) {
+        setSyncedQuery(nextQuery);
         setSearchParams(params, { replace: true });
       }
     }, 400);
 
     return () => clearTimeout(timer);
-  }, [searchTerm, searchScope, filters, page, pageSize, sortBy, searchParams, setSearchParams]);
+  }, [viewMode, searchTerm, searchScope, filters, page, pageSize, sortBy, currentUrlQuery, setSearchParams]);
 
   const debouncedSearchTerm = useDebouncedValue(searchTerm, 300);
   const debouncedFilters = useDebouncedValue(filters, 300);
@@ -336,7 +394,7 @@ export function useSearch(options?: { enabled?: boolean }) {
         pageSize,
         sortBy,
       }),
-    enabled: queryEnabled && Boolean(supabase),
+    enabled: queryEnabled && viewMode !== 'books' && Boolean(supabase),
     placeholderData: keepPreviousData,
     staleTime: 30 * 1000,
   });
@@ -345,17 +403,9 @@ export function useSearch(options?: { enabled?: boolean }) {
   const totalCount = data?.totalCount || 0;
   const loading = isFetching;
 
-  useEffect(() => {
-    const nextKey = JSON.stringify([searchTerm, searchScope, filters, pageSize, sortBy]);
-    if (prevQueryKeyRef.current !== nextKey) {
-      prevQueryKeyRef.current = nextKey;
-      setPage(1);
-    }
-  }, [searchTerm, searchScope, filters, pageSize, sortBy]);
-
-  const fetchResults = () => {
+  const fetchResults = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: ['search_editions'] });
-  };
+  }, [queryClient]);
 
   const activeCount = Object.entries(filters).filter(([, val]) => {
     if (Array.isArray(val)) return val.length > 0;
@@ -367,6 +417,8 @@ export function useSearch(options?: { enabled?: boolean }) {
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
   return {
+    viewMode,
+    setViewMode,
     searchTerm,
     setSearchTerm,
     searchScope,

@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { useForm, FormProvider } from 'react-hook-form';
+import { useForm, FormProvider, useWatch, type Control } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, Layers } from 'lucide-react';
@@ -21,6 +21,8 @@ import { formatPersianNumber, parseFlexibleDigits } from '../../utils/bilingual'
 import { invalidateCatalogQueries } from '../../utils/cacheInvalidation';
 import { getCastAgeGroupLabel } from '../../constants/editionConstants';
 import FieldError from '../ui/FieldError';
+import FormErrorSummary from '../ui/FormErrorSummary';
+import { extractFormErrorItems } from '../../utils/formErrorUtils';
 import { toast } from 'sonner';
 import {
   linkEditionToWork,
@@ -98,13 +100,205 @@ const FIELD_LABELS: Record<string, string> = {
   external_references: 'لینک‌های خارجی',
 };
 
+const EDIT_ERROR_ID_MAP: Record<string, string> = {
+  synopsis: 'edit-synopsis',
+};
+
+const EDIT_PRIMARY_FIELD_IDS = new Set([
+  'title_fa',
+  'playwright_fa',
+  'source_language',
+  'translator_fa',
+  'edit-synopsis',
+]);
+
+function computeEditionChanges(
+  originalValues: EditionFormData,
+  formData: EditionFormData
+): ChangeItem[] {
+  const diffs: ChangeItem[] = [];
+  const origMap = originalValues as unknown as Record<string, unknown>;
+  const formMap = formData as unknown as Record<string, unknown>;
+
+  Object.keys(FIELD_LABELS).forEach((key) => {
+    if (key === 'tags' || key === 'external_references' || key === 'cast_age_groups') return;
+
+    if (key === 'is_in_collection') {
+      const oldBool = Boolean(origMap[key]);
+      const newBool = Boolean(formMap[key]);
+      if (oldBool !== newBool) {
+        diffs.push({
+          field: key,
+          label: FIELD_LABELS[key],
+          oldValue: oldBool ? 'بله' : 'خیر',
+          newValue: newBool ? 'بله' : 'خیر',
+        });
+      }
+      return;
+    }
+
+    if (key === 'original_year_calendar') {
+      const hasYear = Boolean(String(formData.original_year || '').trim());
+      const oldCal = String(origMap[key] || 'gregorian');
+      const newCal = String(formMap[key] || 'gregorian');
+      if (hasYear && oldCal !== newCal) {
+        diffs.push({
+          field: key,
+          label: FIELD_LABELS[key],
+          oldValue: CALENDAR_LABELS[oldCal] || oldCal,
+          newValue: CALENDAR_LABELS[newCal] || newCal,
+          newRawValue: newCal,
+        });
+      }
+      return;
+    }
+
+    const rawOldVal = String(origMap[key] || '').trim();
+    const rawNewVal =
+      key === 'collection_title' && !formData.is_in_collection
+        ? ''
+        : String(formMap[key] || '').trim();
+    const oldVal = INT_FIELDS.includes(key)
+      ? parseFlexibleDigits(rawOldVal).trim()
+      : key === 'publisher'
+        ? canonicalizePublisher(rawOldVal)
+        : rawOldVal;
+    const newVal = INT_FIELDS.includes(key)
+      ? parseFlexibleDigits(rawNewVal).trim()
+      : key === 'publisher'
+        ? canonicalizePublisher(rawNewVal)
+        : rawNewVal;
+    if (oldVal !== newVal) {
+      diffs.push({
+        field: key,
+        label: FIELD_LABELS[key],
+        oldValue: oldVal || '(خالی)',
+        newValue: newVal || '(خالی)',
+      });
+    }
+  });
+
+  const oldAges = [...(originalValues.cast_age_groups || [])].sort();
+  const newAges = [...(formData.cast_age_groups || [])].filter(Boolean).sort();
+  if (oldAges.join('|') !== newAges.join('|')) {
+    diffs.push({
+      field: 'cast_age_groups',
+      label: FIELD_LABELS.cast_age_groups,
+      oldValue: oldAges.map(getCastAgeGroupLabel).join('، ') || '(خالی)',
+      newValue: newAges.map(getCastAgeGroupLabel).join('، ') || '(خالی)',
+      newRawValues: newAges,
+    });
+  }
+
+  const oldTags = originalValues.tags || [];
+  const newTags = (formData.tags || []).filter((t) => t);
+  const addedTags = newTags.filter((t) => !oldTags.includes(t));
+  const removedTags = oldTags.filter((t) => !newTags.includes(t));
+
+  if (addedTags.length > 0 || removedTags.length > 0) {
+    diffs.push({
+      field: 'tags',
+      label: FIELD_LABELS.tags,
+      oldValue: oldTags.join('، ') || '(خالی)',
+      newValue: newTags.join('، ') || '(خالی)',
+      addedTags,
+      removedTags,
+    });
+  }
+
+  const formatRefKey = (r: { url?: string; ref_type?: string; title?: string }) =>
+    `${(r.url || '').trim()}||${r.ref_type || 'other'}||${(r.title || '').trim()}`;
+  const formatRefLabel = (r: { url?: string; title?: string }) =>
+    r.title?.trim() ? `${r.title.trim()} (${(r.url || '').trim()})` : (r.url || '').trim();
+  const oldRefObjs = (originalValues.external_references || []).filter((r) => r.url);
+  const newRefObjs = (formData.external_references || []).filter((r) => r.url);
+  const oldRefKeys = oldRefObjs.map(formatRefKey);
+  const newRefKeys = newRefObjs.map(formatRefKey);
+  const addedRefObjs = newRefObjs.filter((r) => !oldRefKeys.includes(formatRefKey(r)));
+  const removedRefObjs = oldRefObjs.filter((r) => !newRefKeys.includes(formatRefKey(r)));
+
+  if (addedRefObjs.length > 0 || removedRefObjs.length > 0) {
+    diffs.push({
+      field: 'external_references',
+      label: FIELD_LABELS.external_references,
+      oldValue: oldRefObjs.map(formatRefLabel).join('، ') || '(خالی)',
+      newValue: newRefObjs.map(formatRefLabel).join('، ') || '(خالی)',
+      addedRefs: addedRefObjs.map(formatRefLabel),
+      removedRefs: removedRefObjs.map(formatRefLabel),
+    });
+  }
+
+  return diffs;
+}
+
+function EditModalUndoButton({
+  control,
+  originalValues,
+  onUndoAll,
+}: {
+  control: Control<EditionFormData>;
+  originalValues: EditionFormData;
+  onUndoAll: () => void;
+}) {
+  const watchedFormData = useWatch({ control });
+  const hasChanges = useMemo(
+    () =>
+      computeEditionChanges(originalValues, {
+        ...originalValues,
+        ...watchedFormData,
+      } as EditionFormData).length > 0,
+    [originalValues, watchedFormData]
+  );
+
+  if (!hasChanges) return null;
+
+  return (
+    <button
+      type="button"
+      onClick={onUndoAll}
+      className="min-h-[36px] px-3 py-1.5 text-sm text-warning bg-warning-soft border border-warning/25 rounded-lg hover:opacity-85 transition-opacity cursor-pointer"
+    >
+      برگرداندن همه
+    </button>
+  );
+}
+
+function EditModalSubmitButton({
+  control,
+  originalValues,
+}: {
+  control: Control<EditionFormData>;
+  originalValues: EditionFormData;
+}) {
+  const watchedFormData = useWatch({ control });
+  const changeCount = useMemo(
+    () =>
+      computeEditionChanges(originalValues, {
+        ...originalValues,
+        ...watchedFormData,
+      } as EditionFormData).length,
+    [originalValues, watchedFormData]
+  );
+
+  return (
+    <button
+      type="submit"
+      disabled={changeCount === 0}
+      className="min-h-[44px] px-6 py-2.5 bg-accent text-accent-fg rounded-xl text-sm font-bold hover:bg-accent-hover disabled:opacity-50 transition-colors cursor-pointer disabled:cursor-not-allowed tabular-nums"
+    >
+      {changeCount > 0 ? `پیش‌نمایش ${formatPersianNumber(changeCount)} تغییر` : 'بدون تغییر'}
+    </button>
+  );
+}
+
 // ===== MAIN COMPONENT =====
-export default function EditModal({ edition, user, onClose, onSubmitted }: EditModalProps) {
+export default function EditModal({ edition, onClose, onSubmitted }: EditModalProps) {
   const queryClient = useQueryClient();
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [changes, setChanges] = useState<ChangeItem[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [showOptional, setShowOptional] = useState(true);
+  const [errorFocusTrigger, setErrorFocusTrigger] = useState(0);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -232,126 +426,12 @@ export default function EditModal({ edition, user, onClose, onSubmitted }: EditM
     defaultValues: originalValues,
   });
 
-  const { handleSubmit, reset, watch, setValue, getValues, control } = methods;
+  const { handleSubmit, reset, setValue, getValues, control } = methods;
 
   useCastTotal(control, setValue);
 
-  // ===== CALCULATE CHANGES =====
-  const calculateChanges = (formData: EditionFormData): ChangeItem[] => {
-    const diffs: ChangeItem[] = [];
-    const origMap = originalValues as unknown as Record<string, unknown>;
-    const formMap = formData as unknown as Record<string, unknown>;
-
-    Object.keys(FIELD_LABELS).forEach(key => {
-      if (key === 'tags' || key === 'external_references' || key === 'cast_age_groups') return;
-
-      if (key === 'is_in_collection') {
-        const oldBool = Boolean(origMap[key]);
-        const newBool = Boolean(formMap[key]);
-        if (oldBool !== newBool) {
-          diffs.push({
-            field: key,
-            label: FIELD_LABELS[key],
-            oldValue: oldBool ? 'بله' : 'خیر',
-            newValue: newBool ? 'بله' : 'خیر',
-          });
-        }
-        return;
-      }
-
-      if (key === 'original_year_calendar') {
-        const hasYear = Boolean(String(formData.original_year || '').trim());
-        const oldCal = String(origMap[key] || 'gregorian');
-        const newCal = String(formMap[key] || 'gregorian');
-        if (hasYear && oldCal !== newCal) {
-          diffs.push({
-            field: key,
-            label: FIELD_LABELS[key],
-            oldValue: CALENDAR_LABELS[oldCal] || oldCal,
-            newValue: CALENDAR_LABELS[newCal] || newCal,
-            newRawValue: newCal,
-          });
-        }
-        return;
-      }
-
-      const rawOldVal = String(origMap[key] || '').trim();
-      const rawNewVal =
-        key === 'collection_title' && !formData.is_in_collection
-          ? ''
-          : String(formMap[key] || '').trim();
-      const oldVal = INT_FIELDS.includes(key)
-        ? parseFlexibleDigits(rawOldVal).trim()
-        : key === 'publisher'
-          ? canonicalizePublisher(rawOldVal)
-          : rawOldVal;
-      const newVal = INT_FIELDS.includes(key)
-        ? parseFlexibleDigits(rawNewVal).trim()
-        : key === 'publisher'
-          ? canonicalizePublisher(rawNewVal)
-          : rawNewVal;
-      if (oldVal !== newVal) {
-        diffs.push({
-          field: key,
-          label: FIELD_LABELS[key],
-          oldValue: oldVal || '(خالی)',
-          newValue: newVal || '(خالی)',
-        });
-      }
-    });
-
-    const oldAges = [...(originalValues.cast_age_groups || [])].sort();
-    const newAges = [...(formData.cast_age_groups || [])].filter(Boolean).sort();
-    if (oldAges.join('|') !== newAges.join('|')) {
-      diffs.push({
-        field: 'cast_age_groups',
-        label: FIELD_LABELS.cast_age_groups,
-        oldValue: oldAges.map(getCastAgeGroupLabel).join('، ') || '(خالی)',
-        newValue: newAges.map(getCastAgeGroupLabel).join('، ') || '(خالی)',
-        newRawValues: newAges,
-      });
-    }
-
-    const oldTags = originalValues.tags || [];
-    const newTags = (formData.tags || []).filter(t => t);
-    const addedTags = newTags.filter(t => !oldTags.includes(t));
-    const removedTags = oldTags.filter(t => !newTags.includes(t));
-
-    if (addedTags.length > 0 || removedTags.length > 0) {
-      diffs.push({
-        field: 'tags',
-        label: FIELD_LABELS.tags,
-        oldValue: oldTags.join('، ') || '(خالی)',
-        newValue: newTags.join('، ') || '(خالی)',
-        addedTags,
-        removedTags,
-      });
-    }
-
-    const formatRefKey = (r: { url?: string; ref_type?: string; title?: string }) =>
-      `${(r.url || '').trim()}||${r.ref_type || 'other'}||${(r.title || '').trim()}`;
-    const formatRefLabel = (r: { url?: string; title?: string }) =>
-      r.title?.trim() ? `${r.title.trim()} (${(r.url || '').trim()})` : (r.url || '').trim();
-    const oldRefObjs = (originalValues.external_references || []).filter((r) => r.url);
-    const newRefObjs = (formData.external_references || []).filter((r) => r.url);
-    const oldRefKeys = oldRefObjs.map(formatRefKey);
-    const newRefKeys = newRefObjs.map(formatRefKey);
-    const addedRefObjs = newRefObjs.filter((r) => !oldRefKeys.includes(formatRefKey(r)));
-    const removedRefObjs = oldRefObjs.filter((r) => !newRefKeys.includes(formatRefKey(r)));
-
-    if (addedRefObjs.length > 0 || removedRefObjs.length > 0) {
-      diffs.push({
-        field: 'external_references',
-        label: FIELD_LABELS.external_references,
-        oldValue: oldRefObjs.map(formatRefLabel).join('، ') || '(خالی)',
-        newValue: newRefObjs.map(formatRefLabel).join('، ') || '(خالی)',
-        addedRefs: addedRefObjs.map(formatRefLabel),
-        removedRefs: removedRefObjs.map(formatRefLabel),
-      });
-    }
-
-    return diffs;
-  };
+  const calculateChanges = (formData: EditionFormData): ChangeItem[] =>
+    computeEditionChanges(originalValues, formData);
 
   // ===== UNDO =====
   const handleUndoAll = () => {
@@ -408,6 +488,16 @@ export default function EditModal({ edition, user, onClose, onSubmitted }: EditM
     }
     setChanges(diffs);
     setShowConfirmation(true);
+  };
+
+  const errorSummaryItems = extractFormErrorItems(methods.formState.errors, EDIT_ERROR_ID_MAP);
+
+  const handleInvalidEdit = (errors: typeof methods.formState.errors) => {
+    const items = extractFormErrorItems(errors, EDIT_ERROR_ID_MAP);
+    if (items.some((item) => !EDIT_PRIMARY_FIELD_IDS.has(item.fieldId))) {
+      setShowOptional(true);
+    }
+    setErrorFocusTrigger((prev) => prev + 1);
   };
 
   // ===== SUBMIT CHANGES =====
@@ -488,123 +578,64 @@ export default function EditModal({ edition, user, onClose, onSubmitted }: EditM
         }
 
         historyEntries.push({
-          edition_id: edition.id,
           field_name: change.field,
-          old_value: JSON.stringify(change.oldValue),
-          new_value: JSON.stringify(change.newValue),
-          changed_by: user?.id || null,
+          old_value: change.oldValue,
+          new_value: change.newValue,
         });
       }
 
-      if (Object.keys(worksBatchPayload).length > 0 && edition.works?.id) {
-        const { error: workUpdateError } = await supabase
-          .from('works')
-          .update(worksBatchPayload)
-          .eq('id', edition.works.id);
-        if (workUpdateError) throw workUpdateError;
-      }
-
-      if (Object.keys(editionBatchPayload).length > 0) {
-        const { error: updateError } = await supabase
-          .from('farsi_editions')
-          .update(editionBatchPayload)
-          .eq('id', edition.id);
-        if (updateError) throw updateError;
-      }
+      const addedTags: string[] = [];
+      const removedTags: string[] = [];
+      let updateRefs = false;
+      let refsToInsert: Array<{ url: string; ref_type: string; title: string | null }> = [];
 
       for (const change of changes) {
         if (change.field === 'tags') {
-          if (change.addedTags && change.addedTags.length > 0) {
-            for (const tagLabel of change.addedTags) {
-              let { data: taxData, error: taxLookupErr } = await supabase
-                .from('taxonomy')
-                .select('id')
-                .eq('label_fa', tagLabel)
-                .maybeSingle();
-              if (taxLookupErr) throw taxLookupErr;
-
-              if (!taxData) {
-                const { data: newTax, error: newTaxErr } = await supabase
-                  .from('taxonomy')
-                  .insert({ label_fa: tagLabel, category: 'user_tag', is_approved: false })
-                  .select('id')
-                  .single();
-                if (newTaxErr) throw newTaxErr;
-                taxData = newTax;
-              }
-
-              if (taxData) {
-                const { error: tagErr } = await supabase.from('edition_tags').upsert({
-                  farsi_edition_id: edition.id,
-                  taxonomy_id: taxData.id,
-                });
-                if (tagErr) throw tagErr;
-              }
-            }
+          if (change.addedTags?.length) {
+            addedTags.push(...change.addedTags);
           }
-
-          if (change.removedTags && change.removedTags.length > 0) {
-            for (const tagLabel of change.removedTags) {
-              const { data: taxData, error: taxLookupErr } = await supabase
-                .from('taxonomy')
-                .select('id')
-                .eq('label_fa', tagLabel)
-                .maybeSingle();
-              if (taxLookupErr) throw taxLookupErr;
-
-              if (taxData) {
-                const { error: delTagErr } = await supabase
-                  .from('edition_tags')
-                  .delete()
-                  .eq('farsi_edition_id', edition.id)
-                  .eq('taxonomy_id', taxData.id);
-                if (delTagErr) throw delTagErr;
-              }
-            }
+          if (change.removedTags?.length) {
+            removedTags.push(...change.removedTags);
           }
 
           historyEntries.push({
-            edition_id: edition.id,
             field_name: 'tags',
-            old_value: JSON.stringify(change.oldValue),
-            new_value: JSON.stringify(change.newValue),
-            changed_by: user?.id || null,
+            old_value: change.oldValue,
+            new_value: change.newValue,
           });
         } else if (change.field === 'external_references') {
+          updateRefs = true;
           const formData = getValues();
-          const { error: delRefErr } = await supabase
-            .from('external_references')
-            .delete()
-            .eq('farsi_edition_id', edition.id);
-          if (delRefErr) throw delRefErr;
-
-          const refsToInsert = (formData.external_references || [])
+          refsToInsert = (formData.external_references || [])
             .filter((r) => isValidHttpUrl(r?.url))
             .map((r) => ({
-              farsi_edition_id: edition.id,
               url: r.url.trim(),
               ref_type: r.ref_type || 'other',
               title: normalizeFarsi(r.title) || null,
             }));
 
-          if (refsToInsert.length > 0) {
-            const { error: insRefErr } = await supabase.from('external_references').insert(refsToInsert);
-            if (insRefErr) throw insRefErr;
-          }
-
           historyEntries.push({
-            edition_id: edition.id,
             field_name: 'external_references',
-            old_value: JSON.stringify(change.oldValue),
-            new_value: JSON.stringify(change.newValue),
-            changed_by: user?.id || null,
+            old_value: change.oldValue,
+            new_value: change.newValue,
           });
         }
       }
 
-      if (historyEntries.length > 0) {
-        const { error: histErr } = await supabase.from('edit_history').insert(historyEntries);
-        if (histErr) throw histErr;
+      const { data: rpcRes, error: rpcErr } = await supabase.rpc('update_edition_direct', {
+        p_edition_id: edition.id,
+        p_work_updates: worksBatchPayload,
+        p_edition_updates: editionBatchPayload,
+        p_added_tags: addedTags,
+        p_removed_tags: removedTags,
+        p_update_refs: updateRefs,
+        p_refs: refsToInsert,
+        p_history: historyEntries,
+      });
+
+      if (rpcErr) throw rpcErr;
+      if (!rpcRes?.success) {
+        throw new Error(rpcRes?.error || 'خطا در اعمال تغییرات');
       }
 
       toast.success(`${formatPersianNumber(changes.length)} تغییر مستقیماً اعمال شد.`);
@@ -625,10 +656,6 @@ export default function EditModal({ edition, user, onClose, onSubmitted }: EditM
     }
   };
 
-  const currentFormData = watch();
-  const currentChanges = calculateChanges(currentFormData);
-  const hasChanges = currentChanges.length > 0;
-
   return (
     <Modal
       onClose={onClose}
@@ -636,14 +663,12 @@ export default function EditModal({ edition, user, onClose, onSubmitted }: EditM
       subtitle={edition.title_fa}
       maxWidth="max-w-3xl"
       headerActions={
-        (hasChanges && !showConfirmation ? (
-          <button
-            type="button"
-            onClick={handleUndoAll}
-            className="min-h-[36px] px-3 py-1.5 text-sm text-warning bg-warning-soft border border-warning/25 rounded-lg hover:opacity-85 transition-opacity cursor-pointer"
-          >
-            برگرداندن همه
-          </button>
+        (!showConfirmation ? (
+          <EditModalUndoButton
+            control={control}
+            originalValues={originalValues}
+            onUndoAll={handleUndoAll}
+          />
         ) : null) as never
       }
     >
@@ -729,7 +754,22 @@ export default function EditModal({ edition, user, onClose, onSubmitted }: EditM
       ) : (
         /* ===== EDIT FORM ===== */
         <FormProvider {...methods}>
-          <form onSubmit={handleSubmit(onPreviewChanges)} className="p-6 space-y-6">
+          <form
+            noValidate
+            onSubmit={(e) => {
+              void handleSubmit(onPreviewChanges, handleInvalidEdit)(e);
+            }}
+            className="p-6 space-y-6"
+          >
+            <FormErrorSummary
+              items={errorSummaryItems}
+              focusTrigger={errorFocusTrigger}
+              onBeforeFocusField={(fieldId) => {
+                if (!EDIT_PRIMARY_FIELD_IDS.has(fieldId)) {
+                  setShowOptional(true);
+                }
+              }}
+            />
             <RequiredFields isCheckingDuplicate={false} lockedFields={{}} />
 
             <button
@@ -960,13 +1000,7 @@ export default function EditModal({ edition, user, onClose, onSubmitted }: EditM
               >
                 انصراف
               </button>
-              <button
-                type="submit"
-                disabled={!hasChanges}
-                className="min-h-[44px] px-6 py-2.5 bg-accent text-accent-fg rounded-xl text-sm font-bold hover:bg-accent-hover disabled:opacity-50 transition-colors cursor-pointer disabled:cursor-not-allowed tabular-nums"
-              >
-                {hasChanges ? `پیش‌نمایش ${formatPersianNumber(currentChanges.length)} تغییر` : 'بدون تغییر'}
-              </button>
+              <EditModalSubmitButton control={control} originalValues={originalValues} />
             </div>
           </form>
         </FormProvider>

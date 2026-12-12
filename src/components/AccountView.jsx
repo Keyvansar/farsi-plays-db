@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 import { normalizeFarsi } from '../utils/textUtils';
@@ -10,13 +10,16 @@ export default function AccountView({ user }) {
   const queryClient = useQueryClient();
 
   // Local form state
-  const [displayName, setDisplayName] = useState(user?.user_metadata?.display_name || '');
+  const serverDisplayName = user?.user_metadata?.display_name || '';
+  const [prevServerDisplayName, setPrevServerDisplayName] = useState(serverDisplayName);
+  const [displayName, setDisplayName] = useState(serverDisplayName);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
 
-  useEffect(() => {
-    setDisplayName(user?.user_metadata?.display_name || '');
-  }, [user?.user_metadata?.display_name]);
+  if (prevServerDisplayName !== serverDisplayName) {
+    setPrevServerDisplayName(serverDisplayName);
+    setDisplayName(serverDisplayName);
+  }
 
   const { role: userRole, isLoading: roleLoading } = useUserRole(user);
 
@@ -173,7 +176,7 @@ export default function AccountView({ user }) {
               autoComplete="new-password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted placeholder:text-right focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors"
+              className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted placeholder:text-end focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors"
               placeholder="حداقل ۶ کاراکتر"
               dir="ltr"
               required
@@ -190,7 +193,7 @@ export default function AccountView({ user }) {
               autoComplete="new-password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted placeholder:text-right focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors"
+              className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted placeholder:text-end focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors"
               placeholder="رمز عبور جدید را دوباره وارد کنید"
               dir="ltr"
               required

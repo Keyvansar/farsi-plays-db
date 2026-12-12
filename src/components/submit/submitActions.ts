@@ -179,7 +179,7 @@ export const attachTagsAndLinks = async (
     if (!tax) {
       const { data: newTax, error: newTaxErr } = await client
         .from('taxonomy')
-        .insert({ label_fa: label, category: 'user_tag', is_approved: false })
+        .insert({ label_fa: label, category: 'user_tag', is_approved: true })
         .select('id')
         .single();
       if (newTaxErr) throw newTaxErr;
@@ -210,98 +210,51 @@ export const attachTagsAndLinks = async (
 };
 
 /**
- * Direct insert: create new work + new edition (moderators/admins).
+ * Direct insert: atomically create new work + new edition + tags + links (moderators/admins).
  */
 export const insertDirectly = async (p: EditionSubmissionPayload): Promise<string> => {
   const client = requireSupabase();
+  const safePayload = {
+    ...p,
+    external_references: p.external_references.filter((r) => isSafeHttpUrl(r.url)),
+  };
 
-  const { data: work, error: workErr } = await client
-    .from('works')
-    .insert({
-      original_title: p.original_title,
-      title_en: p.title_en,
-      source_language: p.source_language,
-      playwright_fa: p.playwright_fa,
-      playwright_latin: p.playwright_latin,
-      alternative_titles: p.alternative_titles,
-    })
-    .select('id')
-    .single();
-  if (workErr) throw workErr;
+  const { data, error } = await client.rpc('create_edition_direct', {
+    p_payload: safePayload,
+  });
+  if (error) throw error;
 
-  const { data: edition, error: edErr } = await client
-    .from('farsi_editions')
-    .insert({
-      work_id: work.id,
-      title_fa: p.title_fa,
-      translator_fa: p.translator_fa,
-      publication_status: p.publication_status,
-      publisher: p.publisher,
-      is_in_collection: p.is_in_collection,
-      collection_title: p.collection_title,
-      publication_year_solar: p.publication_year_solar,
-      publication_year_gregorian: p.publication_year_gregorian,
-      original_year: p.original_year,
-      original_year_calendar: p.original_year_calendar ?? null,
-      isbn: p.isbn,
-      page_count: p.page_count,
-      cast_men: p.cast_men,
-      cast_women: p.cast_women,
-      cast_nonspecific: p.cast_nonspecific,
-      cast_total: p.cast_total,
-      duration_minutes: p.duration_minutes,
-      cast_age_groups: p.cast_age_groups,
-      synopsis: p.synopsis,
-      is_verified: true,
-    })
-    .select('id')
-    .single();
-  if (edErr) throw edErr;
-
-  await attachTagsAndLinks(edition.id, p);
-  return edition.id;
+  const result = data as { success?: boolean; edition_id?: string; error?: string } | null;
+  if (!result?.success || !result.edition_id) {
+    throw new Error(result?.error || 'خطا در ثبت مستقیم اثر');
+  }
+  return result.edition_id;
 };
 
 /**
- * Insert a new edition under an existing work (new edition mode).
+ * Atomically insert a new edition under an existing work (new edition mode).
  */
 export const insertNewEdition = async (
   p: EditionSubmissionPayload,
   existingWorkId: string
 ): Promise<string> => {
   const client = requireSupabase();
+  const safePayload = {
+    ...p,
+    existing_work_id: existingWorkId,
+    external_references: p.external_references.filter((r) => isSafeHttpUrl(r.url)),
+  };
 
-  const { data: edition, error: edErr } = await client
-    .from('farsi_editions')
-    .insert({
-      work_id: existingWorkId,
-      title_fa: p.title_fa,
-      translator_fa: p.translator_fa,
-      publication_status: p.publication_status,
-      publisher: p.publisher,
-      is_in_collection: p.is_in_collection,
-      collection_title: p.collection_title,
-      publication_year_solar: p.publication_year_solar,
-      publication_year_gregorian: p.publication_year_gregorian,
-      original_year: p.original_year,
-      original_year_calendar: p.original_year_calendar ?? null,
-      isbn: p.isbn,
-      page_count: p.page_count,
-      cast_men: p.cast_men,
-      cast_women: p.cast_women,
-      cast_nonspecific: p.cast_nonspecific,
-      cast_total: p.cast_total,
-      duration_minutes: p.duration_minutes,
-      cast_age_groups: p.cast_age_groups,
-      synopsis: p.synopsis,
-      is_verified: true,
-    })
-    .select('id')
-    .single();
-  if (edErr) throw edErr;
+  const { data, error } = await client.rpc('create_edition_direct', {
+    p_payload: safePayload,
+  });
+  if (error) throw error;
 
-  await attachTagsAndLinks(edition.id, p);
-  return edition.id;
+  const result = data as { success?: boolean; edition_id?: string; error?: string } | null;
+  if (!result?.success || !result.edition_id) {
+    throw new Error(result?.error || 'خطا در ثبت نسخهٔ جدید');
+  }
+  return result.edition_id;
 };
 
 /**
@@ -404,7 +357,7 @@ export const updateExisting = async (
     if (!tax) {
       const { data: newTax, error: newTaxErr } = await client
         .from('taxonomy')
-        .insert({ label_fa: label, category: 'user_tag', is_approved: false })
+        .insert({ label_fa: label, category: 'user_tag', is_approved: true })
         .select('id')
         .single();
       if (newTaxErr) throw newTaxErr;

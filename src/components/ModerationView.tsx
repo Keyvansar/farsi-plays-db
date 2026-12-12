@@ -25,12 +25,24 @@ interface ModerationContext {
   previousSubmissions?: PendingSubmission[];
 }
 
-function formatDiffValue(fieldName: string | null | undefined, val: unknown): string {
+function formatDiffValue(
+  fieldName: string | null | undefined,
+  val: unknown,
+  extra?: { calendar?: string | null }
+): string {
   if (!val) return '(خالی)';
   const str = String(val).trim();
   if (!str) return '(خالی)';
   if (fieldName === 'publication_status') {
     return getPublicationStatusLabel(str);
+  }
+  if (fieldName === 'original_year' && /^-?\d+$/.test(str)) {
+    const cal = extra?.calendar === 'solar' || extra?.calendar === 'gregorian' ? extra.calendar : null;
+    return formatWrittenYear(Number(str), undefined, cal);
+  }
+  if (fieldName === 'original_year_calendar') {
+    if (str === 'solar') return 'خورشیدی (ه‍.ش)';
+    if (str === 'gregorian') return 'میلادی';
   }
   if (fieldName === 'cast_age_groups') {
     return str
@@ -304,7 +316,9 @@ export default function ModerationView() {
             </div>
             <div className="p-3 bg-success-soft rounded-lg border border-success/25">
               <p className="text-xs text-success font-medium mb-1">مقدار پیشنهادی:</p>
-              <p className="text-sm text-ink break-words">{formatDiffValue(sub.field_name, p.new_value)}</p>
+              <p className="text-sm text-ink break-words">
+                {formatDiffValue(sub.field_name, p.new_value, { calendar: p.original_year_calendar })}
+              </p>
             </div>
           </div>
           {p.note && <p className="text-xs text-ink-muted mt-2">{p.note}</p>}
@@ -615,12 +629,20 @@ export default function ModerationView() {
           const isSelected = selectedIds.has(sub.id);
           const isProcessing = processingIds.has(sub.id);
 
+          const bookTitle =
+            sub.payload?.book && typeof sub.payload.book === 'object'
+              ? (sub.payload.book as { title_fa?: string }).title_fa
+              : undefined;
+          const rowTitle = String(
+            sub.payload?.title_fa || bookTitle || sub.payload?.field_label || sub.field_name || '—'
+          );
+
           return (
             <div key={sub.id} className={`border rounded-xl overflow-hidden transition-colors duration-150 ${style.border} ${isSelected ? 'ring-2 ring-accent' : ''}`}>
               <div className="p-4 bg-subtle flex items-center gap-3">
                 <input
                   type="checkbox"
-                  aria-label={`انتخاب ${sub.payload?.title_fa || sub.payload?.field_label || sub.field_name || 'درخواست'}`}
+                  aria-label={`انتخاب ${rowTitle === '—' ? 'درخواست' : rowTitle}`}
                   checked={isSelected}
                   onChange={() => toggleSelect(sub.id)}
                   className="w-5 h-5 rounded text-accent border-border-strong focus:ring-accent shrink-0"
@@ -637,7 +659,7 @@ export default function ModerationView() {
                       {style.label}
                     </span>
                     <span className="font-bold text-ink text-sm truncate">
-                      <bdi>{String(sub.payload?.title_fa || sub.payload?.field_label || sub.field_name || '—')}</bdi>
+                      <bdi>{rowTitle}</bdi>
                     </span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">

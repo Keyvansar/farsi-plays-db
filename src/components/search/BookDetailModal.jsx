@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -15,16 +15,15 @@ import {
   Users,
 } from 'lucide-react';
 import Modal from '../ui/Modal';
-import BookEditModal from './BookEditModal';
-import EditSuggestModal from './EditSuggestModal';
-import { supabase } from '../../lib/supabase';
-import { useUserRole } from '../../hooks/useUserRole';
 import { getBookDetail } from '../../hooks/useSearchBooks';
 import { getEditionFull } from '../submit/submitActions';
 import { joinNamesFromArray, sanitizeUrl } from '../../utils/textUtils';
 import { formatPersianNumber, formatPersianYear } from '../../utils/bilingual';
 import { getPublicationStatusLabel } from '../../constants/editionConstants';
 import { toast } from 'sonner';
+
+const BookEditModal = lazy(() => import('./BookEditModal'));
+const EditSuggestModal = lazy(() => import('./EditSuggestModal'));
 
 function arraysDiffer(a = [], b = []) {
   const normA = (a || []).filter(Boolean).sort();
@@ -34,28 +33,22 @@ function arraysDiffer(a = [], b = []) {
   return normA.some((val, idx) => val !== normB[idx]);
 }
 
-export default function BookDetailModal({ bookId, initialBook = null, user = null, onClose, onOpenPlay }) {
+/**
+ * @param {{
+ *   bookId?: string | null;
+ *   initialBook?: any;
+ *   user?: { id?: string; email?: string } | null;
+ *   canModerate?: boolean;
+ *   onClose: () => void;
+ *   onOpenPlay?: (edition: any) => void;
+ * }} props
+ */
+export default function BookDetailModal({ bookId, initialBook = null, user = null, canModerate = false, onClose, onOpenPlay }) {
   const inRouter = useInRouterContext();
   const [expandedPlayId, setExpandedPlayId] = useState(null);
   const [openingPlayId, setOpeningPlayId] = useState(null);
-  const [sessionUser, setSessionUser] = useState(user);
   const [showEditBook, setShowEditBook] = useState(false);
   const [flagEdition, setFlagEdition] = useState(null);
-
-  useEffect(() => {
-    if (user) {
-      setSessionUser(user);
-      return;
-    }
-    if (!supabase?.auth?.getUser) return;
-    let active = true;
-    supabase.auth.getUser().then(({ data }) => {
-      if (active && data?.user) setSessionUser(data.user);
-    }).catch(() => {});
-    return () => { active = false; };
-  }, [user]);
-
-  const { canModerate } = useUserRole(sessionUser);
 
   const { data: fetchedBook, isLoading, isError, refetch } = useQuery({
     queryKey: ['book_detail', bookId],
@@ -132,7 +125,7 @@ export default function BookDetailModal({ bookId, initialBook = null, user = nul
                 <span className="hidden sm:inline">ویرایش کتاب</span>
               </button>
             )}
-            {!canModerate && sessionUser && plays.length > 0 && (
+            {!canModerate && plays.length > 0 && (
               <button
                 type="button"
                 onClick={handleOpenFlagReport}
@@ -407,26 +400,28 @@ export default function BookDetailModal({ bookId, initialBook = null, user = nul
       </div>
     </Modal>
 
-    {showEditBook && book && (
-      <BookEditModal
-        book={book}
-        onClose={() => setShowEditBook(false)}
-        onSaved={() => {
-          refetch();
-        }}
-      />
-    )}
+    <Suspense fallback={null}>
+      {showEditBook && book && (
+        <BookEditModal
+          book={book}
+          onClose={() => setShowEditBook(false)}
+          onSaved={() => {
+            refetch();
+          }}
+        />
+      )}
 
-    {flagEdition && (
-      <EditSuggestModal
-        edition={flagEdition}
-        user={sessionUser}
-        mode="flag"
-        initialFlagType="collection_split"
-        onClose={() => setFlagEdition(null)}
-        onSubmitted={() => setFlagEdition(null)}
-      />
-    )}
+      {flagEdition && (
+        <EditSuggestModal
+          edition={flagEdition}
+          user={user}
+          mode="flag"
+          initialFlagType="collection_split"
+          onClose={() => setFlagEdition(null)}
+          onSubmitted={() => setFlagEdition(null)}
+        />
+      )}
+    </Suspense>
     </>
   );
 }

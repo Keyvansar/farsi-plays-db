@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -32,11 +32,12 @@ import {
   getSourceLanguageLabel,
 } from '../../constants/editionConstants';
 import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
-import EditModal from './EditModal';
-import EditSuggestModal from './EditSuggestModal';
-import DeleteConfirmModal from './DeleteConfirmModal';
 import EditHistorySection from './EditHistorySection';
 import type { Edition } from '../../types';
+
+const EditModal = lazy(() => import('./EditModal'));
+const EditSuggestModal = lazy(() => import('./EditSuggestModal'));
+const DeleteConfirmModal = lazy(() => import('./DeleteConfirmModal'));
 
 interface OtherEditionRow {
   id: string;
@@ -70,9 +71,16 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
   const queryClient = useQueryClient();
 
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [showEditModal, setShowEditModal] = useState(false);
   const [suggestMode, setSuggestMode] = useState<'suggest' | 'flag' | null>(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const {
     data: edition,
@@ -122,7 +130,8 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
       await navigator.clipboard.writeText(window.location.href);
       setCopied(true);
       toast.success('لینک مستقیم نمایشنامه کپی شد.');
-      setTimeout(() => setCopied(false), 2000);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
     } catch {
       toast.error('کپی لینک ممکن نشد.');
     }
@@ -528,8 +537,8 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
             </section>
           )}
 
-          {/* Edit History (lazy-loaded on expand) */}
-          <EditHistorySection editionId={edition.id} />
+          {/* Edit History (lazy-loaded on expand, moderators only) */}
+          <EditHistorySection editionId={edition.id} canModerate={canModerate} />
         </div>
 
         {/* Action Footer */}
@@ -576,43 +585,45 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
       </article>
 
       {/* Modals */}
-      {showEditModal && (
-        <EditModal
-          edition={edition}
-          user={user}
-          onClose={() => setShowEditModal(false)}
-          onSubmitted={() => {
-            setShowEditModal(false);
-            refreshData();
-          }}
-        />
-      )}
+      <Suspense fallback={null}>
+        {showEditModal && (
+          <EditModal
+            edition={edition}
+            user={user}
+            onClose={() => setShowEditModal(false)}
+            onSubmitted={() => {
+              setShowEditModal(false);
+              refreshData();
+            }}
+          />
+        )}
 
-      {suggestMode && (
-        <EditSuggestModal
-          edition={edition}
-          user={user}
-          mode={suggestMode}
-          onClose={() => setSuggestMode(null)}
-          onSubmitted={() => {
-            setSuggestMode(null);
-            refreshData();
-          }}
-        />
-      )}
+        {suggestMode && (
+          <EditSuggestModal
+            edition={edition}
+            user={user}
+            mode={suggestMode}
+            onClose={() => setSuggestMode(null)}
+            onSubmitted={() => {
+              setSuggestMode(null);
+              refreshData();
+            }}
+          />
+        )}
 
-      {showDeleteModal && (
-        <DeleteConfirmModal
-          edition={edition}
-          user={user}
-          onClose={() => setShowDeleteModal(false)}
-          onSubmitted={() => {
-            setShowDeleteModal(false);
-            refreshData();
-            navigate('/');
-          }}
-        />
-      )}
+        {showDeleteModal && (
+          <DeleteConfirmModal
+            edition={edition}
+            user={user}
+            onClose={() => setShowDeleteModal(false)}
+            onSubmitted={() => {
+              setShowDeleteModal(false);
+              refreshData();
+              navigate('/');
+            }}
+          />
+        )}
+      </Suspense>
     </main>
   );
 }

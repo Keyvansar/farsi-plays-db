@@ -11,6 +11,8 @@ import { formatPersianNumber, parseFlexibleDigits } from '../../utils/bilingual'
 import { canonicalizePublisher, isValidHttpUrl, normalizeFarsi } from '../../utils/textUtils';
 import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
 import PlayItemsEditor from './PlayItemsEditor';
+import FormErrorSummary from '../ui/FormErrorSummary';
+import type { FormErrorItem } from '../../utils/formErrorUtils';
 import {
   createEmptyPlayDraft,
   serializePlayDraftsForRpc,
@@ -31,6 +33,8 @@ export default function CollectionSubmitForm({ user, canModerate }: CollectionSu
   const publisherListId = useId();
   const [publisherSuggestions, setPublisherSuggestions] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [validationErrors, setValidationErrors] = useState<FormErrorItem[]>([]);
+  const [errorFocusTrigger, setErrorFocusTrigger] = useState(0);
 
   // Shared book fields
   const [bookTitle, setBookTitle] = useState('');
@@ -84,6 +88,10 @@ export default function CollectionSubmitForm({ user, canModerate }: CollectionSu
     toast.success('نویسنده/مترجم پیش‌فرض روی ردیف‌های خالی اعمال شد.');
   };
 
+  const clearFieldError = (fieldId: string) => {
+    setValidationErrors((prev) => (prev.length === 0 ? prev : prev.filter((item) => item.fieldId !== fieldId)));
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!supabase) {
@@ -91,19 +99,26 @@ export default function CollectionSubmitForm({ user, canModerate }: CollectionSu
       return;
     }
     const cleanTitle = normalizeFarsi(bookTitle);
+    const errors: FormErrorItem[] = [];
     if (!cleanTitle) {
-      toast.error('عنوان کتاب مجموعه الزامی است.');
-      return;
+      errors.push({ fieldId: 'col-book-title', message: 'عنوان کتاب مجموعه الزامی است.' });
+    }
+    if (refUrl.trim() && !isValidHttpUrl(refUrl.trim())) {
+      errors.push({
+        fieldId: 'col-ref-url',
+        message: 'لینک خارجی واردشده معتبر نیست (باید با http:// یا https:// شروع شود).',
+      });
     }
     const playErr = validatePlayDrafts(plays);
     if (playErr) {
-      toast.error(playErr);
+      errors.push({ fieldId: 'col-plays-section', message: playErr });
+    }
+    if (errors.length > 0) {
+      setValidationErrors(errors);
+      setErrorFocusTrigger((prev) => prev + 1);
       return;
     }
-    if (refUrl.trim() && !isValidHttpUrl(refUrl.trim())) {
-      toast.error('لینک خارجی واردشده معتبر نیست (باید با http:// یا https:// شروع شود).');
-      return;
-    }
+    setValidationErrors([]);
 
     const parseIntOrNull = (v: string) => {
       const cleaned = parseFlexibleDigits(v).trim();
@@ -180,7 +195,9 @@ export default function CollectionSubmitForm({ user, canModerate }: CollectionSu
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6" dir="rtl">
+    <form noValidate onSubmit={handleSubmit} className="space-y-6" dir="rtl">
+      <FormErrorSummary items={validationErrors} focusTrigger={errorFocusTrigger} />
+
       <div className="p-4 rounded-xl bg-accent-soft/40 border border-accent/20 flex items-start gap-3">
         <Library className="w-5 h-5 text-accent shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
         <div className="text-xs sm:text-sm text-ink space-y-1">
@@ -203,7 +220,11 @@ export default function CollectionSubmitForm({ user, canModerate }: CollectionSu
             id="col-book-title"
             type="text"
             value={bookTitle}
-            onChange={(e) => setBookTitle(e.target.value)}
+            onChange={(e) => {
+              setBookTitle(e.target.value);
+              clearFieldError('col-book-title');
+            }}
+            aria-invalid={validationErrors.some((item) => item.fieldId === 'col-book-title') || undefined}
             className={inputCls}
             placeholder="مثال: آسید کاظم و تیغ و ترنا"
             required
@@ -333,7 +354,11 @@ export default function CollectionSubmitForm({ user, canModerate }: CollectionSu
               type="url"
               dir="ltr"
               value={refUrl}
-              onChange={(e) => setRefUrl(e.target.value)}
+              onChange={(e) => {
+                setRefUrl(e.target.value);
+                clearFieldError('col-ref-url');
+              }}
+              aria-invalid={validationErrors.some((item) => item.fieldId === 'col-ref-url') || undefined}
               className={inputCls}
               placeholder="https://..."
             />
@@ -354,43 +379,64 @@ export default function CollectionSubmitForm({ user, canModerate }: CollectionSu
           </button>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <input
-            type="text"
-            value={defaultPlaywright}
-            onChange={(e) => setDefaultPlaywright(e.target.value)}
-            className={inputCls}
-            placeholder="نویسندهٔ پیش‌فرض"
-          />
-          <select
-            value={defaultLang}
-            onChange={(e) => setDefaultLang(e.target.value)}
-            className={inputCls}
-          >
-            {SOURCE_LANGUAGE_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-          <input
-            type="text"
-            value={defaultTranslator}
-            onChange={(e) => setDefaultTranslator(e.target.value)}
-            disabled={defaultLang === 'fa'}
-            className={`${inputCls} ${defaultLang === 'fa' ? 'opacity-50 cursor-not-allowed' : ''}`}
-            placeholder="مترجم پیش‌فرض (برای آثار ترجمه‌ای)"
-          />
+          <div>
+            <label htmlFor="col-default-playwright" className="block text-xs font-semibold text-ink-muted mb-1">
+              نویسندهٔ پیش‌فرض
+            </label>
+            <input
+              id="col-default-playwright"
+              type="text"
+              value={defaultPlaywright}
+              onChange={(e) => setDefaultPlaywright(e.target.value)}
+              className={inputCls}
+              placeholder="نویسندهٔ پیش‌فرض"
+            />
+          </div>
+          <div>
+            <label htmlFor="col-default-lang" className="block text-xs font-semibold text-ink-muted mb-1">
+              زبان اصلی پیش‌فرض
+            </label>
+            <select
+              id="col-default-lang"
+              value={defaultLang}
+              onChange={(e) => setDefaultLang(e.target.value)}
+              className={inputCls}
+            >
+              {SOURCE_LANGUAGE_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="col-default-translator" className="block text-xs font-semibold text-ink-muted mb-1">
+              مترجم پیش‌فرض
+            </label>
+            <input
+              id="col-default-translator"
+              type="text"
+              value={defaultTranslator}
+              onChange={(e) => setDefaultTranslator(e.target.value)}
+              disabled={defaultLang === 'fa'}
+              className={`${inputCls} ${defaultLang === 'fa' ? 'opacity-50 cursor-not-allowed' : ''}`}
+              placeholder="مترجم پیش‌فرض (برای آثار ترجمه‌ای)"
+            />
+          </div>
         </div>
       </div>
 
       {/* Section 3: Individual plays inside the book */}
-      <div className="space-y-3">
+      <div id="col-plays-section" tabIndex={-1} className="space-y-3 focus:outline-none">
         <h3 className="text-sm font-bold text-accent">
           ۳. فهرست نمایشنامه‌های داخل این کتاب ({formatPersianNumber(plays.length)} نمایشنامه)
         </h3>
         <PlayItemsEditor
           items={plays}
-          onChange={setPlays}
+          onChange={(nextPlays) => {
+            setPlays(nextPlays);
+            clearFieldError('col-plays-section');
+          }}
           defaultPlaywright={defaultPlaywright}
           defaultTranslator={defaultTranslator}
           defaultSourceLanguage={defaultLang}
