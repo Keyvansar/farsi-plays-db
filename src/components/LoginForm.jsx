@@ -1,14 +1,20 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { MailCheck, RefreshCw } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { normalizeFarsi } from '../utils/textUtils';
 import { toast } from 'sonner';
 
 function LoginForm() {
-  const [mode, setMode] = useState('login');
+  const [mode, setMode] = useState('login'); // 'login' | 'signup' | 'reset'
+  const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [passwordConfirm, setPasswordConfirm] = useState('');
   const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
   const [resetSent, setResetSent] = useState(false);
+  const [signupConfirmationEmail, setSignupConfirmationEmail] = useState('');
   const navigate = useNavigate();
 
   const handleLogin = async (e) => {
@@ -22,13 +28,15 @@ function LoginForm() {
 
     try {
       const { error } = await supabase.auth.signInWithPassword({
-        email,
+        email: email.trim(),
         password,
       });
 
       if (error) {
         if (error.message === 'Invalid login credentials') {
           toast.error('ایمیل یا رمز عبور اشتباه است.');
+        } else if (/email not confirmed/i.test(error.message)) {
+          toast.error('لطفاً ابتدا ایمیل خود را از طریق لینک ارسال‌شده تأیید کنید.');
         } else {
           toast.error(error.message);
         }
@@ -41,6 +49,94 @@ function LoginForm() {
       toast.error('خطا در ورود به سامانه. لطفاً دوباره تلاش کنید.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleSignup = async (e) => {
+    e.preventDefault();
+    if (loading) return;
+    if (!supabase) {
+      toast.error('اتصال به سرور در دسترس نیست.');
+      return;
+    }
+
+    const normalizedName = normalizeFarsi(displayName);
+    const trimmedEmail = email.trim();
+
+    if (normalizedName.length < 3) {
+      toast.error('لطفاً نام و نام خانوادگی خود را به‌صورت کامل (حداقل ۳ حرف) وارد کنید.');
+      return;
+    }
+    if (!trimmedEmail) {
+      toast.error('لطفاً نشانی ایمیل معتبر وارد کنید.');
+      return;
+    }
+    if (password.length < 6) {
+      toast.error('رمز عبور باید حداقل ۶ کاراکتر باشد.');
+      return;
+    }
+    if (password !== passwordConfirm) {
+      toast.error('رمز عبور و تکرار آن مطابقت ندارند.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email: trimmedEmail,
+        password,
+        options: {
+          data: { display_name: normalizedName },
+          emailRedirectTo: `${window.location.origin}/submit`,
+        },
+      });
+
+      if (error) {
+        if (/already registered/i.test(error.message)) {
+          toast.error('این ایمیل قبلاً ثبت شده است. لطفاً وارد شوید.');
+        } else {
+          toast.error(error.message);
+        }
+        return;
+      }
+
+      // If email confirmation is required, session is null until user clicks the link
+      if (data?.session) {
+        toast.success('ثبت‌نام موفقیت‌آمیز بود! خوش آمدید.');
+        navigate('/submit');
+      } else {
+        setSignupConfirmationEmail(trimmedEmail);
+        toast.success('ایمیل تأیید حساب برای شما ارسال شد.');
+      }
+    } catch (err) {
+      console.error('Signup error:', err);
+      toast.error('خطا در ثبت‌نام. لطفاً دوباره تلاش کنید.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResendConfirmation = async () => {
+    if (!supabase || !signupConfirmationEmail || resending) return;
+    setResending(true);
+    try {
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: signupConfirmationEmail,
+        options: {
+          emailRedirectTo: `${window.location.origin}/submit`,
+        },
+      });
+      if (error) {
+        toast.error(error.message);
+      } else {
+        toast.success('ایمیل تأیید مجدداً ارسال شد.');
+      }
+    } catch (err) {
+      console.error('Resend confirmation error:', err);
+      toast.error('خطا در ارسال مجدد ایمیل تأیید.');
+    } finally {
+      setResending(false);
     }
   };
 
@@ -76,6 +172,45 @@ function LoginForm() {
       setLoading(false);
     }
   };
+
+  if (signupConfirmationEmail) {
+    return (
+      <main className="max-w-md mx-auto surface-card p-6 sm:p-8 rounded-2xl text-center space-y-4" dir="rtl">
+        <div className="w-12 h-12 rounded-full bg-success-soft text-success inline-flex items-center justify-center mx-auto">
+          <MailCheck className="w-6 h-6" strokeWidth={1.75} aria-hidden="true" />
+        </div>
+        <h1 className="text-xl font-bold text-ink">تأیید نشانی ایمیل</h1>
+        <p className="text-sm text-ink-muted leading-relaxed">
+          لینک فعال‌سازی حساب مشارکت‌کننده به نشانی{' '}
+          <strong className="text-ink" dir="ltr">
+            {signupConfirmationEmail}
+          </strong>{' '}
+          ارسال شد. پس از تأیید ایمیل، می‌توانید نمایشنامه‌های اجراشدهٔ چاپ‌نشده را مستقیماً ثبت کنید و اجراهای جدید بیفزایید.
+        </p>
+        <div className="pt-2 space-y-2.5">
+          <button
+            type="button"
+            onClick={handleResendConfirmation}
+            disabled={resending}
+            className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 py-2 px-4 rounded-lg border border-border-strong bg-surface hover:bg-subtle text-sm font-semibold text-ink transition-colors cursor-pointer disabled:opacity-60"
+          >
+            <RefreshCw className={`w-4 h-4 ${resending ? 'animate-spin' : ''}`} strokeWidth={1.75} aria-hidden="true" />
+            <span>{resending ? 'در حال ارسال مجدد…' : 'ارسال مجدد ایمیل تأیید'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSignupConfirmationEmail('');
+              setMode('login');
+            }}
+            className="w-full min-h-[42px] py-2 bg-accent hover:bg-accent-hover text-accent-fg font-semibold rounded-lg text-sm transition-colors cursor-pointer"
+          >
+            بازگشت به صفحه ورود
+          </button>
+        </div>
+      </main>
+    );
+  }
 
   if (mode === 'reset') {
     return (
@@ -149,19 +284,78 @@ function LoginForm() {
     );
   }
 
+  const isSignup = mode === 'signup';
+
   return (
     <main className="max-w-md mx-auto surface-card p-6 sm:p-8 rounded-2xl" dir="rtl">
-      <h1 className="text-xl font-bold text-ink mb-2 text-center">ورود همکاران</h1>
-      <p className="text-sm text-ink-muted mb-6 text-center">
-        برای ثبت مستقیم آثار وارد شوید.
-        <br />
-        بدون حساب کاربری نیز می‌توانید اثر پیشنهاد دهید.
+      <div
+        role="tablist"
+        aria-label="ورود یا ثبت‌نام"
+        className="grid grid-cols-2 gap-1.5 p-1 bg-subtle rounded-xl border border-border mb-6"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={!isSignup}
+          onClick={() => setMode('login')}
+          className={`min-h-[40px] rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
+            !isSignup ? 'bg-surface text-accent shadow-sm' : 'text-ink-muted hover:text-ink'
+          }`}
+        >
+          ورود
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={isSignup}
+          onClick={() => setMode('signup')}
+          className={`min-h-[40px] rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
+            isSignup ? 'bg-surface text-accent shadow-sm' : 'text-ink-muted hover:text-ink'
+          }`}
+        >
+          ثبت‌نام مشارکت‌کننده
+        </button>
+      </div>
+
+      <h1 className="text-xl font-bold text-ink mb-2 text-center">
+        {isSignup ? 'ساخت حساب مشارکت‌کننده' : 'ورود به حساب کاربری'}
+      </h1>
+      <p className="text-sm text-ink-muted mb-6 text-center leading-relaxed">
+        {isSignup ? (
+          <>
+            با تأیید ایمیل می‌توانید نمایشنامه‌های اجراشدهٔ چاپ‌نشده را مستقیماً ثبت کنید و تاریخچهٔ اجراها را تکمیل نمایید.
+          </>
+        ) : (
+          <>
+            برای ثبت آثار یا ورود به کارتابل ویراستاران وارد شوید.
+            <br />
+            بدون حساب کاربری نیز می‌توانید اثر پیشنهاد دهید.
+          </>
+        )}
       </p>
 
-      <form onSubmit={handleLogin} className="space-y-4">
+      <form onSubmit={isSignup ? handleSignup : handleLogin} className="space-y-4">
+        {isSignup && (
+          <div>
+            <label htmlFor="signup-name" className="block text-sm font-semibold text-ink mb-1.5">
+              نام و نام خانوادگی <span className="text-danger">*</span>
+            </label>
+            <input
+              id="signup-name"
+              type="text"
+              autoComplete="name"
+              placeholder="مثال: سارا محمدی"
+              required
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+              className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted focus:border-accent transition-colors duration-150"
+            />
+          </div>
+        )}
+
         <div>
           <label htmlFor="login-email" className="block text-sm font-semibold text-ink mb-1.5">
-            ایمیل
+            ایمیل {isSignup && <span className="text-danger">*</span>}
           </label>
           <input
             id="login-email"
@@ -179,31 +373,54 @@ function LoginForm() {
         <div>
           <div className="flex items-center justify-between gap-2 mb-1.5">
             <label htmlFor="login-password" className="block text-sm font-semibold text-ink">
-              رمز عبور
+              رمز عبور {isSignup && <span className="text-danger">*</span>}
             </label>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('reset');
-                setResetSent(false);
-              }}
-              className="text-xs font-medium text-accent hover:underline cursor-pointer"
-            >
-              فراموشی رمز عبور؟
-            </button>
+            {!isSignup && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('reset');
+                  setResetSent(false);
+                }}
+                className="text-xs font-medium text-accent hover:underline cursor-pointer"
+              >
+                فراموشی رمز عبور؟
+              </button>
+            )}
           </div>
           <input
             id="login-password"
             type="password"
-            autoComplete="current-password"
-            placeholder="••••••••"
+            autoComplete={isSignup ? 'new-password' : 'current-password'}
+            placeholder={isSignup ? 'حداقل ۶ کاراکتر' : '••••••••'}
             dir="ltr"
             required
+            minLength={isSignup ? 6 : undefined}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted focus:border-accent transition-colors duration-150 text-start"
           />
         </div>
+
+        {isSignup && (
+          <div>
+            <label htmlFor="signup-password-confirm" className="block text-sm font-semibold text-ink mb-1.5">
+              تکرار رمز عبور <span className="text-danger">*</span>
+            </label>
+            <input
+              id="signup-password-confirm"
+              type="password"
+              autoComplete="new-password"
+              placeholder="تکرار رمز عبور"
+              dir="ltr"
+              required
+              minLength={6}
+              value={passwordConfirm}
+              onChange={(e) => setPasswordConfirm(e.target.value)}
+              className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted focus:border-accent transition-colors duration-150 text-start"
+            />
+          </div>
+        )}
 
         <button
           type="submit"
@@ -211,7 +428,13 @@ function LoginForm() {
           aria-busy={loading}
           className="w-full min-h-[44px] py-2.5 bg-accent hover:bg-accent-hover text-accent-fg font-semibold rounded-lg transition-colors duration-150 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
         >
-          {loading ? 'در حال ورود…' : 'ورود'}
+          {loading
+            ? isSignup
+              ? 'در حال ثبت‌نام…'
+              : 'در حال ورود…'
+            : isSignup
+              ? 'ثبت‌نام و ارسال ایمیل تأیید'
+              : 'ورود'}
         </button>
       </form>
     </main>

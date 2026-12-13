@@ -14,12 +14,19 @@ export interface SelectOption<T extends string = string> {
 
 export const PUBLICATION_STATUS_OPTIONS: SelectOption<PublicationStatus>[] = [
   { value: 'published', label: 'منتشر شده' },
+  { value: 'staged_unpublished', label: 'اجراشده (چاپ‌نشده)' },
   { value: 'in_press', label: 'زیر چاپ' },
   { value: 'unofficial', label: 'چاپ غیررسمی' },
   { value: 'online', label: 'انتشار آنلاین' },
   { value: 'unpublished', label: 'منتشر نشده' },
   { value: 'manuscript', label: 'نسخه خطی' },
   { value: 'digital', label: 'دیجیتال' },
+];
+
+export const CATALOG_PHASE_OPTIONS: SelectOption<'all' | 'published_only' | 'staged_unpublished'>[] = [
+  { value: 'all', label: 'همه' },
+  { value: 'published_only', label: 'منتشرشده' },
+  { value: 'staged_unpublished', label: 'اجراشده (چاپ‌نشده)' },
 ];
 
 export const PUBLICATION_STATUS_LABELS: Record<string, string> = Object.fromEntries(

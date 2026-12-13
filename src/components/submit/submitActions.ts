@@ -2,6 +2,7 @@ import { supabase } from '../../lib/supabase';
 import { canonicalizePublisher, isValidHttpUrl, normalizeFarsi, normalizeLatinText } from '../../utils/textUtils';
 import { parseFlexibleDigits } from '../../utils/bilingual';
 import type { EditionFormData, EditionFormInput } from '../../schemas/editionSchema';
+import type { ProductionItemFormData, StagedPlayFormData } from '../../schemas/stagedPlaySchema';
 import type {
   DuplicateMatch,
   Edition,
@@ -9,6 +10,7 @@ import type {
   EditionTag,
   ExternalReference,
   LockedFieldsMap,
+  Production,
   UserRole,
 } from '../../types';
 
@@ -621,6 +623,7 @@ interface GetEditionFullRpcRow {
   collection_title: string | null;
   translator_fa: string[] | null;
   is_verified: boolean;
+  is_auto_hidden?: boolean;
   flag_count: number;
   book_id?: string | null;
   book_title_fa?: string | null;
@@ -637,10 +640,11 @@ interface GetEditionFullRpcRow {
   work_alternative_titles: string[] | null;
   edition_tags: EditionTag[] | null;
   external_references: ExternalReference[] | null;
+  productions?: Production[] | null;
 }
 
 /**
- * Fetch full edition data (with works, tags, references) by id.
+ * Fetch full edition data (with works, tags, references, productions) by id.
  * Used when switching between editions in PlayDetailModal.
  */
 export const getEditionFull = async (editionId: string): Promise<Edition | null> => {
@@ -679,6 +683,7 @@ export const getEditionFull = async (editionId: string): Promise<Edition | null>
     collection_title: row.collection_title,
     translator_fa: row.translator_fa || [],
     is_verified: row.is_verified,
+    is_auto_hidden: row.is_auto_hidden ?? false,
     flag_count: row.flag_count,
     book_id: row.book_id ?? null,
     book_title_fa: row.book_title_fa ?? null,
@@ -697,5 +702,163 @@ export const getEditionFull = async (editionId: string): Promise<Edition | null>
     },
     edition_tags: row.edition_tags || [],
     external_references: row.external_references || [],
+    productions: Array.isArray(row.productions) ? row.productions : [],
   };
+};
+
+// ===== PHASE 2: STAGED UNPUBLISHED PLAYS & TRUST ACTIONS =====
+
+export const buildProductionPayload = (item: ProductionItemFormData, index = 0) => ({
+  director_fa: splitAndNormalizeCommaList(item.director_fa),
+  venue: normalizeOptionalText(item.venue),
+  city: normalizeOptionalText(item.city),
+  year_solar: parseNullableInt(item.year_solar),
+  year_gregorian: parseNullableInt(item.year_gregorian),
+  theater_group: normalizeOptionalText(item.theater_group),
+  festival: normalizeOptionalText(item.festival),
+  source_url: isSafeHttpUrl(item.source_url) ? item.source_url.trim() : null,
+  notes: normalizeOptionalText(item.notes),
+  is_premiere: item.is_premiere ?? index === 0,
+});
+
+export const buildStagedPlayPayload = (formData: StagedPlayFormData) => {
+  const sourceLanguage = formData.source_language || 'fa';
+  const rawOriginalYear = parseNullableInt(formData.original_year);
+  const rawCalendar = formData.original_year_calendar;
+  const resolvedOriginalYear =
+    rawOriginalYear === null
+      ? null
+      : rawCalendar === 'bce' || rawOriginalYear < 0
+        ? -Math.abs(rawOriginalYear)
+        : Math.abs(rawOriginalYear);
+  const resolvedOriginalCalendar: 'solar' | 'gregorian' | null =
+    resolvedOriginalYear === null
+      ? null
+      : resolvedOriginalYear < 0
+        ? 'gregorian'
+        : rawCalendar === 'solar'
+          ? 'solar'
+          : rawCalendar === 'gregorian'
+            ? 'gregorian'
+            : sourceLanguage === 'fa' && resolvedOriginalYear >= 1000 && resolvedOriginalYear <= 1550
+              ? 'solar'
+              : 'gregorian';
+
+  const play = {
+    title_fa: normalizeFarsi(formData.title_fa),
+    playwright_fa: splitAndNormalizeCommaList(formData.playwright_fa),
+    playwright_latin: splitAndNormalizeLatinList(formData.playwright_latin),
+    source_language: sourceLanguage,
+    translator_fa: sourceLanguage !== 'fa' ? splitAndNormalizeCommaList(formData.translator_fa) : [],
+    original_title: normalizeOptionalText(formData.original_title),
+    title_en: normalizeOptionalLatin(formData.title_en),
+    alternative_titles: splitAndNormalizeCommaList(formData.alternative_titles),
+    original_year: resolvedOriginalYear,
+    original_year_calendar: resolvedOriginalCalendar,
+    cast_men: parseNullableInt(formData.cast_men),
+    cast_women: parseNullableInt(formData.cast_women),
+    cast_nonspecific: parseNullableInt(formData.cast_nonspecific),
+    cast_total: formData.cast_unknown ? null : parseNullableInt(formData.cast_total),
+    duration_minutes: parseNullableInt(formData.duration_minutes),
+    cast_age_groups: (formData.cast_age_groups || []).filter(Boolean),
+    synopsis: normalizeOptionalText(formData.synopsis),
+    tags: (formData.tags || []).map((t) => normalizeFarsi(t)).filter(Boolean),
+    submitter_name: normalizeOptionalText(formData.submitter_name),
+  };
+
+  const productions = (formData.productions || []).map((item, idx) =>
+    buildProductionPayload({ ...item, is_premiere: idx === 0 }, idx)
+  );
+
+  return { play, productions };
+};
+
+export const createStagedPlayDirect = async (formData: StagedPlayFormData) => {
+  const client = requireSupabase();
+  const { play, productions } = buildStagedPlayPayload(formData);
+  const { data, error } = await client.rpc('create_staged_play', {
+    p_play: play,
+    p_productions: productions,
+  });
+  if (error) throw error;
+  const result = data as {
+    success?: boolean;
+    edition_id?: string;
+    is_verified?: boolean;
+    error?: string;
+  } | null;
+  if (!result?.success || !result.edition_id) {
+    throw new Error(result?.error || 'خطا در ثبت نمایشنامهٔ اجراشده');
+  }
+  return result;
+};
+
+export const queueStagedPlay = async (
+  formData: StagedPlayFormData,
+  user?: { id?: string } | null
+): Promise<void> => {
+  const client = requireSupabase();
+  const { play, productions } = buildStagedPlayPayload(formData);
+  const { error } = await client.from('pending_submissions').insert({
+    action_type: 'new_submission',
+    submitted_by: user?.id || null,
+    payload: {
+      submission_kind: 'staged_play',
+      title_fa: play.title_fa,
+      playwright_fa: play.playwright_fa,
+      play,
+      productions,
+      submitter_name: play.submitter_name,
+      submitter_email: formData.submitter_email?.trim() || null,
+    },
+  });
+  if (error) throw error;
+};
+
+export const addStagedProduction = async (
+  editionId: string,
+  item: ProductionItemFormData
+) => {
+  const client = requireSupabase();
+  const payload = buildProductionPayload({ ...item, is_premiere: false }, 1);
+  const { data, error } = await client.rpc('add_staged_production', {
+    p_edition_id: editionId,
+    p_production: payload,
+  });
+  if (error) throw error;
+  const result = data as {
+    success?: boolean;
+    production_id?: string;
+    is_verified?: boolean;
+    error?: string;
+  } | null;
+  if (!result?.success) {
+    throw new Error(result?.error || 'خطا در ثبت اجرای جدید');
+  }
+  return result;
+};
+
+export const reportEditionFlag = async (
+  editionId: string,
+  flagType: string,
+  description: string
+) => {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('report_edition_flag', {
+    p_edition_id: editionId,
+    p_flag_type: flagType,
+    p_description: normalizeOptionalText(description),
+  });
+  if (error) throw error;
+  const result = data as {
+    success?: boolean;
+    already_flagged?: boolean;
+    distinct_flag_count?: number;
+    auto_hidden?: boolean;
+    error?: string;
+  } | null;
+  if (!result?.success) {
+    throw new Error(result?.error || 'خطا در ثبت گزارش');
+  }
+  return result;
 };

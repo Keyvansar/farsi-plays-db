@@ -69,7 +69,12 @@ describe('ModerationView', () => {
 
   it('renders pending items and rolls back optimistically when approve RPC fails', async () => {
     const user = userEvent.setup();
-    rpcMock.mockResolvedValue({ data: { success: false, error: 'Unauthorized field' }, error: null });
+    rpcMock.mockImplementation((fnName: string) => {
+      if (fnName === 'get_flagged_editions') {
+        return Promise.resolve({ data: [], error: null });
+      }
+      return Promise.resolve({ data: { success: false, error: 'Unauthorized field' }, error: null });
+    });
 
     renderModeration();
 
@@ -84,5 +89,68 @@ describe('ModerationView', () => {
 
     // Item should remain visible after rollback
     expect(await screen.findByText('هملت')).toBeInTheDocument();
+  });
+
+  it('renders auto-hidden/unverified staged plays tab and triggers verify_restore moderation RPC', async () => {
+    const user = userEvent.setup();
+    rpcMock.mockImplementation((fnName: string) => {
+      if (fnName === 'get_flagged_editions') {
+        return Promise.resolve({
+          data: [
+            {
+              edition_id: 'ed-staged-1',
+              work_id: 'w-staged-1',
+              title_fa: 'شب هزار و یکم (اجرا)',
+              playwright_fa: ['بهرام بیضایی'],
+              publication_status: 'staged_unpublished',
+              is_verified: false,
+              is_auto_hidden: true,
+              auto_hidden_at: '2026-12-12T10:00:00Z',
+              flag_count: 3,
+              distinct_flagger_count: 3,
+              submitted_by: 'u-contrib',
+              created_at: '2026-12-11T10:00:00Z',
+              premiere: {
+                director_fa: ['کارگردان نمونه'],
+                city: 'تهران',
+                venue: 'تئاتر شهر',
+                year_solar: 1402,
+              },
+              open_flags: [
+                {
+                  id: 'fl-1',
+                  flag_type: 'wrong_info',
+                  description: 'اطلاعات سال اجرا اشتباه است',
+                  created_at: '2026-12-12T09:00:00Z',
+                },
+              ],
+            },
+          ],
+          error: null,
+        });
+      }
+      if (fnName === 'moderate_flagged_edition') {
+        return Promise.resolve({ data: { success: true, action: 'verify_restore' }, error: null });
+      }
+      return Promise.resolve({ data: { success: true }, error: null });
+    });
+
+    renderModeration();
+
+    const flaggedTab = await screen.findByRole('tab', { name: /اجراهای گزارش‌شده/ });
+    await user.click(flaggedTab);
+
+    expect(await screen.findByText('شب هزار و یکم (اجرا)')).toBeInTheDocument();
+    expect(screen.getByText('مخفی‌شده خودکار')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'تأیید و انتشار' }));
+
+    await waitFor(() => {
+      expect(rpcMock).toHaveBeenCalledWith('moderate_flagged_edition', {
+        p_edition_id: 'ed-staged-1',
+        p_action: 'verify_restore',
+      });
+      expect(toastSuccessMock).toHaveBeenCalledWith('اثر تأیید و در فهرست عمومی منتشر شد.');
+    });
   });
 });

@@ -32,10 +32,35 @@ describe('PlayCard', () => {
         expect(screen.getByText('تایید شده')).toBeInTheDocument();
     });
 
-    it('renders pending badge if is_verified is false', () => {
+    it('renders explicit unverified badge if is_verified is false', () => {
         const unverifiedEdition = { ...mockEdition, is_verified: false };
         render(<PlayCard edition={unverifiedEdition} onClick={vi.fn()} />);
-        expect(screen.getByText('در انتظار تایید')).toBeInTheDocument();
+        expect(screen.getByText('تأییدنشده')).toBeInTheDocument();
+    });
+
+    it('renders staged unpublished kicker and premiere details for Phase 2 plays', () => {
+        const stagedEdition = {
+            ...mockEdition,
+            publication_status: 'staged_unpublished',
+            is_verified: false,
+            publisher: null,
+            publication_year_solar: null,
+            productions: [
+                {
+                    id: 'p-1',
+                    director_fa: ['آتیلا پسیانی'],
+                    city: 'تهران',
+                    venue: 'تئاتر شهر',
+                    year_solar: 1395,
+                    is_premiere: true,
+                    is_verified: false,
+                },
+            ],
+        };
+        render(<PlayCard edition={stagedEdition} onClick={vi.fn()} />);
+        expect(screen.getByText('اجراشده (چاپ‌نشده)')).toBeInTheDocument();
+        expect(screen.getByText('تأییدنشده')).toBeInTheDocument();
+        expect(screen.getByText(/آتیلا پسیانی/)).toBeInTheDocument();
     });
 
     it('renders original badge if source_language is fa', () => {

@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Check, ChevronDown, RefreshCw, X } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, EyeOff, RefreshCw, ShieldCheck, Theater, Trash2, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { sanitizeUrl } from '../utils/textUtils';
+import { joinNamesFromArray, sanitizeUrl } from '../utils/textUtils';
 import { formatPersianNumber, formatPersianYear, formatWrittenYear, mirrorHorizontalInRTL } from '../utils/bilingual';
 import {
   getCastAgeGroupLabel,
@@ -13,7 +13,7 @@ import {
 import Modal from './ui/Modal';
 import { invalidateCatalogQueries } from '../utils/cacheInvalidation';
 import { toast } from 'sonner';
-import type { PendingSubmission } from '../types';
+import type { FlaggedEditionItem, PendingSubmission } from '../types';
 
 interface MutationResultItem {
   id: string;
@@ -60,6 +60,7 @@ const TABS = [
   { key: 'new_submission', label: 'ثبت جدید' },
   { key: 'delete_suggestion', label: 'پیشنهاد حذف' },
   { key: 'flag', label: 'گزارش خطا' },
+  { key: 'flagged_editions', label: 'اجراهای گزارش‌شده / تأییدنشده' },
 ];
 
 const TYPE_STYLES: Record<string, { badge: string; border: string; label: string }> = {
@@ -70,8 +71,9 @@ const TYPE_STYLES: Record<string, { badge: string; border: string; label: string
   flag: { badge: 'bg-danger-soft text-danger', border: 'border-border', label: 'گزارش خطا' },
 };
 
-// 🆕 Query key for cache management
+// 🆕 Query keys for cache management
 const PENDING_QUERY_KEY = ['pending_submissions'];
+const FLAGGED_EDITIONS_QUERY_KEY = ['flagged_editions'];
 
 // 🆕 Fetch function (extracted for useQuery)
 async function fetchPendingSubmissions(): Promise<PendingSubmission[]> {
@@ -88,6 +90,15 @@ async function fetchPendingSubmissions(): Promise<PendingSubmission[]> {
   return (data || []) as PendingSubmission[];
 }
 
+async function fetchFlaggedEditions(): Promise<FlaggedEditionItem[]> {
+  if (!supabase) {
+    throw new Error('اتصال به سرور برقرار نیست.');
+  }
+  const { data, error } = await supabase.rpc('get_flagged_editions');
+  if (error) throw error;
+  return (data || []) as FlaggedEditionItem[];
+}
+
 export default function ModerationView() {
   const queryClient = useQueryClient();
 
@@ -95,6 +106,16 @@ export default function ModerationView() {
   const { data: submissions = [], isLoading: loading, isError, refetch } = useQuery({
     queryKey: PENDING_QUERY_KEY,
     queryFn: fetchPendingSubmissions,
+  });
+
+  const {
+    data: flaggedEditions = [],
+    isLoading: loadingFlagged,
+    isError: errorFlagged,
+    refetch: refetchFlagged,
+  } = useQuery({
+    queryKey: FLAGGED_EDITIONS_QUERY_KEY,
+    queryFn: fetchFlaggedEditions,
   });
 
   // 🆕 Approve mutation
@@ -210,6 +231,46 @@ export default function ModerationView() {
     },
   });
 
+  const moderateFlaggedMutation = useMutation<
+    { success?: boolean; error?: string },
+    Error,
+    { editionId: string; action: 'verify_restore' | 'keep_hidden' | 'delete' }
+  >({
+    mutationFn: async ({ editionId, action }) => {
+      if (!supabase) throw new Error('اتصال به پایگاه داده برقرار نیست');
+      const { data, error } = await supabase.rpc('moderate_flagged_edition', {
+        p_edition_id: editionId,
+        p_action: action,
+      });
+      if (error) throw error;
+      const result = (data || {}) as { success?: boolean; error?: string };
+      if (!result.success) {
+        throw new Error(result.error || 'عملیات ناموفق بود.');
+      }
+      return result;
+    },
+    onSuccess: (_data, { action }) => {
+      if (action === 'verify_restore') {
+        toast.success('اثر تأیید و در فهرست عمومی منتشر شد.');
+      } else if (action === 'keep_hidden') {
+        toast.success('اثر در حالت مخفی نگه داشته شد.');
+      } else {
+        toast.success('اثر با موفقیت حذف شد.');
+      }
+      setConfirmDeleteEditionId(null);
+      queryClient.invalidateQueries({ queryKey: FLAGGED_EDITIONS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: PENDING_QUERY_KEY });
+      invalidateCatalogQueries(queryClient);
+    },
+    onError: (err) => {
+      console.error('Moderate flagged edition error:', err);
+      toast.error(err.message || 'خطا در اعمال عملیات.');
+    },
+    onSettled: () => {
+      setModeratingEditionId(null);
+    },
+  });
+
   // UI state
   const [activeTab, setActiveTab] = useState<string>('all');
   const [processingIds, setProcessingIds] = useState<Set<string>>(new Set());
@@ -217,10 +278,15 @@ export default function ModerationView() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [rejectModalIds, setRejectModalIds] = useState<string[] | null>(null);
   const [rejectReason, setRejectReason] = useState<string>('');
+  const [moderatingEditionId, setModeratingEditionId] = useState<string | null>(null);
+  const [confirmDeleteEditionId, setConfirmDeleteEditionId] = useState<string | null>(null);
 
-  const filtered = activeTab === 'all'
-    ? submissions
-    : submissions.filter((s) => s.action_type === activeTab);
+  const filtered =
+    activeTab === 'all'
+      ? submissions
+      : activeTab === 'flagged_editions'
+        ? []
+        : submissions.filter((s) => s.action_type === activeTab);
 
   // ===== SELECTION =====
   const toggleSelect = (id: string) => {
@@ -366,6 +432,63 @@ export default function ModerationView() {
               ))}
             </ol>
           </div>
+        </div>
+      );
+    }
+
+    if (p.submission_kind === 'staged_play' && p.play && Array.isArray(p.productions)) {
+      const stagedPlay = p.play as Record<string, unknown>;
+      const stagedProductions = p.productions as Array<Record<string, unknown>>;
+      return (
+        <div className="mt-3 space-y-3">
+          <div className="bg-accent-soft/40 rounded-lg p-3 border border-accent/25">
+            <p className="text-xs font-bold text-accent mb-2">
+              نمایشنامهٔ اجراشدهٔ چاپ‌نشده ({formatPersianNumber(stagedProductions.length)} اجرا)
+            </p>
+            <Field label="عنوان نمایشنامه" value={stagedPlay.title_fa} />
+            <Field label="نویسنده" value={stagedPlay.playwright_fa} />
+            {Boolean(stagedPlay.source_language) && (
+              <Field label="زبان اصلی" value={getSourceLanguageLabel(String(stagedPlay.source_language))} />
+            )}
+            {Array.isArray(stagedPlay.translator_fa) && stagedPlay.translator_fa.length > 0 && (
+              <Field label="مترجم" value={stagedPlay.translator_fa} />
+            )}
+            {Boolean(stagedPlay.synopsis) && <Field label="خلاصه" value={stagedPlay.synopsis} />}
+          </div>
+          <div className="bg-subtle rounded-lg p-3 border border-border space-y-2">
+            <p className="text-xs font-bold text-accent">اجراهای ثبت‌شده:</p>
+            <ol className="space-y-1.5 text-sm">
+              {stagedProductions.map((prod, idx) => (
+                <li key={idx} className="p-2.5 rounded-lg bg-surface border border-border/70">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-ink">
+                      {formatPersianNumber(idx + 1)}. کارگردان:{' '}
+                      {Array.isArray(prod.director_fa) ? (prod.director_fa as string[]).join('، ') : String(prod.director_fa || 'نامشخص')}
+                    </span>
+                    {Boolean(prod.is_premiere) && (
+                      <span className="px-1.5 py-0.5 rounded bg-accent-soft text-accent text-[11px] font-semibold">
+                        نخستین اجرا
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-xs text-ink-muted mt-1 flex flex-wrap gap-x-3 gap-y-0.5 tabular-nums">
+                    {Boolean(prod.venue) && <span>سالن: {String(prod.venue)}</span>}
+                    {Boolean(prod.city) && <span>شهر: {String(prod.city)}</span>}
+                    {Boolean(prod.year_solar) && <span>سال: {formatPersianYear(prod.year_solar as number)}</span>}
+                    {Boolean(prod.festival) && <span>جشنواره: {String(prod.festival)}</span>}
+                    {Boolean(prod.theater_group) && <span>گروه: {String(prod.theater_group)}</span>}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+          {(p.submitter_name || p.submitter_email) && (
+            <div className="bg-accent-soft rounded-lg p-3 border border-accent/25">
+              <p className="text-xs font-bold text-accent mb-2">ثبت‌کننده</p>
+              <Field label="نام" value={p.submitter_name} />
+              {p.submitter_email && <Field label="ایمیل" value={p.submitter_email} dir="ltr" />}
+            </div>
+          )}
         </div>
       );
     }
@@ -521,9 +644,12 @@ export default function ModerationView() {
 
       <div role="tablist" aria-label="فیلتر نوع درخواست‌ها" className="flex gap-2 mb-4 overflow-x-auto pb-2">
         {TABS.map((tab, idx) => {
-          const count = tab.key === 'all'
-            ? submissions.length
-            : submissions.filter((s) => s.action_type === tab.key).length;
+          const count =
+            tab.key === 'all'
+              ? submissions.length
+              : tab.key === 'flagged_editions'
+                ? flaggedEditions.length
+                : submissions.filter((s) => s.action_type === tab.key).length;
           const isSelected = activeTab === tab.key;
           return (
             <button
@@ -553,6 +679,190 @@ export default function ModerationView() {
         })}
       </div>
 
+      {activeTab === 'flagged_editions' ? (
+        <div className="space-y-4">
+          {loadingFlagged ? (
+            <div role="status" aria-live="polite" className="text-center py-12 text-ink-muted">
+              در حال بارگذاری اجراهای گزارش‌شده و تأییدنشده...
+            </div>
+          ) : errorFlagged ? (
+            <div role="alert" className="p-6 rounded-xl border border-danger/30 bg-danger-soft text-center space-y-3">
+              <p className="text-sm text-danger font-medium">خطا در دریافت فهرست اجراهای گزارش‌شده.</p>
+              <button
+                type="button"
+                onClick={() => refetchFlagged()}
+                className="inline-flex items-center gap-2 min-h-[38px] px-4 py-1.5 rounded-lg bg-accent text-accent-fg text-xs font-semibold cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>تلاش مجدد</span>
+              </button>
+            </div>
+          ) : flaggedEditions.length === 0 ? (
+            <div className="text-center py-12 text-ink-muted border border-dashed border-border-strong rounded-xl">
+              اثر گزارش‌شده یا تأییدنشده‌ای در صف بررسی نیست.
+            </div>
+          ) : (
+            flaggedEditions.map((item) => {
+              const isBusy = moderatingEditionId === item.edition_id;
+              const isConfirmingDelete = confirmDeleteEditionId === item.edition_id;
+              return (
+                <article
+                  key={item.edition_id}
+                  className="border border-border rounded-xl overflow-hidden bg-surface"
+                >
+                  <div className="p-4 bg-subtle flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {item.is_auto_hidden ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-danger-soft border border-danger/30 text-danger text-xs font-bold">
+                            <EyeOff className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
+                            <span>مخفی‌شده خودکار</span>
+                          </span>
+                        ) : !item.is_verified ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-warning-soft border border-warning/30 text-warning text-xs font-bold">
+                            <AlertTriangle className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
+                            <span>تأییدنشده</span>
+                          </span>
+                        ) : null}
+
+                        {item.distinct_flagger_count > 0 && (
+                          <span className="px-2 py-0.5 rounded-full bg-surface border border-border text-xs font-semibold text-danger tabular-nums">
+                            {formatPersianNumber(item.distinct_flagger_count)} گزارش‌دهنده
+                          </span>
+                        )}
+                      </div>
+
+                      <h2 className="text-base font-bold text-ink">
+                        <bdi>{item.title_fa}</bdi>
+                      </h2>
+                      <p className="text-xs text-ink-muted">
+                        نویسنده: <bdi>{joinNamesFromArray(item.playwright_fa) || 'نامشخص'}</bdi>
+                      </p>
+                      {item.premiere && (
+                        <p className="text-xs text-ink-muted inline-flex items-center gap-1.5 flex-wrap tabular-nums">
+                          <Theater className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                          {[
+                            item.premiere.director_fa?.length
+                              ? `کارگردان: ${joinNamesFromArray(item.premiere.director_fa)}`
+                              : null,
+                            item.premiere.venue,
+                            item.premiere.city,
+                            item.premiere.year_solar ? formatPersianYear(item.premiere.year_solar) : null,
+                          ]
+                            .filter(Boolean)
+                            .join(' • ')}
+                        </p>
+                      )}
+                    </div>
+
+                    <span className="text-xs text-ink-muted tabular-nums shrink-0">
+                      {new Date(item.created_at).toLocaleDateString('fa-IR')}
+                    </span>
+                  </div>
+
+                  {item.open_flags && item.open_flags.length > 0 && (
+                    <div className="p-4 border-t border-border space-y-2">
+                      <p className="text-xs font-bold text-danger">
+                        گزارش‌های باز ({formatPersianNumber(item.open_flags.length)}):
+                      </p>
+                      <ul className="space-y-1.5">
+                        {item.open_flags.map((fl) => (
+                          <li
+                            key={fl.id}
+                            className="p-2.5 rounded-lg bg-danger-soft/60 border border-danger/20 text-xs text-ink flex flex-wrap justify-between gap-2"
+                          >
+                            <div>
+                              <span className="font-bold text-danger">
+                                {getFlagTypeLabel(fl.flag_type)}:
+                              </span>{' '}
+                              <span>{fl.description || 'بدون توضیح'}</span>
+                            </div>
+                            <span className="text-ink-muted tabular-nums shrink-0">
+                              {new Date(fl.created_at).toLocaleDateString('fa-IR')}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  <div className="p-4 border-t border-border flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => {
+                        setModeratingEditionId(item.edition_id);
+                        moderateFlaggedMutation.mutate({
+                          editionId: item.edition_id,
+                          action: 'verify_restore',
+                        });
+                      }}
+                      className="min-h-[40px] px-4 py-2 rounded-lg bg-success text-accent-fg text-xs font-bold hover:opacity-90 disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <ShieldCheck className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
+                      <span>تأیید و انتشار</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => {
+                        setModeratingEditionId(item.edition_id);
+                        moderateFlaggedMutation.mutate({
+                          editionId: item.edition_id,
+                          action: 'keep_hidden',
+                        });
+                      }}
+                      className="min-h-[40px] px-3.5 py-2 rounded-lg bg-subtle border border-border-strong text-ink text-xs font-semibold hover:bg-border/40 disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <EyeOff className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                      <span>مخفی نگه داشتن</span>
+                    </button>
+
+                    {isConfirmingDelete ? (
+                      <div className="flex items-center gap-1.5 ms-auto">
+                        <span className="text-xs text-danger font-semibold">حذف دائمی؟</span>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => {
+                            setModeratingEditionId(item.edition_id);
+                            moderateFlaggedMutation.mutate({
+                              editionId: item.edition_id,
+                              action: 'delete',
+                            });
+                          }}
+                          className="min-h-[36px] px-3 py-1 rounded-lg bg-danger text-accent-fg text-xs font-bold cursor-pointer"
+                        >
+                          بله، حذف شود
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteEditionId(null)}
+                          className="min-h-[36px] px-2.5 py-1 rounded-lg border border-border text-xs text-ink cursor-pointer"
+                        >
+                          انصراف
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => setConfirmDeleteEditionId(item.edition_id)}
+                        className="min-h-[40px] px-3.5 py-2 rounded-lg text-danger border border-danger/30 hover:bg-danger-soft text-xs font-bold disabled:opacity-50 inline-flex items-center gap-1.5 ms-auto cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        <span>حذف</span>
+                      </button>
+                    )}
+                  </div>
+                </article>
+              );
+            })
+          )}
+        </div>
+      ) : (
+      <>
       {filtered.length > 0 && (
         <div className="flex items-center gap-3 mb-4 p-3 bg-subtle rounded-lg border border-border flex-wrap">
           <label className="flex items-center gap-2 cursor-pointer text-sm">
@@ -703,6 +1013,8 @@ export default function ModerationView() {
           );
         })}
       </div>
+      </>
+      )}
 
       {rejectModalIds && (
         <Modal

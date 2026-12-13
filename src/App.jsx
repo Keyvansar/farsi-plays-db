@@ -392,7 +392,7 @@ function AppContent() {
                 }`}
               >
                 <LogIn className="w-4 h-4 shrink-0 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
-                <span>ورود همکاران</span>
+                <span>ورود / ثبت‌نام</span>
               </Link>
             ) : (
               <div className="hidden sm:flex items-center gap-1.5">
@@ -478,7 +478,7 @@ function AppContent() {
               {!user ? (
                 <Link to="/login" className={`${navLinkClass(isActive('/login'))} w-full`}>
                   <LogIn className="w-4 h-4 shrink-0 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
-                  <span>ورود همکاران</span>
+                  <span>ورود / ثبت‌نام</span>
                 </Link>
               ) : (
                 <div className="flex items-center gap-2">

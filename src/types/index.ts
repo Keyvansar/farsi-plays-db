@@ -4,6 +4,7 @@ export type PublicationStatus =
   | 'published'
   | 'in_press'
   | 'unpublished'
+  | 'staged_unpublished'
   | 'manuscript'
   | 'digital'
   | 'unofficial'
@@ -84,6 +85,53 @@ export interface ExternalReference {
   title?: string | null;
 }
 
+export interface Production {
+  id: string;
+  work_id: string;
+  farsi_edition_id: string;
+  director_fa: string[];
+  venue: string | null;
+  city: string | null;
+  year_solar: number | null;
+  year_gregorian: number | null;
+  theater_group: string | null;
+  festival: string | null;
+  source_url: string | null;
+  notes: string | null;
+  is_premiere: boolean;
+  is_verified: boolean;
+  is_auto_hidden?: boolean;
+  created_at?: string;
+}
+
+export interface FlaggedEditionItem {
+  edition_id: string;
+  work_id: string;
+  title_fa: string;
+  playwright_fa: string[];
+  publication_status: string;
+  is_verified: boolean;
+  is_auto_hidden: boolean;
+  auto_hidden_at: string | null;
+  flag_count: number;
+  distinct_flagger_count: number;
+  submitted_by: string | null;
+  created_at: string;
+  premiere: {
+    director_fa?: string[];
+    venue?: string | null;
+    city?: string | null;
+    year_solar?: number | null;
+    festival?: string | null;
+  } | null;
+  open_flags: Array<{
+    id: string;
+    flag_type: string;
+    description: string | null;
+    created_at: string;
+  }>;
+}
+
 export interface BookPlaySummary {
   edition_id: string;
   work_id: string;
@@ -145,6 +193,8 @@ export interface Edition {
   collection_title: string | null;
   translator_fa: string[];
   is_verified: boolean;
+  is_auto_hidden?: boolean;
+  submitted_by?: string | null;
   flag_count: number;
   book_id?: string | null;
   book_title_fa?: string | null;
@@ -155,6 +205,9 @@ export interface Edition {
   works?: Work;
   edition_tags?: EditionTag[];
   external_references?: ExternalReference[];
+  productions?: Production[];
+  production_count?: number;
+  premiere_year_solar?: number | null;
 }
 
 export type DuplicateMatch = Omit<Edition, 'work_id' | 'is_verified' | 'flag_count'> & {
@@ -191,6 +244,9 @@ export interface SearchFilters {
   hasSynopsis: boolean;
   inCollection: boolean;
   hasLinks: boolean;
+  director: string;
+  city: string;
+  festival: string;
 }
 
 export interface ExternalReferenceInput {

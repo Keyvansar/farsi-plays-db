@@ -8,6 +8,8 @@ vi.mock('../lib/supabase', () => ({
     supabase: {
         auth: {
             signInWithPassword: vi.fn(),
+            signUp: vi.fn(),
+            resend: vi.fn(),
             resetPasswordForEmail: vi.fn(),
         },
     },
@@ -41,7 +43,7 @@ describe('LoginForm', () => {
 
     it('renders heading, inputs and submit button', () => {
         render(<LoginForm />);
-        expect(screen.getByText('ورود همکاران')).toBeInTheDocument();
+        expect(screen.getByText('ورود به حساب کاربری')).toBeInTheDocument();
 
         expect(screen.getByLabelText('ایمیل')).toBeInTheDocument();
         expect(screen.getByLabelText('رمز عبور')).toBeInTheDocument();
@@ -132,6 +134,33 @@ describe('LoginForm', () => {
         });
 
         await userEvent.click(screen.getByRole('button', { name: 'بازگشت به صفحه ورود' }));
-        expect(screen.getByText('ورود همکاران')).toBeInTheDocument();
+        expect(screen.getByText('ورود به حساب کاربری')).toBeInTheDocument();
+    });
+
+    it('switches to contributor signup mode and shows email confirmation screen after signUp', async () => {
+        supabase.auth.signUp.mockResolvedValue({ data: { user: { id: 'u-1' }, session: null }, error: null });
+        render(<LoginForm />);
+
+        await userEvent.click(screen.getByRole('tab', { name: 'ثبت‌نام مشارکت‌کننده' }));
+        expect(screen.getByText('ساخت حساب مشارکت‌کننده')).toBeInTheDocument();
+
+        await userEvent.type(screen.getByLabelText(/نام و نام خانوادگی/), 'سارا محمدی');
+        await userEvent.type(screen.getByLabelText(/ایمیل/), 'sara@example.com');
+        await userEvent.type(screen.getByLabelText(/^رمز عبور/), 'secret123');
+        await userEvent.type(screen.getByLabelText(/تکرار رمز عبور/), 'secret123');
+
+        await userEvent.click(screen.getByRole('button', { name: 'ثبت‌نام و ارسال ایمیل تأیید' }));
+
+        await waitFor(() => {
+            expect(supabase.auth.signUp).toHaveBeenCalledWith({
+                email: 'sara@example.com',
+                password: 'secret123',
+                options: {
+                    data: { display_name: 'سارا محمدی' },
+                    emailRedirectTo: `${window.location.origin}/submit`,
+                },
+            });
+            expect(screen.getByText('تأیید نشانی ایمیل')).toBeInTheDocument();
+        });
     });
 });
