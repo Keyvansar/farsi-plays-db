@@ -57,6 +57,7 @@ src/
 │   ├── useSubmitDraft.ts           # Debounced localStorage draft persistence (strips PII, storage-safe)
 │   ├── useCastTotal.ts             # Shared cast auto-calculation (men + women + nonspecific)
 │   ├── useDebouncedValue.ts        # Generic debounce hook
+│   ├── usePersonSuggestions.ts     # Playwright/translator datalist autocomplete + resolve_person_latin_names lookup
 │   └── useUserRole.ts              # React Query get_user_role RPC hook ({ role, canModerate, isAdmin })
 └── components/
     ├── LoginForm.jsx               # Login, password recovery, & open email-verified contributor signup
@@ -89,7 +90,7 @@ src/
     │   └── DeleteConfirmModal.jsx  # Structured delete_suggestion proposals
     └── submit/
         ├── submitActions.ts        # Payload builders, transactional direct writes, staged plays/productions, flags
-        ├── StagedPlaySubmitForm.tsx / CollectionSubmitForm.tsx / PlayItemsEditor.tsx / playDraftHelpers.ts
+        ├── StagedPlaySubmitForm.tsx / ProductionCrewEditor.tsx / CollectionSubmitForm.tsx / PlayItemsEditor.tsx / playDraftHelpers.ts
         ├── RequiredFields.jsx / OptionalFields.jsx / TagsSection.jsx / ExternalLinksSection.jsx / DuplicateWarning.jsx
 ```
 
@@ -100,8 +101,8 @@ Root & DB files: `README.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `SECURITY.md`, `L
 ### Core Tables
 - `works` (`playwright_fa[]`, `playwright_latin[]`, `playwright_aliases[]`, `source_language`, `original_title`, `title_en`, `alternative_titles[]`, `written_year`, `written_year_calendar`)
 - `books` (`title_fa`, `publisher`, `isbn`, `publication_year_solar`, `publication_year_gregorian`, `total_page_count`, `is_collection`, `publication_status`)
-- `farsi_editions` (`work_id` FK, `book_id` FK, `title_fa`, `translator_fa[]`, `publisher`, `publication_status` incl. `'staged_unpublished'`, years solar/gregorian/original, `original_year_calendar`, `isbn`, `page_count`, `page_range`, `position_in_book`, `cast_*`, `duration_minutes`, `cast_age_groups[]`, `synopsis`, `is_verified`, `submitted_by`, `is_auto_hidden`, `auto_hidden_at`, `flag_count`, `is_in_collection`, `collection_title`)
-- `productions` (`work_id` FK, `farsi_edition_id` FK, `director_fa[]`, `venue`, `city`, `year_solar`, `year_gregorian`, `theater_group`, `festival`, `source_url` CHECK `^https?://`, `notes`, `is_premiere`, `submitted_by`, `is_verified`, `is_auto_hidden`)
+- `farsi_editions` (`work_id` FK, `book_id` FK, `title_fa`, `translator_fa[]`, `translator_latin[]`, `publisher`, `publication_status` incl. `'staged_unpublished'`, years solar/gregorian/original, `original_year_calendar`, `isbn`, `page_count`, `page_range`, `position_in_book`, `cast_*`, `duration_minutes`, `cast_age_groups[]`, `synopsis`, `is_verified`, `submitted_by`, `is_auto_hidden`, `auto_hidden_at`, `flag_count`, `is_in_collection`, `collection_title`)
+- `productions` (`work_id` FK, `farsi_edition_id` FK, `director_fa[]`, `cast_fa[]`, `crew` jsonb `[{role, name}]`, `venue`, `city`, `year_solar`, `year_gregorian`, `theater_group`, `festival`, `source_url` CHECK `^https?://`, `notes`, `is_premiere`, `submitted_by`, `is_verified`, `is_auto_hidden`)
 - `taxonomy` (`label_fa`, `category`, `is_approved`) & `edition_tags` (M2M)
 - `external_references` (`url` CHECK `^https?://`, `ref_type`, `title`)
 - `person_profiles` & `publisher_profiles` (bios/metadata for directory & profile pages)
@@ -112,7 +113,7 @@ Root & DB files: `README.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `SECURITY.md`, `L
 - `search_editions(...)`, `search_books(...)`, `search_productions(...)` — server-side filtering, normalized Farsi/publisher/production trigram search, bounded `page_number`/`page_size`, LIKE wildcard escaping (`escape_like_pattern`), and role-aware Phase 2 visibility gating (publicly visible unverified `staged_unpublished` rows with `submitted_by IS NOT NULL AND is_auto_hidden = false`; Phase 1 unverified & auto-hidden rows stay moderator-only).
 - `get_edition_full(p_edition_id)`, `get_book_detail(p_book_id)` — full play/book detail including `external_references.title` and `productions[]`; gated for Phase 1 unverified and auto-hidden rows unless moderator/admin.
 - `get_people_directory`, `get_person_profile`, `get_publishers_directory`, `get_publisher_profile`, `get_catalog_stats`, `suggest_search_terms` — public discovery and stats RPCs with bounded pagination and LIKE escaping.
-- `search_playwrights`, `search_translators`, `search_tags` — prefix/approved autocomplete RPCs.
+- `search_playwrights`, `search_translators`, `search_tags`, `resolve_person_latin_names` — prefix/approved autocomplete & Latin-name resolution RPCs.
 - `search_duplicates` (authenticated) and `search_editions_for_linking` (moderator/admin only).
 - `get_user_role()`, `is_email_confirmed()` — role & email-verification checks.
 - `create_staged_play`, `add_staged_production`, `report_edition_flag` — Phase 2 contributor RPCs enforcing `is_email_confirmed()`, per-user rate limits, URL validation, and 3-distinct-user auto-hide on unverified staged plays.
@@ -124,8 +125,8 @@ Root & DB files: `README.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `SECURITY.md`, `L
 ### Triggers & Indexes
 - `handle_new_user` — invited users (`invited_at IS NOT NULL`) auto-receive `moderator` role; open self-signups auto-receive `contributor` role in `user_roles`.
 - Bidirectional written-year & calendar sync triggers between `works` and `farsi_editions`.
-- Farsi/ZWNJ normalization (`normalize_production_fields`, etc.), publisher canonicalization, and `updated_at` triggers.
-- Functional B-tree indexes on `normalize_publisher_key(...)`, partial indexes on `farsi_editions(staged_unpublished)` & `productions`, and `pg_trgm` GIN indexes on search keys (`20261212020000`, `20261212030000`).
+- Farsi/ZWNJ normalization (`normalize_production_fields`, `trg_normalize_works`), automatic Latin-name linking & profile propagation (`lookup_person_latin_name`, `trg_auto_fill_translator_latin`, `trg_sync_person_profile_latin_name`), publisher canonicalization, and `updated_at` triggers.
+- Functional B-tree indexes on `normalize_publisher_key(...)`, partial indexes on `farsi_editions(staged_unpublished)` & `productions`, GIN index on `farsi_editions(translator_latin)`, and `pg_trgm` GIN indexes on search keys (`20261212020000`, `20261212030000`, `20261213010000`).
 
 ## 5. React Query Cache Keys
 
@@ -140,7 +141,7 @@ Write mutations use `src/utils/cacheInvalidation.ts` (`invalidateCatalogQueries`
 
 ## 6. Deployment & Operational Notes
 
-- **Migrations:** Managed solely via `supabase/migrations/` (38 migrations through `20261212030000_sprint3_phase2_productions_and_trust.sql`). Apply pending migrations to remote Supabase (`fznjnpbomymaufuskeyt`) with `supabase db push`.
+- **Migrations:** Managed solely via `supabase/migrations/` (40 migrations through `20261213020000_production_cast_and_crew.sql`). Apply pending migrations to remote Supabase (`fznjnpbomymaufuskeyt`) with `supabase db push`.
 - **Migration Invariants:** `pnpm run check:migrations` validates the latest chronological definition of critical RPCs and required indexes (runs in CI and Vitest).
 - **Auth config:** Supabase Site URL `https://farsiplays.netlify.app`, redirect includes `/reset-password` and `/submit`, Email provider **Confirm email** enabled; first-login `ProfileSetupGate` in `App.jsx` requires `display_name` + password.
 

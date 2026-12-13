@@ -215,6 +215,9 @@ export default function PlayDetailModal({
             {work?.playwright_latin?.length > 0 && (
               <div><span className="text-ink-muted">نویسنده (لاتین):</span> <strong className="text-ink" dir="ltr">{joinNamesFromArray(work.playwright_latin)}</strong></div>
             )}
+            {edition.translator_latin?.length > 0 && (
+              <div><span className="text-ink-muted">مترجم (لاتین):</span> <strong className="text-ink" dir="ltr">{joinNamesFromArray(edition.translator_latin)}</strong></div>
+            )}
             {work?.title_en && (
               <div><span className="text-ink-muted">نام انگلیسی / شناخته‌شده:</span> <strong className="text-ink" dir="ltr">{work.title_en}</strong></div>
             )}

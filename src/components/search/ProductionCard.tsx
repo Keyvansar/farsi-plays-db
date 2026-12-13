@@ -168,6 +168,11 @@ export default function ProductionCard({ edition, onClick }: ProductionCardProps
           <span className="font-medium text-ink">
             <bdi>{joinNamesFromArray(work.playwright_fa) || 'نامشخص'}</bdi>
           </span>
+          {work.playwright_latin && work.playwright_latin.length > 0 && (
+            <span className="text-xs text-ink-muted truncate" dir="ltr">
+              ({joinNamesFromArray(work.playwright_latin)})
+            </span>
+          )}
         </p>
         {edition.translator_fa?.length > 0 && (
           <p className="truncate flex items-center gap-1.5 text-xs">
@@ -175,6 +180,11 @@ export default function ProductionCard({ edition, onClick }: ProductionCardProps
             <span>
               <bdi>{joinNamesFromArray(edition.translator_fa)}</bdi>
             </span>
+            {edition.translator_latin && edition.translator_latin.length > 0 && (
+              <span className="text-xs text-ink-muted truncate" dir="ltr">
+                ({joinNamesFromArray(edition.translator_latin)})
+              </span>
+            )}
           </p>
         )}
       </div>

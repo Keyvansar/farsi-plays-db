@@ -145,3 +145,18 @@ export function getCastAgeGroupLabel(group: string | null | undefined): string {
   if (!group) return '';
   return CAST_AGE_GROUP_LABELS[group] || group;
 }
+
+export const PRODUCTION_CREW_ROLE_SUGGESTIONS: string[] = [
+  'طراح صحنه',
+  'طراح لباس',
+  'طراح نور',
+  'آهنگساز',
+  'طراح صدا',
+  'طراح گریم',
+  'دراماتورژ',
+  'دستیار کارگردان',
+  'تهیه‌کننده',
+  'مدیر تولید',
+  'طراح حرکت',
+  'طراح پوستر و بروشور',
+];

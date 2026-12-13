@@ -31,9 +31,16 @@ const optionalIntString = ({
       { message }
     );
 
+export const productionCrewMemberSchema = z.object({
+  role: z.string().trim().max(80, 'عنوان سمت بیش از حد طولانی است').optional().default(''),
+  name: z.string().trim().max(120, 'نام عضو عوامل بیش از حد طولانی است').optional().default(''),
+});
+
 export const productionItemSchema = z
   .object({
     director_fa: z.string().trim().min(2, 'نام کارگردان الزامی است'),
+    cast_fa: z.string().max(1500, 'فهرست بازیگران بیش از حد طولانی است').optional().default(''),
+    crew: z.array(productionCrewMemberSchema).max(50, 'حداکثر ۵۰ عضو عوامل مجاز است').optional().default([]),
     venue: z.string().optional().default(''),
     city: z.string().optional().default(''),
     year_solar: optionalIntString({
@@ -110,7 +117,6 @@ export const stagedPlaySchema = z
       max: 1440,
       message: 'زمان اجرا باید عدد مثبت (به دقیقه) باشد',
     }),
-    cast_age_groups: z.array(z.string()).default([]),
     synopsis: z.string().optional().default(''),
     tags: z.array(z.string()).default([]),
     productions: z.array(productionItemSchema).min(1, 'ثبت دست‌کم نخستین اجرا الزامی است').max(25),
@@ -127,6 +133,7 @@ export const stagedPlaySchema = z
     { message: 'نام مترجم برای آثار ترجمه‌شده الزامی است', path: ['translator_fa'] }
   );
 
+export type ProductionCrewMemberFormData = z.infer<typeof productionCrewMemberSchema>;
 export type ProductionItemFormData = z.infer<typeof productionItemSchema>;
 export type StagedPlayFormData = z.infer<typeof stagedPlaySchema>;
 export type StagedPlayFormInput = z.input<typeof stagedPlaySchema>;

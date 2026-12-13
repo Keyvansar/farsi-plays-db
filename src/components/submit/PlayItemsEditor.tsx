@@ -2,6 +2,7 @@ import React from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { SOURCE_LANGUAGE_OPTIONS } from '../../constants/editionConstants';
 import { formatPersianNumber } from '../../utils/bilingual';
+import { usePersonSuggestions } from '../../hooks/usePersonSuggestions';
 import { createEmptyPlayDraft, type CollectionPlayDraft } from './playDraftHelpers';
 
 interface PlayItemsEditorProps {
@@ -26,6 +27,9 @@ export default function PlayItemsEditor({
   defaultSourceLanguage = 'fa',
   compact = false,
 }: PlayItemsEditorProps) {
+  const playwrightSuggestions = usePersonSuggestions('playwright');
+  const translatorSuggestions = usePersonSuggestions('translator');
+
   const updateItem = (idx: number, patch: Partial<CollectionPlayDraft>) => {
     const next = items.map((item, i) => (i === idx ? { ...item, ...patch } : item));
     onChange(next);
@@ -50,6 +54,16 @@ export default function PlayItemsEditor({
 
   return (
     <div className="space-y-3" dir="rtl">
+      <datalist id="collection-playwright-suggestions">
+        {playwrightSuggestions.map((name) => (
+          <option key={name} value={name} />
+        ))}
+      </datalist>
+      <datalist id="collection-translator-suggestions">
+        {translatorSuggestions.map((name) => (
+          <option key={name} value={name} />
+        ))}
+      </datalist>
       {items.map((item, idx) => {
         const isForeign = item.source_language !== 'fa';
         return (
@@ -99,6 +113,7 @@ export default function PlayItemsEditor({
                 </label>
                 <input
                   type="text"
+                  list="collection-playwright-suggestions"
                   value={item.playwright_fa}
                   onChange={(e) => updateItem(idx, { playwright_fa: e.target.value })}
                   className={fieldCls}
@@ -136,6 +151,7 @@ export default function PlayItemsEditor({
                   </label>
                   <input
                     type="text"
+                    list="collection-translator-suggestions"
                     value={item.translator_fa}
                     onChange={(e) => updateItem(idx, { translator_fa: e.target.value })}
                     className={fieldCls}

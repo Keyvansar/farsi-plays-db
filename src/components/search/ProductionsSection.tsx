@@ -15,10 +15,11 @@ import {
 import { toast } from 'sonner';
 import { productionItemSchema } from '../../schemas/stagedPlaySchema';
 import { addStagedProduction } from '../submit/submitActions';
+import ProductionCrewEditor from '../submit/ProductionCrewEditor';
 import { invalidateCatalogQueries } from '../../utils/cacheInvalidation';
 import { joinNamesFromArray, sanitizeUrl } from '../../utils/textUtils';
 import { formatPersianNumber, formatPersianYear } from '../../utils/bilingual';
-import type { Edition, Production } from '../../types';
+import type { Edition, Production, ProductionCrewMember } from '../../types';
 
 interface ProductionsSectionProps {
   edition: Edition;
@@ -29,6 +30,8 @@ interface ProductionsSectionProps {
 
 interface NewProductionState {
   director_fa: string;
+  cast_fa: string;
+  crew: ProductionCrewMember[];
   year_solar: string;
   city: string;
   venue: string;
@@ -40,6 +43,8 @@ interface NewProductionState {
 
 const EMPTY_FORM: NewProductionState = {
   director_fa: '',
+  cast_fa: '',
+  crew: [],
   year_solar: '',
   city: '',
   venue: '',
@@ -83,7 +88,10 @@ export default function ProductionsSection({
 
   const canAddDirectly = canModerate || Boolean(user?.id && user?.email_confirmed_at);
 
-  const handleFieldChange = (field: keyof NewProductionState, value: string) => {
+  const handleFieldChange = <K extends keyof NewProductionState>(
+    field: K,
+    value: NewProductionState[K]
+  ) => {
     setFormState((prev) => ({ ...prev, [field]: value }));
     if (fieldErrors[field]) {
       setFieldErrors((prev) => {
@@ -276,6 +284,31 @@ export default function ProductionsSection({
                 </div>
 
                 <div className="sm:col-span-2">
+                  <label htmlFor={`${baseId}-cast`} className="block text-xs font-medium text-ink mb-1">
+                    بازیگران این اجرا (اختیاری)
+                  </label>
+                  <input
+                    id={`${baseId}-cast`}
+                    type="text"
+                    value={formState.cast_fa}
+                    onChange={(e) => handleFieldChange('cast_fa', e.target.value)}
+                    placeholder="نام بازیگران (با ویرگول جدا کنید)"
+                    className={inputClass}
+                  />
+                  {fieldErrors.cast_fa && (
+                    <p className="text-xs text-danger mt-1">{fieldErrors.cast_fa}</p>
+                  )}
+                </div>
+
+                <div className="sm:col-span-2">
+                  <ProductionCrewEditor
+                    idPrefix={`${baseId}-revival`}
+                    members={formState.crew}
+                    onChange={(nextCrew) => handleFieldChange('crew', nextCrew)}
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
                   <label htmlFor={`${baseId}-source`} className="block text-xs font-medium text-ink mb-1">
                     لینک منبع (تیوال، خبرگزاری، پوستر — اختیاری)
                   </label>
@@ -302,7 +335,7 @@ export default function ProductionsSection({
                     rows={2}
                     value={formState.notes}
                     onChange={(e) => handleFieldChange('notes', e.target.value)}
-                    placeholder="بازیگران، جوایز یا نکات اجرایی..."
+                    placeholder="جوایز، نکات اجرایی یا یادداشت کوتاه..."
                     className="w-full px-3 py-2 text-sm border border-border-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors"
                   />
                 </div>
@@ -418,6 +451,38 @@ export default function ProductionsSection({
                     </span>
                   )}
                 </div>
+
+                {Array.isArray(prod.cast_fa) && prod.cast_fa.length > 0 && (
+                  <p className="text-xs text-ink leading-relaxed">
+                    <span className="text-ink-muted font-medium">بازیگران:</span>{' '}
+                    <bdi>{joinNamesFromArray(prod.cast_fa)}</bdi>
+                  </p>
+                )}
+
+                {Array.isArray(prod.crew) && prod.crew.length > 0 && (
+                  <div className="text-xs text-ink leading-relaxed flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                    <span className="text-ink-muted font-medium">عوامل:</span>
+                    {prod.crew.map((member, idx) => (
+                      <React.Fragment key={`${member.role}-${member.name}-${idx}`}>
+                        {idx > 0 && (
+                          <span aria-hidden="true" className="text-border-strong">
+                            •
+                          </span>
+                        )}
+                        <span>
+                          {member.role ? (
+                            <>
+                              <span className="text-ink-muted">{member.role}:</span>{' '}
+                              <bdi className="font-medium">{member.name}</bdi>
+                            </>
+                          ) : (
+                            <bdi className="font-medium">{member.name}</bdi>
+                          )}
+                        </span>
+                      </React.Fragment>
+                    ))}
+                  </div>
+                )}
 
                 {prod.notes && (
                   <p className="text-xs text-ink leading-relaxed">

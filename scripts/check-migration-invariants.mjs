@@ -184,6 +184,7 @@ const RPC_INVARIANTS = [
       { label: 'per-user rate limiting', pattern: /INTERVAL\s+'10 minutes'/i },
       { label: 'http(s) source_url validation', pattern: /\^https\?:\/\// },
       { label: 'premiere guarantee', pattern: /is_premiere\s*=\s*true/i },
+      { label: 'production cast_fa and crew persistence', pattern: /sanitize_production_crew[\s\S]*?cast_fa,\s*crew/i },
     ],
   },
   {
@@ -193,6 +194,7 @@ const RPC_INVARIANTS = [
       { label: 'email confirmation check for non-moderators', pattern: /is_email_confirmed\(\)/i },
       { label: 'staged_unpublished scope enforcement', pattern: /publication_status\s*<>\s*'staged_unpublished'/i },
       { label: 'http(s) source_url validation', pattern: /\^https\?:\/\// },
+      { label: 'production cast_fa and crew persistence', pattern: /sanitize_production_crew[\s\S]*?cast_fa,\s*crew/i },
     ],
   },
   {
@@ -220,6 +222,20 @@ const RPC_INVARIANTS = [
       { label: 'admin-only hard delete', pattern: /v_caller_role\s*=\s*'admin'[\s\S]*?DELETE\s+FROM\s+public\.farsi_editions/i },
     ],
   },
+  {
+    fn: 'trg_normalize_works',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'automatic playwright_latin lookup', pattern: /lookup_person_latin_name/i },
+    ],
+  },
+  {
+    fn: 'resolve_person_latin_names',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'input array size cap', pattern: /ord\s*<=\s*20/i },
+    ],
+  },
 ];
 
 const REQUIRED_INDEXES = [
@@ -233,6 +249,8 @@ const REQUIRED_INDEXES = [
   'idx_farsi_editions_staged_visible',
   'idx_productions_work_id',
   'idx_productions_edition_id',
+  'idx_productions_cast_fa',
+  'idx_farsi_editions_translator_latin',
 ];
 
 export function verifyMigrationInvariants(migrationsDir = DEFAULT_MIGRATIONS_DIR) {

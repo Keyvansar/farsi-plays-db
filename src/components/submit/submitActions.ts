@@ -622,6 +622,7 @@ interface GetEditionFullRpcRow {
   is_in_collection: boolean;
   collection_title: string | null;
   translator_fa: string[] | null;
+  translator_latin?: string[] | null;
   is_verified: boolean;
   is_auto_hidden?: boolean;
   flag_count: number;
@@ -682,6 +683,7 @@ export const getEditionFull = async (editionId: string): Promise<Edition | null>
     is_in_collection: row.is_in_collection,
     collection_title: row.collection_title,
     translator_fa: row.translator_fa || [],
+    translator_latin: row.translator_latin || [],
     is_verified: row.is_verified,
     is_auto_hidden: row.is_auto_hidden ?? false,
     flag_count: row.flag_count,
@@ -710,6 +712,14 @@ export const getEditionFull = async (editionId: string): Promise<Edition | null>
 
 export const buildProductionPayload = (item: ProductionItemFormData, index = 0) => ({
   director_fa: splitAndNormalizeCommaList(item.director_fa),
+  cast_fa: splitAndNormalizeCommaList(item.cast_fa),
+  crew: (item.crew || [])
+    .map((member) => ({
+      role: normalizeFarsi(member.role),
+      name: normalizeFarsi(member.name),
+    }))
+    .filter((member) => Boolean(member.name))
+    .slice(0, 50),
   venue: normalizeOptionalText(item.venue),
   city: normalizeOptionalText(item.city),
   year_solar: parseNullableInt(item.year_solar),
@@ -760,7 +770,7 @@ export const buildStagedPlayPayload = (formData: StagedPlayFormData) => {
     cast_nonspecific: parseNullableInt(formData.cast_nonspecific),
     cast_total: formData.cast_unknown ? null : parseNullableInt(formData.cast_total),
     duration_minutes: parseNullableInt(formData.duration_minutes),
-    cast_age_groups: (formData.cast_age_groups || []).filter(Boolean),
+    cast_age_groups: [] as string[],
     synopsis: normalizeOptionalText(formData.synopsis),
     tags: (formData.tags || []).map((t) => normalizeFarsi(t)).filter(Boolean),
     submitter_name: normalizeOptionalText(formData.submitter_name),
