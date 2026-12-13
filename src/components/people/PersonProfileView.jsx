@@ -72,6 +72,7 @@ async function fetchPersonEditions(role, personName, sortBy = 'newest') {
     is_in_collection: row.is_in_collection,
     collection_title: row.collection_title,
     translator_fa: row.translator_fa || [],
+    translator_latin: row.translator_latin || [],
     is_verified: row.is_verified,
     flag_count: row.flag_count,
     book_id: row.book_id ?? null,
@@ -236,14 +237,13 @@ export default function PersonProfileView({ role = 'playwright', user, canModera
   );
 
   const latinNames = useMemo(() => {
-    if (isTranslator) return [];
     const set = new Set();
     for (const ed of results) {
-      const pws = ed.works?.playwright_fa || [];
-      const lats = ed.works?.playwright_latin || [];
-      const idx = pws.findIndex((p) => normalizeFarsi(p) === personNorm);
+      const list = isTranslator ? (ed.translator_fa || []) : (ed.works?.playwright_fa || []);
+      const lats = isTranslator ? (ed.translator_latin || []) : (ed.works?.playwright_latin || []);
+      const idx = list.findIndex((p) => normalizeFarsi(p) === personNorm);
       if (idx !== -1 && lats[idx]) set.add(lats[idx]);
-      else if (pws.length === 1 && lats[0]) set.add(lats[0]);
+      else if (list.length === 1 && lats[0]) set.add(lats[0]);
     }
     return [...set];
   }, [results, isTranslator, personNorm]);
