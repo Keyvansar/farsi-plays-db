@@ -85,11 +85,18 @@ export interface ExternalReference {
   title?: string | null;
 }
 
+export interface ProductionCrewMember {
+  role: string;
+  name: string;
+}
+
 export interface Production {
   id: string;
   work_id: string;
   farsi_edition_id: string;
   director_fa: string[];
+  cast_fa?: string[];
+  crew?: ProductionCrewMember[];
   venue: string | null;
   city: string | null;
   year_solar: number | null;
@@ -192,6 +199,7 @@ export interface Edition {
   is_in_collection: boolean;
   collection_title: string | null;
   translator_fa: string[];
+  translator_latin?: string[];
   is_verified: boolean;
   is_auto_hidden?: boolean;
   submitted_by?: string | null;

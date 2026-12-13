@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useForm, useFieldArray, FormProvider, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -7,11 +7,13 @@ import { AlertTriangle, CheckCircle2, Plus, Theater, Trash2 } from 'lucide-react
 import { toast } from 'sonner';
 import { stagedPlaySchema, type StagedPlayFormData } from '../../schemas/stagedPlaySchema';
 import { useCastTotal } from '../../hooks/useCastTotal';
+import { usePersonSuggestions, useResolvedLatinNames } from '../../hooks/usePersonSuggestions';
 import { createStagedPlayDirect, queueStagedPlay } from './submitActions';
 import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
-import { CAST_AGE_GROUP_OPTIONS, SOURCE_LANGUAGE_OPTIONS } from '../../constants/editionConstants';
+import { SOURCE_LANGUAGE_OPTIONS } from '../../constants/editionConstants';
 import { formatPersianNumber } from '../../utils/bilingual';
 import TagsSection from './TagsSection';
+import ProductionCrewEditor from './ProductionCrewEditor';
 import FieldError from '../ui/FieldError';
 
 interface StagedPlaySubmitFormProps {
@@ -21,6 +23,8 @@ interface StagedPlaySubmitFormProps {
 
 const EMPTY_PRODUCTION = {
   director_fa: '',
+  cast_fa: '',
+  crew: [] as Array<{ role: string; name: string }>,
   venue: '',
   city: '',
   year_solar: '',
@@ -49,7 +53,6 @@ const EMPTY_STAGED_VALUES: StagedPlayFormData = {
   cast_total: '',
   cast_unknown: false,
   duration_minutes: '',
-  cast_age_groups: [],
   synopsis: '',
   tags: [],
   productions: [{ ...EMPTY_PRODUCTION, is_premiere: true }],
@@ -89,15 +92,33 @@ export default function StagedPlaySubmitForm({ user, canModerate }: StagedPlaySu
   });
 
   const sourceLanguage = useWatch({ control, name: 'source_language' });
+  const playwrightFa = useWatch({ control, name: 'playwright_fa' });
+  const playwrightLatin = useWatch({ control, name: 'playwright_latin' });
+  const translatorFa = useWatch({ control, name: 'translator_fa' });
   const castUnknown = useWatch({ control, name: 'cast_unknown' });
-  const selectedAgeGroups = useWatch({ control, name: 'cast_age_groups' }) || [];
+  const watchedProductions = useWatch({ control, name: 'productions' }) || [];
 
-  const toggleAgeGroup = (group: string) => {
-    const next = selectedAgeGroups.includes(group)
-      ? selectedAgeGroups.filter((g) => g !== group)
-      : [...selectedAgeGroups, group];
-    setValue('cast_age_groups', next, { shouldDirty: true });
-  };
+  const playwrightSuggestions = usePersonSuggestions('playwright');
+  const translatorSuggestions = usePersonSuggestions('translator');
+  const playwrightLatinLookup = useResolvedLatinNames(playwrightFa, 'playwright');
+  const translatorLatinLookup = useResolvedLatinNames(
+    sourceLanguage !== 'fa' ? translatorFa : '',
+    'translator'
+  );
+  const lastAutoLatinRef = useRef('');
+
+  useEffect(() => {
+    const currentLatin = methods.getValues('playwright_latin') || '';
+    if (playwrightLatinLookup.latinJoined) {
+      if (!currentLatin || currentLatin === lastAutoLatinRef.current) {
+        setValue('playwright_latin', playwrightLatinLookup.latinJoined, { shouldDirty: false });
+        lastAutoLatinRef.current = playwrightLatinLookup.latinJoined;
+      }
+    } else if (lastAutoLatinRef.current && currentLatin === lastAutoLatinRef.current) {
+      setValue('playwright_latin', '', { shouldDirty: false });
+      lastAutoLatinRef.current = '';
+    }
+  }, [methods, playwrightLatinLookup.latinJoined, setValue]);
 
   const onSubmit = async (formData: StagedPlayFormData) => {
     if (submitting) return;
@@ -116,6 +137,7 @@ export default function StagedPlaySubmitForm({ user, canModerate }: StagedPlaySu
         invalidateModerationQueries(queryClient);
         toast.success('پیشنهاد شما برای بررسی ویراستاران ثبت شد.');
       }
+      lastAutoLatinRef.current = '';
       reset(EMPTY_STAGED_VALUES);
     } catch (err) {
       console.error('Staged play submit error:', err);
@@ -189,11 +211,37 @@ export default function StagedPlaySubmitForm({ user, canModerate }: StagedPlaySu
               <input
                 id="staged-playwright-fa"
                 type="text"
+                list="staged-playwright-suggestions"
                 {...register('playwright_fa')}
                 className={inputClass}
                 placeholder="نام نویسنده (چند نویسنده با ویرگول)"
               />
+              <datalist id="staged-playwright-suggestions">
+                {playwrightSuggestions.map((name) => (
+                  <option key={name} value={name} />
+                ))}
+              </datalist>
               <FieldError id="staged-playwright-error" message={errors.playwright_fa?.message} />
+            </div>
+
+            <div>
+              <label htmlFor="staged-playwright-latin" className="block text-sm font-semibold text-ink mb-1.5">
+                نام لاتین نویسنده{' '}
+                <span className="text-xs font-normal text-ink-muted">(اختیاری — تکمیل خودکار)</span>
+              </label>
+              <input
+                id="staged-playwright-latin"
+                type="text"
+                dir="ltr"
+                {...register('playwright_latin')}
+                className={`${inputClass} text-start`}
+                placeholder="e.g. Amir Reza Koohestani"
+              />
+              {playwrightLatinLookup.latinJoined && playwrightLatin === playwrightLatinLookup.latinJoined && (
+                <p className="mt-1 text-xs text-success">
+                  نام لاتین به‌صورت خودکار از نمایهٔ ثبت‌شده وصل شد.
+                </p>
+              )}
             </div>
 
             <div>
@@ -221,10 +269,24 @@ export default function StagedPlaySubmitForm({ user, canModerate }: StagedPlaySu
                 <input
                   id="staged-translator-fa"
                   type="text"
+                  list="staged-translator-suggestions"
                   {...register('translator_fa')}
                   className={inputClass}
                   placeholder="نام مترجم"
                 />
+                <datalist id="staged-translator-suggestions">
+                  {translatorSuggestions.map((name) => (
+                    <option key={name} value={name} />
+                  ))}
+                </datalist>
+                {translatorLatinLookup.latinJoined && (
+                  <p className="mt-1 text-xs text-ink-muted">
+                    نام لاتین متصل‌شده:{' '}
+                    <span className="font-medium text-ink" dir="ltr">
+                      {translatorLatinLookup.latinJoined}
+                    </span>
+                  </p>
+                )}
                 <FieldError id="staged-translator-error" message={errors.translator_fa?.message} />
               </div>
             )}
@@ -429,6 +491,36 @@ export default function StagedPlaySubmitForm({ user, canModerate }: StagedPlaySu
 
                     <div className="sm:col-span-2">
                       <label
+                        htmlFor={`prod-cast-${index}`}
+                        className="block text-xs font-semibold text-ink mb-1"
+                      >
+                        بازیگران این اجرا (اختیاری)
+                      </label>
+                      <input
+                        id={`prod-cast-${index}`}
+                        type="text"
+                        {...register(`productions.${index}.cast_fa`)}
+                        className={inputClass}
+                        placeholder="نام بازیگران را با ویرگول جدا کنید (مثلاً مهین صدری، الهام کردا، …)"
+                      />
+                      <FieldError
+                        id={`prod-cast-error-${index}`}
+                        message={prodErrors?.cast_fa?.message}
+                      />
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <ProductionCrewEditor
+                        idPrefix={`staged-prod-${index}`}
+                        members={watchedProductions[index]?.crew || []}
+                        onChange={(nextCrew) =>
+                          setValue(`productions.${index}.crew`, nextCrew, { shouldDirty: true })
+                        }
+                      />
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label
                         htmlFor={`prod-url-${index}`}
                         className="block text-xs font-semibold text-ink mb-1"
                       >
@@ -460,7 +552,7 @@ export default function StagedPlaySubmitForm({ user, canModerate }: StagedPlaySu
                         type="text"
                         {...register(`productions.${index}.notes`)}
                         className={inputClass}
-                        placeholder="جوایز، بازیگران شاخص یا یادداشت کوتاه"
+                        placeholder="جوایز، نکات اجرایی یا یادداشت کوتاه"
                       />
                     </div>
                   </div>
@@ -539,48 +631,20 @@ export default function StagedPlaySubmitForm({ user, canModerate }: StagedPlaySu
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
-            <div>
-              <label htmlFor="staged-duration" className="block text-sm font-semibold text-ink mb-1.5">
-                مدت زمان اجرا (دقیقه)
-              </label>
-              <input
-                id="staged-duration"
-                type="text"
-                inputMode="numeric"
-                dir="ltr"
-                {...register('duration_minutes')}
-                className={`${inputClass} tabular-nums text-center`}
-                placeholder="مثلاً ۷۰"
-              />
-              <FieldError id="staged-duration-error" message={errors.duration_minutes?.message} />
-            </div>
-
-            <fieldset>
-              <legend className="block text-sm font-semibold text-ink mb-1.5">
-                ردهٔ سنی شخصیت‌ها
-              </legend>
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {CAST_AGE_GROUP_OPTIONS.map((opt) => {
-                  const active = selectedAgeGroups.includes(opt.value);
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => toggleAgeGroup(opt.value)}
-                      className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
-                        active
-                          ? 'bg-accent text-accent-fg border-accent'
-                          : 'bg-surface text-ink-muted border-border hover:text-ink'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </fieldset>
+          <div className="max-w-xs">
+            <label htmlFor="staged-duration" className="block text-sm font-semibold text-ink mb-1.5">
+              مدت زمان اجرا (دقیقه)
+            </label>
+            <input
+              id="staged-duration"
+              type="text"
+              inputMode="numeric"
+              dir="ltr"
+              {...register('duration_minutes')}
+              className={`${inputClass} tabular-nums text-center`}
+              placeholder="مثلاً ۷۰"
+            />
+            <FieldError id="staged-duration-error" message={errors.duration_minutes?.message} />
           </div>
 
           <div>
@@ -636,6 +700,7 @@ export default function StagedPlaySubmitForm({ user, canModerate }: StagedPlaySu
           <button
             type="button"
             onClick={() => {
+              lastAutoLatinRef.current = '';
               reset(EMPTY_STAGED_VALUES);
               toast.info('فرم پاک شد.');
             }}

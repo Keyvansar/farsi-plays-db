@@ -356,6 +356,15 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
                   </strong>
                 </div>
               )}
+
+              {edition.translator_latin && edition.translator_latin.length > 0 && (
+                <div>
+                  <span className="text-ink-muted">مترجم (لاتین):</span>{' '}
+                  <strong className="text-ink" dir="ltr">
+                    {joinNamesFromArray(edition.translator_latin)}
+                  </strong>
+                </div>
+              )}
             </div>
           </section>
 

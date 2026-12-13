@@ -127,7 +127,7 @@ export default function PeopleDirectoryView() {
             dir="rtl"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder={isTranslator ? 'جست‌وجوی نام مترجم…' : 'جست‌وجوی نام نویسنده (فارسی یا لاتین)…'}
+            placeholder={isTranslator ? 'جست‌وجوی نام مترجم (فارسی یا لاتین)…' : 'جست‌وجوی نام نویسنده (فارسی یا لاتین)…'}
             className="flex-1 min-w-0 h-9 ps-3 pe-1 bg-transparent text-ink text-start placeholder:text-ink-muted text-sm focus:outline-none focus-visible:outline-none"
           />
           {searchTerm && (
@@ -244,7 +244,7 @@ export default function PeopleDirectoryView() {
                   <h2 className="font-bold text-ink group-hover:text-accent transition-colors duration-150 truncate">
                     <bdi>{person.person_name}</bdi>
                   </h2>
-                  {!isTranslator && person.latin_names?.length > 0 && (
+                  {person.latin_names?.length > 0 && (
                     <p className="text-xs text-ink-muted truncate mt-0.5" dir="ltr">
                       {person.latin_names.join(', ')}
                     </p>

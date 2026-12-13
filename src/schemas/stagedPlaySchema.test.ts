@@ -78,13 +78,24 @@ describe('stagedPlaySchema & productionItemSchema', () => {
     expect(parsed.success).toBe(false);
   });
 
-  it('builds normalized payload with Persian digits converted and premiere flagged on first item', () => {
+  it('builds normalized payload with Persian digits, cast_fa, crew credits, and premiere flagged on first item', () => {
     const parsed = stagedPlaySchema.parse({
       ...validStagedPlay,
       cast_men: '۲',
       cast_women: '۱',
       cast_total: '۳',
       duration_minutes: '۷۵',
+      productions: [
+        {
+          ...validProduction,
+          cast_fa: 'مهین صدری، الهام کردا, سعید چنگیزیان',
+          crew: [
+            { role: 'طراح صحنه', name: 'منوچهر شجاع' },
+            { role: 'طراح نور', name: '   ' },
+            { role: 'آهنگساز', name: 'انکیدو دارش' },
+          ],
+        },
+      ],
     });
 
     const payload = buildStagedPlayPayload(parsed);
@@ -92,9 +103,19 @@ describe('stagedPlaySchema & productionItemSchema', () => {
     expect(payload.play.playwright_fa).toEqual(['نویسندهٔ نمونه']);
     expect(payload.play.cast_total).toBe(3);
     expect(payload.play.duration_minutes).toBe(75);
+    expect(payload.play.cast_age_groups).toEqual([]);
     expect(payload.productions).toHaveLength(1);
     expect(payload.productions[0].year_solar).toBe(1402);
     expect(payload.productions[0].is_premiere).toBe(true);
     expect(payload.productions[0].director_fa).toEqual(['محمد رحمانیان']);
+    expect(payload.productions[0].cast_fa).toEqual([
+      'مهین صدری',
+      'الهام کردا',
+      'سعید چنگیزیان',
+    ]);
+    expect(payload.productions[0].crew).toEqual([
+      { role: 'طراح صحنه', name: 'منوچهر شجاع' },
+      { role: 'آهنگساز', name: 'انکیدو دارش' },
+    ]);
   });
 });

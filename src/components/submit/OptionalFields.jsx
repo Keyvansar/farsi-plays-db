@@ -40,6 +40,8 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
   } = useFormContext();
 
   const isInCollection = watch('is_in_collection');
+  const publicationStatus = watch('publication_status');
+  const isStagedUnpublished = publicationStatus === 'staged_unpublished';
   const castUnknown = watch('cast_unknown');
   const watchedAgeGroups = useWatch({ control, name: 'cast_age_groups' });
   const selectedAgeGroups = Array.isArray(watchedAgeGroups) ? watchedAgeGroups : [];
@@ -466,8 +468,8 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
         </div>
 
         {/* Duration & Cast Age Groups */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
+        <div className={`grid grid-cols-1 ${isStagedUnpublished ? '' : 'sm:grid-cols-2'} gap-4`}>
+          <div className={isStagedUnpublished ? 'max-w-xs' : undefined}>
             <label htmlFor="duration_minutes" className="block text-sm font-semibold text-ink mb-1.5">
               زمان تقریبی اجرا (دقیقه)
             </label>
@@ -486,36 +488,38 @@ export default function OptionalFields({ castWarning = '', lockedFields = {} }) 
             <FieldError id="duration_minutes-error" message={errors.duration_minutes?.message} />
           </div>
 
-          <div>
-            <p className="text-sm font-semibold text-ink mb-1.5">
-              رده‌های سنی شخصیت‌ها
-              {isLocked('cast_age_groups') && (
-                <span className="text-xs text-ink-muted ms-2 font-normal">(موجود)</span>
-              )}
-            </p>
-            <div className="flex flex-wrap gap-2 pt-1">
-              {CAST_AGE_GROUP_OPTIONS.map((opt) => {
-                const checked = selectedAgeGroups.includes(opt.value);
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    disabled={isLocked('cast_age_groups')}
-                    onClick={() => toggleAgeGroup(opt.value)}
-                    aria-pressed={checked}
-                    className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors inline-flex items-center gap-1.5 ${
-                      checked
-                        ? 'bg-accent-soft text-accent border-accent font-semibold'
-                        : 'bg-surface text-ink border-border-strong hover:bg-subtle'
-                    } ${isLocked('cast_age_groups') ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
-                  >
-                    {checked && <Check className="w-3.5 h-3.5 shrink-0" strokeWidth={2.25} aria-hidden="true" />}
-                    <span>{opt.label}</span>
-                  </button>
-                );
-              })}
+          {!isStagedUnpublished && (
+            <div>
+              <p className="text-sm font-semibold text-ink mb-1.5">
+                رده‌های سنی شخصیت‌ها
+                {isLocked('cast_age_groups') && (
+                  <span className="text-xs text-ink-muted ms-2 font-normal">(موجود)</span>
+                )}
+              </p>
+              <div className="flex flex-wrap gap-2 pt-1">
+                {CAST_AGE_GROUP_OPTIONS.map((opt) => {
+                  const checked = selectedAgeGroups.includes(opt.value);
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      disabled={isLocked('cast_age_groups')}
+                      onClick={() => toggleAgeGroup(opt.value)}
+                      aria-pressed={checked}
+                      className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors inline-flex items-center gap-1.5 ${
+                        checked
+                          ? 'bg-accent-soft text-accent border-accent font-semibold'
+                          : 'bg-surface text-ink border-border-strong hover:bg-subtle'
+                      } ${isLocked('cast_age_groups') ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
+                    >
+                      {checked && <Check className="w-3.5 h-3.5 shrink-0" strokeWidth={2.25} aria-hidden="true" />}
+                      <span>{opt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
 

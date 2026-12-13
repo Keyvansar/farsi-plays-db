@@ -15,6 +15,7 @@ interface SearchProductionRpcRow {
   playwright_fa: string[] | null;
   playwright_latin: string[] | null;
   translator_fa: string[] | null;
+  translator_latin?: string[] | null;
   publication_status: string;
   original_year: number | null;
   original_year_calendar: 'solar' | 'gregorian' | null;
@@ -104,6 +105,7 @@ async function fetchProductions(params: Omit<SearchProductionsParams, 'enabled'>
     is_in_collection: false,
     collection_title: null,
     translator_fa: row.translator_fa || [],
+    translator_latin: row.translator_latin || [],
     is_verified: row.is_verified,
     is_auto_hidden: row.is_auto_hidden ?? false,
     flag_count: row.flag_count || 0,

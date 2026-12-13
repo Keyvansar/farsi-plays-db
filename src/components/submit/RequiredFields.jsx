@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useFormContext } from 'react-hook-form';
 import FieldError from '../ui/FieldError';
 import { SOURCE_LANGUAGE_OPTIONS } from '../../constants/editionConstants';
+import { usePersonSuggestions, useResolvedLatinNames } from '../../hooks/usePersonSuggestions';
 
 const inputBase =
   'w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl focus:border-accent focus:ring-2 focus:ring-accent/20 placeholder:text-ink-muted transition-colors';
@@ -13,12 +14,39 @@ export default function RequiredFields({ isCheckingDuplicate = false, lockedFiel
   const {
     register,
     watch,
+    setValue,
+    getValues,
     formState: { errors },
   } = useFormContext();
 
   const sourceLanguage = watch('source_language');
+  const playwrightFa = watch('playwright_fa');
+  const translatorFa = watch('translator_fa');
   const isTranslated = !!sourceLanguage && sourceLanguage !== 'fa';
   const isLocked = (name) => !!lockedFields[name];
+  const playwrightLatinLocked = isLocked('playwright_latin');
+
+  const playwrightSuggestions = usePersonSuggestions('playwright');
+  const translatorSuggestions = usePersonSuggestions('translator');
+  const playwrightLatinLookup = useResolvedLatinNames(playwrightFa, 'playwright');
+  const translatorLatinLookup = useResolvedLatinNames(isTranslated ? translatorFa : '', 'translator');
+  const lastAutoLatinRef = useRef('');
+
+  useEffect(() => {
+    if (playwrightLatinLocked || typeof setValue !== 'function' || typeof getValues !== 'function') {
+      return;
+    }
+    const currentLatin = getValues('playwright_latin') || '';
+    if (playwrightLatinLookup.latinJoined) {
+      if (!currentLatin || currentLatin === lastAutoLatinRef.current) {
+        setValue('playwright_latin', playwrightLatinLookup.latinJoined, { shouldDirty: false });
+        lastAutoLatinRef.current = playwrightLatinLookup.latinJoined;
+      }
+    } else if (lastAutoLatinRef.current && currentLatin === lastAutoLatinRef.current) {
+      setValue('playwright_latin', '', { shouldDirty: false });
+      lastAutoLatinRef.current = '';
+    }
+  }, [getValues, playwrightLatinLocked, playwrightLatinLookup.latinJoined, setValue]);
 
   return (
     <div className="space-y-5">
@@ -51,6 +79,7 @@ export default function RequiredFields({ isCheckingDuplicate = false, lockedFiel
         <input
           id="playwright_fa"
           type="text"
+          list="submit-playwright-suggestions"
           {...register('playwright_fa')}
           disabled={isLocked('playwright_fa')}
           aria-invalid={!!errors.playwright_fa}
@@ -58,6 +87,19 @@ export default function RequiredFields({ isCheckingDuplicate = false, lockedFiel
           className={fieldClass(isLocked('playwright_fa'))}
           placeholder="مثال: مؤیدالممالک فکری ارشاد"
         />
+        <datalist id="submit-playwright-suggestions">
+          {playwrightSuggestions.map((name) => (
+            <option key={name} value={name} />
+          ))}
+        </datalist>
+        {playwrightLatinLookup.latinJoined && (
+          <p className="mt-1 text-xs text-ink-muted">
+            نام لاتین متصل‌شده:{' '}
+            <span className="font-medium text-ink" dir="ltr">
+              {playwrightLatinLookup.latinJoined}
+            </span>
+          </p>
+        )}
         <FieldError id="playwright_fa-error" message={errors.playwright_fa?.message} />
       </div>
 
@@ -91,6 +133,7 @@ export default function RequiredFields({ isCheckingDuplicate = false, lockedFiel
         <input
           id="translator_fa"
           type="text"
+          list="submit-translator-suggestions"
           {...register('translator_fa')}
           disabled={isLocked('translator_fa')}
           aria-invalid={!!errors.translator_fa}
@@ -98,6 +141,19 @@ export default function RequiredFields({ isCheckingDuplicate = false, lockedFiel
           className={fieldClass(isLocked('translator_fa'))}
           placeholder={isTranslated ? 'نام مترجم الزامی است' : 'فقط برای آثار ترجمه‌شده'}
         />
+        <datalist id="submit-translator-suggestions">
+          {translatorSuggestions.map((name) => (
+            <option key={name} value={name} />
+          ))}
+        </datalist>
+        {translatorLatinLookup.latinJoined && (
+          <p className="mt-1 text-xs text-ink-muted">
+            نام لاتین متصل‌شده:{' '}
+            <span className="font-medium text-ink" dir="ltr">
+              {translatorLatinLookup.latinJoined}
+            </span>
+          </p>
+        )}
         <FieldError id="translator_fa-error" message={errors.translator_fa?.message} />
       </div>
     </div>

@@ -104,6 +104,7 @@ interface SearchEditionRpcRow {
   is_in_collection: boolean;
   collection_title: string | null;
   translator_fa: string[] | null;
+  translator_latin?: string[] | null;
   is_verified: boolean;
   is_auto_hidden?: boolean;
   flag_count: number;
@@ -200,6 +201,7 @@ async function fetchSearchResults(params: SearchQueryParams): Promise<SearchResu
     is_in_collection: row.is_in_collection,
     collection_title: row.collection_title,
     translator_fa: row.translator_fa || [],
+    translator_latin: row.translator_latin || [],
     is_verified: row.is_verified,
     is_auto_hidden: row.is_auto_hidden ?? false,
     flag_count: row.flag_count,

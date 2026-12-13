@@ -354,6 +354,11 @@ export default function PlayCard({ edition, onClick, onOpenEditionId, onCompareW
             <span>
               <bdi>{joinNamesFromArray(edition.translator_fa)}</bdi>
             </span>
+            {edition.translator_latin?.length > 0 && (
+              <span className="text-xs text-ink-muted truncate" dir="ltr">
+                ({joinNamesFromArray(edition.translator_latin)})
+              </span>
+            )}
           </p>
         )}
       </div>
