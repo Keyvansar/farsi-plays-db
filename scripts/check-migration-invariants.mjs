@@ -84,6 +84,7 @@ const RPC_INVARIANTS = [
       { label: 'is_approved = true on moderator tags', pattern: /is_approved\s*=\s*true/i },
       { label: 'cast_total fallback computation', pattern: /v_cast_total\s*:=/i },
       { label: 'original_year_calendar persistence on original_year edits', pattern: /v_field_name\s*=\s*'original_year'[\s\S]*?original_year_calendar/i },
+      { label: 'staged_play pending submission delegation', pattern: /submission_kind'[^=]*=\s*'staged_play'[\s\S]*?create_staged_play/i },
     ],
   },
   {
@@ -109,7 +110,16 @@ const RPC_INVARIANTS = [
     fn: 'search_editions',
     rules: [
       { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
-      { label: 'verified_only gating for non-moderators', pattern: /verified_only\s*:=\s*true/i },
+      { label: 'role-aware Phase 2 visibility and auto-hide gating', pattern: /v_is_mod[\s\S]*?e\.publication_status\s*=\s*'staged_unpublished'[\s\S]*?is_auto_hidden/i },
+      { label: 'pagination upper bound (LEAST)', pattern: /LEAST\(/i },
+      { label: 'LIKE wildcard escaping', pattern: /escape_like_pattern/i },
+    ],
+  },
+  {
+    fn: 'search_productions',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'staged_unpublished filter and auto-hide gating', pattern: /e\.publication_status\s*=\s*'staged_unpublished'[\s\S]*?is_auto_hidden/i },
       { label: 'pagination upper bound (LEAST)', pattern: /LEAST\(/i },
       { label: 'LIKE wildcard escaping', pattern: /escape_like_pattern/i },
     ],
@@ -158,6 +168,58 @@ const RPC_INVARIANTS = [
       { label: 'is_approved = true on moderator tags', pattern: /is_approved\s*=\s*true/i },
     ],
   },
+  {
+    fn: 'handle_new_user',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'invited moderator role assignment', pattern: /invited_at\s+IS\s+NOT\s+NULL[\s\S]*?'moderator'/i },
+      { label: 'open self-signup contributor role assignment', pattern: /'contributor'::public\.user_role_enum/i },
+    ],
+  },
+  {
+    fn: 'create_staged_play',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'email confirmation check for non-moderators', pattern: /is_email_confirmed\(\)/i },
+      { label: 'per-user rate limiting', pattern: /INTERVAL\s+'10 minutes'/i },
+      { label: 'http(s) source_url validation', pattern: /\^https\?:\/\// },
+      { label: 'premiere guarantee', pattern: /is_premiere\s*=\s*true/i },
+    ],
+  },
+  {
+    fn: 'add_staged_production',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'email confirmation check for non-moderators', pattern: /is_email_confirmed\(\)/i },
+      { label: 'staged_unpublished scope enforcement', pattern: /publication_status\s*<>\s*'staged_unpublished'/i },
+      { label: 'http(s) source_url validation', pattern: /\^https\?:\/\// },
+    ],
+  },
+  {
+    fn: 'report_edition_flag',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'email confirmation check', pattern: /is_email_confirmed\(\)/i },
+      { label: 'FOR UPDATE row lock', pattern: /\bFOR\s+UPDATE\b/i },
+      { label: 'distinct user 3-flag auto-hide threshold', pattern: /COUNT\(DISTINCT\s+user_id\)[\s\S]*?v_distinct_cnt\s*>=\s*3[\s\S]*?is_auto_hidden\s*=\s*true/i },
+    ],
+  },
+  {
+    fn: 'get_flagged_editions',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'moderator/admin role check', pattern: /get_user_role\(\)\s+NOT\s+IN\s*\(\s*'moderator'/i },
+    ],
+  },
+  {
+    fn: 'moderate_flagged_edition',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'moderator/admin role check', pattern: /v_caller_role\s+NOT\s+IN\s*\(\s*'moderator'/i },
+      { label: 'FOR UPDATE row lock', pattern: /\bFOR\s+UPDATE\b/i },
+      { label: 'admin-only hard delete', pattern: /v_caller_role\s*=\s*'admin'[\s\S]*?DELETE\s+FROM\s+public\.farsi_editions/i },
+    ],
+  },
 ];
 
 const REQUIRED_INDEXES = [
@@ -168,6 +230,9 @@ const REQUIRED_INDEXES = [
   'idx_works_original_title_search_key_trgm',
   'idx_works_title_en_trgm',
   'idx_books_publisher_search_key_trgm',
+  'idx_farsi_editions_staged_visible',
+  'idx_productions_work_id',
+  'idx_productions_edition_id',
 ];
 
 export function verifyMigrationInvariants(migrationsDir = DEFAULT_MIGRATIONS_DIR) {

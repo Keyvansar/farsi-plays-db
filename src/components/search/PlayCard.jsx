@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
+  AlertTriangle,
   BookCopy,
   CheckCircle2,
   ChevronDown,
@@ -9,9 +10,9 @@ import {
   Columns2,
   Feather,
   Globe,
-  Hourglass,
   Languages,
   Tag,
+  Theater,
   Users,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
@@ -163,7 +164,11 @@ export default function PlayCard({ edition, onClick, onOpenEditionId, onCompareW
         : `${formatPersianNumber(edition.cast_total)} بازیگر`
       : null;
 
-  const statusText = edition.is_verified ? 'تایید شده' : 'در انتظار تایید';
+  const isStagedUnpublished = edition.publication_status === 'staged_unpublished';
+  const productions = Array.isArray(edition.productions) ? edition.productions : [];
+  const premiere = productions.find((p) => p.is_premiere) || productions[0] || null;
+
+  const statusText = edition.is_verified ? 'تایید شده' : 'تأییدنشده';
   const writtenYearLabel = formatWrittenYear(
     edition.original_year,
     work.source_language,
@@ -171,6 +176,31 @@ export default function PlayCard({ edition, onClick, onOpenEditionId, onCompareW
   );
 
   const metaItems = [];
+  if (isStagedUnpublished && premiere) {
+    if (premiere.director_fa?.length) {
+      metaItems.push(
+        <span key="dir" className="font-semibold text-ink">
+          کارگردان: <bdi>{joinNamesFromArray(premiere.director_fa)}</bdi>
+        </span>
+      );
+    }
+    if (premiere.venue) {
+      metaItems.push(<span key="venue"><bdi>{premiere.venue}</bdi></span>);
+    }
+    if (premiere.city) {
+      metaItems.push(<span key="city"><bdi>{premiere.city}</bdi></span>);
+    }
+    if (premiere.year_solar) {
+      metaItems.push(<span key="prem-year">{formatPersianYear(premiere.year_solar)}</span>);
+    }
+    if (productions.length > 1) {
+      metaItems.push(
+        <span key="prod-cnt" className="text-accent font-medium">
+          {formatPersianNumber(productions.length)} اجرا
+        </span>
+      );
+    }
+  }
   if (edition.publisher) {
     metaItems.push(
       <span key="pub" className="font-semibold text-ink">
@@ -233,20 +263,31 @@ export default function PlayCard({ edition, onClick, onOpenEditionId, onCompareW
                 <bdi>{edition.title_fa}</bdi>
               </button>
             </h3>
-            <span
-              title={statusText}
-              aria-label={statusText}
-              className={`inline-flex items-center justify-center shrink-0 ${
-                edition.is_verified ? 'text-success' : 'text-warning'
-              }`}
-            >
-              {edition.is_verified ? (
+            {edition.is_verified ? (
+              <span
+                title={statusText}
+                aria-label={statusText}
+                className="inline-flex items-center justify-center shrink-0 text-success"
+              >
                 <CheckCircle2 className="w-4 h-4 shrink-0" strokeWidth={2} aria-hidden="true" />
-              ) : (
-                <Hourglass className="w-4 h-4 shrink-0" strokeWidth={2} aria-hidden="true" />
-              )}
-              <span className="sr-only">{statusText}</span>
-            </span>
+                <span className="sr-only">{statusText}</span>
+              </span>
+            ) : (
+              <span
+                title="ثبت‌شده توسط مشارکت‌کننده — در انتظار بررسی ویراستاران"
+                aria-label={statusText}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-warning-soft text-warning border border-warning/30 shrink-0"
+              >
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                <span>تأییدنشده</span>
+              </span>
+            )}
+            {isStagedUnpublished && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-subtle text-ink-muted border border-border shrink-0">
+                <Theater className="w-3 h-3 shrink-0 text-accent" strokeWidth={1.75} aria-hidden="true" />
+                <span>اجراشده (چاپ‌نشده)</span>
+              </span>
+            )}
           </div>
           {(work.original_title || work.title_en) && (
             <p className="text-xs text-ink-muted mt-0.5 truncate" dir="auto">

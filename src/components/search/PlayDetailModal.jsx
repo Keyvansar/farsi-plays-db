@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, ExternalLink, Library, Link2 } from 'lucide-react';
+import { AlertTriangle, ChevronLeft, ExternalLink, Library, Link2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import Modal from '../ui/Modal';
 import { joinNamesFromArray, sanitizeUrl } from '../../utils/textUtils';
@@ -14,6 +14,7 @@ import {
 import { toast } from 'sonner';
 import { getEditionFull } from '../submit/submitActions';
 import EditHistorySection from './EditHistorySection';
+import ProductionsSection from './ProductionsSection';
 
 // 🆕 Fetch other editions of the same work (extracted for useQuery)
 async function fetchOtherEditions(workId, editionId) {
@@ -41,6 +42,7 @@ async function fetchOtherEditions(workId, editionId) {
 
 export default function PlayDetailModal({
   edition,
+  user,
   canModerate = false,
   onClose,
   onEdit,
@@ -50,6 +52,7 @@ export default function PlayDetailModal({
   onSwitchEdition,
   onSelectPerson,
   onSelectBook,
+  onProductionAdded,
 }) {
   const inRouter = useInRouterContext();
   // 🆕 Which edition card is currently being switched to
@@ -140,6 +143,19 @@ export default function PlayDetailModal({
       }
     >
       <div className="p-6 space-y-6">
+        {!edition.is_verified && (
+          <div
+            role="status"
+            className="flex items-start gap-2.5 p-3.5 rounded-xl bg-warning-soft border border-warning/30 text-sm text-ink"
+          >
+            <AlertTriangle className="w-4 h-4 text-warning shrink-0 mt-0.5" strokeWidth={2} aria-hidden="true" />
+            <div>
+              <span className="font-bold text-warning">تأییدنشده:</span>{' '}
+              <span>این اثر توسط یکی از کاربران ثبت شده و هنوز به تأیید ویراستاران نرسیده است.</span>
+            </div>
+          </div>
+        )}
+
         {/* Basic Info */}
         <section>
           <h3 className="text-sm font-bold text-accent mb-3">اطلاعات اصلی</h3>
@@ -205,7 +221,22 @@ export default function PlayDetailModal({
           </div>
         </section>
 
+        {/* Stage Productions Timeline (Phase 2) */}
+        <ProductionsSection
+          edition={edition}
+          user={user}
+          canModerate={canModerate}
+          onProductionAdded={onProductionAdded}
+        />
+
         {/* Publication */}
+        {(edition.publication_status !== 'staged_unpublished' ||
+          edition.publisher ||
+          edition.isbn ||
+          edition.publication_year_solar ||
+          edition.publication_year_gregorian ||
+          edition.page_count ||
+          edition.book_id) && (
         <section className="pt-4 border-t border-border">
           <h3 className="text-sm font-bold text-accent mb-3">نشر</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm tabular-nums">
@@ -281,6 +312,7 @@ export default function PlayDetailModal({
             )}
           </div>
         </section>
+        )}
 
         {/* Cast & Performance Info */}
         <section className="pt-4 border-t border-border">

@@ -5,6 +5,7 @@ import { supabase } from '../../lib/supabase';
 import { formatPersianNumber, parseFlexibleDigits } from '../../utils/bilingual';
 import {
   CAST_AGE_GROUP_OPTIONS,
+  CATALOG_PHASE_OPTIONS,
   PUBLICATION_STATUS_OPTIONS,
 } from '../../constants/editionConstants';
 
@@ -28,6 +29,7 @@ export default function FilterSidebar({
 }) {
   const pubStatusId = useId();
   const isBooksView = viewMode === 'books';
+  const isProductionsView = viewMode === 'productions';
   const updateFilter = (key, value) => setFilters((prev) => ({ ...prev, [key]: value }));
 
   const updateNumericFilter = (key, raw) => {
@@ -63,6 +65,80 @@ export default function FilterSidebar({
         )}
       </div>
 
+      {/* Catalog Phase Filter — Editions unified view */}
+      {!isBooksView && !isProductionsView && (
+        <fieldset className="space-y-1.5">
+          <legend className="block text-sm font-semibold text-ink mb-1.5">دستهٔ نمایشنامه</legend>
+          <div className="grid grid-cols-3 gap-1">
+            {CATALOG_PHASE_OPTIONS.map((opt) => {
+              const active = filters.status === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => updateFilter('status', opt.value)}
+                  className={`min-h-[36px] px-1.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors duration-150 cursor-pointer ${
+                    active
+                      ? 'bg-accent text-accent-fg border-accent'
+                      : 'bg-surface text-ink-muted border-border hover:border-border-strong hover:text-ink'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      )}
+
+      {/* Stage Production Filters — Productions tab */}
+      {isProductionsView && (
+        <div className="space-y-3">
+          <div>
+            <label htmlFor="filter-director" className="block text-sm font-semibold text-ink mb-1">
+              کارگردان
+            </label>
+            <input
+              id="filter-director"
+              type="text"
+              placeholder="مثلاً بهرام بیضایی…"
+              value={filters.director || ''}
+              onChange={(e) => updateFilter('director', e.target.value)}
+              className="w-full min-h-[38px] px-3 py-1.5 border border-border-strong rounded-lg text-sm bg-surface text-ink placeholder:text-ink-muted focus:border-accent"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label htmlFor="filter-city" className="block text-xs font-semibold text-ink mb-1">
+                شهر اجرا
+              </label>
+              <input
+                id="filter-city"
+                type="text"
+                placeholder="تهران، شیراز…"
+                value={filters.city || ''}
+                onChange={(e) => updateFilter('city', e.target.value)}
+                className="w-full min-h-[38px] px-2.5 py-1.5 border border-border-strong rounded-lg text-sm bg-surface text-ink placeholder:text-ink-muted focus:border-accent"
+              />
+            </div>
+            <div>
+              <label htmlFor="filter-festival" className="block text-xs font-semibold text-ink mb-1">
+                جشنواره
+              </label>
+              <input
+                id="filter-festival"
+                type="text"
+                placeholder="فجر، دانشجویی…"
+                value={filters.festival || ''}
+                onChange={(e) => updateFilter('festival', e.target.value)}
+                className="w-full min-h-[38px] px-2.5 py-1.5 border border-border-strong rounded-lg text-sm bg-surface text-ink placeholder:text-ink-muted focus:border-accent"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Writers */}
       <AutocompleteSelect
         label="نویسندگان"
@@ -78,20 +154,22 @@ export default function FilterSidebar({
         placeholder="نام نویسنده…"
       />
 
-      {/* Translators */}
-      <AutocompleteSelect
-        label="مترجمان"
-        selectedValues={filters.translators}
-        onChange={(newValues) => setFilters({ ...filters, translators: newValues })}
-        searchFn={async (term) => {
-          const { data } = await supabase.rpc('search_translators', {
-            search_term: term,
-            limit_val: 50,
-          });
-          return (data || []).map(({ name }) => ({ value: name, label: name }));
-        }}
-        placeholder="نام مترجم…"
-      />
+      {/* Translators — Editions & Books views */}
+      {!isProductionsView && (
+        <AutocompleteSelect
+          label="مترجمان"
+          selectedValues={filters.translators}
+          onChange={(newValues) => setFilters({ ...filters, translators: newValues })}
+          searchFn={async (term) => {
+            const { data } = await supabase.rpc('search_translators', {
+              search_term: term,
+              limit_val: 50,
+            });
+            return (data || []).map(({ name }) => ({ value: name, label: name }));
+          }}
+          placeholder="نام مترجم…"
+        />
+      )}
 
       {/* Source Type */}
       <fieldset className="space-y-1.5">
@@ -152,6 +230,7 @@ export default function FilterSidebar({
           </div>
         </div>
 
+        {!isProductionsView && (
         <div className="grid grid-cols-2 gap-2">
           <div>
             <span className="block text-xs text-ink-muted mb-1">بازیگر زن</span>
@@ -205,6 +284,7 @@ export default function FilterSidebar({
             </div>
           </div>
         </div>
+        )}
       </fieldset>
       </div>
       )}
@@ -299,7 +379,9 @@ export default function FilterSidebar({
       {/* Year Range */}
       <div className="pt-4 border-t border-border">
       <fieldset>
-        <legend className="block text-sm font-semibold text-ink mb-2">سال انتشار (شمسی)</legend>
+        <legend className="block text-sm font-semibold text-ink mb-2">
+          {isProductionsView ? 'سال اجرا (شمسی)' : 'سال انتشار / اجرا (شمسی)'}
+        </legend>
         <div className="flex items-center gap-2">
           <input
             type="text"
@@ -326,28 +408,31 @@ export default function FilterSidebar({
       </fieldset>
       </div>
 
-      {/* Publication Status */}
-      <div>
-        <label htmlFor={pubStatusId} className="block text-sm font-semibold text-ink mb-1.5">
-          وضعیت انتشار
-        </label>
-        <select
-          id={pubStatusId}
-          value={filters.status}
-          onChange={(e) => updateFilter('status', e.target.value)}
-          className="w-full min-h-[40px] px-3 py-2 border border-border-strong rounded-lg text-sm bg-surface text-ink focus:border-accent"
-        >
-          <option value="all">همه</option>
-          {PUBLICATION_STATUS_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
-      </div>
+      {/* Publication Status — Editions & Books views */}
+      {!isProductionsView && (
+        <div>
+          <label htmlFor={pubStatusId} className="block text-sm font-semibold text-ink mb-1.5">
+            وضعیت انتشار
+          </label>
+          <select
+            id={pubStatusId}
+            value={filters.status}
+            onChange={(e) => updateFilter('status', e.target.value)}
+            className="w-full min-h-[40px] px-3 py-2 border border-border-strong rounded-lg text-sm bg-surface text-ink focus:border-accent"
+          >
+            <option value="all">همه</option>
+            {!isBooksView && <option value="published_only">فقط آثار منتشرشده / چاپی</option>}
+            {PUBLICATION_STATUS_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
       {/* Tags — editions view only */}
-      {!isBooksView && (
+      {!isBooksView && !isProductionsView && (
       <AutocompleteSelect
         label="برچسب‌ها"
         selectedValues={filters.tags}
@@ -375,10 +460,12 @@ export default function FilterSidebar({
       <fieldset className="space-y-2 pt-3 border-t border-border">
         <legend className="sr-only">فیلترهای تکمیلی</legend>
         {[
-          ...(canModerate ? [{ key: 'verifiedOnly', label: 'فقط تایید شده‌ها' }] : []),
-          ...(!isBooksView ? [{ key: 'hasSynopsis', label: 'دارای خلاصه' }] : []),
-          { key: 'inCollection', label: isBooksView ? 'فقط کتاب‌های مجموعه' : 'بخشی از مجموعه' },
-          ...(!isBooksView ? [{ key: 'hasLinks', label: 'دارای لینک خارجی' }] : []),
+          ...(!isBooksView || canModerate ? [{ key: 'verifiedOnly', label: 'فقط تأییدشده‌ها' }] : []),
+          ...(!isBooksView && !isProductionsView ? [{ key: 'hasSynopsis', label: 'دارای خلاصه' }] : []),
+          ...(!isProductionsView
+            ? [{ key: 'inCollection', label: isBooksView ? 'فقط کتاب‌های مجموعه' : 'بخشی از مجموعه' }]
+            : []),
+          ...(!isBooksView && !isProductionsView ? [{ key: 'hasLinks', label: 'دارای لینک خارجی' }] : []),
         ].map((toggle) => (
           <label key={toggle.key} className="flex items-center gap-2 cursor-pointer text-sm text-ink">
             <input
@@ -392,7 +479,7 @@ export default function FilterSidebar({
         ))}
       </fieldset>
 
-      {/* Monologue Filter (Bottom) — editions view only */}
+      {/* Monologue Filter (Bottom) — editions & productions views */}
       {!isBooksView && (
       <div className="pt-3 border-t border-border">
         <button

@@ -1,10 +1,11 @@
 import React, { Suspense, lazy, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { BookOpen, ChevronDown, Library, Search, SlidersHorizontal, X } from 'lucide-react';
+import { BookOpen, ChevronDown, Library, Search, SlidersHorizontal, Theater, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { PAGE_SIZE_OPTIONS, useSearch } from '../../hooks/useSearch';
 import { useSearchBooks } from '../../hooks/useSearchBooks';
+import { useSearchProductions } from '../../hooks/useSearchProductions';
 import { useSearchSuggestions } from '../../hooks/useSearchSuggestions';
 import { getEditionFull } from '../submit/submitActions';
 import { formatPersianNumber, mirrorHorizontalInRTL } from '../../utils/bilingual';
@@ -24,13 +25,14 @@ const EditSuggestModal = lazy(() => import('./EditSuggestModal'));
 const DeleteConfirmModal = lazy(() => import('./DeleteConfirmModal'));
 
 interface SearchViewProps {
-  user: { id?: string; email?: string } | null;
+  user: { id?: string; email?: string; email_confirmed_at?: string | null } | null;
   canModerate?: boolean;
 }
 
 const VIEW_MODES = [
   { id: 'editions' as const, label: 'فهرست نمایشنامه‌ها', Icon: BookOpen },
   { id: 'books' as const, label: 'کتاب‌ها', Icon: Library },
+  { id: 'productions' as const, label: 'اجراها', Icon: Theater },
 ];
 
 export default function SearchView({ user, canModerate = false }: SearchViewProps) {
@@ -74,6 +76,22 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
     enabled: viewMode === 'books',
   });
 
+  const {
+    productions,
+    totalCount: productionsTotalCount,
+    loading: productionsLoading,
+    error: productionsError,
+    totalPages: productionsTotalPages,
+    refetch: refetchProductions,
+  } = useSearchProductions({
+    searchTerm,
+    filters,
+    page,
+    pageSize,
+    sortBy,
+    enabled: viewMode === 'productions',
+  });
+
   const handleOpenPlayFromBook = async (editionId: string) => {
     try {
       const fullEdition = await getEditionFull(editionId);
@@ -89,17 +107,45 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
   };
 
   const isBooksView = viewMode === 'books';
-  const activeLoading = isBooksView ? booksLoading : loading;
-  const activeError = isBooksView ? booksError : error;
-  const activeTotalCount = isBooksView ? booksTotalCount : totalCount;
-  const activeTotalPages = isBooksView ? booksTotalPages : totalPages;
-  const activeRefetch = isBooksView ? refetchBooks : fetchResults;
+  const isProductionsView = viewMode === 'productions';
+  const activeLoading = isBooksView
+    ? booksLoading
+    : isProductionsView
+      ? productionsLoading
+      : loading;
+  const activeError = isBooksView
+    ? booksError
+    : isProductionsView
+      ? productionsError
+      : error;
+  const activeTotalCount = isBooksView
+    ? booksTotalCount
+    : isProductionsView
+      ? productionsTotalCount
+      : totalCount;
+  const activeTotalPages = isBooksView
+    ? booksTotalPages
+    : isProductionsView
+      ? productionsTotalPages
+      : totalPages;
+  const activeRefetch = isBooksView
+    ? refetchBooks
+    : isProductionsView
+      ? refetchProductions
+      : fetchResults;
 
-  const isEmptyResults = !activeLoading && !activeError && (isBooksView ? books.length === 0 : results.length === 0);
+  const isEmptyResults =
+    !activeLoading &&
+    !activeError &&
+    (isBooksView
+      ? books.length === 0
+      : isProductionsView
+        ? productions.length === 0
+        : results.length === 0);
   const { suggestions } = useSearchSuggestions({
     searchTerm,
     searchScope,
-    enabled: isEmptyResults && Boolean(searchTerm.trim()),
+    enabled: isEmptyResults && !isProductionsView && Boolean(searchTerm.trim()),
     maxResults: 5,
   });
 
@@ -113,7 +159,29 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
     filters.inCollection,
     filters.verifiedOnly,
   ].filter(Boolean).length;
-  const displayActiveCount = isBooksView ? booksActiveCount : activeCount;
+
+  const productionsActiveCount = [
+    filters.playwrights.length > 0,
+    Boolean(filters.director),
+    Boolean(filters.city),
+    Boolean(filters.festival),
+    filters.sourceType !== 'all',
+    Boolean(filters.yearMin),
+    Boolean(filters.yearMax),
+    Boolean(filters.castMin),
+    Boolean(filters.castMax),
+    Boolean(filters.durationMin),
+    Boolean(filters.durationMax),
+    filters.ageGroups.length > 0,
+    filters.monologueOnly,
+    filters.verifiedOnly,
+  ].filter(Boolean).length;
+
+  const displayActiveCount = isBooksView
+    ? booksActiveCount
+    : isProductionsView
+      ? productionsActiveCount
+      : activeCount;
 
   const handleDataMutated = () => {
     invalidateCatalogQueries(queryClient);
@@ -169,29 +237,35 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
           }}
           className="surface-card p-3 sm:p-4 rounded-xl flex flex-col sm:flex-row gap-3 mb-5"
         >
-          <div className="sm:w-36 shrink-0">
-            <label htmlFor="search-scope" className="sr-only">محدودهٔ جست‌وجو</label>
-            <select
-              id="search-scope"
-              value={searchScope}
-              onChange={(e) => setSearchScope(e.target.value as SearchScope)}
-              className="w-full min-h-[44px] px-3 py-2.5 border border-border-strong rounded-lg text-sm bg-surface text-ink focus:border-accent"
-            >
-              <option value="all">همه فیلدها</option>
-              <option value="title">عنوان</option>
-              <option value="author">نویسنده</option>
-              <option value="translator">مترجم</option>
-              <option value="publisher">ناشر</option>
-              <option value="synopsis">خلاصه</option>
-            </select>
-          </div>
+          {!isProductionsView && (
+            <div className="sm:w-36 shrink-0">
+              <label htmlFor="search-scope" className="sr-only">محدودهٔ جست‌وجو</label>
+              <select
+                id="search-scope"
+                value={searchScope}
+                onChange={(e) => setSearchScope(e.target.value as SearchScope)}
+                className="w-full min-h-[44px] px-3 py-2.5 border border-border-strong rounded-lg text-sm bg-surface text-ink focus:border-accent"
+              >
+                <option value="all">همه فیلدها</option>
+                <option value="title">عنوان</option>
+                <option value="author">نویسنده</option>
+                <option value="translator">مترجم</option>
+                <option value="publisher">ناشر</option>
+                <option value="synopsis">خلاصه</option>
+              </select>
+            </div>
+          )}
           <div className="flex-1 flex items-center gap-1 p-1 border border-border-strong rounded-xl bg-surface focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/25 transition-colors duration-150">
             <label htmlFor="catalog-search-input" className="sr-only">جست‌وجو در نمایشنامه‌ها</label>
             <input
               id="catalog-search-input"
               type="text"
               dir="rtl"
-              placeholder="جست‌وجوی عنوان، نام اصلی، نویسنده، مترجم یا ناشر…"
+              placeholder={
+                isProductionsView
+                  ? 'جست‌وجوی عنوان، نویسنده، کارگردان، سالن، شهر یا جشنواره…'
+                  : 'جست‌وجوی عنوان، نام اصلی، نویسنده، مترجم یا ناشر…'
+              }
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="flex-1 min-w-0 h-9 ps-3 pe-1 bg-transparent text-sm text-ink text-start placeholder:text-ink-muted focus:outline-none focus-visible:outline-none"
@@ -266,11 +340,14 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
                 ? 'در حال جست‌وجو…'
                 : isBooksView
                   ? `${formatPersianNumber(activeTotalCount)} کتاب یافت شد`
-                  : `${formatPersianNumber(activeTotalCount)} نمایشنامه یافت شد`}
+                  : isProductionsView
+                    ? `${formatPersianNumber(activeTotalCount)} اثر اجراشدهٔ چاپ‌نشده یافت شد`
+                    : `${formatPersianNumber(activeTotalCount)} نمایشنامه یافت شد`}
             </p>
             <SortControl
               id="sort-by-select"
               value={sortBy}
+              viewMode={viewMode}
               onChange={(nextSort: SortOption) => {
                 setSortBy(nextSort);
                 setPage(1);
@@ -343,6 +420,7 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
           <SearchResults
             results={results}
             books={books as never[]}
+            productions={productions as never[]}
             loading={activeLoading}
             error={activeError}
             onRetry={activeRefetch}
@@ -369,6 +447,7 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
       {selectedEdition && (
         <PlayDetailModal
           edition={selectedEdition}
+          user={user}
           canModerate={canModerate}
           onClose={() => setSelectedEdition(null)}
           onEdit={(ed: Edition) => setEditModalTarget(ed)}
@@ -376,6 +455,11 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
           onFlag={(ed: Edition) => { setEditTarget(ed); setEditMode('flag'); }}
           onDelete={(ed: Edition) => setDeleteTarget(ed)}
           onSwitchEdition={(ed: Edition) => setSelectedEdition(ed)}
+          onProductionAdded={async (editionId: string) => {
+            handleDataMutated();
+            const refreshed = await getEditionFull(editionId);
+            if (refreshed) setSelectedEdition(refreshed);
+          }}
           onSelectPerson={handleSelectPerson}
           onSelectBook={(bookId: string) => {
             setSelectedEdition(null);

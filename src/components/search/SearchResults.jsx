@@ -2,12 +2,14 @@ import React from 'react';
 import { AlertCircle, RotateCcw, SearchX, Sparkles } from 'lucide-react';
 import PlayCard from './PlayCard';
 import BookCard from './BookCard';
+import ProductionCard from './ProductionCard';
 import SearchSkeleton from './SearchSkeleton';
 import { SUGGESTION_CATEGORY_LABELS } from '../../hooks/useSearchSuggestions';
 
 export default function SearchResults({
   results,
   books = [],
+  productions = [],
   loading,
   error = false,
   onRetry,
@@ -56,7 +58,12 @@ export default function SearchResults({
   }
 
   // Empty state (calm explanation + clear filter-reset CTA)
-  const isEmpty = viewMode === 'books' ? !books || books.length === 0 : !results || results.length === 0;
+  const isEmpty =
+    viewMode === 'books'
+      ? !books || books.length === 0
+      : viewMode === 'productions'
+        ? !productions || productions.length === 0
+        : !results || results.length === 0;
   if (isEmpty) {
     return (
       <div className="surface-card rounded-xl p-10 text-center space-y-3">
@@ -67,7 +74,9 @@ export default function SearchResults({
         <p className="text-sm text-ink-muted max-w-md mx-auto">
           {viewMode === 'books'
             ? 'با عبارت جست‌وجو یا فیلترهای فعلی کتابی پیدا نشد.'
-            : 'با عبارت جست‌وجو یا فیلترهای فعلی نمایشنامه‌ای پیدا نشد.'}
+            : viewMode === 'productions'
+              ? 'با عبارت جست‌وجو یا فیلترهای فعلی نمایشنامهٔ اجراشدهٔ چاپ‌نشده‌ای پیدا نشد.'
+              : 'با عبارت جست‌وجو یا فیلترهای فعلی نمایشنامه‌ای پیدا نشد.'}
         </p>
         {suggestions.length > 0 && onSelectSuggestion && (
           <div className="pt-2 space-y-2.5 max-w-lg mx-auto">
@@ -120,6 +129,20 @@ export default function SearchResults({
             book={book}
             onClick={() => onBookClick?.(book)}
             onOpenPlay={onOpenPlayFromBook}
+          />
+        ))}
+      </div>
+    );
+  }
+
+  if (viewMode === 'productions') {
+    return (
+      <div className="space-y-4">
+        {productions.map((edition) => (
+          <ProductionCard
+            key={edition.id}
+            edition={edition}
+            onClick={() => onCardClick(edition)}
           />
         ))}
       </div>

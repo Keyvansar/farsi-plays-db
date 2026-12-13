@@ -63,10 +63,19 @@ export default function SortControl({
   id,
   label = 'مرتب‌سازی:',
   className = '',
+  viewMode = 'editions',
 }) {
   const autoId = useId();
   const selectId = id || autoId;
-  const { field, dir } = resolveSortState(value);
+  const availableFields =
+    viewMode === 'productions'
+      ? SORT_FIELDS.filter((f) => ['pub_year', 'title', 'created'].includes(f.key)).map((f) =>
+          f.key === 'pub_year' ? { ...f, label: 'سال اجرا' } : f
+        )
+      : SORT_FIELDS;
+  const rawResolved = resolveSortState(value);
+  const field = availableFields.find((f) => f.key === rawResolved.field.key) || availableFields[0];
+  const dir = rawResolved.field.key === field.key ? rawResolved.dir : field.defaultDir;
   const isDesc = dir === 'desc';
 
   const currentHint = isDesc ? field.descHint : field.ascHint;
@@ -74,7 +83,7 @@ export default function SortControl({
   const toggleLabel = `${field.label}: ${currentHint} — تغییر به ${nextHint}`;
 
   const handleFieldChange = (nextKey) => {
-    const nextField = SORT_FIELDS.find((f) => f.key === nextKey) || SORT_FIELDS[0];
+    const nextField = availableFields.find((f) => f.key === nextKey) || availableFields[0];
     onChange(nextField[nextField.defaultDir]);
   };
 
@@ -94,7 +103,7 @@ export default function SortControl({
           onChange={(e) => handleFieldChange(e.target.value)}
           className="min-h-[34px] px-2.5 py-1 border border-border rounded-lg text-xs font-semibold bg-surface text-ink focus:border-accent cursor-pointer"
         >
-          {SORT_FIELDS.map((opt) => (
+          {availableFields.map((opt) => (
             <option key={opt.key} value={opt.key}>
               {opt.label}
             </option>

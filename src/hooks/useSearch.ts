@@ -8,6 +8,7 @@ import type {
   Edition,
   EditionTag,
   ExternalReference,
+  Production,
   SearchFilters,
   SearchScope,
 } from '../types';
@@ -29,7 +30,7 @@ export const SORT_OPTIONS = [
 ] as const;
 
 export type SortOption = (typeof SORT_OPTIONS)[number]['value'];
-export type CatalogViewMode = 'editions' | 'books';
+export type CatalogViewMode = 'editions' | 'books' | 'productions';
 const DEFAULT_SORT: SortOption = 'newest';
 
 const parsePageSize = (raw: string | null): number => {
@@ -66,6 +67,9 @@ export const defaultFilters: SearchFilters = {
   hasSynopsis: false,
   inCollection: false,
   hasLinks: false,
+  director: '',
+  city: '',
+  festival: '',
 };
 
 interface SearchQueryParams {
@@ -101,6 +105,7 @@ interface SearchEditionRpcRow {
   collection_title: string | null;
   translator_fa: string[] | null;
   is_verified: boolean;
+  is_auto_hidden?: boolean;
   flag_count: number;
   book_id?: string | null;
   book_title_fa?: string | null;
@@ -117,6 +122,7 @@ interface SearchEditionRpcRow {
   work_alternative_titles: string[] | null;
   edition_tags: EditionTag[] | null;
   external_references: ExternalReference[] | null;
+  productions?: Production[] | null;
   total_count: number;
 }
 
@@ -195,6 +201,7 @@ async function fetchSearchResults(params: SearchQueryParams): Promise<SearchResu
     collection_title: row.collection_title,
     translator_fa: row.translator_fa || [],
     is_verified: row.is_verified,
+    is_auto_hidden: row.is_auto_hidden ?? false,
     flag_count: row.flag_count,
     book_id: row.book_id ?? null,
     book_title_fa: row.book_title_fa ?? null,
@@ -213,6 +220,7 @@ async function fetchSearchResults(params: SearchQueryParams): Promise<SearchResu
     },
     edition_tags: row.edition_tags || [],
     external_references: row.external_references || [],
+    productions: Array.isArray(row.productions) ? row.productions : [],
   }));
 
   return {
@@ -226,8 +234,12 @@ function parseInitialSearchState(searchParams: URLSearchParams) {
   const sourceType: SearchFilters['sourceType'] =
     rawSourceType === 'fa' || rawSourceType === 'translated' ? rawSourceType : 'all';
 
+  const rawView = searchParams.get('view');
+  const viewMode: CatalogViewMode =
+    rawView === 'books' ? 'books' : rawView === 'productions' ? 'productions' : 'editions';
+
   return {
-    viewMode: (searchParams.get('view') === 'books' ? 'books' : 'editions') as CatalogViewMode,
+    viewMode,
     searchTerm: searchParams.get('q') || '',
     searchScope: (searchParams.get('scope') || 'all') as SearchScope | string,
     page: Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1),
@@ -257,6 +269,9 @@ function parseInitialSearchState(searchParams: URLSearchParams) {
       hasSynopsis: searchParams.get('syn') === '1',
       inCollection: searchParams.get('col') === '1',
       hasLinks: searchParams.get('lnk') === '1',
+      director: searchParams.get('dir') || '',
+      city: searchParams.get('city') || '',
+      festival: searchParams.get('fest') || '',
     } as SearchFilters,
   };
 }
@@ -340,6 +355,7 @@ export function useSearch(options?: { enabled?: boolean }) {
       const params = new URLSearchParams();
 
       if (viewMode === 'books') params.set('view', 'books');
+      if (viewMode === 'productions') params.set('view', 'productions');
       if (searchTerm) params.set('q', searchTerm);
       if (searchScope !== 'all') params.set('scope', searchScope);
       if (page > 1) params.set('page', String(page));
@@ -369,6 +385,9 @@ export function useSearch(options?: { enabled?: boolean }) {
       if (filters.hasSynopsis) params.set('syn', '1');
       if (filters.inCollection) params.set('col', '1');
       if (filters.hasLinks) params.set('lnk', '1');
+      if (filters.director) params.set('dir', filters.director);
+      if (filters.city) params.set('city', filters.city);
+      if (filters.festival) params.set('fest', filters.festival);
 
       const nextQuery = params.toString();
       if (nextQuery !== currentUrlQuery) {
@@ -394,7 +413,7 @@ export function useSearch(options?: { enabled?: boolean }) {
         pageSize,
         sortBy,
       }),
-    enabled: queryEnabled && viewMode !== 'books' && Boolean(supabase),
+    enabled: queryEnabled && viewMode === 'editions' && Boolean(supabase),
     placeholderData: keepPreviousData,
     staleTime: 30 * 1000,
   });

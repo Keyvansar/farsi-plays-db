@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  AlertTriangle,
   BookOpen,
   Building2,
   Check,
@@ -10,7 +11,6 @@ import {
   Clock,
   ExternalLink,
   Flag,
-  Hourglass,
   Link2,
   Pencil,
   RotateCcw,
@@ -33,6 +33,7 @@ import {
 } from '../../constants/editionConstants';
 import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
 import EditHistorySection from './EditHistorySection';
+import ProductionsSection from './ProductionsSection';
 import type { Edition } from '../../types';
 
 const EditModal = lazy(() => import('./EditModal'));
@@ -61,7 +62,7 @@ async function fetchOtherEditions(workId: string, currentId: string): Promise<Ot
 }
 
 interface PlayPageViewProps {
-  user: { id?: string; email?: string } | null;
+  user: { id?: string; email?: string; email_confirmed_at?: string | null } | null;
   canModerate?: boolean;
 }
 
@@ -226,17 +227,22 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
               <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
                 <bdi>{edition.title_fa}</bdi>
               </h1>
-              <span
-                title={edition.is_verified ? 'تایید شده' : 'در انتظار تایید'}
-                aria-label={edition.is_verified ? 'تایید شده' : 'در انتظار تایید'}
-                className={edition.is_verified ? 'text-success' : 'text-warning'}
-              >
-                {edition.is_verified ? (
+              {edition.is_verified ? (
+                <span
+                  title="تأییدشده"
+                  aria-label="تأییدشده"
+                  className="text-success"
+                >
                   <CheckCircle2 className="w-5 h-5" strokeWidth={2} aria-hidden="true" />
-                ) : (
-                  <Hourglass className="w-5 h-5" strokeWidth={2} aria-hidden="true" />
-                )}
-              </span>
+                </span>
+              ) : (
+                <span
+                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-warning-soft border border-warning/30 text-warning text-xs font-semibold"
+                >
+                  <AlertTriangle className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
+                  <span>تأییدنشده</span>
+                </span>
+              )}
             </div>
             {(work?.original_title || work?.title_en) && (
               <p className="text-sm text-ink-muted" dir="auto">
@@ -268,6 +274,19 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
 
         {/* Body */}
         <div className="p-6 space-y-6">
+          {!edition.is_verified && (
+            <div
+              role="status"
+              className="flex items-start gap-2.5 p-3.5 rounded-xl bg-warning-soft border border-warning/30 text-sm text-ink"
+            >
+              <AlertTriangle className="w-4 h-4 text-warning shrink-0 mt-0.5" strokeWidth={2} aria-hidden="true" />
+              <div>
+                <span className="font-bold text-warning">تأییدنشده:</span>{' '}
+                <span>این اثر توسط یکی از کاربران ثبت شده و هنوز به تأیید ویراستاران نرسیده است.</span>
+              </div>
+            </div>
+          )}
+
           {/* Core Metadata */}
           <section>
             <h2 className="text-sm font-bold text-accent mb-3">اطلاعات اصلی</h2>
@@ -340,7 +359,22 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
             </div>
           </section>
 
+          {/* Stage Productions Timeline (Phase 2) */}
+          <ProductionsSection
+            edition={edition}
+            user={user}
+            canModerate={canModerate}
+            onProductionAdded={() => refreshData()}
+          />
+
           {/* Publication */}
+          {(edition.publication_status !== 'staged_unpublished' ||
+            edition.publisher ||
+            edition.isbn ||
+            edition.publication_year_solar ||
+            edition.publication_year_gregorian ||
+            edition.page_count ||
+            edition.book_id) && (
           <section className="pt-4 border-t border-border">
             <h2 className="text-sm font-bold text-accent mb-3">نشر</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm tabular-nums">
@@ -394,6 +428,7 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
               )}
             </div>
           </section>
+          )}
 
           {/* Cast & Duration */}
           {(edition.cast_total != null || edition.duration_minutes != null || (edition.cast_age_groups?.length || 0) > 0) && (

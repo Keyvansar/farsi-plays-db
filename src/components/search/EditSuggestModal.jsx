@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../../lib/supabase';
 import Modal from '../ui/Modal';
 import { formatPersianNumber, formatPersianYear, formatWrittenYear, parseFlexibleDigits } from '../../utils/bilingual';
-import { invalidateModerationQueries } from '../../utils/cacheInvalidation';
+import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
 import {
   CAST_AGE_GROUP_OPTIONS,
   FLAG_TYPE_OPTIONS,
@@ -11,6 +11,7 @@ import {
   getCastAgeGroupLabel,
   getPublicationStatusLabel,
 } from '../../constants/editionConstants';
+import { reportEditionFlag } from '../submit/submitActions';
 import { toast } from 'sonner';
 
 const INT_SUGGEST_FIELDS = new Set([
@@ -152,20 +153,36 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', init
 
     try {
       if (isFlag) {
-        const { error } = await supabase.from('pending_submissions').insert({
-          action_type: 'flag',
-          edition_id: edition.id,
-          field_name: 'flag',
-          submitted_by: user?.id || null,
-          payload: {
-            title_fa: edition.title_fa,
-            flag_type: flagType,
-            description: description.trim(),
-          },
-        });
-        if (error) throw error;
-        invalidateModerationQueries(queryClient);
-        toast.success('گزارش شما برای بررسی ثبت شد. سپاس!');
+        const isVerifiedAccount = Boolean(user?.id && user?.email_confirmed_at);
+        if (isVerifiedAccount) {
+          const result = await reportEditionFlag(edition.id, flagType, description.trim());
+          invalidateModerationQueries(queryClient);
+          invalidateCatalogQueries(queryClient);
+          if (result.auto_hidden) {
+            toast.success(
+              'گزارش ثبت شد. به دلیل دریافت ۳ گزارش، این اثر تا بررسی ویراستاران به‌صورت خودکار مخفی شد.'
+            );
+          } else if (result.already_flagged) {
+            toast.success('گزارش قبلی شما برای این اثر به‌روزرسانی شد.');
+          } else {
+            toast.success('گزارش شما ثبت شد و در کارتابل ویراستاران قرار گرفت.');
+          }
+        } else {
+          const { error } = await supabase.from('pending_submissions').insert({
+            action_type: 'flag',
+            edition_id: edition.id,
+            field_name: 'flag',
+            submitted_by: user?.id || null,
+            payload: {
+              title_fa: edition.title_fa,
+              flag_type: flagType,
+              description: description.trim(),
+            },
+          });
+          if (error) throw error;
+          invalidateModerationQueries(queryClient);
+          toast.success('گزارش شما برای بررسی ثبت شد. سپاس!');
+        }
       } else {
         const fieldDef = SUGGESTABLE_FIELDS.find(f => f.key === selectedField);
         const payload = {
@@ -242,6 +259,14 @@ export default function EditSuggestModal({ edition, user, mode = 'suggest', init
                 placeholder="لطفاً خطای مشاهده شده را شرح دهید..."
               />
             </div>
+
+            {!edition?.is_verified && edition?.publication_status === 'staged_unpublished' && (
+              <p className="text-xs text-ink-muted bg-subtle border border-border rounded-lg p-3 leading-relaxed">
+                {user?.id && user?.email_confirmed_at
+                  ? 'در صورت دریافت ۳ گزارش از کاربران دارای ایمیل تأییدشده، این اثر تا بررسی ویراستاران به‌صورت خودکار مخفی می‌شود.'
+                  : 'گزارش شما برای بررسی ویراستاران ثبت می‌شود. مخفی‌سازی خودکار ۳-گزارشه تنها برای حساب‌های دارای ایمیل تأییدشده فعال است.'}
+              </p>
+            )}
           </>
         ) : (
           /* ===== SUGGEST MODE ===== */
