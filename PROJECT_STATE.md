@@ -141,7 +141,7 @@ Write mutations use `src/utils/cacheInvalidation.ts` (`invalidateCatalogQueries`
 
 ## 6. Deployment & Operational Notes
 
-- **Migrations:** Managed solely via `supabase/migrations/` (40 migrations through `20261213020000_production_cast_and_crew.sql`). Apply pending migrations to remote Supabase (`fznjnpbomymaufuskeyt`) with `supabase db push`.
+- **Migrations:** Managed solely via `supabase/migrations/` (41 migrations through `20261213030000_enrich_missing_latin_and_known_names.sql`). Apply pending migrations to remote Supabase (`fznjnpbomymaufuskeyt`) with `supabase db push`.
 - **Migration Invariants:** `pnpm run check:migrations` validates the latest chronological definition of critical RPCs and required indexes (runs in CI and Vitest).
 - **Auth config:** Supabase Site URL `https://farsiplays.netlify.app`, redirect includes `/reset-password` and `/submit`, Email provider **Confirm email** enabled; first-login `ProfileSetupGate` in `App.jsx` requires `display_name` + password.
 
