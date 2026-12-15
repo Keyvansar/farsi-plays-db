@@ -33,11 +33,12 @@ const optionalIntString = ({
 
 // ===== ZOD SCHEMA =====
 export const editionSchema = z.object({
-  title_fa: z.string().trim().min(3, 'عنوان باید حداقل ۳ حرف باشد'),
-  playwright_fa: z.string().trim().min(3, 'نام نویسنده الزامی است'),
+  title_fa: z.string().trim().min(2, 'عنوان باید حداقل ۲ حرف باشد'),
+  playwright_fa: z.string().trim().min(2, 'نام نویسنده الزامی است'),
   playwright_latin: z.string().optional().default(''),
   source_language: z.string().default('fa'),
   translator_fa: z.string().optional().default(''),
+  translator_latin: z.string().optional().default(''),
   publication_status: z.string().default('published'),
   publisher: z.string().optional().default(''),
   is_in_collection: z.boolean().default(false),
@@ -95,7 +96,7 @@ export const editionSchema = z.object({
 }).refine(
   (data) => {
     if (data.source_language !== 'fa') {
-      return data.translator_fa && data.translator_fa.trim().length >= 3;
+      return data.translator_fa && data.translator_fa.trim().length >= 2;
     }
     return true;
   },

@@ -11,6 +11,7 @@ const FIELD_LABELS: Record<string, string> = {
   playwright_latin: 'نام لاتین نویسنده',
   source_language: 'زبان اصلی',
   translator_fa: 'مترجم',
+  translator_latin: 'نام لاتین مترجم',
   publication_status: 'وضعیت انتشار',
   publisher: 'ناشر',
   is_in_collection: 'بخشی از مجموعه',
@@ -33,6 +34,16 @@ const FIELD_LABELS: Record<string, string> = {
   synopsis: 'خلاصه اثر',
   tags: 'برچسب‌ها',
   external_references: 'لینک‌های خارجی',
+  production: 'اطلاعات اجرا',
+  production_deleted: 'حذف اجرا',
+  complete_record: 'تکمیل اطلاعات اثر',
+  'book.title_fa': 'عنوان کتاب',
+  'book.publisher': 'ناشر کتاب',
+  'book.publication_year_solar': 'سال انتشار شمسی کتاب',
+  'book.publication_year_gregorian': 'سال انتشار میلادی کتاب',
+  'book.isbn': 'شابک کتاب',
+  'book.total_page_count': 'تعداد صفحات کتاب',
+  'book.publication_status': 'وضعیت انتشار کتاب',
 };
 
 interface EditHistoryRow {

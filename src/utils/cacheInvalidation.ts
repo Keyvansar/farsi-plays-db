@@ -3,6 +3,7 @@ import type { QueryClient } from '@tanstack/react-query';
 const CATALOG_QUERY_KEYS = [
   'search_editions',
   'search_productions',
+  'edition_full',
   'other_editions',
   'search_books',
   'book_detail',
@@ -19,6 +20,7 @@ const CATALOG_QUERY_KEYS = [
   'edit_history',
   'search_suggestions',
   'duplicate_detection',
+  'my_contributions',
 ] as const;
 
 export function invalidateCatalogQueries(queryClient: QueryClient): void {
@@ -30,4 +32,5 @@ export function invalidateCatalogQueries(queryClient: QueryClient): void {
 export function invalidateModerationQueries(queryClient: QueryClient): void {
   queryClient.invalidateQueries({ queryKey: ['pending_submissions'] });
   queryClient.invalidateQueries({ queryKey: ['flagged_editions'] });
+  queryClient.invalidateQueries({ queryKey: ['my_contributions'] });
 }

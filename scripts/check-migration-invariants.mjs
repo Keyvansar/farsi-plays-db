@@ -113,6 +113,8 @@ const RPC_INVARIANTS = [
       { label: 'role-aware Phase 2 visibility and auto-hide gating', pattern: /v_is_mod[\s\S]*?e\.publication_status\s*=\s*'staged_unpublished'[\s\S]*?is_auto_hidden/i },
       { label: 'pagination upper bound (LEAST)', pattern: /LEAST\(/i },
       { label: 'LIKE wildcard escaping', pattern: /escape_like_pattern/i },
+      { label: 'compact-key space-tolerant fuzzy matching', pattern: /normalize_farsi_compact_key/i },
+      { label: 'optional server-side work grouping', pattern: /group_by_work[\s\S]*?matched_edition_count/i },
     ],
   },
   {
@@ -122,6 +124,7 @@ const RPC_INVARIANTS = [
       { label: 'staged_unpublished filter and auto-hide gating', pattern: /e\.publication_status\s*=\s*'staged_unpublished'[\s\S]*?is_auto_hidden/i },
       { label: 'pagination upper bound (LEAST)', pattern: /LEAST\(/i },
       { label: 'LIKE wildcard escaping', pattern: /escape_like_pattern/i },
+      { label: 'compact-key space-tolerant fuzzy matching', pattern: /normalize_farsi_compact_key/i },
     ],
   },
   {
@@ -132,6 +135,7 @@ const RPC_INVARIANTS = [
       { label: 'pagination upper bound (LEAST)', pattern: /LEAST\(/i },
       { label: 'LIKE wildcard escaping', pattern: /escape_like_pattern/i },
       { label: 'pre-aggregated book_written_years CTE', pattern: /\bbook_written_years\s+AS\s*\(/i },
+      { label: 'compact-key space-tolerant fuzzy matching', pattern: /normalize_farsi_compact_key/i },
     ],
   },
   {
@@ -198,6 +202,27 @@ const RPC_INVARIANTS = [
     ],
   },
   {
+    fn: 'update_production_direct',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'FOR UPDATE row lock', pattern: /\bFOR\s+UPDATE\b/i },
+      { label: 'email confirmation & ownership check for non-moderators', pattern: /is_email_confirmed\(\)[\s\S]*?submitted_by\s+IS\s+DISTINCT\s+FROM/i },
+      { label: 'http(s) source_url validation', pattern: /\^https\?:\/\// },
+      { label: 'crew sanitization', pattern: /sanitize_production_crew/i },
+      { label: 'edit_history audit logging', pattern: /INSERT\s+INTO\s+public\.edit_history/i },
+    ],
+  },
+  {
+    fn: 'delete_production_direct',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'moderator/admin role check', pattern: /v_role\s+NOT\s+IN\s*\(\s*'moderator'/i },
+      { label: 'FOR UPDATE row lock', pattern: /\bFOR\s+UPDATE\b/i },
+      { label: 'premiere fallback promotion', pattern: /v_next_premiere_id[\s\S]*?SET\s+is_premiere\s*=\s*true/i },
+      { label: 'edit_history audit logging', pattern: /INSERT\s+INTO\s+public\.edit_history/i },
+    ],
+  },
+  {
     fn: 'report_edition_flag',
     rules: [
       { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
@@ -236,6 +261,39 @@ const RPC_INVARIANTS = [
       { label: 'input array size cap', pattern: /ord\s*<=\s*20/i },
     ],
   },
+  {
+    fn: 'lookup_person_latin_name',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'compact-key space-tolerant matching', pattern: /normalize_farsi_compact_key/i },
+    ],
+  },
+  {
+    fn: 'suggest_search_terms',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'compact-key space-tolerant fuzzy scoring', pattern: /normalize_farsi_compact_key/i },
+      { label: 'director suggestion candidates', pattern: /'director'/i },
+    ],
+  },
+  {
+    fn: 'update_staged_play_by_owner',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'FOR UPDATE row lock', pattern: /\bFOR\s+UPDATE\b/i },
+      { label: 'email confirmation check', pattern: /is_email_confirmed\(\)/i },
+      { label: 'staged_unpublished scope enforcement', pattern: /publication_status\s*<>\s*'staged_unpublished'/i },
+      { label: 'ownership & unverified guard', pattern: /submitted_by\s+IS\s+DISTINCT\s+FROM[\s\S]*?is_verified\s*=\s*true/i },
+      { label: 'edit_history audit logging', pattern: /INSERT\s+INTO\s+public\.edit_history/i },
+    ],
+  },
+  {
+    fn: 'get_my_contributions',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'strict auth.uid() scoping', pattern: /v_user_id\s*:=\s*auth\.uid\(\)[\s\S]*?WHERE\s+submitted_by\s*=\s*v_user_id/i },
+    ],
+  },
 ];
 
 const REQUIRED_INDEXES = [
@@ -251,6 +309,10 @@ const REQUIRED_INDEXES = [
   'idx_productions_edition_id',
   'idx_productions_cast_fa',
   'idx_farsi_editions_translator_latin',
+  'idx_farsi_editions_title_compact_key_trgm',
+  'idx_books_title_compact_key_trgm',
+  'idx_farsi_editions_publisher_compact_key_trgm',
+  'idx_works_original_title_compact_key_trgm',
 ];
 
 export function verifyMigrationInvariants(migrationsDir = DEFAULT_MIGRATIONS_DIR) {
@@ -301,6 +363,11 @@ export function verifyMigrationInvariants(migrationsDir = DEFAULT_MIGRATIONS_DIR
     if (!indexRe.test(allSql)) {
       errors.push(`Missing required index in migrations: ${indexName}`);
     }
+  }
+
+  // Guard against schema-drift references to client-only form fields that do not exist in PostgreSQL
+  if (/\bcast_unknown\b/i.test(allSql) && !/ADD\s+COLUMN\s+(?:IF\s+NOT\s+EXISTS\s+)?cast_unknown\b/i.test(allSql)) {
+    errors.push('Migration references non-existent column cast_unknown on farsi_editions');
   }
 
   return {

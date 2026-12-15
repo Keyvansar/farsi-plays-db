@@ -11,7 +11,7 @@ import {
   type CollectionPlayDraft,
 } from '../submit/playDraftHelpers';
 import { supabase } from '../../lib/supabase';
-import { PUBLICATION_STATUS_OPTIONS } from '../../constants/editionConstants';
+import { BOOK_PUBLICATION_STATUS_OPTIONS } from '../../constants/editionConstants';
 import { formatPersianNumber, mirrorHorizontalInRTL, parseFlexibleDigits } from '../../utils/bilingual';
 import { canonicalizePublisher, normalizeFarsi } from '../../utils/textUtils';
 import { invalidateCatalogQueries } from '../../utils/cacheInvalidation';
@@ -274,7 +274,7 @@ export default function BookEditModal({ book, onClose, onSaved }: BookEditModalP
                   onChange={(e) => setPubStatus(e.target.value)}
                   className={inputCls}
                 >
-                  {PUBLICATION_STATUS_OPTIONS.map((opt) => (
+                  {BOOK_PUBLICATION_STATUS_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
                       {opt.label}
                     </option>

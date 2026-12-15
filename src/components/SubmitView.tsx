@@ -53,6 +53,7 @@ const EMPTY_FORM_VALUES: EditionFormData = {
   playwright_latin: '',
   source_language: 'fa',
   translator_fa: '',
+  translator_latin: '',
   publication_status: 'published',
   publisher: '',
   is_in_collection: false,
@@ -214,6 +215,7 @@ export default function SubmitView({ user }: SubmitViewProps) {
         playwright_fa: !!(work?.playwright_fa && work.playwright_fa.length > 0),
         playwright_latin: !!(work?.playwright_latin && work.playwright_latin.length > 0),
         translator_fa: !!(ed.translator_fa && ed.translator_fa.length > 0),
+        translator_latin: !!(ed.translator_latin && ed.translator_latin.length > 0),
         source_language: !!work?.source_language,
         original_title: !!work?.original_title,
         title_en: !!work?.title_en,
@@ -252,6 +254,7 @@ export default function SubmitView({ user }: SubmitViewProps) {
         playwright_latin: work?.playwright_latin?.join(', ') || '',
         source_language: work?.source_language || 'fa',
         translator_fa: ed.translator_fa?.join(', ') || '',
+        translator_latin: ed.translator_latin?.join(', ') || '',
         publication_status: ed.publication_status || 'published',
         publisher: ed.publisher || '',
         is_in_collection: ed.is_in_collection || false,
@@ -312,7 +315,6 @@ export default function SubmitView({ user }: SubmitViewProps) {
       toast.error('لطفاً چند ثانیه صبر کنید و دوباره تلاش کنید.');
       return;
     }
-    setLastSubmitTime(now);
     setSubmitting(true);
     draft.blockSave();
 
@@ -368,6 +370,7 @@ export default function SubmitView({ user }: SubmitViewProps) {
         toast.success('اثر شما برای بررسی ثبت شد. پس از تایید ویراستاران منتشر خواهد شد.');
       }
 
+      setLastSubmitTime(Date.now());
       draft.deleteDraft();
       dup.resetDuplicateState();
 
@@ -484,8 +487,8 @@ export default function SubmitView({ user }: SubmitViewProps) {
         {/* Duplicate Warning */}
         {(dup.isCheckingDuplicate || dup.duplicateMatches.length > 0) && (
           <DuplicateWarning
-            matches={dup.duplicateMatches as never[]}
-            selectedMatch={dup.selectedMergeTarget as never}
+            matches={dup.duplicateMatches}
+            selectedMatch={dup.selectedMergeTarget}
             onSelect={dup.handleSelectMatch}
             isChecking={dup.isCheckingDuplicate}
             isCompleting={dup.isCompletingDuplicate}

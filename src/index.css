@@ -307,6 +307,110 @@ dialog.app-dialog::backdrop {
   font-variant-numeric: tabular-nums;
 }
 
+/* Smooth collapsible mobile menus & navigation drawers */
+@layer components {
+  .collapsible-panel {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      grid-template-rows 240ms var(--ease-drawer),
+      opacity 180ms var(--ease-out),
+      visibility 0ms linear 240ms;
+  }
+
+  .collapsible-panel[data-open="true"] {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    visibility: visible;
+    transition:
+      grid-template-rows 260ms var(--ease-drawer),
+      opacity 200ms var(--ease-out) 25ms,
+      visibility 0ms linear 0ms;
+  }
+
+  .collapsible-panel-inner {
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  .collapsible-panel-body {
+    transform: translateY(-6px);
+    transition: transform 240ms var(--ease-drawer);
+  }
+
+  .collapsible-panel[data-open="true"] .collapsible-panel-body {
+    transform: translateY(0);
+  }
+
+  .mobile-drawer-backdrop {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      opacity 220ms var(--ease-out),
+      visibility 0ms linear 220ms;
+  }
+
+  .mobile-drawer-backdrop[data-open="true"] {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition:
+      opacity 240ms var(--ease-out),
+      visibility 0ms linear 0ms;
+  }
+
+  .mobile-drawer-item {
+    opacity: 0;
+    transform: translateY(-4px);
+    transition:
+      opacity 160ms var(--ease-out),
+      transform 180ms var(--ease-drawer);
+  }
+
+  .collapsible-panel[data-open="true"] .mobile-drawer-item {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .collapsible-panel[data-open="true"] .mobile-drawer-item:nth-child(1) { transition-delay: 20ms; }
+  .collapsible-panel[data-open="true"] .mobile-drawer-item:nth-child(2) { transition-delay: 42ms; }
+  .collapsible-panel[data-open="true"] .mobile-drawer-item:nth-child(3) { transition-delay: 64ms; }
+  .collapsible-panel[data-open="true"] .mobile-drawer-item:nth-child(4) { transition-delay: 86ms; }
+  .collapsible-panel[data-open="true"] .mobile-drawer-item:nth-child(5) { transition-delay: 108ms; }
+  .collapsible-panel[data-open="true"] .mobile-drawer-item:nth-child(6) { transition-delay: 130ms; }
+  .collapsible-panel[data-open="true"] .mobile-drawer-item:nth-child(7) { transition-delay: 152ms; }
+
+  .dropdown-menu-panel {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(-4px) scale(0.97);
+    transform-origin: top left;
+    transition:
+      opacity 150ms var(--ease-out),
+      transform 170ms var(--ease-drawer),
+      visibility 0ms linear 170ms;
+  }
+
+  :root:dir(ltr) .dropdown-menu-panel {
+    transform-origin: top right;
+  }
+
+  .dropdown-menu-panel[data-open="true"] {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateY(0) scale(1);
+    transition:
+      opacity 160ms var(--ease-out),
+      transform 180ms var(--ease-drawer),
+      visibility 0ms linear 0ms;
+  }
+}
+
 /* Reduced motion discipline */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -315,6 +419,7 @@ dialog.app-dialog::backdrop {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
     scroll-behavior: auto !important;
   }
 }

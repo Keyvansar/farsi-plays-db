@@ -3,18 +3,32 @@ import { Link } from 'react-router-dom';
 import { useForm, useFieldArray, FormProvider, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, CheckCircle2, Plus, Theater, Trash2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ExternalLink, Plus, RotateCcw, Theater, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { stagedPlaySchema, type StagedPlayFormData } from '../../schemas/stagedPlaySchema';
 import { useCastTotal } from '../../hooks/useCastTotal';
+import { useDuplicateDetection } from '../../hooks/useDuplicateDetection';
 import { usePersonSuggestions, useResolvedLatinNames } from '../../hooks/usePersonSuggestions';
 import { createStagedPlayDirect, queueStagedPlay } from './submitActions';
 import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
 import { SOURCE_LANGUAGE_OPTIONS } from '../../constants/editionConstants';
 import { formatPersianNumber } from '../../utils/bilingual';
+import { extractFormErrorItems } from '../../utils/formErrorUtils';
 import TagsSection from './TagsSection';
 import ProductionCrewEditor from './ProductionCrewEditor';
 import FieldError from '../ui/FieldError';
+import FormErrorSummary from '../ui/FormErrorSummary';
+
+const STAGED_DRAFT_KEY = 'farsi_plays_staged_draft_v1';
+
+const STAGED_ERROR_ID_MAP: Record<string, string> = {
+  title_fa: 'staged-title-fa',
+  playwright_fa: 'staged-playwright-fa',
+  translator_fa: 'staged-translator-fa',
+  original_year: 'staged-orig-year',
+  duration_minutes: 'staged-duration',
+  submitter_email: 'staged-guest-email',
+};
 
 interface StagedPlaySubmitFormProps {
   user: { id?: string; email?: string; email_confirmed_at?: string | null } | null;
@@ -42,6 +56,7 @@ const EMPTY_STAGED_VALUES: StagedPlayFormData = {
   playwright_latin: '',
   source_language: 'fa',
   translator_fa: '',
+  translator_latin: '',
   original_title: '',
   title_en: '',
   alternative_titles: '',
@@ -63,16 +78,54 @@ const EMPTY_STAGED_VALUES: StagedPlayFormData = {
 const inputClass =
   'w-full min-h-[42px] px-3 py-2 border border-border-strong rounded-xl text-sm bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors';
 
+function readStagedDraft(): { values: StagedPlayFormData; restored: boolean } {
+  try {
+    const raw = localStorage.getItem(STAGED_DRAFT_KEY);
+    if (!raw) return { values: EMPTY_STAGED_VALUES, restored: false };
+    const parsed = JSON.parse(raw) as Partial<StagedPlayFormData>;
+    if (
+      parsed &&
+      typeof parsed === 'object' &&
+      (parsed.title_fa || parsed.playwright_fa || parsed.productions?.[0]?.director_fa)
+    ) {
+      return {
+        restored: true,
+        values: {
+          ...EMPTY_STAGED_VALUES,
+          ...parsed,
+          submitter_name: '',
+          submitter_email: '',
+          productions:
+            Array.isArray(parsed.productions) && parsed.productions.length > 0
+              ? parsed.productions.map((p, idx) => ({
+                  ...EMPTY_PRODUCTION,
+                  ...p,
+                  is_premiere: idx === 0,
+                }))
+              : [{ ...EMPTY_PRODUCTION, is_premiere: true }],
+        },
+      };
+    }
+  } catch {
+    // Ignore malformed draft
+  }
+  return { values: EMPTY_STAGED_VALUES, restored: false };
+}
+
 export default function StagedPlaySubmitForm({ user, canModerate }: StagedPlaySubmitFormProps) {
   const queryClient = useQueryClient();
+  const [initialDraft] = useState(readStagedDraft);
   const [submitting, setSubmitting] = useState(false);
+  const [draftRestored, setDraftRestored] = useState(initialDraft.restored);
+  const [errorFocusTrigger, setErrorFocusTrigger] = useState(0);
+  const skipNextSaveRef = useRef(false);
 
   const isEmailConfirmed = Boolean(user?.email_confirmed_at);
   const canPublishDirect = canModerate || (Boolean(user) && isEmailConfirmed);
 
   const methods = useForm<StagedPlayFormData>({
     resolver: zodResolver(stagedPlaySchema) as never,
-    defaultValues: EMPTY_STAGED_VALUES,
+    defaultValues: initialDraft.values,
   });
 
   const {
@@ -91,13 +144,16 @@ export default function StagedPlaySubmitForm({ user, canModerate }: StagedPlaySu
     name: 'productions',
   });
 
+  const watchedTitle = useWatch({ control, name: 'title_fa' });
   const sourceLanguage = useWatch({ control, name: 'source_language' });
   const playwrightFa = useWatch({ control, name: 'playwright_fa' });
   const playwrightLatin = useWatch({ control, name: 'playwright_latin' });
   const translatorFa = useWatch({ control, name: 'translator_fa' });
+  const translatorLatin = useWatch({ control, name: 'translator_latin' });
   const castUnknown = useWatch({ control, name: 'cast_unknown' });
   const watchedProductions = useWatch({ control, name: 'productions' }) || [];
 
+  const dup = useDuplicateDetection(watchedTitle);
   const playwrightSuggestions = usePersonSuggestions('playwright');
   const translatorSuggestions = usePersonSuggestions('translator');
   const playwrightLatinLookup = useResolvedLatinNames(playwrightFa, 'playwright');
@@ -106,6 +162,47 @@ export default function StagedPlaySubmitForm({ user, canModerate }: StagedPlaySu
     'translator'
   );
   const lastAutoLatinRef = useRef('');
+  const lastAutoTranslatorLatinRef = useRef('');
+
+  const allFormValues = useWatch({ control });
+
+  // Debounced auto-save to localStorage (excluding guest PII)
+  useEffect(() => {
+    if (skipNextSaveRef.current) {
+      skipNextSaveRef.current = false;
+      return;
+    }
+    const timer = setTimeout(() => {
+      try {
+        const hasAnyContent = Boolean(
+          allFormValues.title_fa?.trim() ||
+            allFormValues.playwright_fa?.trim() ||
+            allFormValues.synopsis?.trim() ||
+            allFormValues.productions?.some((p) => p?.director_fa?.trim() || p?.venue?.trim() || p?.city?.trim())
+        );
+        if (hasAnyContent) {
+          const {
+            submitter_name: _sn,
+            submitter_email: _se,
+            ...safeDraft
+          } = allFormValues;
+          localStorage.setItem(STAGED_DRAFT_KEY, JSON.stringify(safeDraft));
+        }
+      } catch {
+        // Ignore storage quota errors
+      }
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [allFormValues]);
+
+  const clearStagedDraft = () => {
+    try {
+      localStorage.removeItem(STAGED_DRAFT_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+    setDraftRestored(false);
+  };
 
   useEffect(() => {
     const currentLatin = methods.getValues('playwright_latin') || '';
@@ -119,6 +216,21 @@ export default function StagedPlaySubmitForm({ user, canModerate }: StagedPlaySu
       lastAutoLatinRef.current = '';
     }
   }, [methods, playwrightLatinLookup.latinJoined, setValue]);
+
+  useEffect(() => {
+    const currentLatin = methods.getValues('translator_latin') || '';
+    if (sourceLanguage !== 'fa' && translatorLatinLookup.latinJoined) {
+      if (!currentLatin || currentLatin === lastAutoTranslatorLatinRef.current) {
+        setValue('translator_latin', translatorLatinLookup.latinJoined, { shouldDirty: false });
+        lastAutoTranslatorLatinRef.current = translatorLatinLookup.latinJoined;
+      }
+    } else if (lastAutoTranslatorLatinRef.current && currentLatin === lastAutoTranslatorLatinRef.current) {
+      setValue('translator_latin', '', { shouldDirty: false });
+      lastAutoTranslatorLatinRef.current = '';
+    }
+  }, [methods, sourceLanguage, translatorLatinLookup.latinJoined, setValue]);
+
+  const errorSummaryItems = extractFormErrorItems(errors, STAGED_ERROR_ID_MAP);
 
   const onSubmit = async (formData: StagedPlayFormData) => {
     if (submitting) return;
@@ -137,7 +249,10 @@ export default function StagedPlaySubmitForm({ user, canModerate }: StagedPlaySu
         invalidateModerationQueries(queryClient);
         toast.success('پیشنهاد شما برای بررسی ویراستاران ثبت شد.');
       }
+      clearStagedDraft();
       lastAutoLatinRef.current = '';
+      lastAutoTranslatorLatinRef.current = '';
+      skipNextSaveRef.current = true;
       reset(EMPTY_STAGED_VALUES);
     } catch (err) {
       console.error('Staged play submit error:', err);
@@ -150,7 +265,37 @@ export default function StagedPlaySubmitForm({ user, canModerate }: StagedPlaySu
 
   return (
     <FormProvider {...methods}>
-      <form noValidate onSubmit={(e) => { void handleSubmit(onSubmit)(e); }} className="space-y-6">
+      <form
+        noValidate
+        onSubmit={(e) => {
+          void handleSubmit(onSubmit, () => {
+            setErrorFocusTrigger((prev) => prev + 1);
+          })(e);
+        }}
+        className="space-y-6"
+      >
+        <FormErrorSummary items={errorSummaryItems} focusTrigger={errorFocusTrigger} />
+
+        {draftRestored && (
+          <div className="p-3 rounded-xl border border-accent/25 bg-accent-soft/50 text-xs text-ink flex items-center justify-between gap-3 flex-wrap">
+            <span>پیش‌نویس ذخیره‌شدهٔ قبلی شما بازیابی شد.</span>
+            <button
+              type="button"
+              onClick={() => {
+                clearStagedDraft();
+                lastAutoLatinRef.current = '';
+                lastAutoTranslatorLatinRef.current = '';
+                skipNextSaveRef.current = true;
+                reset(EMPTY_STAGED_VALUES);
+                toast.info('پیش‌نویس پاک شد.');
+              }}
+              className="inline-flex items-center gap-1 text-accent font-semibold hover:underline cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <span>پاک کردن پیش‌نویس</span>
+            </button>
+          </div>
+        )}
         {/* Trust / Publication Mode Banner */}
         {canModerate ? (
           <div className="p-3.5 rounded-xl border border-success/30 bg-success-soft text-success text-xs sm:text-sm flex items-start gap-2.5">
@@ -202,7 +347,39 @@ export default function StagedPlaySubmitForm({ user, canModerate }: StagedPlaySu
                 placeholder="عنوان فارسی نمایشنامه"
               />
               <FieldError id="staged-title-error" message={errors.title_fa?.message} />
+              {dup.isCheckingDuplicate && (
+                <p role="status" className="mt-1 text-xs text-accent">در حال بررسی آثار مشابه…</p>
+              )}
             </div>
+
+            {dup.duplicateMatches.length > 0 && (
+              <div className="sm:col-span-2 p-3.5 rounded-xl border border-warning/35 bg-warning-soft/60 space-y-2">
+                <p className="text-xs font-bold text-warning">
+                  آثار مشابهی در پایگاه داده یافت شد (اگر قصد افزودن بازتولید یا اجرای جدید به اثر موجود را دارید، از صفحهٔ همان اثر اقدام کنید):
+                </p>
+                <ul className="space-y-1.5">
+                  {dup.duplicateMatches.slice(0, 4).map((m) => (
+                    <li key={m.id} className="flex items-center justify-between gap-2 text-xs bg-surface/80 px-3 py-2 rounded-lg border border-border">
+                      <span className="min-w-0 truncate text-ink">
+                        <strong><bdi>{m.title_fa}</bdi></strong>
+                        {m.works?.playwright_fa?.length ? (
+                          <span className="text-ink-muted"> · <bdi>{m.works.playwright_fa.join('، ')}</bdi></span>
+                        ) : null}
+                      </span>
+                      <Link
+                        to={`/play/${m.id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-accent font-semibold hover:underline shrink-0"
+                      >
+                        <span>باز کردن اثر</span>
+                        <ExternalLink className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             <div>
               <label htmlFor="staged-playwright-fa" className="block text-sm font-semibold text-ink mb-1.5">
@@ -279,15 +456,29 @@ export default function StagedPlaySubmitForm({ user, canModerate }: StagedPlaySu
                     <option key={name} value={name} />
                   ))}
                 </datalist>
-                {translatorLatinLookup.latinJoined && (
-                  <p className="mt-1 text-xs text-ink-muted">
-                    نام لاتین متصل‌شده:{' '}
-                    <span className="font-medium text-ink" dir="ltr">
-                      {translatorLatinLookup.latinJoined}
-                    </span>
+                <FieldError id="staged-translator-error" message={errors.translator_fa?.message} />
+              </div>
+            )}
+
+            {sourceLanguage !== 'fa' && (
+              <div>
+                <label htmlFor="staged-translator-latin" className="block text-sm font-semibold text-ink mb-1.5">
+                  نام لاتین مترجم{' '}
+                  <span className="text-xs font-normal text-ink-muted">(اختیاری — تکمیل خودکار)</span>
+                </label>
+                <input
+                  id="staged-translator-latin"
+                  type="text"
+                  dir="ltr"
+                  {...register('translator_latin')}
+                  className={`${inputClass} text-start`}
+                  placeholder="e.g. Najaf Daryabandari"
+                />
+                {translatorLatinLookup.latinJoined && translatorLatin === translatorLatinLookup.latinJoined && (
+                  <p className="mt-1 text-xs text-success">
+                    نام لاتین به‌صورت خودکار از نمایهٔ ثبت‌شده وصل شد.
                   </p>
                 )}
-                <FieldError id="staged-translator-error" message={errors.translator_fa?.message} />
               </div>
             )}
 
@@ -328,6 +519,7 @@ export default function StagedPlaySubmitForm({ user, canModerate }: StagedPlaySu
                 >
                   <option value="solar">شمسی</option>
                   <option value="gregorian">میلادی</option>
+                  <option value="bce">پیش از میلاد (ق.م)</option>
                 </select>
               </div>
               <FieldError id="staged-orig-year-error" message={errors.original_year?.message} />
@@ -700,7 +892,10 @@ export default function StagedPlaySubmitForm({ user, canModerate }: StagedPlaySu
           <button
             type="button"
             onClick={() => {
+              clearStagedDraft();
               lastAutoLatinRef.current = '';
+              lastAutoTranslatorLatinRef.current = '';
+              skipNextSaveRef.current = true;
               reset(EMPTY_STAGED_VALUES);
               toast.info('فرم پاک شد.');
             }}

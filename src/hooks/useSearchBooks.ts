@@ -73,6 +73,62 @@ export async function getBookDetail(bookId: string): Promise<Book | null> {
   };
 }
 
+export interface SearchBooksParams {
+  searchTerm: string;
+  searchScope: SearchScope | string;
+  filters: SearchFilters;
+  page: number;
+  pageSize?: number;
+  sortBy?: string;
+}
+
+export async function fetchBooksPage({
+  searchTerm,
+  searchScope,
+  filters,
+  page,
+  pageSize = BOOKS_PER_PAGE,
+  sortBy = 'newest',
+}: SearchBooksParams): Promise<{ books: Book[]; totalCount: number }> {
+  if (!supabase) throw new Error('Supabase client is not initialized');
+  const { data: rowsData, error } = await supabase.rpc('search_books', {
+    search_term: normalizeFarsi(searchTerm),
+    search_scope: searchScope,
+    playwrights: filters.playwrights,
+    translators: filters.translators,
+    source_type: filters.sourceType,
+    year_min: parseOptionalInt(filters.yearMin),
+    year_max: parseOptionalInt(filters.yearMax),
+    status: filters.status,
+    collection_only: filters.inCollection,
+    verified_only: filters.verifiedOnly,
+    page_number: page,
+    page_size: pageSize,
+    sort_by: sortBy,
+  });
+  if (error) throw error;
+  const rows = (rowsData || []) as SearchBooksRpcRow[];
+  const books: Book[] = rows.map((row) => ({
+    id: row.book_id,
+    title_fa: row.title_fa,
+    publisher: row.publisher,
+    isbn: row.isbn,
+    publication_year_solar: row.publication_year_solar,
+    publication_year_gregorian: row.publication_year_gregorian,
+    total_page_count: row.total_page_count,
+    is_collection: row.is_collection,
+    publication_status: row.publication_status,
+    play_count: Number(row.play_count || 0),
+    playwrights_fa: row.playwrights_fa || [],
+    translators_fa: row.translators_fa || [],
+    plays: row.plays || [],
+  }));
+  return {
+    books,
+    totalCount: rows.length > 0 ? Number(rows[0].total_count) : 0,
+  };
+}
+
 export function useSearchBooks({
   searchTerm,
   searchScope,
@@ -81,15 +137,7 @@ export function useSearchBooks({
   pageSize = BOOKS_PER_PAGE,
   sortBy = 'newest',
   enabled = true,
-}: {
-  searchTerm: string;
-  searchScope: SearchScope | string;
-  filters: SearchFilters;
-  page: number;
-  pageSize?: number;
-  sortBy?: string;
-  enabled?: boolean;
-}) {
+}: SearchBooksParams & { enabled?: boolean }) {
   const debouncedSearchTerm = useDebouncedValue(searchTerm, 300);
   const debouncedFilters = useDebouncedValue(filters, 300);
 
@@ -112,45 +160,15 @@ export function useSearchBooks({
         sortBy,
       },
     ],
-    queryFn: async () => {
-      if (!supabase) throw new Error('Supabase client is not initialized');
-      const { data: rowsData, error } = await supabase.rpc('search_books', {
-        search_term: normalizeFarsi(debouncedSearchTerm),
-        search_scope: searchScope,
-        playwrights: debouncedFilters.playwrights,
-        translators: debouncedFilters.translators,
-        source_type: debouncedFilters.sourceType,
-        year_min: parseOptionalInt(debouncedFilters.yearMin),
-        year_max: parseOptionalInt(debouncedFilters.yearMax),
-        status: debouncedFilters.status,
-        collection_only: debouncedFilters.inCollection,
-        verified_only: debouncedFilters.verifiedOnly,
-        page_number: page,
-        page_size: pageSize,
-        sort_by: sortBy,
-      });
-      if (error) throw error;
-      const rows = (rowsData || []) as SearchBooksRpcRow[];
-      const books: Book[] = rows.map((row) => ({
-        id: row.book_id,
-        title_fa: row.title_fa,
-        publisher: row.publisher,
-        isbn: row.isbn,
-        publication_year_solar: row.publication_year_solar,
-        publication_year_gregorian: row.publication_year_gregorian,
-        total_page_count: row.total_page_count,
-        is_collection: row.is_collection,
-        publication_status: row.publication_status,
-        play_count: Number(row.play_count || 0),
-        playwrights_fa: row.playwrights_fa || [],
-        translators_fa: row.translators_fa || [],
-        plays: row.plays || [],
-      }));
-      return {
-        books,
-        totalCount: rows.length > 0 ? Number(rows[0].total_count) : 0,
-      };
-    },
+    queryFn: () =>
+      fetchBooksPage({
+        searchTerm: debouncedSearchTerm,
+        searchScope,
+        filters: debouncedFilters,
+        page,
+        pageSize,
+        sortBy,
+      }),
     enabled,
     placeholderData: keepPreviousData,
   });

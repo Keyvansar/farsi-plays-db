@@ -1,0 +1,155 @@
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import PlayCard from './PlayCard';
+import type { Edition } from '../../types';
+
+describe('PlayCard', () => {
+  const mockEdition: Edition = {
+    id: 'ed-1',
+    work_id: 'w-1',
+    title_fa: 'پاورچین',
+    is_verified: true,
+    publication_status: 'published',
+    publication_year_solar: 1390,
+    publication_year_gregorian: null,
+    original_year: null,
+    publisher: 'نشر نی',
+    page_count: 150,
+    isbn: null,
+    synopsis: null,
+    cast_men: null,
+    cast_women: null,
+    cast_nonspecific: null,
+    cast_total: null,
+    is_in_collection: false,
+    collection_title: null,
+    translator_fa: [],
+    flag_count: 0,
+    works: {
+      id: 'w-1',
+      original_title: null,
+      playwright_fa: ['بهرام بیضایی'],
+      source_language: 'fa',
+      alternative_titles: [],
+    },
+    edition_tags: [
+      { taxonomy_id: 't-1', taxonomy: { id: 't-1', label_fa: 'تراژدی' } },
+      { taxonomy_id: 't-2', taxonomy: { id: 't-2', label_fa: 'کلاسیک' } },
+    ],
+  };
+
+  it('renders the play title and author correctly', () => {
+    render(<PlayCard edition={mockEdition} onClick={vi.fn()} />);
+    expect(screen.getByText('پاورچین')).toBeInTheDocument();
+    expect(screen.getByText(/بهرام بیضایی/)).toBeInTheDocument();
+  });
+
+  it('renders the verification badge if is_verified is true', () => {
+    render(<PlayCard edition={mockEdition} onClick={vi.fn()} />);
+    expect(screen.getByText('تایید شده')).toBeInTheDocument();
+  });
+
+  it('renders explicit unverified badge if is_verified is false', () => {
+    const unverifiedEdition: Edition = { ...mockEdition, is_verified: false };
+    render(<PlayCard edition={unverifiedEdition} onClick={vi.fn()} />);
+    expect(screen.getByText('تأییدنشده')).toBeInTheDocument();
+  });
+
+  it('renders staged unpublished kicker and premiere details for Phase 2 plays', () => {
+    const stagedEdition: Edition = {
+      ...mockEdition,
+      publication_status: 'staged_unpublished',
+      is_verified: false,
+      publisher: null,
+      publication_year_solar: null,
+      productions: [
+        {
+          id: 'p-1',
+          work_id: 'w-1',
+          farsi_edition_id: 'ed-1',
+          director_fa: ['آتیلا پسیانی'],
+          city: 'تهران',
+          venue: 'تئاتر شهر',
+          year_solar: 1395,
+          year_gregorian: null,
+          theater_group: null,
+          festival: null,
+          source_url: null,
+          notes: null,
+          is_premiere: true,
+          is_verified: false,
+        },
+      ],
+    };
+    render(<PlayCard edition={stagedEdition} onClick={vi.fn()} />);
+    expect(screen.getByText('اجراشده (چاپ‌نشده)')).toBeInTheDocument();
+    expect(screen.getByText('تأییدنشده')).toBeInTheDocument();
+    expect(screen.getByText(/آتیلا پسیانی/)).toBeInTheDocument();
+  });
+
+  it('renders original badge if source_language is fa', () => {
+    render(<PlayCard edition={mockEdition} onClick={vi.fn()} />);
+    expect(screen.getByText('تألیفی')).toBeInTheDocument();
+  });
+
+  it('renders source language badge if source_language is NOT fa', () => {
+    const translatedEdition: Edition = {
+      ...mockEdition,
+      works: { ...mockEdition.works!, source_language: 'en' },
+    };
+    render(<PlayCard edition={translatedEdition} onClick={vi.fn()} />);
+    expect(screen.getByText('انگلیسی')).toBeInTheDocument();
+  });
+
+  it('shows matched-vs-total edition clarity when groupByWork is enabled', () => {
+    const groupedEdition: Edition = {
+      ...mockEdition,
+      work_edition_count: 5,
+      matched_edition_count: 2,
+    };
+    render(<PlayCard edition={groupedEdition} groupByWork onClick={vi.fn()} />);
+    expect(screen.getByText(/۵ نسخه/)).toBeInTheDocument();
+    expect(screen.getByText(/۲ مطابق فیلتر/)).toBeInTheDocument();
+  });
+
+  it('has accessible button role and is focusable via keyboard', () => {
+    render(<PlayCard edition={mockEdition} onClick={vi.fn()} />);
+    const cardButton = screen.getByRole('button');
+    expect(cardButton).toBeInTheDocument();
+    expect(cardButton.tabIndex).toBe(0);
+  });
+
+  it('renders correct aria-label for screen readers', () => {
+    render(<PlayCard edition={mockEdition} onClick={vi.fn()} />);
+    const cardButton = screen.getByRole('button');
+    expect(cardButton).toHaveAttribute('aria-label', `نمایش جزئیات نمایشنامه ${mockEdition.title_fa}`);
+  });
+
+  it('triggers onClick when clicked with a mouse', async () => {
+    const mockOnClick = vi.fn();
+    render(<PlayCard edition={mockEdition} onClick={mockOnClick} />);
+    const cardButton = screen.getByRole('button');
+    await userEvent.click(cardButton);
+    expect(mockOnClick).toHaveBeenCalledTimes(1);
+    expect(mockOnClick).toHaveBeenCalledWith(mockEdition);
+  });
+
+  it('triggers onClick when Enter key is pressed', async () => {
+    const mockOnClick = vi.fn();
+    render(<PlayCard edition={mockEdition} onClick={mockOnClick} />);
+    const cardButton = screen.getByRole('button');
+    cardButton.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(mockOnClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('triggers onClick when Space key is pressed', async () => {
+    const mockOnClick = vi.fn();
+    render(<PlayCard edition={mockEdition} onClick={mockOnClick} />);
+    const cardButton = screen.getByRole('button');
+    cardButton.focus();
+    await userEvent.keyboard(' ');
+    expect(mockOnClick).toHaveBeenCalledTimes(1);
+  });
+});

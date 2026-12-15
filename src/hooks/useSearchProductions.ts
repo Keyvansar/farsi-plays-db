@@ -28,6 +28,7 @@ interface SearchProductionRpcRow {
   cast_age_groups: string[] | null;
   is_verified: boolean;
   is_auto_hidden: boolean;
+  can_edit_play?: boolean;
   flag_count: number;
   premiere_year_solar: number | null;
   production_count: number;
@@ -51,7 +52,7 @@ const parseOptionalInt = (value: string): number | null => {
   return Number.isNaN(parsed) ? null : parsed;
 };
 
-async function fetchProductions(params: Omit<SearchProductionsParams, 'enabled'>): Promise<{
+export async function fetchProductions(params: Omit<SearchProductionsParams, 'enabled'>): Promise<{
   results: Edition[];
   totalCount: number;
 }> {
@@ -108,6 +109,7 @@ async function fetchProductions(params: Omit<SearchProductionsParams, 'enabled'>
     translator_latin: row.translator_latin || [],
     is_verified: row.is_verified,
     is_auto_hidden: row.is_auto_hidden ?? false,
+    can_edit_play: Boolean(row.can_edit_play),
     flag_count: row.flag_count || 0,
     premiere_year_solar: row.premiere_year_solar ?? null,
     production_count: Number(row.production_count || 0),

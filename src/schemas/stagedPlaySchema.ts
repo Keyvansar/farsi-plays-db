@@ -96,6 +96,7 @@ export const stagedPlaySchema = z
     playwright_latin: z.string().optional().default(''),
     source_language: z.string().default('fa'),
     translator_fa: z.string().optional().default(''),
+    translator_latin: z.string().optional().default(''),
     original_title: z.string().optional().default(''),
     title_en: z.string().optional().default(''),
     alternative_titles: z.string().optional().default(''),
