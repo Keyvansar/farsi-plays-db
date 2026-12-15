@@ -121,6 +121,12 @@ export async function fetchBooksPage({
   if (filters.sourceLanguage && filters.sourceLanguage !== 'all') {
     rpcArgs.source_language = filters.sourceLanguage;
   }
+  if (filters.relayTranslationOnly) {
+    rpcArgs.relay_translation_only = true;
+    if (filters.translatedFromLanguage && filters.translatedFromLanguage !== 'all') {
+      rpcArgs.translated_from_language_filter = filters.translatedFromLanguage;
+    }
+  }
   if (pageCountMinVal !== null) {
     rpcArgs.page_count_min = pageCountMinVal;
   }
@@ -174,6 +180,8 @@ export function useSearchBooks({
         publishers: debouncedFilters.publishers,
         sourceType: debouncedFilters.sourceType,
         sourceLanguage: debouncedFilters.sourceLanguage,
+        relayTranslationOnly: debouncedFilters.relayTranslationOnly,
+        translatedFromLanguage: debouncedFilters.translatedFromLanguage,
         yearMin: debouncedFilters.yearMin,
         yearMax: debouncedFilters.yearMax,
         writtenYearMin: debouncedFilters.writtenYearMin,

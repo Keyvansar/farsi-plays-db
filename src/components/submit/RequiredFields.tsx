@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import FieldError from '../ui/FieldError';
 import { SOURCE_LANGUAGE_OPTIONS } from '../../constants/editionConstants';
@@ -28,12 +28,17 @@ export default function RequiredFields({
   } = useFormContext();
 
   const sourceLanguage = (useWatch({ control, name: 'source_language' }) as string | undefined) ?? '';
+  const translatedFromLanguage =
+    (useWatch({ control, name: 'translated_from_language' }) as string | undefined) ?? '';
   const playwrightFa = (useWatch({ control, name: 'playwright_fa' }) as string | undefined) ?? '';
   const translatorFa = (useWatch({ control, name: 'translator_fa' }) as string | undefined) ?? '';
   const isTranslated = Boolean(sourceLanguage) && sourceLanguage !== 'fa';
+  const [relayExpanded, setRelayExpanded] = useState(Boolean(translatedFromLanguage));
+  const isRelayChecked = isTranslated && (relayExpanded || Boolean(translatedFromLanguage));
   const isLocked = (name: string) => Boolean(lockedFields[name]);
   const playwrightLatinLocked = isLocked('playwright_latin');
   const translatorLatinLocked = isLocked('translator_latin');
+  const translatedFromLocked = isLocked('translated_from_language');
 
   const playwrightSuggestions = usePersonSuggestions('playwright');
   const translatorSuggestions = usePersonSuggestions('translator');
@@ -73,6 +78,17 @@ export default function RequiredFields({
       lastAutoTranslatorLatinRef.current = '';
     }
   }, [getValues, isTranslated, translatorLatinLocked, translatorLatinLookup.latinJoined, setValue]);
+
+  useEffect(() => {
+    if (typeof setValue !== 'function') return;
+    if (!isTranslated) {
+      if (translatedFromLanguage) {
+        setValue('translated_from_language', '', { shouldDirty: false });
+      }
+    } else if (translatedFromLanguage && translatedFromLanguage === sourceLanguage) {
+      setValue('translated_from_language', '', { shouldDirty: true });
+    }
+  }, [isTranslated, sourceLanguage, translatedFromLanguage, setValue]);
 
   const getErrorMessage = (field: string): string | undefined => {
     const err = errors[field];
@@ -143,7 +159,13 @@ export default function RequiredFields({
         </label>
         <select
           id="source_language"
-          {...register('source_language')}
+          {...register('source_language', {
+            onChange: (e: React.ChangeEvent<HTMLSelectElement>) => {
+              if (e.target.value === 'fa') {
+                setRelayExpanded(false);
+              }
+            },
+          })}
           disabled={isLocked('source_language')}
           aria-invalid={Boolean(errors.source_language)}
           aria-describedby={errors.source_language ? 'source_language-error' : undefined}
@@ -156,6 +178,65 @@ export default function RequiredFields({
           ))}
         </select>
         <FieldError id="source_language-error" message={getErrorMessage('source_language')} />
+
+        {isTranslated && (
+          <div className="mt-3 space-y-2.5">
+            <label
+              className={`inline-flex items-center gap-2 text-sm text-ink ${
+                translatedFromLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={isRelayChecked}
+                disabled={translatedFromLocked}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setRelayExpanded(checked);
+                  if (!checked) {
+                    setValue('translated_from_language', '', { shouldDirty: true });
+                  }
+                }}
+                className="w-4 h-4 rounded accent-accent cursor-pointer disabled:cursor-not-allowed"
+              />
+              <span>ترجمه از زبان غیراصلی</span>
+            </label>
+
+            {isRelayChecked && (
+              <div>
+                <label
+                  htmlFor="translated_from_language"
+                  className="block text-sm font-semibold text-ink mb-1.5"
+                >
+                  زبان واسط (ترجمه از)
+                </label>
+                <select
+                  id="translated_from_language"
+                  {...register('translated_from_language')}
+                  disabled={translatedFromLocked}
+                  aria-invalid={Boolean(errors.translated_from_language)}
+                  aria-describedby={
+                    errors.translated_from_language ? 'translated_from_language-error' : undefined
+                  }
+                  className={fieldClass(translatedFromLocked)}
+                >
+                  <option value="">انتخاب زبان واسط…</option>
+                  {SOURCE_LANGUAGE_OPTIONS.filter(
+                    (opt) => opt.value !== 'fa' && opt.value !== sourceLanguage
+                  ).map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                <FieldError
+                  id="translated_from_language-error"
+                  message={getErrorMessage('translated_from_language')}
+                />
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* ===== Translator ===== */}

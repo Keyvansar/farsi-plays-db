@@ -202,6 +202,7 @@ export interface Edition {
   collection_title: string | null;
   translator_fa: string[];
   translator_latin?: string[];
+  translated_from_language?: string | null;
   is_verified: boolean;
   is_auto_hidden?: boolean;
   can_edit_play?: boolean;
@@ -253,6 +254,8 @@ export interface SearchFilters {
   publishers: string[];
   sourceType: 'all' | 'fa' | 'translated';
   sourceLanguage: string;
+  relayTranslationOnly?: boolean;
+  translatedFromLanguage?: string;
   yearMin: string;
   yearMax: string;
   writtenYearMin: string;
@@ -334,6 +337,7 @@ export interface EditionSubmissionPayload {
   playwright_fa: string[];
   playwright_latin: string[];
   source_language: string;
+  translated_from_language?: string | null;
   translator_fa: string[];
   translator_latin?: string[];
   publication_status: string;

@@ -333,6 +333,15 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
                 </strong>
               </div>
 
+              {edition.translated_from_language && (
+                <div>
+                  <span className="text-ink-muted">ترجمه از زبان غیراصلی:</span>{' '}
+                  <strong className="text-ink">
+                    {getSourceLanguageLabel(edition.translated_from_language)}
+                  </strong>
+                </div>
+              )}
+
               <div>
                 <span className="text-ink-muted">وضعیت انتشار:</span>{' '}
                 <strong className="text-ink">

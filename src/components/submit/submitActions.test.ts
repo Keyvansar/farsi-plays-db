@@ -123,6 +123,34 @@ describe('submitActions', () => {
       expect(bcePayload.original_year).toBe(-429);
       expect(bcePayload.original_year_calendar).toBe('gregorian');
     });
+
+    it('sanitizes translated_from_language for relay translations and clears invalid values', () => {
+      const relayPayload = buildPayload({
+        title_fa: 'باغ آلبالو',
+        playwright_fa: 'آنتون چخوف',
+        source_language: 'ru',
+        translated_from_language: 'en',
+        translator_fa: 'سیمین دانشور',
+      });
+      expect(relayPayload.translated_from_language).toBe('en');
+
+      const sameLangPayload = buildPayload({
+        title_fa: 'باغ آلبالو',
+        playwright_fa: 'آنتون چخوف',
+        source_language: 'ru',
+        translated_from_language: 'ru',
+        translator_fa: 'سروژ استپانیان',
+      });
+      expect(sameLangPayload.translated_from_language).toBeNull();
+
+      const persianWorkPayload = buildPayload({
+        title_fa: 'مرگ یزدگرد',
+        playwright_fa: 'بهرام بیضایی',
+        source_language: 'fa',
+        translated_from_language: 'en',
+      });
+      expect(persianWorkPayload.translated_from_language).toBeNull();
+    });
   });
 
   describe('queueCompletionSuggestions', () => {

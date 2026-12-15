@@ -49,6 +49,8 @@ export const defaultFilters: SearchFilters = {
   publishers: [],
   sourceType: 'all',
   sourceLanguage: 'all',
+  relayTranslationOnly: false,
+  translatedFromLanguage: 'all',
   yearMin: '',
   yearMax: '',
   writtenYearMin: '',
@@ -115,6 +117,7 @@ interface SearchEditionRpcRow {
   collection_title: string | null;
   translator_fa: string[] | null;
   translator_latin?: string[] | null;
+  translated_from_language?: string | null;
   is_verified: boolean;
   is_auto_hidden?: boolean;
   flag_count: number;
@@ -200,6 +203,12 @@ export async function fetchSearchResults(params: SearchQueryParams): Promise<Sea
   if (params.filters.sourceLanguage && params.filters.sourceLanguage !== 'all') {
     rpcArgs.source_language = params.filters.sourceLanguage;
   }
+  if (params.filters.relayTranslationOnly) {
+    rpcArgs.relay_translation_only = true;
+    if (params.filters.translatedFromLanguage && params.filters.translatedFromLanguage !== 'all') {
+      rpcArgs.translated_from_language_filter = params.filters.translatedFromLanguage;
+    }
+  }
   if (pageCountMinVal !== null) {
     rpcArgs.page_count_min = pageCountMinVal;
   }
@@ -243,6 +252,7 @@ export async function fetchSearchResults(params: SearchQueryParams): Promise<Sea
     collection_title: row.collection_title,
     translator_fa: row.translator_fa || [],
     translator_latin: row.translator_latin || [],
+    translated_from_language: row.translated_from_language ?? null,
     is_verified: row.is_verified,
     is_auto_hidden: row.is_auto_hidden ?? false,
     flag_count: row.flag_count,
@@ -282,6 +292,11 @@ function parseInitialSearchState(searchParams: URLSearchParams) {
   const viewMode: CatalogViewMode =
     rawView === 'books' ? 'books' : rawView === 'productions' ? 'productions' : 'editions';
 
+  const rawRelayLang = searchParams.get('tlang') || 'all';
+  const relayTranslationOnly =
+    searchParams.get('relay') === '1' || (rawRelayLang !== 'all' && rawRelayLang !== '');
+  const translatedFromLanguage = relayTranslationOnly ? rawRelayLang : 'all';
+
   return {
     viewMode,
     groupByWork: searchParams.get('grouped') === '1',
@@ -297,6 +312,8 @@ function parseInitialSearchState(searchParams: URLSearchParams) {
       tags: searchParams.get('tags')?.split('|').filter(Boolean) || [],
       sourceType,
       sourceLanguage: searchParams.get('lang') || 'all',
+      relayTranslationOnly,
+      translatedFromLanguage,
       yearMin: searchParams.get('ymin') || '',
       yearMax: searchParams.get('ymax') || '',
       writtenYearMin: searchParams.get('wymin') || '',
@@ -431,6 +448,12 @@ export function useSearch(options?: { enabled?: boolean }) {
       if (filters.tags.length > 0) params.set('tags', filters.tags.join('|'));
       if (filters.sourceType !== 'all') params.set('src', filters.sourceType);
       if (filters.sourceLanguage && filters.sourceLanguage !== 'all') params.set('lang', filters.sourceLanguage);
+      if (filters.relayTranslationOnly) {
+        params.set('relay', '1');
+        if (filters.translatedFromLanguage && filters.translatedFromLanguage !== 'all') {
+          params.set('tlang', filters.translatedFromLanguage);
+        }
+      }
       if (filters.yearMin) params.set('ymin', filters.yearMin);
       if (filters.yearMax) params.set('ymax', filters.yearMax);
       if (filters.writtenYearMin) params.set('wymin', filters.writtenYearMin);
@@ -503,6 +526,7 @@ export function useSearch(options?: { enabled?: boolean }) {
 
   const activeCount = Object.entries(filters).filter(([key, val]) => {
     if (key === 'writtenYearCalendar') return false;
+    if (key === 'translatedFromLanguage' && !filters.relayTranslationOnly) return false;
     if (Array.isArray(val)) return val.length > 0;
     if (typeof val === 'boolean') return val;
     if (typeof val === 'string') return val !== '' && val !== 'all';

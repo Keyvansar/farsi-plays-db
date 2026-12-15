@@ -171,4 +171,33 @@ describe('FilterSidebar advanced filters', () => {
     const state = JSON.parse(screen.getByTestId('sidebar-state').textContent || '{}');
     expect(state.publishers).toEqual(['نشر نی']);
   });
+
+  it('toggles relay translation checkbox to reveal intermediate language selector and resets cleanly', () => {
+    render(<SidebarHarness initial={{ sourceLanguage: 'ru', sourceType: 'translated' }} />);
+
+    expect(screen.queryByLabelText('زبان واسط (ترجمه از)')).not.toBeInTheDocument();
+
+    const relayCheckbox = screen.getByLabelText('ترجمه از زبان غیراصلی');
+    fireEvent.click(relayCheckbox);
+
+    const relaySelect = screen.getByLabelText('زبان واسط (ترجمه از)') as HTMLSelectElement;
+    expect(relaySelect).toBeInTheDocument();
+    // Should exclude 'fa' and the chosen sourceLanguage ('ru')
+    const optionValues = Array.from(relaySelect.options).map((o) => o.value);
+    expect(optionValues).not.toContain('fa');
+    expect(optionValues).not.toContain('ru');
+    expect(optionValues).toContain('en');
+
+    fireEvent.change(relaySelect, { target: { value: 'en' } });
+    const withRelay = JSON.parse(screen.getByTestId('sidebar-state').textContent || '{}');
+    expect(withRelay.relayTranslationOnly).toBe(true);
+    expect(withRelay.translatedFromLanguage).toBe('en');
+
+    // Switching to تألیفی resets relay filters
+    fireEvent.click(screen.getByRole('button', { name: 'تألیفی' }));
+    const afterOriginal = JSON.parse(screen.getByTestId('sidebar-state').textContent || '{}');
+    expect(afterOriginal.relayTranslationOnly).toBe(false);
+    expect(afterOriginal.translatedFromLanguage).toBe('all');
+    expect(screen.queryByLabelText('زبان واسط (ترجمه از)')).not.toBeInTheDocument();
+  });
 });

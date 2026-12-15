@@ -133,6 +133,11 @@ function PlayVersionsDrawer({
                       ترجمه: <bdi>{joinNamesFromArray(ed.translator_fa)}</bdi>
                     </span>
                   )}
+                  {ed.translated_from_language && (
+                    <span className="text-accent font-medium">
+                      • از {getSourceLanguageLabel(ed.translated_from_language)}
+                    </span>
+                  )}
                   {ed.publisher && (
                     <span className="text-ink-muted">• <bdi>{ed.publisher}</bdi></span>
                   )}
@@ -404,15 +409,23 @@ export default function PlayCard({
             </span>
           )}
         </p>
-        {edition.translator_fa && edition.translator_fa.length > 0 && (
+        {((edition.translator_fa && edition.translator_fa.length > 0) ||
+          edition.translated_from_language) && (
           <p className="truncate flex items-center gap-1.5 text-xs">
             <Languages className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            <span>
-              <bdi>{joinNamesFromArray(edition.translator_fa)}</bdi>
-            </span>
+            {edition.translator_fa && edition.translator_fa.length > 0 && (
+              <span>
+                <bdi>{joinNamesFromArray(edition.translator_fa)}</bdi>
+              </span>
+            )}
             {edition.translator_latin && edition.translator_latin.length > 0 && (
               <span className="text-xs text-ink-muted truncate" dir="ltr">
                 ({joinNamesFromArray(edition.translator_latin)})
+              </span>
+            )}
+            {edition.translated_from_language && (
+              <span className="text-accent font-medium shrink-0">
+                (ترجمه از {getSourceLanguageLabel(edition.translated_from_language)})
               </span>
             )}
           </p>
