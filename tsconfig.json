@@ -16,7 +16,7 @@
         "jsx": "react-jsx",
         "strict": true,
         "noFallthroughCasesInSwitch": true,
-        "allowJs": true,
+        "allowJs": false,
         "checkJs": false
     },
     "include": [

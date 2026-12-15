@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Check, ChevronDown, EyeOff, RefreshCw, ShieldCheck, Theater, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, ExternalLink, EyeOff, RefreshCw, ShieldCheck, Theater, Trash2, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { joinNamesFromArray, sanitizeUrl } from '../utils/textUtils';
 import { formatPersianNumber, formatPersianYear, formatWrittenYear, mirrorHorizontalInRTL } from '../utils/bilingual';
@@ -30,11 +30,33 @@ function formatDiffValue(
   val: unknown,
   extra?: { calendar?: string | null }
 ): string {
-  if (!val) return '(خالی)';
+  if (val === null || val === undefined || val === '') return '(خالی)';
+  if (Array.isArray(val)) {
+    if (val.length === 0) return '(خالی)';
+    if (fieldName === 'external_references') {
+      return val
+        .map((item) => {
+          if (item && typeof item === 'object') {
+            const ref = item as { title?: string; url?: string };
+            return ref.title ? `${ref.title} (${ref.url || ''})` : String(ref.url || '');
+          }
+          return String(item);
+        })
+        .filter(Boolean)
+        .join(' • ');
+    }
+    if (fieldName === 'cast_age_groups') {
+      return val.map((item) => getCastAgeGroupLabel(String(item).trim())).filter(Boolean).join('، ');
+    }
+    return val.map((v) => String(v)).filter(Boolean).join('، ');
+  }
   const str = String(val).trim();
   if (!str) return '(خالی)';
   if (fieldName === 'publication_status') {
     return getPublicationStatusLabel(str);
+  }
+  if (fieldName === 'source_language') {
+    return getSourceLanguageLabel(str);
   }
   if (fieldName === 'original_year' && /^-?\d+$/.test(str)) {
     const cal = extra?.calendar === 'solar' || extra?.calendar === 'gregorian' ? extra.calendar : null;
@@ -370,9 +392,15 @@ export default function ModerationView() {
     }
 
     if (sub.action_type === 'direct_edit' || sub.action_type === 'edit_suggestion') {
+      const isBookEdit = p.submission_kind === 'book_edit';
       return (
-        <div className="mt-3">
-          <p className="text-sm font-medium text-ink mb-2">
+        <div className="mt-3 space-y-2">
+          {isBookEdit && (
+            <p className="text-xs font-bold text-accent">
+              پیشنهاد ویرایش کتاب: <bdi>{String(p.book_title || '—')}</bdi>
+            </p>
+          )}
+          <p className="text-sm font-medium text-ink">
             فیلد: <strong>{p.field_label || sub.field_name}</strong>
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 tabular-nums">
@@ -432,6 +460,13 @@ export default function ModerationView() {
               ))}
             </ol>
           </div>
+          {(p.submitter_name || p.submitter_email) && (
+            <div className="bg-accent-soft rounded-lg p-3 border border-accent/25">
+              <p className="text-xs font-bold text-accent mb-2">ثبت‌کننده</p>
+              <Field label="نام" value={p.submitter_name} />
+              {p.submitter_email && <Field label="ایمیل" value={p.submitter_email} dir="ltr" />}
+            </div>
+          )}
         </div>
       );
     }
@@ -453,33 +488,70 @@ export default function ModerationView() {
             {Array.isArray(stagedPlay.translator_fa) && stagedPlay.translator_fa.length > 0 && (
               <Field label="مترجم" value={stagedPlay.translator_fa} />
             )}
+            {Array.isArray(stagedPlay.translator_latin) && stagedPlay.translator_latin.length > 0 && (
+              <Field label="نام لاتین مترجم" value={stagedPlay.translator_latin} dir="ltr" />
+            )}
             {Boolean(stagedPlay.synopsis) && <Field label="خلاصه" value={stagedPlay.synopsis} />}
           </div>
           <div className="bg-subtle rounded-lg p-3 border border-border space-y-2">
             <p className="text-xs font-bold text-accent">اجراهای ثبت‌شده:</p>
             <ol className="space-y-1.5 text-sm">
-              {stagedProductions.map((prod, idx) => (
-                <li key={idx} className="p-2.5 rounded-lg bg-surface border border-border/70">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-bold text-ink">
-                      {formatPersianNumber(idx + 1)}. کارگردان:{' '}
-                      {Array.isArray(prod.director_fa) ? (prod.director_fa as string[]).join('، ') : String(prod.director_fa || 'نامشخص')}
-                    </span>
-                    {Boolean(prod.is_premiere) && (
-                      <span className="px-1.5 py-0.5 rounded bg-accent-soft text-accent text-[11px] font-semibold">
-                        نخستین اجرا
+              {stagedProductions.map((prod, idx) => {
+                const castList = Array.isArray(prod.cast_fa) ? (prod.cast_fa as string[]).filter(Boolean) : [];
+                const crewList = Array.isArray(prod.crew)
+                  ? (prod.crew as Array<{ role?: string; name?: string }>).filter((c) => c?.role && c?.name)
+                  : [];
+                const safeSrcUrl = prod.source_url ? sanitizeUrl(String(prod.source_url)) : 'about:blank';
+                return (
+                  <li key={idx} className="p-2.5 rounded-lg bg-surface border border-border/70 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-ink">
+                        {formatPersianNumber(idx + 1)}. کارگردان:{' '}
+                        {Array.isArray(prod.director_fa) ? (prod.director_fa as string[]).join('، ') : String(prod.director_fa || 'نامشخص')}
                       </span>
+                      {Boolean(prod.is_premiere) && (
+                        <span className="px-1.5 py-0.5 rounded bg-accent-soft text-accent text-[11px] font-semibold">
+                          نخستین اجرا
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-xs text-ink-muted flex flex-wrap gap-x-3 gap-y-0.5 tabular-nums">
+                      {Boolean(prod.venue) && <span>سالن: {String(prod.venue)}</span>}
+                      {Boolean(prod.city) && <span>شهر: {String(prod.city)}</span>}
+                      {Boolean(prod.year_solar) && <span>سال: {formatPersianYear(prod.year_solar as number)}</span>}
+                      {Boolean(prod.festival) && <span>جشنواره: {String(prod.festival)}</span>}
+                      {Boolean(prod.theater_group) && <span>گروه: {String(prod.theater_group)}</span>}
+                    </div>
+                    {castList.length > 0 && (
+                      <p className="text-xs text-ink-muted">
+                        بازیگران: <span className="text-ink">{castList.join('، ')}</span>
+                      </p>
                     )}
-                  </div>
-                  <div className="text-xs text-ink-muted mt-1 flex flex-wrap gap-x-3 gap-y-0.5 tabular-nums">
-                    {Boolean(prod.venue) && <span>سالن: {String(prod.venue)}</span>}
-                    {Boolean(prod.city) && <span>شهر: {String(prod.city)}</span>}
-                    {Boolean(prod.year_solar) && <span>سال: {formatPersianYear(prod.year_solar as number)}</span>}
-                    {Boolean(prod.festival) && <span>جشنواره: {String(prod.festival)}</span>}
-                    {Boolean(prod.theater_group) && <span>گروه: {String(prod.theater_group)}</span>}
-                  </div>
-                </li>
-              ))}
+                    {crewList.length > 0 && (
+                      <p className="text-xs text-ink-muted">
+                        عوامل:{' '}
+                        <span className="text-ink">
+                          {crewList.map((c) => `${c.role}: ${c.name}`).join(' · ')}
+                        </span>
+                      </p>
+                    )}
+                    {Boolean(prod.notes) && (
+                      <p className="text-xs text-ink-muted">یادداشت: {String(prod.notes)}</p>
+                    )}
+                    {safeSrcUrl !== 'about:blank' && (
+                      <a
+                        href={safeSrcUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-xs text-accent hover:underline"
+                      >
+                        <ExternalLink className="w-3 h-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                        <bdi dir="ltr">{String(prod.source_url)}</bdi>
+                      </a>
+                    )}
+                  </li>
+                );
+              })}
             </ol>
           </div>
           {(p.submitter_name || p.submitter_email) && (
@@ -502,6 +574,7 @@ export default function ModerationView() {
           {p.playwright_latin && p.playwright_latin.length > 0 && <Field label="نام لاتین نویسنده" value={p.playwright_latin} dir="ltr" />}
           <Field label="زبان اصلی" value={getSourceLanguageLabel(p.source_language)} />
           {p.translator_fa && p.translator_fa.length > 0 && <Field label="مترجم" value={p.translator_fa} />}
+          {p.translator_latin && p.translator_latin.length > 0 && <Field label="نام لاتین مترجم" value={p.translator_latin} dir="ltr" />}
           {p.original_title && <Field label="عنوان به زبان اصلی" value={p.original_title} dir="auto" />}
           {p.title_en && <Field label="نام انگلیسی / شناخته‌شده" value={p.title_en} dir="ltr" />}
         </div>
@@ -819,6 +892,16 @@ export default function ModerationView() {
                       <span>مخفی نگه داشتن</span>
                     </button>
 
+                    <a
+                      href={`/play/${item.edition_id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="min-h-[40px] px-3.5 py-2 rounded-lg bg-surface border border-border-strong text-accent text-xs font-semibold hover:bg-accent-soft inline-flex items-center gap-1.5 transition-colors"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                      <span>مشاهدهٔ صفحهٔ اثر</span>
+                    </a>
+
                     {isConfirmingDelete ? (
                       <div className="flex items-center gap-1.5 ms-auto">
                         <span className="text-xs text-danger font-semibold">حذف دائمی؟</span>
@@ -943,9 +1026,31 @@ export default function ModerationView() {
             sub.payload?.book && typeof sub.payload.book === 'object'
               ? (sub.payload.book as { title_fa?: string }).title_fa
               : undefined;
+          const stagedPlayTitle =
+            sub.payload?.play && typeof sub.payload.play === 'object'
+              ? (sub.payload.play as { title_fa?: string }).title_fa
+              : undefined;
+          const bookEditTitle =
+            typeof sub.payload?.book_title === 'string' ? sub.payload.book_title : undefined;
+          const bookEditId =
+            typeof sub.payload?.book_id === 'string' ? sub.payload.book_id : undefined;
+          const isBookEditSub = sub.payload?.submission_kind === 'book_edit';
           const rowTitle = String(
-            sub.payload?.title_fa || bookTitle || sub.payload?.field_label || sub.field_name || '—'
+            sub.payload?.title_fa ||
+              stagedPlayTitle ||
+              bookTitle ||
+              bookEditTitle ||
+              sub.payload?.field_label ||
+              sub.field_name ||
+              '—'
           );
+
+          const targetPageHref = isBookEditSub && bookEditId
+            ? `/book/${bookEditId}`
+            : sub.edition_id
+              ? `/play/${sub.edition_id}`
+              : null;
+          const targetPageLabel = isBookEditSub && bookEditId ? 'مشاهدهٔ صفحهٔ کتاب' : 'مشاهدهٔ صفحهٔ اثر';
 
           return (
             <div key={sub.id} className={`border rounded-xl overflow-hidden transition-colors duration-150 ${style.border} ${isSelected ? 'ring-2 ring-accent' : ''}`}>
@@ -966,7 +1071,7 @@ export default function ModerationView() {
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span className={`text-xs font-bold px-2.5 py-1 rounded-full shrink-0 ${style.badge}`}>
-                      {style.label}
+                      {isBookEditSub ? 'ویرایش کتاب' : style.label}
                     </span>
                     <span className="font-bold text-ink text-sm truncate">
                       <bdi>{rowTitle}</bdi>
@@ -989,12 +1094,12 @@ export default function ModerationView() {
                 </div>
               )}
 
-              <div className="p-4 border-t border-border flex gap-3">
+              <div className="p-4 border-t border-border flex flex-wrap gap-3 items-center">
                 <button
                   type="button"
                   onClick={() => bulkApprove([sub.id])}
                   disabled={isProcessing}
-                  className="flex-1 min-h-[42px] py-2 bg-success text-accent-fg rounded-lg font-bold hover:opacity-90 disabled:opacity-50 transition-opacity text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="flex-1 min-h-[42px] py-2 px-3 bg-success text-accent-fg rounded-lg font-bold hover:opacity-90 disabled:opacity-50 transition-opacity text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Check className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
                   <span>{isProcessing ? 'در حال ثبت…' : 'تایید'}</span>
@@ -1003,11 +1108,22 @@ export default function ModerationView() {
                   type="button"
                   onClick={() => bulkReject([sub.id])}
                   disabled={isProcessing}
-                  className="flex-1 min-h-[42px] py-2 bg-surface text-danger border border-danger/30 rounded-lg font-bold hover:bg-danger-soft disabled:opacity-50 transition-colors text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="flex-1 min-h-[42px] py-2 px-3 bg-surface text-danger border border-danger/30 rounded-lg font-bold hover:bg-danger-soft disabled:opacity-50 transition-colors text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <X className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
                   <span>{isProcessing ? 'در حال ثبت…' : 'رد'}</span>
                 </button>
+                {targetPageHref && (
+                  <a
+                    href={targetPageHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-h-[42px] px-3.5 py-2 rounded-lg bg-surface border border-border-strong text-accent text-xs font-semibold hover:bg-accent-soft inline-flex items-center justify-center gap-1.5 transition-colors shrink-0"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                    <span>{targetPageLabel}</span>
+                  </a>
+                )}
               </div>
             </div>
           );

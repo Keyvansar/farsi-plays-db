@@ -25,10 +25,12 @@ import FormErrorSummary from '../ui/FormErrorSummary';
 import { extractFormErrorItems } from '../../utils/formErrorUtils';
 import { toast } from 'sonner';
 import {
+  getEditionFull,
   linkEditionToWork,
   searchWorksForLinking,
   type WorkLinkSearchResult,
 } from '../submit/submitActions';
+import ProductionsSection from './ProductionsSection';
 import type { Edition } from '../../types';
 
 interface ChangeItem {
@@ -46,7 +48,8 @@ interface ChangeItem {
 
 interface EditModalProps {
   edition: Edition;
-  user: { id?: string; email?: string } | null;
+  user: { id?: string; email?: string; email_confirmed_at?: string | null } | null;
+  canModerate?: boolean;
   onClose: () => void;
   onSubmitted?: () => void;
 }
@@ -76,6 +79,7 @@ const FIELD_LABELS: Record<string, string> = {
   playwright_latin: 'نام لاتین نویسنده',
   source_language: 'زبان اصلی',
   translator_fa: 'مترجم',
+  translator_latin: 'نام لاتین مترجم',
   publication_status: 'وضعیت انتشار',
   publisher: 'ناشر',
   is_in_collection: 'بخشی از مجموعه',
@@ -292,8 +296,15 @@ function EditModalSubmitButton({
 }
 
 // ===== MAIN COMPONENT =====
-export default function EditModal({ edition, onClose, onSubmitted }: EditModalProps) {
+export default function EditModal({
+  edition,
+  user,
+  canModerate = true,
+  onClose,
+  onSubmitted,
+}: EditModalProps) {
   const queryClient = useQueryClient();
+  const [refreshedEdition, setRefreshedEdition] = useState<Edition | null>(null);
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [changes, setChanges] = useState<ChangeItem[]>([]);
   const [submitting, setSubmitting] = useState(false);
@@ -301,11 +312,29 @@ export default function EditModal({ edition, onClose, onSubmitted }: EditModalPr
   const [errorFocusTrigger, setErrorFocusTrigger] = useState(0);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const liveEdition =
+    refreshedEdition && refreshedEdition.id === edition.id ? refreshedEdition : edition;
+
   useEffect(() => {
     return () => {
       if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
     };
   }, []);
+
+  const hasStageProductions =
+    liveEdition.publication_status === 'staged_unpublished' ||
+    (Array.isArray(liveEdition.productions) && liveEdition.productions.length > 0);
+
+  const handleProductionChanged = async (editionId: string) => {
+    try {
+      const refreshed = await getEditionFull(editionId);
+      if (refreshed) {
+        setRefreshedEdition(refreshed);
+      }
+    } catch {
+      // Non-critical modal refresh; catalog queries are already invalidated
+    }
+  };
 
   // 🆕 Work linking state
   const [showLinkSection, setShowLinkSection] = useState(false);
@@ -388,6 +417,7 @@ export default function EditModal({ edition, onClose, onSubmitted }: EditModalPr
       playwright_latin: work?.playwright_latin?.join(', ') || '',
       source_language: work?.source_language || 'fa',
       translator_fa: Array.isArray(ed.translator_fa) ? ed.translator_fa.join('، ') : (ed.translator_fa || ''),
+      translator_latin: Array.isArray(ed.translator_latin) ? ed.translator_latin.join(', ') : '',
       publication_status: ed.publication_status || 'published',
       publisher: ed.publisher || '',
       is_in_collection: ed.is_in_collection || false,
@@ -429,6 +459,25 @@ export default function EditModal({ edition, onClose, onSubmitted }: EditModalPr
   const { handleSubmit, reset, setValue, getValues, control } = methods;
 
   useCastTotal(control, setValue);
+
+  const castMen = useWatch({ control, name: 'cast_men' });
+  const castWomen = useWatch({ control, name: 'cast_women' });
+  const castNonspecific = useWatch({ control, name: 'cast_nonspecific' });
+  const castTotal = useWatch({ control, name: 'cast_total' });
+  const castUnknown = useWatch({ control, name: 'cast_unknown' });
+  const castWarning = useMemo(() => {
+    if (castUnknown) return '';
+    const parseCount = (val: unknown) => {
+      const parsed = parseInt(parseFlexibleDigits(String(val ?? '')), 10);
+      return Number.isNaN(parsed) ? 0 : parsed;
+    };
+    const sum = parseCount(castMen) + parseCount(castWomen) + parseCount(castNonspecific);
+    const total = parseCount(castTotal);
+    if (castTotal && sum > 0 && total !== sum) {
+      return `مجموع بازیگران (${formatPersianNumber(total)}) با جمع جزئیات (${formatPersianNumber(sum)}) مطابقت ندارد.`;
+    }
+    return '';
+  }, [castMen, castWomen, castNonspecific, castTotal, castUnknown]);
 
   const calculateChanges = (formData: EditionFormData): ChangeItem[] =>
     computeEditionChanges(originalValues, formData);
@@ -510,8 +559,8 @@ export default function EditModal({ edition, onClose, onSubmitted }: EditModalPr
 
     try {
       const worksTableFields = ['playwright_fa', 'playwright_latin', 'original_title', 'title_en', 'source_language', 'alternative_titles'];
-      const arrayFields = ['translator_fa', 'playwright_fa', 'playwright_latin', 'alternative_titles'];
-      const latinFields = ['playwright_latin', 'title_en'];
+      const arrayFields = ['translator_fa', 'translator_latin', 'playwright_fa', 'playwright_latin', 'alternative_titles'];
+      const latinFields = ['playwright_latin', 'translator_latin', 'title_en'];
       const boolFields = ['is_in_collection', 'is_verified'];
 
       const worksBatchPayload: Record<string, unknown> = {};
@@ -567,10 +616,12 @@ export default function EditModal({ edition, onClose, onSubmitted }: EditModalPr
         } else if (boolFields.includes(change.field)) {
           editionBatchPayload[change.field] = change.newValue === 'true' || change.newValue === 'بله';
         } else if (arrayFields.includes(change.field)) {
+          const normalizeItem = (s: string) =>
+            latinFields.includes(change.field) ? normalizeLatinText(s) : normalizeFarsi(s);
           editionBatchPayload[change.field] =
             change.newValue === '(خالی)'
               ? []
-              : change.newValue.split(/[,،]/).map((s) => normalizeFarsi(s)).filter(Boolean);
+              : change.newValue.split(/[,،]/).map((s) => normalizeItem(s)).filter(Boolean);
         } else if (change.field === 'publisher') {
           editionBatchPayload.publisher = change.newValue === '(خالی)' ? null : canonicalizePublisher(change.newValue) || null;
         } else {
@@ -753,14 +804,29 @@ export default function EditModal({ edition, onClose, onSubmitted }: EditModalPr
         </div>
       ) : (
         /* ===== EDIT FORM ===== */
-        <FormProvider {...methods}>
-          <form
-            noValidate
-            onSubmit={(e) => {
-              void handleSubmit(onPreviewChanges, handleInvalidEdit)(e);
-            }}
-            className="p-6 space-y-6"
-          >
+        <div>
+          {hasStageProductions && (
+            <div className="px-6 pt-6">
+              <div className="p-4 sm:p-5 rounded-xl bg-subtle/40 border border-border">
+                <ProductionsSection
+                  edition={liveEdition}
+                  user={user}
+                  canModerate={canModerate}
+                  embedded
+                  onProductionChanged={handleProductionChanged}
+                />
+              </div>
+            </div>
+          )}
+
+          <FormProvider {...methods}>
+            <form
+              noValidate
+              onSubmit={(e) => {
+                void handleSubmit(onPreviewChanges, handleInvalidEdit)(e);
+              }}
+              className="p-6 space-y-6"
+            >
             <FormErrorSummary
               items={errorSummaryItems}
               focusTrigger={errorFocusTrigger}
@@ -786,7 +852,7 @@ export default function EditModal({ edition, onClose, onSubmitted }: EditModalPr
               />
             </button>
 
-            {showOptional && <OptionalFields castWarning="" lockedFields={{}} />}
+            {showOptional && <OptionalFields castWarning={castWarning} lockedFields={{}} />}
 
             <div>
               <label htmlFor="edit-synopsis" className="block text-sm font-semibold text-ink mb-1.5">خلاصه اثر</label>
@@ -917,7 +983,8 @@ export default function EditModal({ edition, onClose, onSubmitted }: EditModalPr
               )}
             </div>
 
-            {/* 🆕 Convert Play -> Collection Book & Extract Plays */}
+            {/* 🆕 Convert Play -> Collection Book & Extract Plays (published/printed plays only) */}
+            {liveEdition.publication_status !== 'staged_unpublished' && (
             <div className="border-t border-border pt-4">
               <button
                 type="button"
@@ -990,6 +1057,7 @@ export default function EditModal({ edition, onClose, onSubmitted }: EditModalPr
                 </div>
               )}
             </div>
+            )}
 
             {/* Submit */}
             <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-border">
@@ -1002,8 +1070,9 @@ export default function EditModal({ edition, onClose, onSubmitted }: EditModalPr
               </button>
               <EditModalSubmitButton control={control} originalValues={originalValues} />
             </div>
-          </form>
-        </FormProvider>
+            </form>
+          </FormProvider>
+        </div>
       )}
     </Modal>
   );

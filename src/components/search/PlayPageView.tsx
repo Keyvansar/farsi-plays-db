@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -37,6 +37,7 @@ import ProductionsSection from './ProductionsSection';
 import type { Edition } from '../../types';
 
 const EditModal = lazy(() => import('./EditModal'));
+const OwnerStagedPlayEditModal = lazy(() => import('./OwnerStagedPlayEditModal'));
 const EditSuggestModal = lazy(() => import('./EditSuggestModal'));
 const DeleteConfirmModal = lazy(() => import('./DeleteConfirmModal'));
 
@@ -68,12 +69,12 @@ interface PlayPageViewProps {
 
 export default function PlayPageView({ user, canModerate = false }: PlayPageViewProps) {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   const [copied, setCopied] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [showOwnerEditModal, setShowOwnerEditModal] = useState(false);
   const [suggestMode, setSuggestMode] = useState<'suggest' | 'flag' | null>(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
 
@@ -374,6 +375,7 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
             user={user}
             canModerate={canModerate}
             onProductionAdded={() => refreshData()}
+            onProductionChanged={() => refreshData()}
           />
 
           {/* Publication */}
@@ -598,6 +600,16 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
                 <span>ویرایش</span>
               </button>
             )}
+            {!canModerate && edition.can_edit_play && (
+              <button
+                type="button"
+                onClick={() => setShowOwnerEditModal(true)}
+                className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl bg-accent text-accent-fg text-xs font-bold hover:bg-accent-hover transition-colors cursor-pointer"
+              >
+                <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                <span>ویرایش مشخصات نمایشنامه</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setSuggestMode('suggest')}
@@ -634,9 +646,21 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
           <EditModal
             edition={edition}
             user={user}
+            canModerate={canModerate}
             onClose={() => setShowEditModal(false)}
             onSubmitted={() => {
               setShowEditModal(false);
+              refreshData();
+            }}
+          />
+        )}
+
+        {showOwnerEditModal && (
+          <OwnerStagedPlayEditModal
+            edition={edition}
+            onClose={() => setShowOwnerEditModal(false)}
+            onSaved={() => {
+              setShowOwnerEditModal(false);
               refreshData();
             }}
           />
@@ -663,7 +687,6 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
             onSubmitted={() => {
               setShowDeleteModal(false);
               refreshData();
-              navigate('/');
             }}
           />
         )}

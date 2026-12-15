@@ -23,6 +23,9 @@ export const PUBLICATION_STATUS_OPTIONS: SelectOption<PublicationStatus>[] = [
   { value: 'digital', label: 'دیجیتال' },
 ];
 
+export const BOOK_PUBLICATION_STATUS_OPTIONS: SelectOption<PublicationStatus>[] =
+  PUBLICATION_STATUS_OPTIONS.filter((opt) => opt.value !== 'staged_unpublished');
+
 export const CATALOG_PHASE_OPTIONS: SelectOption<'all' | 'published_only' | 'staged_unpublished'>[] = [
   { value: 'all', label: 'همه' },
   { value: 'published_only', label: 'منتشرشده' },
@@ -64,6 +67,7 @@ export const SOURCE_LANGUAGE_OPTIONS: SelectOption<SourceLanguage>[] = [
   { value: 'hy', label: 'ارمنی' },
   { value: 'is', label: 'ایسلندی' },
   { value: 'hu', label: 'مجاری' },
+  { value: 'sa', label: 'سانسکریت' },
 ];
 
 export const SOURCE_LANGUAGE_LABELS: Record<string, string> = Object.fromEntries(

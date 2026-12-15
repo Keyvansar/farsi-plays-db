@@ -7,6 +7,7 @@ import {
   Globe,
   Languages,
   MapPin,
+  Pencil,
   Sparkles,
   Tag,
   Theater,
@@ -20,9 +21,16 @@ import type { Edition, Production } from '../../types';
 interface ProductionCardProps {
   edition: Edition;
   onClick: (edition: Edition) => void;
+  canEdit?: boolean;
+  onEdit?: (edition: Edition) => void;
 }
 
-export default function ProductionCard({ edition, onClick }: ProductionCardProps) {
+export default function ProductionCard({
+  edition,
+  onClick,
+  canEdit = false,
+  onEdit,
+}: ProductionCardProps) {
   if (!edition) return null;
 
   const work = edition.works || {
@@ -93,7 +101,13 @@ export default function ProductionCard({ edition, onClick }: ProductionCardProps
     );
   }
 
-  const hasFooterRow = Boolean(castLabel || edition.duration_minutes || revivalCount > 0 || tags.length > 0);
+  const hasEditableProduction = productions.some((p) => Boolean(p.can_edit));
+  const showEditAction = Boolean(
+    (canEdit || edition.can_edit_play || hasEditableProduction) && onEdit
+  );
+  const hasFooterRow = Boolean(
+    castLabel || edition.duration_minutes || revivalCount > 0 || tags.length > 0 || showEditAction
+  );
 
   return (
     <article className="group relative surface-card surface-card-interactive rounded-xl p-5 has-[h3_button:focus-visible]:ring-2 has-[h3_button:focus-visible]:ring-accent">
@@ -226,6 +240,20 @@ export default function ProductionCard({ edition, onClick }: ProductionCardProps
                 <Theater className="w-3.5 h-3.5 shrink-0 text-accent" strokeWidth={1.75} aria-hidden="true" />
                 <span>+{formatPersianNumber(revivalCount)} اجرای دیگر</span>
               </span>
+            )}
+            {showEditAction && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onEdit?.(edition);
+                }}
+                aria-label={`ویرایش اجرای ${edition.title_fa}`}
+                className="relative z-10 inline-flex items-center gap-1.5 min-h-[32px] px-2.5 py-1 rounded-lg border border-border-strong bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink-muted transition-colors cursor-pointer"
+              >
+                <Pencil className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>ویرایش</span>
+              </button>
             )}
           </div>
 

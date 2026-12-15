@@ -10,6 +10,7 @@ import type {
   EditionTag,
   ExternalReference,
   LockedFieldsMap,
+  MyContributionsResponse,
   Production,
   UserRole,
 } from '../../types';
@@ -18,6 +19,7 @@ import type {
 const SUGGESTABLE_FIELDS = [
   'title_fa',
   'translator_fa',
+  'translator_latin',
   'publication_status',
   'publisher',
   'collection_title',
@@ -128,6 +130,8 @@ export const buildPayload = (
     source_language: sourceLanguage,
     translator_fa:
       sourceLanguage !== 'fa' ? splitAndNormalizeCommaList(formData.translator_fa) : [],
+    translator_latin:
+      sourceLanguage !== 'fa' ? splitAndNormalizeLatinList(formData.translator_latin) : [],
     publication_status: formData.publication_status || 'published',
     publisher: canonicalizePublisher(formData.publisher) || null,
     is_in_collection: isInCollection,
@@ -281,7 +285,8 @@ export const queueNewEdition = async (
 };
 
 /**
- * Direct update of existing edition (moderators completing a duplicate).
+ * Atomically update an existing edition via update_edition_direct RPC
+ * (moderators completing a duplicate record).
  */
 export const updateExisting = async (
   p: EditionSubmissionPayload,
@@ -289,90 +294,86 @@ export const updateExisting = async (
 ): Promise<string> => {
   const client = requireSupabase();
   const ed = selectedMergeTarget;
-  const workId = ed.works?.id;
 
-  if (workId) {
-    const { error: workErr } = await client
-      .from('works')
-      .update({
-        playwright_fa: p.playwright_fa,
-        playwright_latin: p.playwright_latin,
-        original_title: p.original_title,
-        title_en: p.title_en,
-        source_language: p.source_language,
-        alternative_titles: p.alternative_titles,
-      })
-      .eq('id', workId);
-    if (workErr) throw workErr;
-  }
+  const workUpdates: Record<string, unknown> = {
+    playwright_fa: p.playwright_fa,
+    playwright_latin: p.playwright_latin,
+    original_title: p.original_title,
+    title_en: p.title_en,
+    source_language: p.source_language,
+    alternative_titles: p.alternative_titles,
+  };
 
-  const { error: edErr } = await client
-    .from('farsi_editions')
-    .update({
-      title_fa: p.title_fa,
-      translator_fa: p.translator_fa,
-      publication_status: p.publication_status,
-      publisher: p.publisher,
-      is_in_collection: p.is_in_collection,
-      collection_title: p.collection_title,
-      publication_year_solar: p.publication_year_solar,
-      publication_year_gregorian: p.publication_year_gregorian,
-      original_year: p.original_year,
-      original_year_calendar: p.original_year_calendar ?? null,
-      isbn: p.isbn,
-      page_count: p.page_count,
-      cast_men: p.cast_men,
-      cast_women: p.cast_women,
-      cast_nonspecific: p.cast_nonspecific,
-      cast_total: p.cast_total,
-      duration_minutes: p.duration_minutes,
-      cast_age_groups: p.cast_age_groups,
-      synopsis: p.synopsis,
-    })
-    .eq('id', ed.id);
-  if (edErr) throw edErr;
+  const editionUpdates: Record<string, unknown> = {
+    title_fa: p.title_fa,
+    translator_fa: p.translator_fa,
+    translator_latin: p.translator_latin ?? [],
+    publication_status: p.publication_status,
+    publisher: p.publisher,
+    is_in_collection: p.is_in_collection,
+    collection_title: p.collection_title,
+    publication_year_solar: p.publication_year_solar,
+    publication_year_gregorian: p.publication_year_gregorian,
+    original_year: p.original_year,
+    original_year_calendar: p.original_year_calendar ?? null,
+    isbn: p.isbn,
+    page_count: p.page_count,
+    cast_men: p.cast_men,
+    cast_women: p.cast_women,
+    cast_nonspecific: p.cast_nonspecific,
+    cast_total: p.cast_total,
+    duration_minutes: p.duration_minutes,
+    cast_age_groups: p.cast_age_groups,
+    synopsis: p.synopsis,
+  };
 
-  const existingUrls = (ed.external_references || []).map((r) => r.url);
-  const newRefs = p.external_references.filter(
-    (r) => isSafeHttpUrl(r.url) && !existingUrls.includes(r.url.trim())
+  const existingTagLabels = new Set(
+    (ed.edition_tags || []).map((et) => et.taxonomy?.label_fa).filter(Boolean)
   );
-  if (newRefs.length > 0) {
-    const { error: refErr } = await client.from('external_references').insert(
-      newRefs.map((r) => ({
-        farsi_edition_id: ed.id,
-        url: r.url.trim(),
-        ref_type: r.ref_type || 'other',
-        title: r.title?.trim() || null,
-      }))
-    );
-    if (refErr) throw refErr;
-  }
+  const addedTags = (p.tags || []).filter((label) => !existingTagLabels.has(label));
 
-  for (const label of p.tags) {
-    let { data: tax, error: taxLookupErr } = await client
-      .from('taxonomy')
-      .select('id')
-      .eq('label_fa', label)
-      .maybeSingle();
-    if (taxLookupErr) throw taxLookupErr;
+  const existingRefs = (ed.external_references || [])
+    .filter((r) => isSafeHttpUrl(r.url))
+    .map((r) => ({
+      url: r.url.trim(),
+      ref_type: r.ref_type || 'other',
+      title: r.title?.trim() || null,
+    }));
+  const existingUrlSet = new Set(existingRefs.map((r) => r.url));
+  const newRefs = (p.external_references || [])
+    .filter((r) => isSafeHttpUrl(r.url) && !existingUrlSet.has(r.url.trim()))
+    .map((r) => ({
+      url: r.url.trim(),
+      ref_type: r.ref_type || 'other',
+      title: r.title?.trim() || null,
+    }));
 
-    if (!tax) {
-      const { data: newTax, error: newTaxErr } = await client
-        .from('taxonomy')
-        .insert({ label_fa: label, category: 'user_tag', is_approved: true })
-        .select('id')
-        .single();
-      if (newTaxErr) throw newTaxErr;
-      tax = newTax;
-    }
+  const updateRefs = newRefs.length > 0;
+  const mergedRefs = updateRefs ? [...existingRefs, ...newRefs] : [];
 
-    if (tax) {
-      const { error: tagErr } = await client.from('edition_tags').upsert({
-        farsi_edition_id: ed.id,
-        taxonomy_id: tax.id,
-      });
-      if (tagErr) throw tagErr;
-    }
+  const historyEntries: Array<{ field_name: string; old_value: string; new_value: string }> = [
+    {
+      field_name: 'complete_record',
+      old_value: ed.title_fa || '',
+      new_value: 'تکمیل اثر از فرم ثبت',
+    },
+  ];
+
+  const { data, error } = await client.rpc('update_edition_direct', {
+    p_edition_id: ed.id,
+    p_work_updates: workUpdates,
+    p_edition_updates: editionUpdates,
+    p_added_tags: addedTags,
+    p_removed_tags: [],
+    p_update_refs: updateRefs,
+    p_refs: mergedRefs,
+    p_history: historyEntries,
+  });
+
+  if (error) throw error;
+  const result = data as { success?: boolean; error?: string } | null;
+  if (!result?.success) {
+    throw new Error(result?.error || 'خطا در تکمیل اثر موجود');
   }
 
   return ed.id;
@@ -399,6 +400,8 @@ export const queueCompletionSuggestions = async (
         return Array.isArray(ed.translator_fa)
           ? ed.translator_fa.join('، ')
           : ed.translator_fa || '';
+      case 'translator_latin':
+        return Array.isArray(ed.translator_latin) ? ed.translator_latin.join(', ') : '';
       case 'publication_status':
         return ed.publication_status || '';
       case 'publisher':
@@ -452,6 +455,8 @@ export const queueCompletionSuggestions = async (
         return p.title_fa;
       case 'translator_fa':
         return p.translator_fa.join('، ');
+      case 'translator_latin':
+        return (p.translator_latin || []).join(', ');
       case 'publication_status':
         return p.publication_status;
       case 'publisher':
@@ -625,6 +630,7 @@ interface GetEditionFullRpcRow {
   translator_latin?: string[] | null;
   is_verified: boolean;
   is_auto_hidden?: boolean;
+  can_edit_play?: boolean;
   flag_count: number;
   book_id?: string | null;
   book_title_fa?: string | null;
@@ -686,6 +692,7 @@ export const getEditionFull = async (editionId: string): Promise<Edition | null>
     translator_latin: row.translator_latin || [],
     is_verified: row.is_verified,
     is_auto_hidden: row.is_auto_hidden ?? false,
+    can_edit_play: Boolean(row.can_edit_play),
     flag_count: row.flag_count,
     book_id: row.book_id ?? null,
     book_title_fa: row.book_title_fa ?? null,
@@ -760,6 +767,8 @@ export const buildStagedPlayPayload = (formData: StagedPlayFormData) => {
     playwright_latin: splitAndNormalizeLatinList(formData.playwright_latin),
     source_language: sourceLanguage,
     translator_fa: sourceLanguage !== 'fa' ? splitAndNormalizeCommaList(formData.translator_fa) : [],
+    translator_latin:
+      sourceLanguage !== 'fa' ? splitAndNormalizeLatinList(formData.translator_latin) : [],
     original_title: normalizeOptionalText(formData.original_title),
     title_en: normalizeOptionalLatin(formData.title_en),
     alternative_titles: splitAndNormalizeCommaList(formData.alternative_titles),
@@ -848,6 +857,46 @@ export const addStagedProduction = async (
   return result;
 };
 
+export const updateStagedProduction = async (
+  productionId: string,
+  item: ProductionItemFormData
+) => {
+  const client = requireSupabase();
+  const payload = buildProductionPayload(item, item.is_premiere ? 0 : 1);
+  const { data, error } = await client.rpc('update_production_direct', {
+    p_production_id: productionId,
+    p_production: payload,
+  });
+  if (error) throw error;
+  const result = data as {
+    success?: boolean;
+    production_id?: string;
+    edition_id?: string;
+    error?: string;
+  } | null;
+  if (!result?.success) {
+    throw new Error(result?.error || 'خطا در ویرایش اطلاعات اجرا');
+  }
+  return result;
+};
+
+export const deleteStagedProduction = async (productionId: string) => {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('delete_production_direct', {
+    p_production_id: productionId,
+  });
+  if (error) throw error;
+  const result = data as {
+    success?: boolean;
+    edition_id?: string;
+    error?: string;
+  } | null;
+  if (!result?.success) {
+    throw new Error(result?.error || 'خطا در حذف اجرا');
+  }
+  return result;
+};
+
 export const reportEditionFlag = async (
   editionId: string,
   flagType: string,
@@ -871,4 +920,102 @@ export const reportEditionFlag = async (
     throw new Error(result?.error || 'خطا در ثبت گزارش');
   }
   return result;
+};
+
+export interface OwnerStagedPlayUpdateInput {
+  title_fa: string;
+  playwright_fa: string;
+  playwright_latin?: string;
+  source_language: string;
+  translator_fa?: string;
+  translator_latin?: string;
+  original_title?: string;
+  title_en?: string;
+  alternative_titles?: string;
+  original_year?: string;
+  original_year_calendar?: 'solar' | 'gregorian' | 'bce';
+  cast_men?: string;
+  cast_women?: string;
+  cast_nonspecific?: string;
+  cast_total?: string;
+  cast_unknown?: boolean;
+  duration_minutes?: string;
+  synopsis?: string;
+  tags?: string[];
+}
+
+export const updateStagedPlayByOwner = async (
+  editionId: string,
+  formData: OwnerStagedPlayUpdateInput
+) => {
+  const client = requireSupabase();
+  const sourceLanguage = formData.source_language || 'fa';
+  const rawOriginalYear = parseNullableInt(formData.original_year);
+  const rawCalendar = formData.original_year_calendar;
+  const resolvedOriginalYear =
+    rawOriginalYear === null
+      ? null
+      : rawCalendar === 'bce' || rawOriginalYear < 0
+        ? -Math.abs(rawOriginalYear)
+        : Math.abs(rawOriginalYear);
+  const resolvedOriginalCalendar: 'solar' | 'gregorian' | null =
+    resolvedOriginalYear === null
+      ? null
+      : resolvedOriginalYear < 0
+        ? 'gregorian'
+        : rawCalendar === 'solar'
+          ? 'solar'
+          : rawCalendar === 'gregorian'
+            ? 'gregorian'
+            : sourceLanguage === 'fa' && resolvedOriginalYear >= 1000 && resolvedOriginalYear <= 1550
+              ? 'solar'
+              : 'gregorian';
+
+  const payload = {
+    title_fa: normalizeFarsi(formData.title_fa),
+    playwright_fa: splitAndNormalizeCommaList(formData.playwright_fa),
+    playwright_latin: splitAndNormalizeLatinList(formData.playwright_latin),
+    source_language: sourceLanguage,
+    translator_fa: sourceLanguage !== 'fa' ? splitAndNormalizeCommaList(formData.translator_fa) : [],
+    translator_latin:
+      sourceLanguage !== 'fa' ? splitAndNormalizeLatinList(formData.translator_latin) : [],
+    original_title: normalizeOptionalText(formData.original_title),
+    title_en: normalizeOptionalLatin(formData.title_en),
+    alternative_titles: splitAndNormalizeCommaList(formData.alternative_titles),
+    original_year: resolvedOriginalYear,
+    original_year_calendar: resolvedOriginalCalendar,
+    cast_men: parseNullableInt(formData.cast_men),
+    cast_women: parseNullableInt(formData.cast_women),
+    cast_nonspecific: parseNullableInt(formData.cast_nonspecific),
+    cast_total: formData.cast_unknown ? null : parseNullableInt(formData.cast_total),
+    duration_minutes: parseNullableInt(formData.duration_minutes),
+    synopsis: normalizeOptionalText(formData.synopsis),
+    tags: (formData.tags || []).map((t) => normalizeFarsi(t)).filter(Boolean),
+  };
+
+  const { data, error } = await client.rpc('update_staged_play_by_owner', {
+    p_edition_id: editionId,
+    p_play: payload,
+  });
+  if (error) throw error;
+  const result = data as { success?: boolean; edition_id?: string; error?: string } | null;
+  if (!result?.success) {
+    throw new Error(result?.error || 'خطا در ویرایش مشخصات نمایشنامه');
+  }
+  return result;
+};
+
+export const fetchMyContributions = async (): Promise<MyContributionsResponse> => {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('get_my_contributions');
+  if (error) throw error;
+  const result = data as (MyContributionsResponse & { error?: string }) | null;
+  if (!result?.success) {
+    throw new Error(result?.error || 'خطا در دریافت فهرست مشارکت‌ها');
+  }
+  return {
+    success: true,
+    submissions: Array.isArray(result.submissions) ? result.submissions : [],
+    staged_editions: Array.isArray(result.staged_editions) ? result.staged_editions : [],
+  };
 };

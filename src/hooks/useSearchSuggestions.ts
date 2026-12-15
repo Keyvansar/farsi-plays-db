@@ -4,7 +4,7 @@ import { normalizeFarsi } from '../utils/textUtils';
 
 export interface SearchSuggestion {
   suggestion: string;
-  category: 'title' | 'author' | 'translator' | 'publisher' | string;
+  category: 'title' | 'author' | 'translator' | 'director' | 'publisher' | string;
   score: number;
 }
 
@@ -12,6 +12,7 @@ export const SUGGESTION_CATEGORY_LABELS: Record<string, string> = {
   title: 'نمایشنامه',
   author: 'نویسنده',
   translator: 'مترجم',
+  director: 'کارگردان',
   publisher: 'ناشر',
 };
 

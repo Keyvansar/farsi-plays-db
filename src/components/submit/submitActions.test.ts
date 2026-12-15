@@ -1,15 +1,21 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { buildPayload, queueCompletionSuggestions } from './submitActions';
+import {
+  buildPayload,
+  queueCompletionSuggestions,
+  updateExisting,
+  updateStagedPlayByOwner,
+} from './submitActions';
 import type { DuplicateMatch } from '../../types';
 
 const mockInsert = vi.fn();
+const mockRpc = vi.fn();
 
 vi.mock('../../lib/supabase', () => ({
   supabase: {
     from: vi.fn(() => ({
       insert: mockInsert,
     })),
-    rpc: vi.fn(),
+    rpc: (...args: unknown[]) => mockRpc(...args),
   },
 }));
 
@@ -17,6 +23,7 @@ describe('submitActions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockInsert.mockResolvedValue({ error: null });
+    mockRpc.mockResolvedValue({ data: { success: true }, error: null });
   });
 
   describe('buildPayload', () => {
@@ -56,6 +63,7 @@ describe('submitActions', () => {
         playwright_fa: 'ویلیام شکسپیر',
         source_language: 'en',
         translator_fa: 'محمود اعتمادزاده، مسعود فرزاد',
+        translator_latin: 'Mahmoud Etemadzadeh, Masoud Farzad',
         publication_status: 'unofficial',
         is_in_collection: false,
         collection_title: 'باید پاک شود',
@@ -68,6 +76,7 @@ describe('submitActions', () => {
       });
 
       expect(payload.translator_fa).toEqual(['محمود اعتمادزاده', 'مسعود فرزاد']);
+      expect(payload.translator_latin).toEqual(['Mahmoud Etemadzadeh', 'Masoud Farzad']);
       expect(payload.publication_status).toBe('unofficial');
       expect(payload.collection_title).toBeNull();
       expect(payload.publication_year_solar).toBe(1402);
@@ -75,6 +84,15 @@ describe('submitActions', () => {
       expect(payload.cast_total).toBeNull();
       expect(payload.duration_minutes).toBe(90);
       expect(payload.cast_age_groups).toEqual(['young_adult', 'elderly']);
+
+      const persianPayload = buildPayload({
+        title_fa: 'مرگ یزدگرد',
+        playwright_fa: 'بهرام بیضایی',
+        source_language: 'fa',
+        translator_fa: 'باید پاک شود',
+        translator_latin: 'Should Be Cleared',
+      });
+      expect(persianPayload.translator_latin).toEqual([]);
     });
 
     it('resolves original_year_calendar (solar, gregorian, bce), Persian digits, and external link titles', () => {
@@ -171,6 +189,95 @@ describe('submitActions', () => {
           submitted_by: 'user-123',
           payload: expect.objectContaining({
             new_value: 'ادیپوس شهریار، اودیپ',
+          }),
+        })
+      );
+    });
+  });
+
+  describe('atomic RPC updates', () => {
+    it('routes updateExisting atomically through update_edition_direct RPC', async () => {
+      const target: DuplicateMatch = {
+        id: 'edition-9',
+        title_fa: 'هملت',
+        publisher: 'نشر نی',
+        publication_status: 'published',
+        publication_year_solar: 1390,
+        publication_year_gregorian: null,
+        original_year: 1600,
+        page_count: null,
+        isbn: null,
+        synopsis: null,
+        cast_men: 10,
+        cast_women: 2,
+        cast_nonspecific: 0,
+        cast_total: 12,
+        is_in_collection: false,
+        collection_title: null,
+        translator_fa: ['به آذین'],
+        translator_latin: [],
+        works: {
+          id: 'work-9',
+          playwright_fa: ['ویلیام شکسپیر'],
+          original_title: 'Hamlet',
+          source_language: 'en',
+          alternative_titles: [],
+        },
+      };
+
+      const payload = buildPayload({
+        title_fa: 'هملت',
+        playwright_fa: 'ویلیام شکسپیر',
+        source_language: 'en',
+        translator_fa: 'به آذین',
+        translator_latin: 'Beh-Azin',
+        publisher: 'نشر نی',
+        publication_status: 'published',
+        page_count: '240',
+      });
+
+      await updateExisting(payload, target);
+
+      expect(mockRpc).toHaveBeenCalledTimes(1);
+      expect(mockRpc).toHaveBeenCalledWith(
+        'update_edition_direct',
+        expect.objectContaining({
+          p_edition_id: 'edition-9',
+          p_edition_updates: expect.objectContaining({
+            page_count: 240,
+            translator_latin: ['Beh-Azin'],
+          }),
+        })
+      );
+    });
+
+    it('calls update_staged_play_by_owner RPC with normalized fields', async () => {
+      await updateStagedPlayByOwner('edition-staged-1', {
+        title_fa: 'شن\u064Aدن',
+        playwright_fa: 'امیررضا کوهستان\u064A',
+        playwright_latin: 'Amir Reza Koohestani',
+        source_language: 'fa',
+        original_year: '۱۳۹۴',
+        original_year_calendar: 'solar',
+        cast_women: '۴',
+        duration_minutes: '۷۵',
+        tags: ['معاصر'],
+      });
+
+      expect(mockRpc).toHaveBeenCalledTimes(1);
+      expect(mockRpc).toHaveBeenCalledWith(
+        'update_staged_play_by_owner',
+        expect.objectContaining({
+          p_edition_id: 'edition-staged-1',
+          p_play: expect.objectContaining({
+            title_fa: 'شنیدن',
+            playwright_fa: ['امیررضا کوهستانی'],
+            playwright_latin: ['Amir Reza Koohestani'],
+            original_year: 1394,
+            original_year_calendar: 'solar',
+            cast_women: 4,
+            duration_minutes: 75,
+            tags: ['معاصر'],
           }),
         })
       );

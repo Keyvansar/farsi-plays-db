@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { BookOpen, ChevronDown, Library, Search, SlidersHorizontal, Theater, X } from 'lucide-react';
+import { BookOpen, ChevronDown, Layers, Library, Search, SlidersHorizontal, Theater, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { PAGE_SIZE_OPTIONS, useSearch } from '../../hooks/useSearch';
 import { useSearchBooks } from '../../hooks/useSearchBooks';
@@ -16,11 +16,13 @@ import PlayDetailModal from './PlayDetailModal';
 import BookDetailModal from './BookDetailModal';
 import Pagination from './Pagination';
 import SortControl from '../ui/SortControl';
+import ExportMenu from './ExportMenu';
 import type { Book, Edition, SearchScope, Work } from '../../types';
 import type { SortOption } from '../../hooks/useSearch';
 
 const CompareEditionsModal = lazy(() => import('./CompareEditionsModal'));
 const EditModal = lazy(() => import('./EditModal'));
+const OwnerStagedPlayEditModal = lazy(() => import('./OwnerStagedPlayEditModal'));
 const EditSuggestModal = lazy(() => import('./EditSuggestModal'));
 const DeleteConfirmModal = lazy(() => import('./DeleteConfirmModal'));
 
@@ -38,6 +40,7 @@ const VIEW_MODES = [
 export default function SearchView({ user, canModerate = false }: SearchViewProps) {
   const {
     viewMode, setViewMode,
+    groupByWork, setGroupByWork,
     searchTerm, setSearchTerm,
     searchScope, setSearchScope,
     filters, setFilters,
@@ -54,9 +57,11 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
   const [selectedBook, setSelectedBook] = useState<{ id: string; initialBook: Book | null } | null>(null);
   const [compareTarget, setCompareTarget] = useState<{ work: Work; currentEditionId: string } | null>(null);
   const [editModalTarget, setEditModalTarget] = useState<Edition | null>(null);
+  const [ownerEditTarget, setOwnerEditTarget] = useState<Edition | null>(null);
   const [editTarget, setEditTarget] = useState<Edition | null>(null);
   const [editMode, setEditMode] = useState<'suggest' | 'flag'>('suggest');
   const [deleteTarget, setDeleteTarget] = useState<Edition | null>(null);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const viewTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const {
@@ -145,7 +150,7 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
   const { suggestions } = useSearchSuggestions({
     searchTerm,
     searchScope,
-    enabled: isEmptyResults && !isProductionsView && Boolean(searchTerm.trim()),
+    enabled: isEmptyResults && Boolean(searchTerm.trim()),
     maxResults: 5,
   });
 
@@ -172,7 +177,6 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
     Boolean(filters.castMax),
     Boolean(filters.durationMin),
     Boolean(filters.durationMax),
-    filters.ageGroups.length > 0,
     filters.monologueOnly,
     filters.verifiedOnly,
   ].filter(Boolean).length;
@@ -210,6 +214,28 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
     setSearchTerm('');
     setSearchScope('all');
     setFilters(defaultFilters);
+  };
+
+  const handleOpenEditModal = async (edition: Edition) => {
+    try {
+      const full = await getEditionFull(edition.id);
+      const resolved = full || edition;
+      if (canModerate) {
+        setEditModalTarget(resolved);
+      } else if (resolved.can_edit_play) {
+        setOwnerEditTarget(resolved);
+      } else {
+        setSelectedEdition(resolved);
+      }
+    } catch {
+      if (canModerate) {
+        setEditModalTarget(edition);
+      } else if (edition.can_edit_play) {
+        setOwnerEditTarget(edition);
+      } else {
+        setSelectedEdition(edition);
+      }
+    }
   };
 
   return (
@@ -301,8 +327,14 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
 
         {/* Mobile / Tablet Collapsible Filters */}
         <div className="lg:hidden mb-4">
-          <details className="surface-card rounded-xl group">
-            <summary className="px-4 py-3 cursor-pointer font-semibold text-sm text-ink flex items-center justify-between list-none [&::-webkit-details-marker]:hidden">
+          <div className="surface-card rounded-xl overflow-hidden">
+            <button
+              type="button"
+              aria-expanded={mobileFiltersOpen}
+              aria-controls="mobile-filters-panel"
+              onClick={() => setMobileFiltersOpen((prev) => !prev)}
+              className="w-full min-h-[44px] px-4 py-3 cursor-pointer font-semibold text-sm text-ink flex items-center justify-between hover:bg-subtle/60 transition-colors duration-150"
+            >
               <span className="inline-flex items-center gap-2">
                 <SlidersHorizontal className="w-4 h-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
                 <span>فیلترها</span>
@@ -313,23 +345,35 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
                 )}
               </span>
               <ChevronDown
-                className="w-4 h-4 text-ink-muted transition-transform duration-150 group-open:rotate-180"
+                className={`w-4 h-4 text-ink-muted transition-transform duration-200 ${
+                  mobileFiltersOpen ? 'rotate-180' : ''
+                }`}
                 strokeWidth={1.75}
                 aria-hidden="true"
               />
-            </summary>
-            <div className="p-4 border-t border-border">
-              <FilterSidebar
-                filters={filters}
-                setFilters={setFilters}
-                onClearAll={() => setFilters(defaultFilters)}
-                activeCount={displayActiveCount}
-                canModerate={canModerate}
-                viewMode={viewMode}
-                embedded
-              />
+            </button>
+            <div
+              id="mobile-filters-panel"
+              data-open={mobileFiltersOpen ? 'true' : 'false'}
+              aria-hidden={!mobileFiltersOpen}
+              inert={!mobileFiltersOpen}
+              className="collapsible-panel"
+            >
+              <div className="collapsible-panel-inner">
+                <div className="collapsible-panel-body p-4 border-t border-border">
+                  <FilterSidebar
+                    filters={filters}
+                    setFilters={setFilters}
+                    onClearAll={() => setFilters(defaultFilters)}
+                    activeCount={displayActiveCount}
+                    canModerate={canModerate}
+                    viewMode={viewMode}
+                    embedded
+                  />
+                </div>
+              </div>
             </div>
-          </details>
+          </div>
         </div>
 
         {/* Results Count + Page Size Selector + Roving-Tabindex View Mode Switcher */}
@@ -342,7 +386,9 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
                   ? `${formatPersianNumber(activeTotalCount)} کتاب یافت شد`
                   : isProductionsView
                     ? `${formatPersianNumber(activeTotalCount)} اثر اجراشدهٔ چاپ‌نشده یافت شد`
-                    : `${formatPersianNumber(activeTotalCount)} نمایشنامه یافت شد`}
+                    : groupByWork
+                      ? `${formatPersianNumber(activeTotalCount)} اثر مستقل یافت شد`
+                      : `${formatPersianNumber(activeTotalCount)} نمایشنامه یافت شد`}
             </p>
             <SortControl
               id="sort-by-select"
@@ -373,6 +419,32 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
                 ))}
               </select>
             </div>
+            {viewMode === 'editions' && (
+              <button
+                type="button"
+                aria-pressed={groupByWork}
+                title="ادغام ترجمه‌ها و چاپ‌های مختلف هر اثر در یک کارت"
+                onClick={() => setGroupByWork((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-lg border text-xs font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
+                  groupByWork
+                    ? 'bg-accent text-accent-fg border-accent'
+                    : 'bg-surface text-ink border-border hover:border-accent/50 hover:text-accent'
+                }`}
+              >
+                <Layers className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>گروه‌بندی بر اساس اثر</span>
+              </button>
+            )}
+            <ExportMenu
+              viewMode={viewMode}
+              groupByWork={groupByWork}
+              searchTerm={searchTerm}
+              searchScope={searchScope}
+              filters={filters}
+              sortBy={sortBy}
+              totalCount={activeTotalCount}
+              disabled={activeLoading}
+            />
           </div>
 
           <div
@@ -419,19 +491,22 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
         >
           <SearchResults
             results={results}
-            books={books as never[]}
-            productions={productions as never[]}
+            books={books}
+            productions={productions}
             loading={activeLoading}
             error={activeError}
             onRetry={activeRefetch}
             onResetFilters={handleResetAll}
             hasActiveFilters={displayActiveCount > 0 || Boolean(searchTerm.trim())}
             viewMode={viewMode}
+            groupByWork={groupByWork}
+            canModerate={canModerate}
             onCardClick={setSelectedEdition}
+            onEditProduction={handleOpenEditModal}
             onBookClick={(book: Book) => setSelectedBook({ id: book.id, initialBook: book })}
             onOpenPlayFromBook={handleOpenPlayFromBook}
             onCompareWork={(work: Work, currentEditionId: string) => setCompareTarget({ work, currentEditionId })}
-            suggestions={suggestions as never[]}
+            suggestions={suggestions}
             onSelectSuggestion={(text: string) => {
               setSearchTerm(text);
               setPage(1);
@@ -450,13 +525,15 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
           user={user}
           canModerate={canModerate}
           onClose={() => setSelectedEdition(null)}
-          onEdit={(ed: Edition) => setEditModalTarget(ed)}
+          onEdit={handleOpenEditModal}
+          onOwnerEdit={(ed: Edition) => setOwnerEditTarget(ed)}
           onSuggest={(ed: Edition) => { setEditTarget(ed); setEditMode('suggest'); }}
           onFlag={(ed: Edition) => { setEditTarget(ed); setEditMode('flag'); }}
           onDelete={(ed: Edition) => setDeleteTarget(ed)}
           onSwitchEdition={(ed: Edition) => setSelectedEdition(ed)}
-          onProductionAdded={async (editionId: string) => {
+          onProductionAdded={async (editionId?: string) => {
             handleDataMutated();
+            if (!editionId) return;
             const refreshed = await getEditionFull(editionId);
             if (refreshed) setSelectedEdition(refreshed);
           }}
@@ -471,7 +548,7 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
       {selectedBook && (
         <BookDetailModal
           bookId={selectedBook.id}
-          initialBook={selectedBook.initialBook as never}
+          initialBook={selectedBook.initialBook}
           user={user}
           canModerate={canModerate}
           onClose={() => setSelectedBook(null)}
@@ -486,7 +563,7 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
         {compareTarget && (
           <CompareEditionsModal
             work={compareTarget.work}
-            currentEditionId={compareTarget.currentEditionId as never}
+            currentEditionId={compareTarget.currentEditionId}
             onClose={() => setCompareTarget(null)}
             onOpenFullEdition={(fullEdition: Edition) => {
               setCompareTarget(null);
@@ -499,8 +576,17 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
           <EditModal
             edition={editModalTarget}
             user={user}
+            canModerate={canModerate}
             onClose={() => setEditModalTarget(null)}
             onSubmitted={() => { setEditModalTarget(null); handleDataMutated(); }}
+          />
+        )}
+
+        {ownerEditTarget && (
+          <OwnerStagedPlayEditModal
+            edition={ownerEditTarget}
+            onClose={() => setOwnerEditTarget(null)}
+            onSaved={() => { setOwnerEditTarget(null); handleDataMutated(); }}
           />
         )}
 

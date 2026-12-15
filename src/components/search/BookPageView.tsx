@@ -23,6 +23,7 @@ import { getPublicationStatusLabel } from '../../constants/editionConstants';
 import type { Book, Edition } from '../../types';
 
 const BookEditModal = lazy(() => import('./BookEditModal'));
+const BookEditSuggestModal = lazy(() => import('./BookEditSuggestModal'));
 const EditSuggestModal = lazy(() => import('./EditSuggestModal'));
 
 interface BookPageViewProps {
@@ -34,6 +35,7 @@ export default function BookPageView({ user = null, canModerate = false }: BookP
   const { id } = useParams<{ id: string }>();
   const [copied, setCopied] = useState(false);
   const [showEditBook, setShowEditBook] = useState(false);
+  const [showSuggestBook, setShowSuggestBook] = useState(false);
   const [flagEdition, setFlagEdition] = useState<Edition | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -169,6 +171,16 @@ export default function BookPageView({ user = null, canModerate = false }: BookP
               >
                 <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                 <span>ویرایش کتاب</span>
+              </button>
+            )}
+            {!canModerate && (
+              <button
+                type="button"
+                onClick={() => setShowSuggestBook(true)}
+                className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl border border-border-strong bg-surface hover:bg-subtle text-xs font-semibold text-ink hover:text-accent transition-colors cursor-pointer"
+              >
+                <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                <span>پیشنهاد ویرایش کتاب</span>
               </button>
             )}
             {!canModerate && plays.length > 0 && (
@@ -332,6 +344,15 @@ export default function BookPageView({ user = null, canModerate = false }: BookP
             onSaved={() => {
               refetch();
             }}
+          />
+        )}
+
+        {showSuggestBook && book && (
+          <BookEditSuggestModal
+            book={book}
+            user={user}
+            onClose={() => setShowSuggestBook(false)}
+            onSubmitted={() => setShowSuggestBook(false)}
           />
         )}
 

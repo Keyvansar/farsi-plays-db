@@ -60,7 +60,7 @@ export function usePersonSuggestions(role: PersonRole): string[] {
       try {
         const { data, error } = await supabase.rpc(rpcName, {
           search_term: '',
-          limit_val: 200,
+          limit_val: 1000,
         });
         if (cancelled || error || !Array.isArray(data)) return;
         const list = (data as Array<{ name?: string | null }>)

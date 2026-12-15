@@ -9,12 +9,13 @@
  *   scan      --dir <path>
  *   match     --dir <path> --out <path> [--works-json <path>]
  *   translate --in <path>  --out <path> [--model gemini-2.5-flash] [--manual]
- *   apply     --in <path>  [--execute] [--include-doi]
+ *   apply     --in <path>  [--execute] [--out-sql <path>] [--include-doi]
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  buildEnrichmentSql,
   deduplicateMarcRecords,
   extractDramaOnlineRecord,
   matchMarcToWorks,
@@ -83,15 +84,15 @@ Usage:
   node scripts/mrc-enrich.mjs scan      --dir "<mrc-folder>"
   node scripts/mrc-enrich.mjs match     --dir "<mrc-folder>" [--out backups/mrc-matches.json] [--works-json <file>]
   node scripts/mrc-enrich.mjs translate [--in backups/mrc-matches.json] [--out backups/mrc-translated.json] [--model gemini-2.5-flash] [--manual]
-  node scripts/mrc-enrich.mjs apply     [--in backups/mrc-translated.json] [--execute] [--include-doi]
+  node scripts/mrc-enrich.mjs apply     [--in backups/mrc-translated.json] [--out-sql <path>] [--execute] [--include-doi]
 
 Environment:
   MRC_DATA_DIR  Optional fallback directory when --dir is omitted for scan/match.
 
 Safety guarantees:
-  - Strictly enriches EXISTING records matched by original_title; never creates new works/editions.
+  - Strictly enriches EXISTING records matched by title + author surname; never creates new works/editions.
   - Only updates rows where approved === true and the target DB column is currently empty/null.
-  - "apply" runs in dry-run preview mode unless --execute is explicitly passed.
+  - "apply" runs in dry-run preview mode unless --execute or --out-sql is explicitly passed.
 `);
 }
 
@@ -130,7 +131,7 @@ async function fetchWorksFromSupabase() {
   }
 
   const select = encodeURIComponent(
-    'id,original_title,title_en,playwright_fa,playwright_latin,source_language,farsi_editions(id,title_fa,original_year,synopsis,duration_minutes,cast_age_groups)'
+    'id,original_title,title_en,playwright_fa,playwright_latin,source_language,farsi_editions(id,title_fa,original_year,synopsis,duration_minutes,cast_men,cast_women,cast_nonspecific,cast_total,cast_age_groups)'
   );
   const pageSize = 1000;
   const headers = buildServiceHeaders(key);
@@ -164,7 +165,9 @@ function runScan(flags) {
   const withYear = uniqueRecords.filter((r) => r.original_year).length;
   const withSubjects = uniqueRecords.filter((r) => r.subjects_en.length > 0).length;
   const withCastHint = uniqueRecords.filter((r) => r.cast_hint).length;
+  const withParsedCast = uniqueRecords.filter((r) => r.parsed_cast?.cast_total != null).length;
   const withDurationHint = uniqueRecords.filter((r) => r.duration_hint).length;
+  const withParsedDuration = uniqueRecords.filter((r) => r.parsed_duration_minutes != null).length;
 
   console.log(
     JSON.stringify(
@@ -178,7 +181,9 @@ function runScan(flags) {
           withYear,
           withSubjects,
           withCastHint,
+          withParsedCast,
           withDurationHint,
+          withParsedDuration,
         },
         sample: uniqueRecords[0] || null,
       },
@@ -202,6 +207,7 @@ async function runMatch(flags) {
     : await fetchWorksFromSupabase();
 
   const matches = matchMarcToWorks(uniqueRecords, works);
+  const verifiedCount = matches.filter((m) => m.author_verified).length;
 
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
   fs.writeFileSync(
@@ -213,6 +219,7 @@ async function runMatch(flags) {
         total_works_checked: works.length,
         total_unique_marc_titles: uniqueRecords.length,
         matched_editions: matches.length,
+        author_verified_editions: verifiedCount,
         matches,
       },
       null,
@@ -221,7 +228,9 @@ async function runMatch(flags) {
     'utf8'
   );
 
-  console.log(`Matched ${matches.length} existing editions. Wrote workbook to ${outPath}`);
+  console.log(
+    `Matched ${matches.length} existing editions (${verifiedCount} author-verified). Wrote workbook to ${outPath}`
+  );
 }
 
 async function translateWithGemini(item, apiKey, model) {
@@ -354,6 +363,10 @@ async function runApply(flags) {
   const inPath = path.resolve(process.cwd(), flags.in || DEFAULT_TRANSLATED_OUT);
   const execute = Boolean(flags.execute);
   const includeDoi = Boolean(flags['include-doi']);
+  const outSqlPath =
+    typeof flags['out-sql'] === 'string' && flags['out-sql'].trim()
+      ? path.resolve(process.cwd(), flags['out-sql'].trim())
+      : null;
 
   if (!fs.existsSync(inPath)) {
     throw new Error(`Translated workbook not found: ${inPath}. Run "translate" first.`);
@@ -362,26 +375,50 @@ async function runApply(flags) {
   const workbook = JSON.parse(fs.readFileSync(inPath, 'utf8'));
   const approvedItems = (workbook.matches || []).filter((m) => m.approved === true);
 
+  if (outSqlPath) {
+    const { sql, statementCount } = buildEnrichmentSql(approvedItems, { includeDoi });
+    fs.mkdirSync(path.dirname(outSqlPath), { recursive: true });
+    fs.writeFileSync(outSqlPath, sql, 'utf8');
+    console.log(
+      `Generated idempotent SQL migration (${statementCount} statements) at ${outSqlPath}`
+    );
+    if (!execute) return;
+  }
+
   if (!execute) {
     console.log(`[DRY RUN] ${approvedItems.length} approved items ready to evaluate:`);
     for (const item of approvedItems) {
       const planned = {};
-      if (item.enrichment.synopsis_fa) planned.synopsis = `${item.enrichment.synopsis_fa.slice(0, 60)}...`;
+      if (item.enrichment.synopsis_fa) {
+        planned.synopsis = `${item.enrichment.synopsis_fa.slice(0, 60)}...`;
+      }
       if (item.enrichment.original_year) planned.original_year = item.enrichment.original_year;
-      if (item.enrichment.duration_minutes) planned.duration_minutes = item.enrichment.duration_minutes;
+      if (item.enrichment.duration_minutes) {
+        planned.duration_minutes = item.enrichment.duration_minutes;
+      }
+      if (item.enrichment.cast_men != null) planned.cast_men = item.enrichment.cast_men;
+      if (item.enrichment.cast_women != null) planned.cast_women = item.enrichment.cast_women;
+      if (item.enrichment.cast_nonspecific != null) {
+        planned.cast_nonspecific = item.enrichment.cast_nonspecific;
+      }
+      if (item.enrichment.cast_total != null) planned.cast_total = item.enrichment.cast_total;
       if (includeDoi && item.enrichment.dramaonline_url) {
         planned.external_reference = item.enrichment.dramaonline_url;
       }
       console.log(`  - ${item.title_fa} (${item.edition_id}):`, planned);
     }
-    console.log('Re-run with --execute (and SUPABASE_SECRET_KEY or SUPABASE_SERVICE_ROLE_KEY set) to apply.');
+    console.log(
+      'Re-run with --out-sql <path> to emit an auditable SQL migration, or --execute (with SUPABASE_SECRET_KEY or SUPABASE_SERVICE_ROLE_KEY) to apply.'
+    );
     return;
   }
 
   const url = process.env.VITE_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !serviceKey) {
-    throw new Error('Both VITE_SUPABASE_URL and SUPABASE_SECRET_KEY (or SUPABASE_SERVICE_ROLE_KEY) are required for --execute.');
+    throw new Error(
+      'Both VITE_SUPABASE_URL and SUPABASE_SECRET_KEY (or SUPABASE_SERVICE_ROLE_KEY) are required for --execute.'
+    );
   }
 
   const readHeaders = buildServiceHeaders(serviceKey);
@@ -395,7 +432,7 @@ async function runApply(flags) {
   for (const item of approvedItems) {
     // Re-fetch live row to guarantee we NEVER overwrite non-empty columns
     const liveRes = await fetch(
-      `${url}/rest/v1/farsi_editions?id=eq.${encodeURIComponent(item.edition_id)}&select=id,synopsis,original_year,duration_minutes`,
+      `${url}/rest/v1/farsi_editions?id=eq.${encodeURIComponent(item.edition_id)}&select=id,synopsis,original_year,duration_minutes,cast_men,cast_women,cast_nonspecific,cast_total`,
       { headers: readHeaders }
     );
     if (!liveRes.ok) {
@@ -413,11 +450,45 @@ async function runApply(flags) {
     if ((!liveRow.synopsis || !liveRow.synopsis.trim()) && item.enrichment.synopsis_fa?.trim()) {
       patch.synopsis = item.enrichment.synopsis_fa.trim();
     }
-    if (!liveRow.original_year && item.enrichment.original_year) {
+    if (
+      !liveRow.original_year &&
+      Number.isInteger(item.enrichment.original_year) &&
+      item.enrichment.original_year >= -1000 &&
+      item.enrichment.original_year <= 2200 &&
+      item.enrichment.original_year !== 0
+    ) {
       patch.original_year = item.enrichment.original_year;
     }
-    if (!liveRow.duration_minutes && item.enrichment.duration_minutes) {
+    if (
+      !liveRow.duration_minutes &&
+      Number.isInteger(item.enrichment.duration_minutes) &&
+      item.enrichment.duration_minutes > 0
+    ) {
       patch.duration_minutes = item.enrichment.duration_minutes;
+    }
+
+    const canFillCast =
+      liveRow.cast_men == null &&
+      liveRow.cast_women == null &&
+      liveRow.cast_nonspecific == null &&
+      liveRow.cast_total == null;
+
+    if (canFillCast) {
+      if (Number.isInteger(item.enrichment.cast_men) && item.enrichment.cast_men >= 0) {
+        patch.cast_men = item.enrichment.cast_men;
+      }
+      if (Number.isInteger(item.enrichment.cast_women) && item.enrichment.cast_women >= 0) {
+        patch.cast_women = item.enrichment.cast_women;
+      }
+      if (
+        Number.isInteger(item.enrichment.cast_nonspecific) &&
+        item.enrichment.cast_nonspecific >= 0
+      ) {
+        patch.cast_nonspecific = item.enrichment.cast_nonspecific;
+      }
+      if (Number.isInteger(item.enrichment.cast_total) && item.enrichment.cast_total > 0) {
+        patch.cast_total = item.enrichment.cast_total;
+      }
     }
 
     if (Object.keys(patch).length > 0) {
@@ -456,7 +527,11 @@ async function runApply(flags) {
       console.log(`Updated ${item.title_fa} (${item.edition_id}): ${Object.keys(patch).join(', ')}`);
     }
 
-    if (includeDoi && item.enrichment.dramaonline_url && /^https?:\/\//.test(item.enrichment.dramaonline_url)) {
+    if (
+      includeDoi &&
+      item.enrichment.dramaonline_url &&
+      /^https?:\/\//.test(item.enrichment.dramaonline_url)
+    ) {
       const refCheck = await fetch(
         `${url}/rest/v1/external_references?farsi_edition_id=eq.${encodeURIComponent(item.edition_id)}&url=eq.${encodeURIComponent(item.enrichment.dramaonline_url)}&select=id`,
         { headers: readHeaders }

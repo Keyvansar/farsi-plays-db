@@ -72,13 +72,14 @@ export const defaultFilters: SearchFilters = {
   festival: '',
 };
 
-interface SearchQueryParams {
+export interface SearchQueryParams {
   searchTerm: string;
   searchScope: SearchScope | string;
   filters: SearchFilters;
   page: number;
   pageSize: number;
   sortBy: SortOption;
+  groupByWork?: boolean;
 }
 
 interface SearchEditionRpcRow {
@@ -114,6 +115,7 @@ interface SearchEditionRpcRow {
   book_is_collection?: boolean;
   book_play_count?: number;
   work_edition_count: number;
+  matched_edition_count?: number;
   work_id: string;
   work_playwright_fa: string[] | null;
   work_playwright_latin?: string[] | null;
@@ -138,7 +140,7 @@ const parseOptionalInt = (value: string): number | null => {
   return Number.isNaN(parsed) ? null : parsed;
 };
 
-async function fetchSearchResults(params: SearchQueryParams): Promise<SearchResultsResponse> {
+export async function fetchSearchResults(params: SearchQueryParams): Promise<SearchResultsResponse> {
   if (!supabase) {
     throw new Error('Supabase client is not initialized');
   }
@@ -172,6 +174,7 @@ async function fetchSearchResults(params: SearchQueryParams): Promise<SearchResu
     page_number: params.page,
     page_size: params.pageSize,
     sort_by: params.sortBy,
+    group_by_work: Boolean(params.groupByWork),
   });
 
   if (error) throw error;
@@ -211,6 +214,7 @@ async function fetchSearchResults(params: SearchQueryParams): Promise<SearchResu
     book_is_collection: row.book_is_collection ?? row.is_in_collection,
     book_play_count: row.book_play_count ?? 0,
     work_edition_count: row.work_edition_count,
+    matched_edition_count: row.matched_edition_count ?? row.work_edition_count,
     works: {
       id: row.work_id,
       playwright_fa: row.work_playwright_fa || [],
@@ -242,6 +246,7 @@ function parseInitialSearchState(searchParams: URLSearchParams) {
 
   return {
     viewMode,
+    groupByWork: searchParams.get('grouped') === '1',
     searchTerm: searchParams.get('q') || '',
     searchScope: (searchParams.get('scope') || 'all') as SearchScope | string,
     page: Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1),
@@ -293,13 +298,21 @@ export function useSearch(options?: { enabled?: boolean }) {
     setSearchState(parseInitialSearchState(searchParams));
   }
 
-  const { viewMode, searchTerm, searchScope, filters, page, pageSize, sortBy } = searchState;
+  const { viewMode, groupByWork, searchTerm, searchScope, filters, page, pageSize, sortBy } = searchState;
 
   const setViewMode = useCallback((next: SetStateAction<CatalogViewMode>) => {
     setSearchState((prev) => {
       const nextVal = typeof next === 'function' ? next(prev.viewMode) : next;
       if (nextVal === prev.viewMode) return prev;
       return { ...prev, viewMode: nextVal, page: 1 };
+    });
+  }, []);
+
+  const setGroupByWork = useCallback((next: SetStateAction<boolean>) => {
+    setSearchState((prev) => {
+      const nextVal = typeof next === 'function' ? next(prev.groupByWork) : next;
+      if (nextVal === prev.groupByWork) return prev;
+      return { ...prev, groupByWork: nextVal, page: 1 };
     });
   }, []);
 
@@ -358,6 +371,7 @@ export function useSearch(options?: { enabled?: boolean }) {
 
       if (viewMode === 'books') params.set('view', 'books');
       if (viewMode === 'productions') params.set('view', 'productions');
+      if (groupByWork) params.set('grouped', '1');
       if (searchTerm) params.set('q', searchTerm);
       if (searchScope !== 'all') params.set('scope', searchScope);
       if (page > 1) params.set('page', String(page));
@@ -399,13 +413,13 @@ export function useSearch(options?: { enabled?: boolean }) {
     }, 400);
 
     return () => clearTimeout(timer);
-  }, [viewMode, searchTerm, searchScope, filters, page, pageSize, sortBy, currentUrlQuery, setSearchParams]);
+  }, [viewMode, groupByWork, searchTerm, searchScope, filters, page, pageSize, sortBy, currentUrlQuery, setSearchParams]);
 
   const debouncedSearchTerm = useDebouncedValue(searchTerm, 300);
   const debouncedFilters = useDebouncedValue(filters, 300);
 
   const { data, isFetching, isError } = useQuery({
-    queryKey: ['search_editions', debouncedSearchTerm, searchScope, debouncedFilters, page, pageSize, sortBy],
+    queryKey: ['search_editions', debouncedSearchTerm, searchScope, debouncedFilters, page, pageSize, sortBy, groupByWork],
     queryFn: () =>
       fetchSearchResults({
         searchTerm: debouncedSearchTerm,
@@ -414,6 +428,7 @@ export function useSearch(options?: { enabled?: boolean }) {
         page,
         pageSize,
         sortBy,
+        groupByWork,
       }),
     enabled: queryEnabled && viewMode === 'editions' && Boolean(supabase),
     placeholderData: keepPreviousData,
@@ -440,6 +455,8 @@ export function useSearch(options?: { enabled?: boolean }) {
   return {
     viewMode,
     setViewMode,
+    groupByWork,
+    setGroupByWork,
     searchTerm,
     setSearchTerm,
     searchScope,

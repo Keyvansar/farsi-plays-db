@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import ProductionCard from './ProductionCard';
 import type { Edition } from '../../types';
 
@@ -91,5 +91,56 @@ describe('ProductionCard', () => {
 
     expect(screen.getByText('(Anton Chekhov)')).toBeInTheDocument();
     expect(screen.getByText('(Nahid Kashichi)')).toBeInTheDocument();
+  });
+
+  it('hides the edit button when canEdit is false', () => {
+    render(<ProductionCard edition={makeStagedEdition()} onClick={vi.fn()} onEdit={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: /ویرایش/ })).not.toBeInTheDocument();
+  });
+
+  it('shows edit button for moderators and calls onEdit without firing card onClick', () => {
+    const onClick = vi.fn();
+    const onEdit = vi.fn();
+    const edition = makeStagedEdition();
+
+    render(<ProductionCard edition={edition} onClick={onClick} canEdit onEdit={onEdit} />);
+
+    const editBtn = screen.getByRole('button', { name: /ویرایش/ });
+    fireEvent.click(editBtn);
+
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(onEdit).toHaveBeenCalledWith(edition);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('shows edit button for contributors when edition.can_edit_play is true', () => {
+    const onEdit = vi.fn();
+    const edition = makeStagedEdition({ is_verified: false, can_edit_play: true });
+
+    render(<ProductionCard edition={edition} onClick={vi.fn()} canEdit={false} onEdit={onEdit} />);
+
+    const editBtn = screen.getByRole('button', { name: /ویرایش/ });
+    fireEvent.click(editBtn);
+
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(onEdit).toHaveBeenCalledWith(edition);
+  });
+
+  it('shows edit button for contributors when a production has can_edit true', () => {
+    const onEdit = vi.fn();
+    const base = makeStagedEdition({ is_verified: false, can_edit_play: false });
+    const edition = makeStagedEdition({
+      is_verified: false,
+      can_edit_play: false,
+      productions: [{ ...base.productions![0], is_verified: false, can_edit: true }],
+    });
+
+    render(<ProductionCard edition={edition} onClick={vi.fn()} canEdit={false} onEdit={onEdit} />);
+
+    const editBtn = screen.getByRole('button', { name: /ویرایش/ });
+    fireEvent.click(editBtn);
+
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(onEdit).toHaveBeenCalledWith(edition);
   });
 });

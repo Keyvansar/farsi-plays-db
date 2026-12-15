@@ -39,7 +39,8 @@ export type SourceLanguage =
   | 'pt'
   | 'hy'
   | 'is'
-  | 'hu';
+  | 'hu'
+  | 'sa';
 
 export type ExternalRefType = 'ebook' | 'article' | 'review' | 'video' | 'other';
 
@@ -108,6 +109,7 @@ export interface Production {
   is_premiere: boolean;
   is_verified: boolean;
   is_auto_hidden?: boolean;
+  can_edit?: boolean;
   created_at?: string;
 }
 
@@ -202,6 +204,7 @@ export interface Edition {
   translator_latin?: string[];
   is_verified: boolean;
   is_auto_hidden?: boolean;
+  can_edit_play?: boolean;
   submitted_by?: string | null;
   flag_count: number;
   book_id?: string | null;
@@ -210,13 +213,29 @@ export interface Edition {
   book_is_collection?: boolean;
   book_play_count?: number;
   work_edition_count?: number;
+  matched_edition_count?: number;
   works?: Work;
   edition_tags?: EditionTag[];
   external_references?: ExternalReference[];
   productions?: Production[];
   production_count?: number;
   premiere_year_solar?: number | null;
+  created_at?: string | null;
 }
+
+export type SortOption =
+  | 'newest'
+  | 'oldest'
+  | 'written_year_desc'
+  | 'written_year_asc'
+  | 'title_asc'
+  | 'title_desc'
+  | 'pages_desc'
+  | 'pages_asc'
+  | 'cast_asc'
+  | 'cast_desc'
+  | 'created_desc'
+  | 'created_asc';
 
 export type DuplicateMatch = Omit<Edition, 'work_id' | 'is_verified' | 'flag_count'> & {
   work_id?: string;
@@ -307,6 +326,7 @@ export interface EditionSubmissionPayload {
   playwright_latin: string[];
   source_language: string;
   translator_fa: string[];
+  translator_latin?: string[];
   publication_status: string;
   publisher: string | null;
   is_in_collection: boolean;
@@ -342,4 +362,42 @@ export interface PendingSubmission {
   payload: Record<string, unknown>;
   status: string;
   submitted_at: string;
+}
+
+export interface MyContributionSubmission {
+  id: string;
+  action_type: string;
+  edition_id: string | null;
+  field_name: string | null;
+  status: string;
+  review_notes: string | null;
+  submitted_at: string;
+  reviewed_at: string | null;
+  payload: Record<string, unknown>;
+  edition_title: string | null;
+}
+
+export interface MySubmittedEdition {
+  edition_id: string;
+  work_id: string;
+  title_fa: string;
+  playwright_fa: string[];
+  publication_status: string;
+  is_verified: boolean;
+  is_auto_hidden: boolean;
+  can_edit_play: boolean;
+  production_count: number;
+  created_at: string;
+  premiere: {
+    director_fa?: string[];
+    venue?: string | null;
+    city?: string | null;
+    year_solar?: number | null;
+  } | null;
+}
+
+export interface MyContributionsResponse {
+  success: boolean;
+  submissions: MyContributionSubmission[];
+  staged_editions: MySubmittedEdition[];
 }

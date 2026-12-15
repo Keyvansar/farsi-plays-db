@@ -53,7 +53,7 @@ Farsi Plays Database is an open-source project aiming to build a comprehensive, 
 | Data Fetching & Cache | TanStack React Query 5 |
 | Forms & Validation | React Hook Form + Zod 4 |
 | Routing | React Router DOM 7 |
-| Type Safety | TypeScript (strict core/hooks layer) |
+| Type Safety | TypeScript 7 (`strict: true`, `allowJs: false`, 100% `src/`) |
 | Backend & Database | Supabase (PostgreSQL + Auth + RLS) |
 | Testing | Vitest 4 + React Testing Library |
 | Linting | Oxlint |
@@ -100,18 +100,18 @@ VITE_SUPABASE_ANON_KEY=your-anon-key-here
 
 | نقش | Role | دسترسی |
 | --- | --- | --- |
-| مهمان | Guest | جستجو، ثبت اثر (در صف بررسی)، گزارش خطا |
-| مشارکت‌کننده | Contributor | مانند مهمان + ثبت با نام کاربری |
-| ویراستار | Moderator | تأیید/رد پیشنهادات، ویرایش مستقیم، تکمیل آثار |
-| مدیر | Admin | همه دسترسی‌ها + حذف اثر و مدیریت نقش‌ها |
+| مهمان | Guest | جستجو، ثبت اثر و پیشنهاد ویرایش (در صف بررسی)، گزارش خطا |
+| مشارکت‌کننده | Contributor | ثبت‌نام آزاد با ایمیل تأییدشده + ثبت مستقیم نمایشنامهٔ اجراشده (فاز ۲)، ویرایش اثر/اجرای خود پیش از تأیید، پیگیری در «مشارکت‌های من» |
+| ویراستار | Moderator | تأیید/رد پیشنهادات، ویرایش مستقیم نمایشنامه/کتاب/اجرا/پروفایل، بررسی موارد گزارش‌شده |
+| مدیر | Admin | همه دسترسی‌ها + حذف دائمی اثر و مدیریت نقش‌ها |
 
 <div dir="rtl">
 
-ورود فقط با دعوت است: مدیران از بخش Supabase → Authentication → Users گزینه «Invite user» را می‌زنند و کاربر دعوت‌شده به‌صورت خودکار نقش «ویراستار» دریافت می‌کند.
+ثبت‌نام برای نقش **مشارکت‌کننده** (با تأیید ایمیل) آزاد است. نقش **ویراستار** همچنان از طریق دعوت مدیران در Supabase → Authentication → Users («Invite user») اعطا می‌شود.
 
 </div>
 
-Accounts are invite-only: admins send invites via Supabase, and invited users automatically receive the moderator role.
+Open email-verified signup grants the **contributor** role; **moderator** accounts remain invite-only via Supabase (`Authentication → Users → Invite user`).
 
 ## 🗄️ پایگاه داده | Database
 
@@ -176,13 +176,14 @@ We welcome contributions! You can help by:
 
 ## 🗺️ نقشه راه | Roadmap
 
-- [x] Server-side advanced search (PostgreSQL RPC)
-- [x] Moderation dashboard & edit history
-- [x] Accounts, password reset & role management
-- [x] Automated tests (Vitest + React Testing Library)
-- [x] TypeScript foundation (types, schemas, constants, data & hooks layer)
-- [ ] Complete UI component migration (`.jsx` → `.tsx`)
-- [ ] CSV/JSON export & English UI option
+For the complete bilingual vision, completed history, and upcoming sprint plan, see [`ROADMAP.md`](./ROADMAP.md) and [`PROJECT_STATE.md`](./PROJECT_STATE.md).
+
+- [x] Phase 1: Published plays, books/anthologies, advanced cast/monologue/duration filters, optional work-level grouping, fuzzy search & `.mrc` enrichment CLI
+- [x] People & publisher directories/profiles, top-20 Iranian drama publisher catalogs, edition comparison, public CSV/JSON research export & catalog statistics dashboard
+- [x] Phase 2: Staged unpublished plays (`productions`), open email-verified contributor signup, 3-flag auto-hide, owner self-editing & "My Contributions"
+- [x] Moderation dashboard, book/play edit suggestions, edit history, 100% TypeScript `src/`, automated tests & SQL migration invariant checks
+- [ ] Phase 3: Unproduced scripts showcase (sample PDF upload + privacy-preserving read/stage request relay)
+- [ ] Optional English UI toggle & public top-contributors leaderboard
 
 ## 📸 تصاویر | Screenshots
 
