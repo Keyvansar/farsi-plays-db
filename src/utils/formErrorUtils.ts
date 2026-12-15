@@ -48,3 +48,33 @@ export function extractFormErrorItems(
 
   return items;
 }
+
+/**
+ * Extract a human-readable message from standard Error instances,
+ * Supabase PostgrestError / AuthError plain objects, or string errors
+ * without ever falling back to "[object Object]".
+ */
+export function extractErrorMessage(err: unknown, fallback = 'خطای ناشناخته'): string {
+  if (typeof err === 'string') {
+    const trimmed = err.trim();
+    return trimmed || fallback;
+  }
+
+  if (err instanceof Error) {
+    const trimmed = err.message.trim();
+    return trimmed || fallback;
+  }
+
+  if (err && typeof err === 'object') {
+    const record = err as Record<string, unknown>;
+    for (const key of ['message', 'error_description', 'error', 'hint', 'details'] as const) {
+      const value = record[key];
+      if (typeof value === 'string' && value.trim()) {
+        return value.trim();
+      }
+    }
+  }
+
+  return fallback;
+}
+

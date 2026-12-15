@@ -13,6 +13,7 @@ import { normalizeFarsi } from '../../utils/textUtils';
 import { useCastTotal } from '../../hooks/useCastTotal';
 import { updateStagedPlayByOwner } from '../submit/submitActions';
 import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
+import { extractErrorMessage } from '../../utils/formErrorUtils';
 import type { Edition } from '../../types';
 
 const optionalIntString = ({
@@ -196,7 +197,7 @@ export default function OwnerStagedPlayEditModal({
       onSaved?.();
       onClose();
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'خطا در ویرایش مشخصات نمایشنامه';
+      const message = extractErrorMessage(err, 'خطا در ویرایش مشخصات نمایشنامه');
       toast.error(message);
     } finally {
       setSubmitting(false);

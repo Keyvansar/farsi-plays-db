@@ -22,7 +22,7 @@ import { invalidateCatalogQueries } from '../../utils/cacheInvalidation';
 import { getCastAgeGroupLabel, getSourceLanguageLabel } from '../../constants/editionConstants';
 import FieldError from '../ui/FieldError';
 import FormErrorSummary from '../ui/FormErrorSummary';
-import { extractFormErrorItems } from '../../utils/formErrorUtils';
+import { extractErrorMessage, extractFormErrorItems } from '../../utils/formErrorUtils';
 import { toast } from 'sonner';
 import {
   getEditionFull,
@@ -412,7 +412,7 @@ export default function EditModal({
       onSubmitted?.();
       onClose();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'خطا در تبدیل و استخراج نمایشنامه‌ها');
+      toast.error(extractErrorMessage(err, 'خطا در تبدیل و استخراج نمایشنامه‌ها'));
     } finally {
       setExtracting(false);
     }
@@ -450,21 +450,37 @@ export default function EditModal({
       original_title: work?.original_title || '',
       title_en: work?.title_en || '',
       alternative_titles: Array.isArray(work?.alternative_titles) ? work.alternative_titles.join('، ') : '',
-      publication_year_solar: ed.publication_year_solar?.toString() || '',
-      publication_year_gregorian: ed.publication_year_gregorian?.toString() || '',
-      original_year: ed.original_year != null ? String(Math.abs(ed.original_year)) : '',
+      publication_year_solar:
+        ed.publication_year_solar != null && ed.publication_year_solar > 0
+          ? ed.publication_year_solar.toString()
+          : '',
+      publication_year_gregorian:
+        ed.publication_year_gregorian != null && ed.publication_year_gregorian > 0
+          ? ed.publication_year_gregorian.toString()
+          : '',
+      original_year:
+        ed.original_year != null && ed.original_year !== 0
+          ? String(Math.abs(ed.original_year))
+          : '',
       original_year_calendar:
         ed.original_year != null && ed.original_year < 0
           ? 'bce'
-          : ed.original_year_calendar || (work?.source_language === 'fa' ? 'solar' : 'gregorian'),
+          : ed.original_year_calendar === 'solar' || ed.original_year_calendar === 'gregorian'
+            ? ed.original_year_calendar
+            : work?.source_language === 'fa'
+              ? 'solar'
+              : 'gregorian',
       isbn: ed.isbn || '',
-      page_count: ed.page_count?.toString() || '',
+      page_count: ed.page_count != null && ed.page_count > 0 ? ed.page_count.toString() : '',
       cast_men: ed.cast_men?.toString() || '',
       cast_women: ed.cast_women?.toString() || '',
       cast_nonspecific: ed.cast_nonspecific?.toString() || '',
       cast_total: ed.cast_total?.toString() || '',
       cast_unknown: !ed.cast_total && !ed.cast_men && !ed.cast_women && !ed.cast_nonspecific,
-      duration_minutes: ed.duration_minutes?.toString() || '',
+      duration_minutes:
+        ed.duration_minutes != null && ed.duration_minutes > 0
+          ? ed.duration_minutes.toString()
+          : '',
       cast_age_groups: Array.isArray(ed.cast_age_groups) ? ed.cast_age_groups : [],
       synopsis: ed.synopsis || '',
       tags: editionTags,
@@ -546,7 +562,7 @@ export default function EditModal({
       onClose();
     } catch (err) {
       console.error('Link error:', err);
-      const message = err instanceof Error ? err.message : String(err);
+      const message = extractErrorMessage(err, 'خطای ناشناخته');
       toast.error(`خطا در اتصال: ${message}`);
     } finally {
       setLinking(false);
@@ -727,7 +743,7 @@ export default function EditModal({
         onClose();
       }, 1500);
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
+      const message = extractErrorMessage(err, 'خطای ناشناخته');
       toast.error(`خطا در اعمال تغییرات: ${message}`);
     } finally {
       setSubmitting(false);

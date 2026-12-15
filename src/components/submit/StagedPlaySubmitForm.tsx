@@ -13,7 +13,7 @@ import { createStagedPlayDirect, queueStagedPlay } from './submitActions';
 import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
 import { SOURCE_LANGUAGE_OPTIONS } from '../../constants/editionConstants';
 import { formatPersianNumber } from '../../utils/bilingual';
-import { extractFormErrorItems } from '../../utils/formErrorUtils';
+import { extractErrorMessage, extractFormErrorItems } from '../../utils/formErrorUtils';
 import TagsSection from './TagsSection';
 import ProductionCrewEditor from './ProductionCrewEditor';
 import FieldError from '../ui/FieldError';
@@ -256,7 +256,7 @@ export default function StagedPlaySubmitForm({ user, canModerate }: StagedPlaySu
       reset(EMPTY_STAGED_VALUES);
     } catch (err) {
       console.error('Staged play submit error:', err);
-      const message = err instanceof Error ? err.message : String(err);
+      const message = extractErrorMessage(err, 'خطای ناشناخته');
       toast.error(`خطا در ثبت نمایشنامهٔ اجراشده: ${message}`);
     } finally {
       setSubmitting(false);

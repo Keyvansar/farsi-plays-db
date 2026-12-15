@@ -15,6 +15,7 @@ import { BOOK_PUBLICATION_STATUS_OPTIONS } from '../../constants/editionConstant
 import { formatPersianNumber, mirrorHorizontalInRTL, parseFlexibleDigits } from '../../utils/bilingual';
 import { canonicalizePublisher, normalizeFarsi } from '../../utils/textUtils';
 import { invalidateCatalogQueries } from '../../utils/cacheInvalidation';
+import { extractErrorMessage } from '../../utils/formErrorUtils';
 import type { Book } from '../../types';
 
 interface BookEditModalProps {
@@ -141,7 +142,7 @@ export default function BookEditModal({ book, onClose, onSaved }: BookEditModalP
       onSaved?.();
       onClose();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'خطا در ذخیرهٔ تغییرات کتاب');
+      toast.error(extractErrorMessage(err, 'خطا در ذخیرهٔ تغییرات کتاب'));
     } finally {
       setSaving(false);
     }
@@ -177,7 +178,7 @@ export default function BookEditModal({ book, onClose, onSaved }: BookEditModalP
       onSaved?.();
       onClose();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'خطا در استخراج نمایشنامه‌ها');
+      toast.error(extractErrorMessage(err, 'خطا در استخراج نمایشنامه‌ها'));
     } finally {
       setSaving(false);
     }
