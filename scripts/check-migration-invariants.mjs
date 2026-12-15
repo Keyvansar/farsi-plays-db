@@ -294,6 +294,21 @@ const RPC_INVARIANTS = [
       { label: 'strict auth.uid() scoping', pattern: /v_user_id\s*:=\s*auth\.uid\(\)[\s\S]*?WHERE\s+submitted_by\s*=\s*v_user_id/i },
     ],
   },
+  {
+    fn: 'trg_sync_work_written_year_to_editions',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'resolved calendar comparison before updating editions', pattern: /v_resolved_cal/i },
+    ],
+  },
+  {
+    fn: 'trg_sync_edition_original_year_to_work_after',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'pg_trigger_depth recursion guard', pattern: /pg_trigger_depth\(\)\s*>\s*1/i },
+      { label: 'works sync UPDATE', pattern: /UPDATE\s+public\.works/i },
+    ],
+  },
 ];
 
 const REQUIRED_INDEXES = [
@@ -368,6 +383,16 @@ export function verifyMigrationInvariants(migrationsDir = DEFAULT_MIGRATIONS_DIR
   // Guard against schema-drift references to client-only form fields that do not exist in PostgreSQL
   if (/\bcast_unknown\b/i.test(allSql) && !/ADD\s+COLUMN\s+(?:IF\s+NOT\s+EXISTS\s+)?cast_unknown\b/i.test(allSql)) {
     errors.push('Migration references non-existent column cast_unknown on farsi_editions');
+  }
+
+  // Guard against SQLSTATE 27000 reintroduction: BEFORE trigger on farsi_editions must not UPDATE works
+  const beforeOrigYearFn = latest.get('trg_sync_edition_original_year_to_work');
+  if (!beforeOrigYearFn) {
+    errors.push('Missing function definition for public.trg_sync_edition_original_year_to_work');
+  } else if (/UPDATE\s+public\.works\b/i.test(beforeOrigYearFn.definition)) {
+    errors.push(
+      `BEFORE trigger public.trg_sync_edition_original_year_to_work (latest in ${beforeOrigYearFn.file}) must not UPDATE public.works (causes SQLSTATE 27000)`
+    );
   }
 
   return {
