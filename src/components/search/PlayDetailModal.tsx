@@ -240,6 +240,14 @@ export default function PlayDetailModal({
               <span className="text-ink-muted">زبان اصلی:</span>{' '}
               <strong className="text-ink">{getSourceLanguageLabel(work?.source_language)}</strong>
             </div>
+            {activeEdition.translated_from_language && (
+              <div>
+                <span className="text-ink-muted">ترجمه از زبان غیراصلی:</span>{' '}
+                <strong className="text-ink">
+                  {getSourceLanguageLabel(activeEdition.translated_from_language)}
+                </strong>
+              </div>
+            )}
             <div>
               <span className="text-ink-muted">وضعیت:</span>{' '}
               <strong className="text-ink">{getPublicationStatusLabel(activeEdition.publication_status)}</strong>

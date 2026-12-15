@@ -55,7 +55,7 @@ function formatDiffValue(
   if (fieldName === 'publication_status') {
     return getPublicationStatusLabel(str);
   }
-  if (fieldName === 'source_language') {
+  if (fieldName === 'source_language' || fieldName === 'translated_from_language') {
     return getSourceLanguageLabel(str);
   }
   if (fieldName === 'original_year' && /^-?\d+$/.test(str)) {
@@ -573,6 +573,12 @@ export default function ModerationView() {
           <Field label="نویسنده" value={p.playwright_fa} />
           {p.playwright_latin && p.playwright_latin.length > 0 && <Field label="نام لاتین نویسنده" value={p.playwright_latin} dir="ltr" />}
           <Field label="زبان اصلی" value={getSourceLanguageLabel(p.source_language)} />
+          {p.translated_from_language && (
+            <Field
+              label="ترجمه از زبان غیراصلی"
+              value={getSourceLanguageLabel(p.translated_from_language)}
+            />
+          )}
           {p.translator_fa && p.translator_fa.length > 0 && <Field label="مترجم" value={p.translator_fa} />}
           {p.translator_latin && p.translator_latin.length > 0 && <Field label="نام لاتین مترجم" value={p.translator_latin} dir="ltr" />}
           {p.original_title && <Field label="عنوان به زبان اصلی" value={p.original_title} dir="auto" />}

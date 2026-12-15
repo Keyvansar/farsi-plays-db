@@ -16,6 +16,7 @@ interface SearchProductionRpcRow {
   playwright_latin: string[] | null;
   translator_fa: string[] | null;
   translator_latin?: string[] | null;
+  translated_from_language?: string | null;
   publication_status: string;
   original_year: number | null;
   original_year_calendar: 'solar' | 'gregorian' | null;
@@ -90,6 +91,12 @@ export async function fetchProductions(params: Omit<SearchProductionsParams, 'en
   if (params.filters.sourceLanguage && params.filters.sourceLanguage !== 'all') {
     rpcArgs.source_language_filter = params.filters.sourceLanguage;
   }
+  if (params.filters.relayTranslationOnly) {
+    rpcArgs.relay_translation_only = true;
+    if (params.filters.translatedFromLanguage && params.filters.translatedFromLanguage !== 'all') {
+      rpcArgs.translated_from_language_filter = params.filters.translatedFromLanguage;
+    }
+  }
 
   const { data, error } = await supabase.rpc('search_productions', rpcArgs);
 
@@ -119,6 +126,7 @@ export async function fetchProductions(params: Omit<SearchProductionsParams, 'en
     collection_title: null,
     translator_fa: row.translator_fa || [],
     translator_latin: row.translator_latin || [],
+    translated_from_language: row.translated_from_language ?? null,
     is_verified: row.is_verified,
     is_auto_hidden: row.is_auto_hidden ?? false,
     can_edit_play: Boolean(row.can_edit_play),

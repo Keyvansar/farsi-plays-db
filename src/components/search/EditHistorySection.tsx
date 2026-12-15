@@ -10,6 +10,7 @@ const FIELD_LABELS: Record<string, string> = {
   playwright_fa: 'نویسنده',
   playwright_latin: 'نام لاتین نویسنده',
   source_language: 'زبان اصلی',
+  translated_from_language: 'زبان واسط (ترجمه از زبان غیراصلی)',
   translator_fa: 'مترجم',
   translator_latin: 'نام لاتین مترجم',
   publication_status: 'وضعیت انتشار',

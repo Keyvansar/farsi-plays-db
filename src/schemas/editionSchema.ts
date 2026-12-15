@@ -37,6 +37,7 @@ export const editionSchema = z.object({
   playwright_fa: z.string().trim().min(2, 'نام نویسنده الزامی است'),
   playwright_latin: z.string().optional().default(''),
   source_language: z.string().default('fa'),
+  translated_from_language: z.string().optional().default(''),
   translator_fa: z.string().optional().default(''),
   translator_latin: z.string().optional().default(''),
   publication_status: z.string().default('published'),

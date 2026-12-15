@@ -160,4 +160,15 @@ describe('SearchView group-by-work segmented control', () => {
 
     expect(screen.queryByRole('radiogroup', { name: 'نحوهٔ نمایش نسخه‌ها' })).not.toBeInTheDocument();
   });
+
+  it('renders the view mode tablist above the sort and grouping toolbar line', () => {
+    renderSearchView();
+
+    const viewTabs = screen.getByRole('tablist', { name: 'نحوهٔ نمایش نتایج' });
+    const groupToggle = screen.getByRole('radiogroup', { name: 'نحوهٔ نمایش نسخه‌ها' });
+
+    expect(
+      Boolean(viewTabs.compareDocumentPosition(groupToggle) & Node.DOCUMENT_POSITION_FOLLOWING)
+    ).toBe(true);
+  });
 });

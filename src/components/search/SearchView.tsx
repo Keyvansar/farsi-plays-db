@@ -176,6 +176,8 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
     (filters.publishers?.length ?? 0) > 0,
     filters.sourceType !== 'all',
     Boolean(filters.sourceLanguage && filters.sourceLanguage !== 'all'),
+    Boolean(filters.relayTranslationOnly),
+    Boolean(filters.relayTranslationOnly && filters.translatedFromLanguage && filters.translatedFromLanguage !== 'all'),
     Boolean(filters.yearMin),
     Boolean(filters.yearMax),
     Boolean(filters.writtenYearMin),
@@ -194,6 +196,8 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
     Boolean(filters.festival),
     filters.sourceType !== 'all',
     Boolean(filters.sourceLanguage && filters.sourceLanguage !== 'all'),
+    Boolean(filters.relayTranslationOnly),
+    Boolean(filters.relayTranslationOnly && filters.translatedFromLanguage && filters.translatedFromLanguage !== 'all'),
     Boolean(filters.yearMin),
     Boolean(filters.yearMax),
     Boolean(filters.writtenYearMin),
@@ -413,7 +417,45 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
           </div>
         </div>
 
-        {/* Results Count + Page Size Selector + Roving-Tabindex View Mode Switcher */}
+        {/* Roving-Tabindex View Mode Switcher (above sort/results toolbar) */}
+        <div className="mb-3 flex items-center justify-between gap-3 flex-wrap">
+          <div
+            role="tablist"
+            aria-label="نحوهٔ نمایش نتایج"
+            className="inline-flex bg-surface border border-border p-1 rounded-xl gap-1"
+          >
+            {VIEW_MODES.map(({ id, label, Icon }, idx) => {
+              const active = viewMode === id;
+              return (
+                <button
+                  key={id}
+                  id={`catalog-tab-${id}`}
+                  ref={(el) => { viewTabRefs.current[idx] = el; }}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  aria-controls="catalog-results-panel"
+                  tabIndex={active ? 0 : -1}
+                  onClick={() => {
+                    setViewMode(id);
+                    setPage(1);
+                  }}
+                  onKeyDown={(e) => handleViewTabKeyDown(e, idx)}
+                  className={`inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold transition-colors duration-150 cursor-pointer ${
+                    active
+                      ? 'bg-accent text-accent-fg'
+                      : 'text-ink-muted hover:text-ink hover:bg-subtle'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Results Count + Sort + Page Size Selector + Grouping + Export */}
         <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
           <div className="flex items-center gap-3 flex-wrap">
             <p className="text-sm text-ink-muted tabular-nums" role="status" aria-live="polite">
@@ -498,41 +540,6 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
               totalCount={activeTotalCount}
               disabled={activeLoading}
             />
-          </div>
-
-          <div
-            role="tablist"
-            aria-label="نحوهٔ نمایش نتایج"
-            className="inline-flex bg-surface border border-border p-1 rounded-xl gap-1"
-          >
-            {VIEW_MODES.map(({ id, label, Icon }, idx) => {
-              const active = viewMode === id;
-              return (
-                <button
-                  key={id}
-                  id={`catalog-tab-${id}`}
-                  ref={(el) => { viewTabRefs.current[idx] = el; }}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  aria-controls="catalog-results-panel"
-                  tabIndex={active ? 0 : -1}
-                  onClick={() => {
-                    setViewMode(id);
-                    setPage(1);
-                  }}
-                  onKeyDown={(e) => handleViewTabKeyDown(e, idx)}
-                  className={`inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold transition-colors duration-150 cursor-pointer ${
-                    active
-                      ? 'bg-accent text-accent-fg'
-                      : 'text-ink-muted hover:text-ink hover:bg-subtle'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-                  <span>{label}</span>
-                </button>
-              );
-            })}
           </div>
         </div>
 

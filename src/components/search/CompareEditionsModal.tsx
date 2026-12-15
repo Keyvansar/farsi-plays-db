@@ -62,6 +62,8 @@ function getEditionFieldSignature(ed: ComparisonEditionRow, key: string): string
   switch (key) {
     case 'translator':
       return joinNamesFromArray(ed.translator_fa || []) || '—';
+    case 'translatedFrom':
+      return ed.translated_from_language || '—';
     case 'publisher':
       return ed.publisher || '—';
     case 'year':
@@ -138,6 +140,7 @@ export default function CompareEditionsModal({
     if (displayedEditions.length < 2) return diffs;
     const keys = [
       'translator',
+      'translatedFrom',
       'publisher',
       'year',
       'status',
@@ -378,6 +381,17 @@ export default function CompareEditionsModal({
                     </div>
 
                     <dl className="space-y-1 text-xs tabular-nums border-t border-border/70 pt-3">
+                      {displayedEditions.some((item) => Boolean(item.translated_from_language)) &&
+                        shouldShowRow('translatedFrom') && (
+                          <div className={rowClass('translatedFrom')}>
+                            <dt className="text-ink-muted">زبان واسط:</dt>
+                            <dd className="font-medium text-ink text-end">
+                              {ed.translated_from_language
+                                ? getSourceLanguageLabel(ed.translated_from_language)
+                                : 'مستقیم از زبان اصلی'}
+                            </dd>
+                          </div>
+                        )}
                       {shouldShowRow('publisher') && (
                         <div className={rowClass('publisher')}>
                           <dt className="text-ink-muted">ناشر:</dt>

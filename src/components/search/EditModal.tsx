@@ -19,7 +19,7 @@ import { useCastTotal } from '../../hooks/useCastTotal';
 import { canonicalizePublisher, isValidHttpUrl, normalizeFarsi, normalizeLatinText } from '../../utils/textUtils';
 import { formatPersianNumber, parseFlexibleDigits } from '../../utils/bilingual';
 import { invalidateCatalogQueries } from '../../utils/cacheInvalidation';
-import { getCastAgeGroupLabel } from '../../constants/editionConstants';
+import { getCastAgeGroupLabel, getSourceLanguageLabel } from '../../constants/editionConstants';
 import FieldError from '../ui/FieldError';
 import FormErrorSummary from '../ui/FormErrorSummary';
 import { extractFormErrorItems } from '../../utils/formErrorUtils';
@@ -78,6 +78,7 @@ const FIELD_LABELS: Record<string, string> = {
   playwright_fa: 'نویسنده',
   playwright_latin: 'نام لاتین نویسنده',
   source_language: 'زبان اصلی',
+  translated_from_language: 'زبان واسط (ترجمه از زبان غیراصلی)',
   translator_fa: 'مترجم',
   translator_latin: 'نام لاتین مترجم',
   publication_status: 'وضعیت انتشار',
@@ -112,6 +113,7 @@ const EDIT_PRIMARY_FIELD_IDS = new Set([
   'title_fa',
   'playwright_fa',
   'source_language',
+  'translated_from_language',
   'translator_fa',
   'edit-synopsis',
 ]);
@@ -152,6 +154,28 @@ function computeEditionChanges(
           oldValue: CALENDAR_LABELS[oldCal] || oldCal,
           newValue: CALENDAR_LABELS[newCal] || newCal,
           newRawValue: newCal,
+        });
+      }
+      return;
+    }
+
+    if (key === 'translated_from_language') {
+      const oldLang = String(origMap[key] || '').trim().toLowerCase();
+      const rawNewLang =
+        formData.source_language === 'fa' ? '' : String(formMap[key] || '').trim().toLowerCase();
+      const newLang =
+        rawNewLang &&
+        rawNewLang !== 'fa' &&
+        rawNewLang !== String(formData.source_language || '').toLowerCase()
+          ? rawNewLang
+          : '';
+      if (oldLang !== newLang) {
+        diffs.push({
+          field: key,
+          label: FIELD_LABELS[key],
+          oldValue: oldLang ? getSourceLanguageLabel(oldLang) : '(خالی)',
+          newValue: newLang ? getSourceLanguageLabel(newLang) : '(خالی)',
+          newRawValue: newLang,
         });
       }
       return;
@@ -416,6 +440,7 @@ export default function EditModal({
       playwright_fa: work?.playwright_fa?.join(', ') || '',
       playwright_latin: work?.playwright_latin?.join(', ') || '',
       source_language: work?.source_language || 'fa',
+      translated_from_language: ed.translated_from_language || '',
       translator_fa: Array.isArray(ed.translator_fa) ? ed.translator_fa.join('، ') : (ed.translator_fa || ''),
       translator_latin: Array.isArray(ed.translator_latin) ? ed.translator_latin.join(', ') : '',
       publication_status: ed.publication_status || 'published',
@@ -622,6 +647,8 @@ export default function EditModal({
             change.newValue === '(خالی)'
               ? []
               : change.newValue.split(/[,،]/).map((s) => normalizeItem(s)).filter(Boolean);
+        } else if (change.field === 'translated_from_language') {
+          editionBatchPayload.translated_from_language = change.newRawValue || null;
         } else if (change.field === 'publisher') {
           editionBatchPayload.publisher = change.newValue === '(خالی)' ? null : canonicalizePublisher(change.newValue) || null;
         } else {

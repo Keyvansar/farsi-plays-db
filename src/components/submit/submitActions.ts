@@ -18,6 +18,7 @@ import type {
 // Fields that can be suggested for edit when completing a duplicate (non-moderators)
 const SUGGESTABLE_FIELDS = [
   'title_fa',
+  'translated_from_language',
   'translator_fa',
   'translator_latin',
   'publication_status',
@@ -123,11 +124,21 @@ export const buildPayload = (
               ? 'solar'
               : 'gregorian';
 
+  const rawTranslatedFrom = (formData.translated_from_language || '').trim().toLowerCase();
+  const translatedFromLanguage =
+    sourceLanguage !== 'fa' &&
+    rawTranslatedFrom &&
+    rawTranslatedFrom !== 'fa' &&
+    rawTranslatedFrom !== sourceLanguage.toLowerCase()
+      ? rawTranslatedFrom
+      : null;
+
   return {
     title_fa: normalizeFarsi(formData.title_fa),
     playwright_fa: splitAndNormalizeCommaList(formData.playwright_fa),
     playwright_latin: splitAndNormalizeLatinList(formData.playwright_latin),
     source_language: sourceLanguage,
+    translated_from_language: translatedFromLanguage,
     translator_fa:
       sourceLanguage !== 'fa' ? splitAndNormalizeCommaList(formData.translator_fa) : [],
     translator_latin:
@@ -306,6 +317,7 @@ export const updateExisting = async (
 
   const editionUpdates: Record<string, unknown> = {
     title_fa: p.title_fa,
+    translated_from_language: p.translated_from_language ?? null,
     translator_fa: p.translator_fa,
     translator_latin: p.translator_latin ?? [],
     publication_status: p.publication_status,
@@ -396,6 +408,8 @@ export const queueCompletionSuggestions = async (
     switch (field) {
       case 'title_fa':
         return ed.title_fa || '';
+      case 'translated_from_language':
+        return ed.translated_from_language || '';
       case 'translator_fa':
         return Array.isArray(ed.translator_fa)
           ? ed.translator_fa.join('، ')
@@ -453,6 +467,8 @@ export const queueCompletionSuggestions = async (
     switch (field) {
       case 'title_fa':
         return p.title_fa;
+      case 'translated_from_language':
+        return p.translated_from_language || '';
       case 'translator_fa':
         return p.translator_fa.join('، ');
       case 'translator_latin':
@@ -628,6 +644,7 @@ interface GetEditionFullRpcRow {
   collection_title: string | null;
   translator_fa: string[] | null;
   translator_latin?: string[] | null;
+  translated_from_language?: string | null;
   is_verified: boolean;
   is_auto_hidden?: boolean;
   can_edit_play?: boolean;
@@ -690,6 +707,7 @@ export const getEditionFull = async (editionId: string): Promise<Edition | null>
     collection_title: row.collection_title,
     translator_fa: row.translator_fa || [],
     translator_latin: row.translator_latin || [],
+    translated_from_language: row.translated_from_language ?? null,
     is_verified: row.is_verified,
     is_auto_hidden: row.is_auto_hidden ?? false,
     can_edit_play: Boolean(row.can_edit_play),

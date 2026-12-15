@@ -8,6 +8,7 @@ export interface ComparisonEditionRow {
   title_fa: string;
   translator_fa: string[] | null;
   translator_latin?: string[] | null;
+  translated_from_language?: string | null;
   publisher: string | null;
   publication_year_solar: number | null;
   publication_year_gregorian?: number | null;
@@ -45,6 +46,7 @@ interface ComparisonRpcRow {
   title_fa: string;
   translator_fa: string[] | null;
   translator_latin?: string[] | null;
+  translated_from_language?: string | null;
   publisher: string | null;
   publication_year_solar: number | null;
   publication_year_gregorian?: number | null;
@@ -74,6 +76,7 @@ interface SearchFallbackRow {
   title_fa: string;
   translator_fa?: string[] | null;
   translator_latin?: string[] | null;
+  translated_from_language?: string | null;
   publisher: string | null;
   publication_year_solar: number | null;
   publication_year_gregorian?: number | null;
@@ -110,6 +113,7 @@ function mapRpcRow(row: ComparisonRpcRow): ComparisonEditionRow {
     title_fa: row.title_fa,
     translator_fa: row.translator_fa || [],
     translator_latin: row.translator_latin || [],
+    translated_from_language: row.translated_from_language ?? null,
     publisher: row.publisher,
     publication_year_solar: row.publication_year_solar,
     publication_year_gregorian: row.publication_year_gregorian ?? null,
@@ -145,6 +149,7 @@ function mapSearchFallbackRow(row: SearchFallbackRow): ComparisonEditionRow {
     title_fa: row.title_fa,
     translator_fa: row.translator_fa || [],
     translator_latin: row.translator_latin || [],
+    translated_from_language: row.translated_from_language ?? null,
     publisher: row.publisher,
     publication_year_solar: row.publication_year_solar,
     publication_year_gregorian: row.publication_year_gregorian ?? null,

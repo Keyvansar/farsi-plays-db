@@ -49,6 +49,7 @@ export default function FilterSidebar({
 }: FilterSidebarProps) {
   const pubStatusId = useId();
   const sourceLangId = useId();
+  const relayLangId = useId();
   const isBooksView = viewMode === 'books';
   const isProductionsView = viewMode === 'productions';
 
@@ -64,7 +65,14 @@ export default function FilterSidebar({
       } else if (nextType === 'translated' && nextLang === 'fa') {
         nextLang = 'all';
       }
-      return { ...prev, sourceType: nextType, sourceLanguage: nextLang };
+      return {
+        ...prev,
+        sourceType: nextType,
+        sourceLanguage: nextLang,
+        ...(nextType === 'fa'
+          ? { relayTranslationOnly: false, translatedFromLanguage: 'all' }
+          : {}),
+      };
     });
   };
 
@@ -76,7 +84,33 @@ export default function FilterSidebar({
       } else if (nextLang !== 'all' && nextLang !== 'fa' && nextType === 'fa') {
         nextType = 'all';
       }
-      return { ...prev, sourceLanguage: nextLang, sourceType: nextType };
+      const resetRelay = nextLang === 'fa';
+      const resetRelayLang = resetRelay || (nextLang !== 'all' && prev.translatedFromLanguage === nextLang);
+      return {
+        ...prev,
+        sourceLanguage: nextLang,
+        sourceType: nextType,
+        ...(resetRelay ? { relayTranslationOnly: false } : {}),
+        ...(resetRelayLang ? { translatedFromLanguage: 'all' } : {}),
+      };
+    });
+  };
+
+  const handleRelayToggle = (checked: boolean) => {
+    setFilters((prev) => {
+      if (!checked) {
+        return {
+          ...prev,
+          relayTranslationOnly: false,
+          translatedFromLanguage: 'all',
+        };
+      }
+      return {
+        ...prev,
+        relayTranslationOnly: true,
+        sourceType: prev.sourceType === 'fa' ? 'all' : prev.sourceType,
+        sourceLanguage: prev.sourceLanguage === 'fa' ? 'all' : prev.sourceLanguage,
+      };
     });
   };
 
@@ -312,24 +346,59 @@ export default function FilterSidebar({
         </div>
       </fieldset>
 
-      {/* Source Language */}
-      <div>
-        <label htmlFor={sourceLangId} className="block text-sm font-semibold text-ink mb-1.5">
-          زبان مبدأ
+      {/* Source Language + Relay Translation */}
+      <div className="space-y-2.5">
+        <div>
+          <label htmlFor={sourceLangId} className="block text-sm font-semibold text-ink mb-1.5">
+            زبان مبدأ
+          </label>
+          <select
+            id={sourceLangId}
+            value={filters.sourceLanguage || 'all'}
+            onChange={(e) => handleSourceLanguageChange(e.target.value)}
+            className="w-full min-h-[40px] px-3 py-2 border border-border-strong rounded-lg text-sm bg-surface text-ink focus:border-accent"
+          >
+            <option value="all">همهٔ زبان‌ها</option>
+            {SOURCE_LANGUAGE_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <label className="flex items-center gap-2 cursor-pointer text-sm text-ink">
+          <input
+            type="checkbox"
+            checked={Boolean(filters.relayTranslationOnly)}
+            onChange={(e) => handleRelayToggle(e.target.checked)}
+            className="w-4 h-4 rounded accent-accent cursor-pointer"
+          />
+          <span>ترجمه از زبان غیراصلی</span>
         </label>
-        <select
-          id={sourceLangId}
-          value={filters.sourceLanguage || 'all'}
-          onChange={(e) => handleSourceLanguageChange(e.target.value)}
-          className="w-full min-h-[40px] px-3 py-2 border border-border-strong rounded-lg text-sm bg-surface text-ink focus:border-accent"
-        >
-          <option value="all">همهٔ زبان‌ها</option>
-          {SOURCE_LANGUAGE_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
+
+        {filters.relayTranslationOnly && (
+          <div>
+            <label htmlFor={relayLangId} className="block text-xs font-semibold text-ink-muted mb-1">
+              زبان واسط (ترجمه از)
+            </label>
+            <select
+              id={relayLangId}
+              value={filters.translatedFromLanguage || 'all'}
+              onChange={(e) => updateFilter('translatedFromLanguage', e.target.value)}
+              className="w-full min-h-[38px] px-3 py-1.5 border border-border-strong rounded-lg text-sm bg-surface text-ink focus:border-accent"
+            >
+              <option value="all">همهٔ زبان‌های واسط</option>
+              {SOURCE_LANGUAGE_OPTIONS.filter(
+                (opt) => opt.value !== 'fa' && opt.value !== filters.sourceLanguage
+              ).map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
       {/* Cast Size (Total + Gender Breakdown) */}
