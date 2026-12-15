@@ -1,5 +1,5 @@
 -- ============================================================================
--- Migration: 20261215010000_fix_rls_visibility_and_unlimited_profiles.sql
+-- Migration: 20261215015000_fix_rls_visibility_and_unlimited_profiles.sql
 --
 -- 1. Fix PostgreSQL 42501 ("permission denied for table farsi_editions") on
 --    direct SELECT queries (e.g., PlayCard versions drawer, CompareEditionsModal,
