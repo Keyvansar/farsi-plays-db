@@ -204,8 +204,8 @@ function AppContent() {
   const isActive = (path: string) => location.pathname === path;
   const isPeopleActive =
     location.pathname.startsWith('/people') ||
-    location.pathname.startsWith('/playwright') ||
-    location.pathname.startsWith('/translator');
+    location.pathname.startsWith('/playwright/') ||
+    location.pathname.startsWith('/translator/');
   const isPublishersActive = location.pathname.startsWith('/publishers');
 
   const navLinkClass = (active: boolean) =>

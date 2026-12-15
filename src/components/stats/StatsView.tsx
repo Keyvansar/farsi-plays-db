@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -7,21 +7,32 @@ import {
   Building2,
   Feather,
   Globe,
+  History,
   Languages,
   Library,
   RotateCcw,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { usePageMeta } from '../../hooks/usePageMeta';
-import { formatPersianNumber } from '../../utils/bilingual';
+import { formatPersianNumber, formatPersianYear, formatWrittenYear } from '../../utils/bilingual';
 import { getSourceLanguageLabel } from '../../constants/editionConstants';
 
-interface StatBucket {
+export interface StatBucket {
+  key?: string;
   label: string;
   count: number;
+  min_year?: number | null;
+  max_year?: number | null;
 }
 
-interface CatalogStats {
+export interface WrittenYearSummary {
+  works_with_year: number;
+  total_works: number;
+  earliest_year_greg: number | null;
+  latest_year_greg: number | null;
+}
+
+export interface CatalogStats {
   totals: {
     editions: number;
     works: number;
@@ -32,6 +43,9 @@ interface CatalogStats {
   };
   by_language: StatBucket[];
   by_decade: StatBucket[];
+  by_written_period?: StatBucket[];
+  by_written_decade_solar?: StatBucket[];
+  written_year_summary?: WrittenYearSummary | null;
   top_publishers: StatBucket[];
   top_playwrights: StatBucket[];
   top_translators: StatBucket[];
@@ -51,39 +65,95 @@ async function fetchCatalogStats(): Promise<CatalogStats> {
   return data as CatalogStats;
 }
 
+function formatDecadeLabel(label: string): string {
+  return label.replace(/\d+/g, (digits) => formatPersianYear(digits));
+}
+
+function buildWrittenYearSearchLink(
+  item: StatBucket,
+  calendar: 'gregorian' | 'solar'
+): string | null {
+  const params = new URLSearchParams();
+  params.set('grouped', '1');
+  if (calendar === 'solar') {
+    params.set('wycal', 'solar');
+  }
+  let hasBound = false;
+  if (item.min_year !== null && item.min_year !== undefined) {
+    params.set('wymin', String(item.min_year));
+    hasBound = true;
+  }
+  if (item.max_year !== null && item.max_year !== undefined) {
+    params.set('wymax', String(item.max_year));
+    hasBound = true;
+  }
+  if (!hasBound) return null;
+  return `/?${params.toString()}`;
+}
+
+function buildPublicationDecadeLink(item: StatBucket): string | null {
+  let minYear = item.min_year;
+  let maxYear = item.max_year;
+
+  if (minYear == null || maxYear == null) {
+    const match = item.label.match(/(\d{4})/);
+    if (!match) return null;
+    const dec = parseInt(match[1], 10);
+    if (Number.isNaN(dec)) return null;
+    minYear = dec;
+    maxYear = dec + 9;
+  }
+
+  const params = new URLSearchParams();
+  params.set('ymin', String(minYear));
+  params.set('ymax', String(maxYear));
+  return `/?${params.toString()}`;
+}
+
 function BarListCard({
   title,
   icon: Icon,
   items,
   formatLabel,
   getLink,
+  headerAction,
+  summary,
+  emptyMessage = 'داده‌ای برای نمایش وجود ندارد.',
 }: {
   title: string;
   icon: React.ComponentType<{ className?: string; strokeWidth?: number; 'aria-hidden'?: boolean }>;
   items: StatBucket[];
   formatLabel?: (label: string) => string;
-  getLink?: (label: string) => string;
+  getLink?: (item: StatBucket) => string | null;
+  headerAction?: React.ReactNode;
+  summary?: React.ReactNode;
+  emptyMessage?: string;
 }) {
   const max = items.reduce((m, item) => Math.max(m, item.count), 1);
 
   return (
     <section className="surface-card rounded-xl p-5 space-y-4">
-      <h2 className="text-base font-bold text-ink flex items-center gap-2">
-        <Icon className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden={true} />
-        <span>{title}</span>
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-base font-bold text-ink flex items-center gap-2">
+          <Icon className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden={true} />
+          <span>{title}</span>
+        </h2>
+        {headerAction}
+      </div>
+
+      {summary}
 
       {items.length === 0 ? (
-        <p className="text-xs text-ink-muted py-4 text-center">داده‌ای برای نمایش وجود ندارد.</p>
+        <p className="text-xs text-ink-muted py-4 text-center">{emptyMessage}</p>
       ) : (
         <ul className="space-y-2.5">
           {items.map((item) => {
             const pct = Math.max(4, Math.round((item.count / max) * 100));
             const displayLabel = formatLabel ? formatLabel(item.label) : item.label;
-            const href = getLink ? getLink(item.label) : null;
+            const href = getLink ? getLink(item) : null;
 
             return (
-              <li key={item.label} className="space-y-1">
+              <li key={item.key || item.label} className="space-y-1">
                 <div className="flex items-center justify-between gap-2 text-xs">
                   {href ? (
                     <Link to={href} className="font-semibold text-ink hover:text-accent hover:underline truncate">
@@ -116,8 +186,11 @@ function BarListCard({
 export default function StatsView() {
   usePageMeta({
     title: 'آمار و نمودارهای کاتالوگ',
-    description: 'نمای کلی آماری از نمایشنامه‌های فارسی، زبان‌های مبدأ، دهه‌های انتشار، ناشران و نمایشنامه‌نویسان.',
+    description:
+      'نمای کلی آماری از نمایشنامه‌های فارسی، زمان نگارش، زبان‌های مبدأ، دهه‌های انتشار، ناشران و نمایشنامه‌نویسان.',
   });
+
+  const [writtenViewMode, setWrittenViewMode] = useState<'historical' | 'solar'>('historical');
 
   const { data: stats, isLoading, isError, refetch } = useQuery<CatalogStats>({
     queryKey: ['catalog_stats'],
@@ -136,6 +209,14 @@ export default function StatsView() {
       ]
     : [];
 
+  const writtenPeriodItems = stats?.by_written_period ?? [];
+  const writtenSolarDecadeItems = stats?.by_written_decade_solar ?? [];
+  const writtenSummary = stats?.written_year_summary ?? null;
+  const writtenCoveragePct =
+    writtenSummary && writtenSummary.total_works > 0
+      ? Math.round((writtenSummary.works_with_year / writtenSummary.total_works) * 100)
+      : null;
+
   return (
     <main className="space-y-6" dir="rtl">
       <div className="surface-card rounded-xl p-5 sm:p-6">
@@ -144,7 +225,7 @@ export default function StatsView() {
           <span>آمار و نمودارهای کاتالوگ</span>
         </h1>
         <p className="text-sm text-ink-muted mt-1">
-          نمای کلی از گستردگی بانک اطلاعات نمایشنامه‌های فارسی بر اساس زبان اصلی، دههٔ انتشار، ناشران و پدیدآورندگان
+          نمای کلی از گستردگی بانک اطلاعات نمایشنامه‌های فارسی بر اساس زبان اصلی، زمان نگارش، دههٔ انتشار، ناشران و پدیدآورندگان
         </p>
       </div>
 
@@ -170,7 +251,7 @@ export default function StatsView() {
             ))}
           </div>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {Array.from({ length: 4 }).map((_, idx) => (
+            {Array.from({ length: 6 }).map((_, idx) => (
               <div key={idx} className="h-64 surface-card rounded-xl animate-pulse" />
             ))}
           </div>
@@ -203,37 +284,109 @@ export default function StatsView() {
               icon={Globe}
               items={stats.by_language}
               formatLabel={(code) => getSourceLanguageLabel(code)}
+              getLink={(item) => `/?lang=${encodeURIComponent(item.label)}`}
+            />
+
+            <BarListCard
+              title="پراکندگی زمان نگارش آثار"
+              icon={History}
+              items={writtenViewMode === 'historical' ? writtenPeriodItems : writtenSolarDecadeItems}
+              formatLabel={writtenViewMode === 'solar' ? formatDecadeLabel : undefined}
+              getLink={(item) =>
+                buildWrittenYearSearchLink(item, writtenViewMode === 'solar' ? 'solar' : 'gregorian')
+              }
+              emptyMessage={
+                writtenViewMode === 'solar'
+                  ? 'اثری با تاریخ نگارش شمسی ثبت نشده است.'
+                  : 'داده‌ای برای زمان نگارش آثار در دسترس نیست.'
+              }
+              headerAction={
+                <div
+                  role="group"
+                  aria-label="نحوهٔ نمایش زمان نگارش"
+                  className="inline-flex items-center rounded-lg bg-subtle p-0.5 text-[11px] font-semibold"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={writtenViewMode === 'historical'}
+                    onClick={() => setWrittenViewMode('historical')}
+                    className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                      writtenViewMode === 'historical'
+                        ? 'bg-surface text-ink shadow-xs'
+                        : 'text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    دوره‌های تاریخی
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={writtenViewMode === 'solar'}
+                    onClick={() => setWrittenViewMode('solar')}
+                    className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                      writtenViewMode === 'solar'
+                        ? 'bg-surface text-ink shadow-xs'
+                        : 'text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    دههٔ نگارش (شمسی)
+                  </button>
+                </div>
+              }
+              summary={
+                writtenSummary && writtenSummary.works_with_year > 0 ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted bg-subtle/60 rounded-lg px-3 py-2">
+                    <span>
+                      <strong className="font-bold text-ink tabular-nums">
+                        {formatPersianNumber(writtenSummary.works_with_year)}
+                      </strong>{' '}
+                      از {formatPersianNumber(writtenSummary.total_works)} اثر دارای سال نگارش
+                      {writtenCoveragePct !== null && (
+                        <> ({formatPersianNumber(writtenCoveragePct)}٪)</>
+                      )}
+                    </span>
+                    {writtenSummary.earliest_year_greg !== null &&
+                      writtenSummary.latest_year_greg !== null && (
+                        <span className="tabular-nums">
+                          بازه: {formatWrittenYear(writtenSummary.earliest_year_greg, null, 'gregorian')} تا{' '}
+                          {formatWrittenYear(writtenSummary.latest_year_greg, null, 'gregorian')}
+                        </span>
+                      )}
+                  </div>
+                ) : null
+              }
             />
 
             <BarListCard
               title="پراکندگی دههٔ انتشار (شمسی)"
               icon={BarChart3}
               items={stats.by_decade}
+              formatLabel={formatDecadeLabel}
+              getLink={buildPublicationDecadeLink}
             />
 
             <BarListCard
               title="پرکارترین ناشران"
               icon={Building2}
               items={stats.top_publishers}
-              getLink={(name) => `/publishers/${encodeURIComponent(name)}`}
+              getLink={(item) => `/publishers/${encodeURIComponent(item.label)}`}
             />
 
             <BarListCard
               title="پرکارترین نمایشنامه‌نویسان"
               icon={Feather}
               items={stats.top_playwrights}
-              getLink={(name) => `/playwright/${encodeURIComponent(name)}`}
+              getLink={(item) => `/playwright/${encodeURIComponent(item.label)}`}
             />
-          </div>
 
-          {stats.top_translators.length > 0 && (
-            <BarListCard
-              title="پرکارترین مترجمان"
-              icon={Languages}
-              items={stats.top_translators}
-              getLink={(name) => `/translator/${encodeURIComponent(name)}`}
-            />
-          )}
+            {stats.top_translators.length > 0 && (
+              <BarListCard
+                title="پرکارترین مترجمان"
+                icon={Languages}
+                items={stats.top_translators}
+                getLink={(item) => `/translator/${encodeURIComponent(item.label)}`}
+              />
+            )}
+          </div>
         </>
       ) : null}
     </main>

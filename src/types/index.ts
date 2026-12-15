@@ -250,9 +250,16 @@ export type UserRole = 'guest' | 'contributor' | 'moderator' | 'admin';
 export interface SearchFilters {
   playwrights: string[];
   translators: string[];
+  publishers: string[];
   sourceType: 'all' | 'fa' | 'translated';
+  sourceLanguage: string;
   yearMin: string;
   yearMax: string;
+  writtenYearMin: string;
+  writtenYearMax: string;
+  writtenYearCalendar: WrittenYearCalendar;
+  pageCountMin: string;
+  pageCountMax: string;
   status: string;
   tags: string[];
   castMin: string;
@@ -271,6 +278,8 @@ export interface SearchFilters {
   hasSynopsis: boolean;
   inCollection: boolean;
   hasLinks: boolean;
+  multipleEditionsOnly: boolean;
+  hasProductions: boolean;
   director: string;
   city: string;
   festival: string;

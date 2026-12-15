@@ -15,32 +15,11 @@ import {
   Theater,
   Users,
 } from 'lucide-react';
-import { supabase } from '../../lib/supabase';
 import { joinNamesFromArray } from '../../utils/textUtils';
 import { formatPersianNumber, formatPersianYear, formatWrittenYear } from '../../utils/bilingual';
 import { getSourceLanguageLabel } from '../../constants/editionConstants';
+import { fetchWorkEditionsForComparison } from '../../utils/workEditions';
 import type { Edition, Work } from '../../types';
-
-interface WorkEditionPreviewRow {
-  id: string;
-  title_fa: string;
-  translator_fa: string[] | null;
-  publisher: string | null;
-  publication_year_solar: number | null;
-  page_count: number | null;
-  is_verified: boolean;
-}
-
-async function fetchWorkEditionsPreview(workId: string | undefined): Promise<WorkEditionPreviewRow[]> {
-  if (!supabase || !workId) return [];
-  const { data, error } = await supabase
-    .from('farsi_editions')
-    .select('id, title_fa, translator_fa, publisher, publication_year_solar, page_count, is_verified')
-    .eq('work_id', workId)
-    .order('publication_year_solar', { ascending: false, nullsFirst: false });
-  if (error) throw error;
-  return (data as WorkEditionPreviewRow[] | null) || [];
-}
 
 interface PlayVersionsDrawerProps {
   edition: Edition;
@@ -65,9 +44,25 @@ function PlayVersionsDrawer({
     refetch: refetchVersions,
   } = useQuery({
     queryKey: ['work_editions_preview', workId],
-    queryFn: () => fetchWorkEditionsPreview(workId),
+    queryFn: () =>
+      fetchWorkEditionsForComparison(workId, {
+        work,
+        titleHint: edition.title_fa,
+      }),
     enabled: Boolean(workId),
   });
+
+  const resolvedWorkForCompare: Work | null = workId
+    ? ({
+        id: workId,
+        original_title: work.original_title ?? null,
+        title_en: work.title_en ?? null,
+        playwright_fa: work.playwright_fa || [],
+        playwright_latin: work.playwright_latin || [],
+        source_language: work.source_language || 'fa',
+        alternative_titles: work.alternative_titles || [],
+      } as Work)
+    : null;
 
   return (
     <div
@@ -78,12 +73,12 @@ function PlayVersionsDrawer({
         <span className="text-xs font-bold text-accent">
           نسخه‌های این اثر ({formatPersianNumber(edition.work_edition_count ?? workEditions.length)})
         </span>
-        {onCompareWork && work.id && (
+        {onCompareWork && resolvedWorkForCompare && (
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              onCompareWork(work as Work, edition.id);
+              onCompareWork(resolvedWorkForCompare, edition.id);
             }}
             className="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold transition-colors duration-150 cursor-pointer"
           >

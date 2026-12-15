@@ -309,6 +309,38 @@ const RPC_INVARIANTS = [
       { label: 'works sync UPDATE', pattern: /UPDATE\s+public\.works/i },
     ],
   },
+  {
+    fn: 'is_edition_publicly_visible',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'SECURITY DEFINER', pattern: /\bSECURITY\s+DEFINER\b/i },
+      { label: 'verified or visible staged_unpublished check', pattern: /is_verified\s*=\s*true[\s\S]*?staged_unpublished[\s\S]*?is_auto_hidden/i },
+    ],
+  },
+  {
+    fn: 'get_work_editions_for_comparison',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'SECURITY DEFINER', pattern: /\bSECURITY\s+DEFINER\b/i },
+      { label: 'role-aware visibility gating', pattern: /v_is_mod[\s\S]*?is_verified\s*=\s*true[\s\S]*?is_auto_hidden/i },
+    ],
+  },
+  {
+    fn: 'get_publisher_editions',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'pagination limit bound (LEAST) and offset support', pattern: /LEAST\([\s\S]*?OFFSET\s+v_offset/i },
+      { label: 'canonical normalize_publisher_key matching', pattern: /normalize_publisher_key/i },
+    ],
+  },
+  {
+    fn: 'get_catalog_stats',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'role-aware visibility and auto-hide gating', pattern: /v_is_mod[\s\S]*?is_verified\s*=\s*true[\s\S]*?is_auto_hidden/i },
+      { label: 'written-year period and solar decade breakdowns', pattern: /by_written_period[\s\S]*?by_written_decade_solar/i },
+    ],
+  },
 ];
 
 const REQUIRED_INDEXES = [

@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { BookOpen, ChevronDown, Layers, Library, Search, SlidersHorizontal, Theater, X } from 'lucide-react';
+import { BookOpen, ChevronDown, Layers, Library, List, Search, SlidersHorizontal, Theater, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { PAGE_SIZE_OPTIONS, useSearch } from '../../hooks/useSearch';
 import { useSearchBooks } from '../../hooks/useSearchBooks';
@@ -37,6 +37,21 @@ const VIEW_MODES = [
   { id: 'productions' as const, label: 'اجراها', Icon: Theater },
 ];
 
+const GROUPING_OPTIONS = [
+  {
+    grouped: false,
+    label: 'همهٔ نسخه‌ها',
+    title: 'نمایش جداگانهٔ همهٔ ترجمه‌ها و چاپ‌ها',
+    Icon: List,
+  },
+  {
+    grouped: true,
+    label: 'تجمیع‌شده',
+    title: 'ادغام ترجمه‌ها و چاپ‌های مختلف هر اثر در یک کارت',
+    Icon: Layers,
+  },
+] as const;
+
 export default function SearchView({ user, canModerate = false }: SearchViewProps) {
   const {
     viewMode, setViewMode,
@@ -63,6 +78,7 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
   const [deleteTarget, setDeleteTarget] = useState<Edition | null>(null);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const viewTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const groupOptionRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const {
     books,
@@ -157,9 +173,15 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
   const booksActiveCount = [
     filters.playwrights.length > 0,
     filters.translators.length > 0,
+    (filters.publishers?.length ?? 0) > 0,
     filters.sourceType !== 'all',
+    Boolean(filters.sourceLanguage && filters.sourceLanguage !== 'all'),
     Boolean(filters.yearMin),
     Boolean(filters.yearMax),
+    Boolean(filters.writtenYearMin),
+    Boolean(filters.writtenYearMax),
+    Boolean(filters.pageCountMin),
+    Boolean(filters.pageCountMax),
     filters.status !== 'all',
     filters.inCollection,
     filters.verifiedOnly,
@@ -171,8 +193,11 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
     Boolean(filters.city),
     Boolean(filters.festival),
     filters.sourceType !== 'all',
+    Boolean(filters.sourceLanguage && filters.sourceLanguage !== 'all'),
     Boolean(filters.yearMin),
     Boolean(filters.yearMax),
+    Boolean(filters.writtenYearMin),
+    Boolean(filters.writtenYearMax),
     Boolean(filters.castMin),
     Boolean(filters.castMax),
     Boolean(filters.durationMin),
@@ -208,6 +233,18 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
     setViewMode(VIEW_MODES[nextIdx].id);
     setPage(1);
     viewTabRefs.current[nextIdx]?.focus();
+  };
+
+  const handleGroupOptionKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    const action = mirrorHorizontalInRTL(e.key, e.currentTarget);
+    if (!action) return;
+    e.preventDefault();
+    const nextIdx =
+      action === 'next'
+        ? (idx + 1) % GROUPING_OPTIONS.length
+        : (idx - 1 + GROUPING_OPTIONS.length) % GROUPING_OPTIONS.length;
+    setGroupByWork(GROUPING_OPTIONS[nextIdx].grouped);
+    groupOptionRefs.current[nextIdx]?.focus();
   };
 
   const handleResetAll = () => {
@@ -420,20 +457,36 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
               </select>
             </div>
             {viewMode === 'editions' && (
-              <button
-                type="button"
-                aria-pressed={groupByWork}
-                title="ادغام ترجمه‌ها و چاپ‌های مختلف هر اثر در یک کارت"
-                onClick={() => setGroupByWork((prev) => !prev)}
-                className={`inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-lg border text-xs font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
-                  groupByWork
-                    ? 'bg-accent text-accent-fg border-accent'
-                    : 'bg-surface text-ink border-border hover:border-accent/50 hover:text-accent'
-                }`}
+              <div
+                role="radiogroup"
+                aria-label="نحوهٔ نمایش نسخه‌ها"
+                className="inline-flex items-center bg-surface border border-border p-0.5 rounded-lg gap-0.5 shrink-0"
               >
-                <Layers className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                <span>گروه‌بندی بر اساس اثر</span>
-              </button>
+                {GROUPING_OPTIONS.map(({ grouped, label, title, Icon }, idx) => {
+                  const selected = groupByWork === grouped;
+                  return (
+                    <button
+                      key={label}
+                      ref={(el) => { groupOptionRefs.current[idx] = el; }}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      tabIndex={selected ? 0 : -1}
+                      title={title}
+                      onClick={() => setGroupByWork(grouped)}
+                      onKeyDown={(e) => handleGroupOptionKeyDown(e, idx)}
+                      className={`inline-flex items-center gap-1.5 min-h-[28px] px-2.5 py-1 rounded-md text-xs font-semibold transition-colors duration-150 whitespace-nowrap cursor-pointer ${
+                        selected
+                          ? 'bg-accent-soft text-accent ring-1 ring-inset ring-accent/20'
+                          : 'text-ink-muted hover:text-ink hover:bg-subtle'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             )}
             <ExportMenu
               viewMode={viewMode}
