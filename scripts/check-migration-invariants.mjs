@@ -125,6 +125,7 @@ const RPC_INVARIANTS = [
       { label: 'pagination upper bound (LEAST)', pattern: /LEAST\(/i },
       { label: 'LIKE wildcard escaping', pattern: /escape_like_pattern/i },
       { label: 'compact-key space-tolerant fuzzy matching', pattern: /normalize_farsi_compact_key/i },
+      { label: 'owner edit capability flags (can_edit_play and can_edit)', pattern: /can_edit_play[\s\S]*?'can_edit'/i },
     ],
   },
   {
