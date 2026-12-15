@@ -16,7 +16,8 @@ import { getEditionFull } from '../submit/submitActions';
 import EditHistorySection from './EditHistorySection';
 import ProductionsSection from './ProductionsSection';
 import OwnerStagedPlayEditModal from './OwnerStagedPlayEditModal';
-import type { Edition } from '../../types';
+import { fetchWorkEditionsForComparison } from '../../utils/workEditions';
+import type { Edition, Work } from '../../types';
 
 interface OtherEditionRow {
   id: string;
@@ -31,28 +32,13 @@ interface OtherEditionRow {
 
 async function fetchOtherEditions(
   workId: string | undefined,
-  editionId: string | undefined
+  editionId: string | undefined,
+  work?: Partial<Work> | null,
+  titleHint?: string | null
 ): Promise<OtherEditionRow[]> {
-  if (!supabase || !workId || !editionId) return [];
-  const { data, error } = await supabase
-    .from('farsi_editions')
-    .select(`
-      id,
-      title_fa,
-      translator_fa,
-      publisher,
-      publication_year_solar,
-      publication_status,
-      is_verified,
-      page_count
-    `)
-    .eq('work_id', workId)
-    .neq('id', editionId)
-    .order('publication_year_solar', { ascending: false, nullsFirst: false })
-    .limit(10);
-
-  if (error) throw error;
-  return (data as OtherEditionRow[] | null) || [];
+  if (!workId || !editionId) return [];
+  const all = await fetchWorkEditionsForComparison(workId, { work, titleHint });
+  return all.filter((ed) => ed.id !== editionId);
 }
 
 export interface PlayDetailModalProps {
@@ -109,7 +95,7 @@ export default function PlayDetailModal({
     refetch: refetchEditions,
   } = useQuery({
     queryKey: ['other_editions', workId, editionId],
-    queryFn: () => fetchOtherEditions(workId, editionId),
+    queryFn: () => fetchOtherEditions(workId, editionId, edition?.works, edition?.title_fa),
     enabled: Boolean(workId && editionId),
   });
 

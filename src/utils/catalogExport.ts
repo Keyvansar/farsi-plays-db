@@ -242,7 +242,9 @@ export interface JsonExportEnvelope<T> {
 
 export function compactActiveFilters(filters: SearchFilters): Record<string, unknown> {
   const active: Record<string, unknown> = {};
+  const hasWrittenYear = Boolean(filters.writtenYearMin?.trim() || filters.writtenYearMax?.trim());
   for (const [key, val] of Object.entries(filters)) {
+    if (key === 'writtenYearCalendar' && !hasWrittenYear) continue;
     if (Array.isArray(val) && val.length > 0) {
       active[key] = val;
     } else if (typeof val === 'boolean' && val) {

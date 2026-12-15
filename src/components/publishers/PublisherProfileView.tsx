@@ -140,36 +140,121 @@ async function fetchPublisherEditions(
 ): Promise<{ results: Edition[]; totalCount: number }> {
   if (!supabase || !publisherName) return { results: [], totalCount: 0 };
 
-  const { data, error } = await supabase.rpc('get_publisher_editions', {
+  const RPC_PAGE_SIZE = 500;
+  const MAX_RPC_PAGES = 40;
+  const seenIds = new Set<string>();
+  const collected: Edition[] = [];
+  let reportedTotalCount = 0;
+
+  // 1. Primary path: paginated get_publisher_editions(p_publisher, p_limit, p_offset)
+  const firstRes = await supabase.rpc('get_publisher_editions', {
     p_publisher: publisherName,
-    p_limit: 200,
+    p_limit: RPC_PAGE_SIZE,
+    p_offset: 0,
   });
 
-  if (!error && Array.isArray(data)) {
-    const rows = data as PublisherEditionRpcRow[];
-    const results = rows.map(mapRpcRow);
+  if (!firstRes.error && Array.isArray(firstRes.data)) {
+    const firstRows = firstRes.data as PublisherEditionRpcRow[];
+    reportedTotalCount = Number(firstRows[0]?.total_count || firstRows.length);
+    for (const row of firstRows) {
+      const mapped = mapRpcRow(row);
+      if (mapped.id && !seenIds.has(mapped.id)) {
+        seenIds.add(mapped.id);
+        collected.push(mapped);
+      }
+    }
+
+    let offset = firstRows.length;
+    for (let page = 1; page < MAX_RPC_PAGES; page++) {
+      if (collected.length >= reportedTotalCount || firstRows.length < RPC_PAGE_SIZE) break;
+      const nextRes = await supabase.rpc('get_publisher_editions', {
+        p_publisher: publisherName,
+        p_limit: RPC_PAGE_SIZE,
+        p_offset: offset,
+      });
+      if (nextRes.error || !Array.isArray(nextRes.data)) break;
+      const batch = nextRes.data as PublisherEditionRpcRow[];
+      if (batch.length === 0) break;
+      for (const row of batch) {
+        const mapped = mapRpcRow(row);
+        if (mapped.id && !seenIds.has(mapped.id)) {
+          seenIds.add(mapped.id);
+          collected.push(mapped);
+        }
+      }
+      offset += batch.length;
+      if (batch.length < RPC_PAGE_SIZE) break;
+    }
+
     return {
-      results,
-      totalCount: rows[0]?.total_count || results.length,
+      results: collected,
+      totalCount: Math.max(reportedTotalCount, collected.length),
     };
   }
 
-  const { data: fbData, error: fbErr } = await supabase.rpc('search_editions', {
-    search_term: publisherName,
-    search_scope: 'publisher',
-    page_number: 1,
-    page_size: 200,
-    sort_by: 'newest',
+  // 2. Fallback for environments where the 3-arg p_offset migration has not yet been pushed:
+  //    try legacy 2-arg get_publisher_editions(p_limit: 500), and if truncated or unavailable,
+  //    paginate search_editions filtered by canonical publisher key.
+  const legacyRes = await supabase.rpc('get_publisher_editions', {
+    p_publisher: publisherName,
+    p_limit: RPC_PAGE_SIZE,
   });
-  if (fbErr) throw fbErr;
+
+  if (!legacyRes.error && Array.isArray(legacyRes.data)) {
+    const legacyRows = legacyRes.data as PublisherEditionRpcRow[];
+    const legacyTotal = Number(legacyRows[0]?.total_count || legacyRows.length);
+    if (legacyRows.length >= legacyTotal) {
+      const results = legacyRows.map(mapRpcRow);
+      return {
+        results,
+        totalCount: Math.max(legacyTotal, results.length),
+      };
+    }
+    for (const row of legacyRows) {
+      const mapped = mapRpcRow(row);
+      if (mapped.id && !seenIds.has(mapped.id)) {
+        seenIds.add(mapped.id);
+        collected.push(mapped);
+      }
+    }
+    reportedTotalCount = legacyTotal;
+  }
 
   const targetKey = normalizePublisherKey(publisherName);
-  const exactRows = ((fbData as PublisherEditionRpcRow[] | null) || []).filter(
-    (r) => normalizePublisherKey(r.publisher || '') === targetKey
-  );
+  const SEARCH_PAGE_SIZE = 100;
+  const MAX_SEARCH_PAGES = 100;
+
+  for (let pageNumber = 1; pageNumber <= MAX_SEARCH_PAGES; pageNumber++) {
+    const { data: fbData, error: fbErr } = await supabase.rpc('search_editions', {
+      search_term: publisherName,
+      search_scope: 'publisher',
+      page_number: pageNumber,
+      page_size: SEARCH_PAGE_SIZE,
+      sort_by: 'newest',
+    });
+    if (fbErr) {
+      if (collected.length > 0) break;
+      throw fbErr;
+    }
+    const batch = (fbData as PublisherEditionRpcRow[] | null) || [];
+    const batchTotal = Number(batch[0]?.total_count || 0);
+
+    for (const row of batch) {
+      if (normalizePublisherKey(row.publisher || '') !== targetKey) continue;
+      const mapped = mapRpcRow(row);
+      if (mapped.id && !seenIds.has(mapped.id)) {
+        seenIds.add(mapped.id);
+        collected.push(mapped);
+      }
+    }
+
+    if (batch.length < SEARCH_PAGE_SIZE) break;
+    if (batchTotal > 0 && pageNumber * SEARCH_PAGE_SIZE >= batchTotal) break;
+  }
+
   return {
-    results: exactRows.map(mapRpcRow),
-    totalCount: exactRows.length,
+    results: collected,
+    totalCount: Math.max(reportedTotalCount, collected.length),
   };
 }
 

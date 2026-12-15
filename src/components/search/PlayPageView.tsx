@@ -17,8 +17,8 @@ import {
   Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { supabase } from '../../lib/supabase';
 import { getEditionFull } from '../submit/submitActions';
+import { fetchWorkEditionsForComparison } from '../../utils/workEditions';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { joinNamesFromArray, sanitizeUrl } from '../../utils/textUtils';
 import {
@@ -34,7 +34,7 @@ import {
 import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
 import EditHistorySection from './EditHistorySection';
 import ProductionsSection from './ProductionsSection';
-import type { Edition } from '../../types';
+import type { Edition, Work } from '../../types';
 
 const EditModal = lazy(() => import('./EditModal'));
 const OwnerStagedPlayEditModal = lazy(() => import('./OwnerStagedPlayEditModal'));
@@ -49,17 +49,15 @@ interface OtherEditionRow {
   publication_year_solar: number | null;
 }
 
-async function fetchOtherEditions(workId: string, currentId: string): Promise<OtherEditionRow[]> {
-  if (!supabase || !workId) return [];
-  const { data, error } = await supabase
-    .from('farsi_editions')
-    .select('id, title_fa, translator_fa, publisher, publication_year_solar')
-    .eq('work_id', workId)
-    .neq('id', currentId)
-    .order('publication_year_solar', { ascending: false, nullsFirst: false })
-    .limit(20);
-  if (error) throw error;
-  return (data || []) as OtherEditionRow[];
+async function fetchOtherEditions(
+  workId: string,
+  currentId: string,
+  work?: Partial<Work> | null,
+  titleHint?: string | null
+): Promise<OtherEditionRow[]> {
+  if (!workId) return [];
+  const all = await fetchWorkEditionsForComparison(workId, { work, titleHint });
+  return all.filter((ed) => ed.id !== currentId);
 }
 
 interface PlayPageViewProps {
@@ -99,7 +97,7 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
   const workId = edition?.works?.id || edition?.work_id || '';
   const { data: otherEditions = [] } = useQuery<OtherEditionRow[]>({
     queryKey: ['play_other_editions', workId, edition?.id],
-    queryFn: () => fetchOtherEditions(workId, edition!.id),
+    queryFn: () => fetchOtherEditions(workId, edition!.id, edition?.works, edition?.title_fa),
     enabled: Boolean(workId && edition?.id),
     staleTime: 60 * 1000,
   });

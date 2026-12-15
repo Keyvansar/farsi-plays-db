@@ -60,7 +60,9 @@ export async function fetchProductions(params: Omit<SearchProductionsParams, 'en
     throw new Error('Supabase client is not initialized');
   }
 
-  const { data, error } = await supabase.rpc('search_productions', {
+  const writtenYearMinVal = parseOptionalInt(params.filters.writtenYearMin);
+  const writtenYearMaxVal = parseOptionalInt(params.filters.writtenYearMax);
+  const rpcArgs: Record<string, unknown> = {
     search_term: normalizeFarsi(params.searchTerm),
     city_filter: normalizeFarsi(params.filters.city || ''),
     director_filter: normalizeFarsi(params.filters.director || ''),
@@ -79,7 +81,17 @@ export async function fetchProductions(params: Omit<SearchProductionsParams, 'en
     page_number: params.page,
     page_size: params.pageSize,
     sort_by: params.sortBy,
-  });
+  };
+  if (writtenYearMinVal !== null || writtenYearMaxVal !== null) {
+    rpcArgs.written_year_min = writtenYearMinVal;
+    rpcArgs.written_year_max = writtenYearMaxVal;
+    rpcArgs.written_year_calendar = params.filters.writtenYearCalendar === 'solar' ? 'solar' : 'gregorian';
+  }
+  if (params.filters.sourceLanguage && params.filters.sourceLanguage !== 'all') {
+    rpcArgs.source_language = params.filters.sourceLanguage;
+  }
+
+  const { data, error } = await supabase.rpc('search_productions', rpcArgs);
 
   if (error) throw error;
 

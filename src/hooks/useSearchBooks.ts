@@ -91,7 +91,11 @@ export async function fetchBooksPage({
   sortBy = 'newest',
 }: SearchBooksParams): Promise<{ books: Book[]; totalCount: number }> {
   if (!supabase) throw new Error('Supabase client is not initialized');
-  const { data: rowsData, error } = await supabase.rpc('search_books', {
+  const writtenYearMinVal = parseOptionalInt(filters.writtenYearMin);
+  const writtenYearMaxVal = parseOptionalInt(filters.writtenYearMax);
+  const pageCountMinVal = parseOptionalInt(filters.pageCountMin);
+  const pageCountMaxVal = parseOptionalInt(filters.pageCountMax);
+  const rpcArgs: Record<string, unknown> = {
     search_term: normalizeFarsi(searchTerm),
     search_scope: searchScope,
     playwrights: filters.playwrights,
@@ -105,7 +109,25 @@ export async function fetchBooksPage({
     page_number: page,
     page_size: pageSize,
     sort_by: sortBy,
-  });
+  };
+  if (writtenYearMinVal !== null || writtenYearMaxVal !== null) {
+    rpcArgs.written_year_min = writtenYearMinVal;
+    rpcArgs.written_year_max = writtenYearMaxVal;
+    rpcArgs.written_year_calendar = filters.writtenYearCalendar === 'solar' ? 'solar' : 'gregorian';
+  }
+  if (filters.publishers.length > 0) {
+    rpcArgs.publishers = filters.publishers;
+  }
+  if (filters.sourceLanguage && filters.sourceLanguage !== 'all') {
+    rpcArgs.source_language = filters.sourceLanguage;
+  }
+  if (pageCountMinVal !== null) {
+    rpcArgs.page_count_min = pageCountMinVal;
+  }
+  if (pageCountMaxVal !== null) {
+    rpcArgs.page_count_max = pageCountMaxVal;
+  }
+  const { data: rowsData, error } = await supabase.rpc('search_books', rpcArgs);
   if (error) throw error;
   const rows = (rowsData || []) as SearchBooksRpcRow[];
   const books: Book[] = rows.map((row) => ({
@@ -149,9 +171,16 @@ export function useSearchBooks({
         searchScope,
         playwrights: debouncedFilters.playwrights,
         translators: debouncedFilters.translators,
+        publishers: debouncedFilters.publishers,
         sourceType: debouncedFilters.sourceType,
+        sourceLanguage: debouncedFilters.sourceLanguage,
         yearMin: debouncedFilters.yearMin,
         yearMax: debouncedFilters.yearMax,
+        writtenYearMin: debouncedFilters.writtenYearMin,
+        writtenYearMax: debouncedFilters.writtenYearMax,
+        writtenYearCalendar: debouncedFilters.writtenYearCalendar,
+        pageCountMin: debouncedFilters.pageCountMin,
+        pageCountMax: debouncedFilters.pageCountMax,
         status: debouncedFilters.status,
         inCollection: debouncedFilters.inCollection,
         verifiedOnly: debouncedFilters.verifiedOnly,

@@ -1,7 +1,18 @@
 import React, { useState, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronRight, Feather, Languages, RotateCcw, Search, SearchX, Sparkles, X, type LucideIcon } from 'lucide-react';
+import {
+  ChevronRight,
+  Feather,
+  Languages,
+  RotateCcw,
+  Search,
+  SearchX,
+  Sparkles,
+  Users,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useSearchSuggestions } from '../../hooks/useSearchSuggestions';
@@ -22,7 +33,7 @@ async function fetchPeopleDirectory(role: PersonRole, search: string): Promise<P
   const { data, error } = await supabase.rpc('list_people_directory', {
     p_role: role,
     p_search: normalizeFarsi(search),
-    p_limit: 250,
+    p_limit: 200,
   });
   if (error) throw error;
   return (data as PersonDirectoryRow[] | null) || [];
@@ -64,27 +75,25 @@ export default function PeopleDirectoryView() {
     staleTime: 60 * 1000,
   });
 
-  const isTranslator = role === 'translator';
   const { suggestions } = useSearchSuggestions({
     searchTerm: normalizedDebouncedSearch,
-    searchScope: isTranslator ? 'translator' : 'author',
+    searchScope: role === 'translator' ? 'translator' : 'author',
     enabled: !isLoading && !error && people.length === 0 && normalizedDebouncedSearch.length >= 2,
     maxResults: 4,
   });
 
   return (
-    <main className="space-y-6">
+    <main className="space-y-6" dir="rtl">
       {/* Header & Tabs */}
-      <div className="surface-card rounded-xl p-5 sm:p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+      <div className="surface-card rounded-xl p-5 sm:p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-xl sm:text-2xl font-bold text-ink">
-              {isTranslator ? 'فهرست مترجمان' : 'فهرست نمایشنامه‌نویسان'}
+            <h1 className="text-xl sm:text-2xl font-bold text-ink flex items-center gap-2">
+              <Users className="w-6 h-6 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>فهرست نویسندگان و مترجمان</span>
             </h1>
             <p className="text-sm text-ink-muted mt-1">
-              {isTranslator
-                ? 'مرور و جست‌وجوی مترجمان نمایشنامه‌های فارسی و مشاهدهٔ فهرست ترجمه‌های هر مترجم'
-                : 'مرور و جست‌وجوی نمایشنامه‌نویسان ایرانی و جهان و مقایسهٔ همهٔ آثار و ترجمه‌های هر نویسنده'}
+              مرور نمایشنامه‌نویسان و مترجمان و مشاهده همه آثار ثبت‌شده هر فرد
             </p>
           </div>
 
@@ -128,7 +137,7 @@ export default function PeopleDirectoryView() {
           className="flex items-center gap-1 p-1 border border-border-strong rounded-xl bg-surface focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/25 transition-colors duration-150"
         >
           <label htmlFor="people-search" className="sr-only">
-            {isTranslator ? 'جست‌وجوی نام مترجم' : 'جست‌وجوی نام نمایشنامه‌نویس'}
+            {role === 'playwright' ? 'جست‌وجوی نام نمایشنامه‌نویس' : 'جست‌وجوی نام مترجم'}
           </label>
           <input
             id="people-search"
@@ -136,7 +145,11 @@ export default function PeopleDirectoryView() {
             dir="rtl"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder={isTranslator ? 'جست‌وجوی نام مترجم (فارسی یا لاتین)…' : 'جست‌وجوی نام نویسنده (فارسی یا لاتین)…'}
+            placeholder={
+              role === 'playwright'
+                ? 'جست‌وجوی نام نمایشنامه‌نویس (فارسی یا لاتین)…'
+                : 'جست‌وجوی نام مترجم…'
+            }
             className="flex-1 min-w-0 h-9 ps-3 pe-1 bg-transparent text-ink text-start placeholder:text-ink-muted text-sm focus:outline-none focus-visible:outline-none"
           />
           {searchTerm && (
@@ -172,7 +185,7 @@ export default function PeopleDirectoryView() {
       <p className="text-sm text-ink-muted tabular-nums" role="status" aria-live="polite">
         {isLoading
           ? 'در حال بارگذاری فهرست…'
-          : `${formatPersianNumber(people.length)} ${isTranslator ? 'مترجم' : 'نمایشنامه‌نویس'} یافت شد`}
+          : `${formatPersianNumber(people.length)} ${role === 'playwright' ? 'نمایشنامه‌نویس' : 'مترجم'} یافت شد`}
       </p>
 
       {error && (
@@ -204,9 +217,9 @@ export default function PeopleDirectoryView() {
           <p className="text-sm text-ink-muted font-medium">
             {normalizeFarsi(searchTerm)
               ? 'موردی با این نام یافت نشد.'
-              : isTranslator
-                ? 'هنوز مترجمی ثبت نشده است.'
-                : 'هنوز نمایشنامه‌نویسی ثبت نشده است.'}
+              : role === 'playwright'
+                ? 'هنوز نمایشنامه‌نویسی ثبت نشده است.'
+                : 'هنوز مترجمی ثبت نشده است.'}
           </p>
           {suggestions.length > 0 && (
             <div className="pt-1 space-y-2 max-w-md mx-auto">
@@ -232,7 +245,7 @@ export default function PeopleDirectoryView() {
             <button
               type="button"
               onClick={() => setSearchTerm('')}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-accent-soft text-accent text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-2 rounded-lg bg-accent-soft text-accent text-xs font-semibold cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
               <span>پاک کردن جست‌وجو</span>
@@ -242,7 +255,7 @@ export default function PeopleDirectoryView() {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {people.map((person) => {
-            const targetUrl = `/${isTranslator ? 'translator' : 'playwright'}/${encodeURIComponent(person.person_name)}`;
+            const targetUrl = `/${role}/${encodeURIComponent(person.person_name)}`;
             return (
               <Link
                 key={person.person_name}
@@ -255,10 +268,10 @@ export default function PeopleDirectoryView() {
                   </h2>
                   {person.latin_names && person.latin_names.length > 0 && (
                     <p className="text-xs text-ink-muted truncate mt-0.5" dir="ltr">
-                      {person.latin_names.join(', ')}
+                      <bdi>{person.latin_names.join(', ')}</bdi>
                     </p>
                   )}
-                  <div className="flex items-center gap-2 mt-2 text-xs tabular-nums">
+                  <div className="flex flex-wrap items-center gap-2 mt-2 text-xs tabular-nums">
                     <span className="px-2 py-0.5 bg-accent-soft text-accent rounded-full font-semibold">
                       {formatPersianNumber(person.work_count)} اثر
                     </span>

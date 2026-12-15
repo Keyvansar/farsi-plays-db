@@ -85,20 +85,42 @@ async function fetchPersonEditions(
   const targetName = normalizeFarsi(personName) || personName.trim();
   if (!targetName) return { results: [], totalCount: 0 };
 
-  const { data, error } = await supabase.rpc('search_editions', {
-    search_term: '',
-    search_scope: 'all',
-    playwrights: role === 'playwright' ? [targetName] : [],
-    translators: role === 'translator' ? [targetName] : [],
-    page_number: 1,
-    page_size: 200,
-    sort_by: sortBy,
-  });
+  const PAGE_SIZE = 100;
+  const MAX_PAGES = 100;
+  const seenIds = new Set<string>();
+  const allRows: SearchEditionsRpcRow[] = [];
+  let reportedTotalCount = 0;
 
-  if (error) throw error;
+  for (let pageNumber = 1; pageNumber <= MAX_PAGES; pageNumber++) {
+    const { data, error } = await supabase.rpc('search_editions', {
+      search_term: '',
+      search_scope: 'all',
+      playwrights: role === 'playwright' ? [targetName] : [],
+      translators: role === 'translator' ? [targetName] : [],
+      page_number: pageNumber,
+      page_size: PAGE_SIZE,
+      sort_by: sortBy,
+    });
 
-  const rows = (data as SearchEditionsRpcRow[] | null) || [];
-  const results: Edition[] = rows.map((row) => ({
+    if (error) throw error;
+
+    const batch = (data as SearchEditionsRpcRow[] | null) || [];
+    if (pageNumber === 1 && batch[0]?.total_count) {
+      reportedTotalCount = Number(batch[0].total_count);
+    }
+
+    for (const row of batch) {
+      if (!seenIds.has(row.edition_id)) {
+        seenIds.add(row.edition_id);
+        allRows.push(row);
+      }
+    }
+
+    if (batch.length < PAGE_SIZE) break;
+    if (reportedTotalCount > 0 && allRows.length >= reportedTotalCount) break;
+  }
+
+  const results: Edition[] = allRows.map((row) => ({
     id: row.edition_id,
     work_id: row.work_id,
     title_fa: row.title_fa,
@@ -146,7 +168,7 @@ async function fetchPersonEditions(
 
   return {
     results,
-    totalCount: rows[0]?.total_count || results.length,
+    totalCount: Math.max(reportedTotalCount, results.length),
   };
 }
 
@@ -270,7 +292,6 @@ export default function PersonProfileView({
       if (web && !isValidHttpUrl(web)) {
         throw new Error('لینک وب‌سایت باید با http:// یا https:// شروع شود.');
       }
-
       const { error: upsertErr } = await supabase.from('person_profiles').upsert(
         {
           person_name: personName,
@@ -292,11 +313,11 @@ export default function PersonProfileView({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['person_bio_profile', role, personNorm] });
-      toast.success('بیوگرافی و مشخصات با موفقیت ذخیره شد.');
+      toast.success('مشخصات و زندگینامه با موفقیت ذخیره شد.');
       setShowBioModal(false);
     },
     onError: (err: Error) => {
-      toast.error(`خطا در ذخیرهٔ بیوگرافی: ${err.message}`);
+      toast.error(`خطا در ذخیرهٔ مشخصات: ${err.message}`);
     },
   });
 
@@ -388,7 +409,11 @@ export default function PersonProfileView({
   const safeWikiUrl = bioProfile?.wikipedia_url ? sanitizeUrl(bioProfile.wikipedia_url) : 'about:blank';
   const safeWebsiteUrl = bioProfile?.website_url ? sanitizeUrl(bioProfile.website_url) : 'about:blank';
   const hasBioContent = Boolean(
-    bioProfile?.bio || lifespanText || bioProfile?.nationality || safeWikiUrl !== 'about:blank' || safeWebsiteUrl !== 'about:blank'
+    bioProfile?.bio ||
+    lifespanText ||
+    bioProfile?.nationality ||
+    safeWikiUrl !== 'about:blank' ||
+    safeWebsiteUrl !== 'about:blank'
   );
 
   const refreshProfile = () => {
@@ -478,7 +503,7 @@ export default function PersonProfileView({
                 className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-surface border border-border-strong text-ink hover:bg-subtle transition-colors cursor-pointer"
               >
                 <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-                <span>{hasBioContent ? 'ویرایش بیوگرافی' : 'افزودن بیوگرافی'}</span>
+                <span>{hasBioContent ? 'ویرایش زندگینامه' : 'افزودن زندگینامه'}</span>
               </button>
             )}
             <Link
@@ -671,12 +696,12 @@ export default function PersonProfileView({
         onSelectPerson={handleSelectPerson}
       />
 
-      {/* Bio Editor Modal (Moderators/Admins) */}
+      {/* Biography Editor Modal (Moderators/Admins) */}
       {showBioModal && (
         <Modal
           onClose={() => setShowBioModal(false)}
-          title={hasBioContent ? 'ویرایش بیوگرافی و مشخصات' : 'افزودن بیوگرافی و مشخصات'}
-          subtitle={personName}
+          title={hasBioContent ? 'ویرایش زندگینامه و مشخصات' : 'افزودن زندگینامه و مشخصات'}
+          subtitle={`${personName} — ${isTranslator ? 'مترجم' : 'نمایشنامه‌نویس'}`}
           maxWidth="max-w-xl"
         >
           <form
@@ -688,7 +713,7 @@ export default function PersonProfileView({
           >
             <div>
               <label htmlFor="person-bio-text" className="block text-sm font-semibold text-ink mb-1.5">
-                بیوگرافی کوتاه
+                زندگینامهٔ کوتاه
               </label>
               <textarea
                 id="person-bio-text"
@@ -732,14 +757,14 @@ export default function PersonProfileView({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label htmlFor="person-nationality" className="block text-sm font-semibold text-ink mb-1.5">
-                  ملیت / زادگاه
+                  ملیت / کشور
                 </label>
                 <input
                   id="person-nationality"
                   type="text"
                   value={bioForm.nationality}
                   onChange={(e) => setBioForm((p) => ({ ...p, nationality: e.target.value }))}
-                  placeholder="مثال: ایران، تهران"
+                  placeholder="مثال: ایران، روسیه، فرانسه"
                   className="w-full min-h-[42px] px-3.5 py-2 border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 text-sm"
                 />
               </div>
@@ -753,7 +778,7 @@ export default function PersonProfileView({
                   dir="ltr"
                   value={bioForm.latin_name}
                   onChange={(e) => setBioForm((p) => ({ ...p, latin_name: e.target.value }))}
-                  placeholder="Bahram Beyzaie"
+                  placeholder="Anton Chekhov"
                   className="w-full min-h-[42px] px-3.5 py-2 border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 text-sm"
                 />
               </div>

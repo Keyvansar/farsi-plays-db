@@ -7,6 +7,7 @@ import {
   CAST_AGE_GROUP_OPTIONS,
   CATALOG_PHASE_OPTIONS,
   PUBLICATION_STATUS_OPTIONS,
+  SOURCE_LANGUAGE_OPTIONS,
 } from '../../constants/editionConstants';
 import type { SearchFilters } from '../../types';
 
@@ -19,7 +20,13 @@ const DURATION_PRESETS = [
 const numInputClass =
   'w-full min-h-[38px] px-2.5 py-1.5 border border-border-strong rounded-lg text-sm text-center bg-surface text-ink placeholder:text-ink-muted tabular-nums focus:border-accent';
 
-type BooleanFilterKey = 'verifiedOnly' | 'hasSynopsis' | 'inCollection' | 'hasLinks';
+type BooleanFilterKey =
+  | 'verifiedOnly'
+  | 'hasSynopsis'
+  | 'inCollection'
+  | 'hasLinks'
+  | 'multipleEditionsOnly'
+  | 'hasProductions';
 
 export interface FilterSidebarProps {
   filters: SearchFilters;
@@ -41,11 +48,36 @@ export default function FilterSidebar({
   viewMode = 'editions',
 }: FilterSidebarProps) {
   const pubStatusId = useId();
+  const sourceLangId = useId();
   const isBooksView = viewMode === 'books';
   const isProductionsView = viewMode === 'productions';
 
   const updateFilter = <K extends keyof SearchFilters>(key: K, value: SearchFilters[K]) => {
     setFilters((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const handleSourceTypeChange = (nextType: SearchFilters['sourceType']) => {
+    setFilters((prev) => {
+      let nextLang = prev.sourceLanguage || 'all';
+      if (nextType === 'fa' && nextLang !== 'all' && nextLang !== 'fa') {
+        nextLang = 'all';
+      } else if (nextType === 'translated' && nextLang === 'fa') {
+        nextLang = 'all';
+      }
+      return { ...prev, sourceType: nextType, sourceLanguage: nextLang };
+    });
+  };
+
+  const handleSourceLanguageChange = (nextLang: string) => {
+    setFilters((prev) => {
+      let nextType = prev.sourceType;
+      if (nextLang === 'fa' && nextType === 'translated') {
+        nextType = 'all';
+      } else if (nextLang !== 'all' && nextLang !== 'fa' && nextType === 'fa') {
+        nextType = 'all';
+      }
+      return { ...prev, sourceLanguage: nextLang, sourceType: nextType };
+    });
   };
 
   const updateNumericFilter = (
@@ -58,12 +90,22 @@ export default function FilterSidebar({
       | 'castMenMax'
       | 'durationMin'
       | 'durationMax'
+      | 'pageCountMin'
+      | 'pageCountMax'
       | 'yearMin'
       | 'yearMax',
     raw: string
   ) => {
     const cleaned = parseFlexibleDigits(raw).replace(/[^\d]/g, '');
     updateFilter(key, cleaned);
+  };
+
+  const updateWrittenYearFilter = (key: 'writtenYearMin' | 'writtenYearMax', raw: string) => {
+    const normalized = parseFlexibleDigits(raw);
+    const allowNegative = filters.writtenYearCalendar !== 'solar';
+    const hasLeadingMinus = allowNegative && normalized.trimStart().startsWith('-');
+    const digits = normalized.replace(/[^\d]/g, '').slice(0, 4);
+    updateFilter(key, hasLeadingMinus ? `-${digits}` : digits);
   };
 
   const toggleAgeGroup = (groupValue: string) => {
@@ -83,6 +125,12 @@ export default function FilterSidebar({
       ? [{ key: 'inCollection' as const, label: isBooksView ? 'فقط کتاب‌های مجموعه' : 'بخشی از مجموعه' }]
       : []),
     ...(!isBooksView && !isProductionsView ? [{ key: 'hasLinks' as const, label: 'دارای لینک خارجی' }] : []),
+    ...(!isBooksView && !isProductionsView
+      ? [
+          { key: 'multipleEditionsOnly' as const, label: 'دارای چند نسخه / ترجمه' },
+          { key: 'hasProductions' as const, label: 'دارای سابقهٔ اجرا' },
+        ]
+      : []),
   ];
 
   return (
@@ -217,6 +265,27 @@ export default function FilterSidebar({
         />
       )}
 
+      {/* Publishers — Editions & Books views */}
+      {!isProductionsView && (
+        <AutocompleteSelect
+          label="ناشران"
+          selectedValues={filters.publishers || []}
+          onChange={(newValues) => setFilters({ ...filters, publishers: newValues })}
+          searchFn={async (term) => {
+            if (!supabase) return [];
+            const { data } = await supabase.rpc('search_publishers', {
+              search_term: term,
+              limit_val: 50,
+            });
+            return ((data as Array<{ name: string }> | null) || []).map(({ name }) => ({
+              value: name,
+              label: name,
+            }));
+          }}
+          placeholder="نام ناشر…"
+        />
+      )}
+
       {/* Source Type */}
       <fieldset className="space-y-1.5">
         <legend className="block text-sm font-semibold text-ink mb-1.5">نوع اثر</legend>
@@ -230,7 +299,7 @@ export default function FilterSidebar({
               key={opt.value}
               type="button"
               aria-pressed={filters.sourceType === opt.value}
-              onClick={() => updateFilter('sourceType', opt.value)}
+              onClick={() => handleSourceTypeChange(opt.value)}
               className={`flex-1 min-h-[36px] py-1.5 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
                 filters.sourceType === opt.value
                   ? 'bg-accent text-accent-fg border-accent'
@@ -242,6 +311,26 @@ export default function FilterSidebar({
           ))}
         </div>
       </fieldset>
+
+      {/* Source Language */}
+      <div>
+        <label htmlFor={sourceLangId} className="block text-sm font-semibold text-ink mb-1.5">
+          زبان مبدأ
+        </label>
+        <select
+          id={sourceLangId}
+          value={filters.sourceLanguage || 'all'}
+          onChange={(e) => handleSourceLanguageChange(e.target.value)}
+          className="w-full min-h-[40px] px-3 py-2 border border-border-strong rounded-lg text-sm bg-surface text-ink focus:border-accent"
+        >
+          <option value="all">همهٔ زبان‌ها</option>
+          {SOURCE_LANGUAGE_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
+      </div>
 
       {/* Cast Size (Total + Gender Breakdown) */}
       {!isBooksView && (
@@ -393,6 +482,40 @@ export default function FilterSidebar({
         </div>
       )}
 
+      {/* Page Count Range — Editions & Books views */}
+      {!isProductionsView && (
+        <div className="pt-4 border-t border-border">
+          <fieldset>
+            <legend className="block text-sm font-semibold text-ink mb-2">
+              {isBooksView ? 'تعداد صفحات کتاب' : 'تعداد صفحات'}
+            </legend>
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                inputMode="numeric"
+                dir="ltr"
+                aria-label="حداقل تعداد صفحات"
+                placeholder="از"
+                value={filters.pageCountMin || ''}
+                onChange={(e) => updateNumericFilter('pageCountMin', e.target.value)}
+                className={numInputClass}
+              />
+              <span className="text-ink-muted">—</span>
+              <input
+                type="text"
+                inputMode="numeric"
+                dir="ltr"
+                aria-label="حداکثر تعداد صفحات"
+                placeholder="تا"
+                value={filters.pageCountMax || ''}
+                onChange={(e) => updateNumericFilter('pageCountMax', e.target.value)}
+                className={numInputClass}
+              />
+            </div>
+          </fieldset>
+        </div>
+      )}
+
       {/* Cast Age Groups */}
       {!isBooksView && !isProductionsView && (
         <div className="pt-4 border-t border-border">
@@ -448,6 +571,79 @@ export default function FilterSidebar({
               placeholder="تا"
               value={filters.yearMax}
               onChange={(e) => updateNumericFilter('yearMax', e.target.value)}
+              className={numInputClass}
+            />
+          </div>
+        </fieldset>
+      </div>
+
+      {/* Written Year Range */}
+      <div className="pt-4 border-t border-border">
+        <fieldset className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <legend className="text-sm font-semibold text-ink">سال نگارش</legend>
+            <div
+              role="radiogroup"
+              aria-label="تقویم سال نگارش"
+              className="inline-flex items-center bg-subtle border border-border p-0.5 rounded-lg gap-0.5"
+            >
+              {([
+                { value: 'gregorian', label: 'میلادی' },
+                { value: 'solar', label: 'شمسی' },
+              ] as const).map((cal) => {
+                const active = (filters.writtenYearCalendar || 'gregorian') === cal.value;
+                return (
+                  <button
+                    key={cal.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() =>
+                      setFilters((prev) => ({
+                        ...prev,
+                        writtenYearCalendar: cal.value,
+                        writtenYearMin:
+                          cal.value === 'solar'
+                            ? (prev.writtenYearMin || '').replace(/^-/, '')
+                            : prev.writtenYearMin,
+                        writtenYearMax:
+                          cal.value === 'solar'
+                            ? (prev.writtenYearMax || '').replace(/^-/, '')
+                            : prev.writtenYearMax,
+                      }))
+                    }
+                    className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors duration-150 cursor-pointer ${
+                      active
+                        ? 'bg-surface text-accent shadow-xs'
+                        : 'text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    {cal.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              inputMode="numeric"
+              dir="ltr"
+              aria-label="حداقل سال نگارش"
+              placeholder={filters.writtenYearCalendar === 'solar' ? 'مثلاً ۱۳۵۰' : 'مثلاً ۱۹۰۰'}
+              value={filters.writtenYearMin || ''}
+              onChange={(e) => updateWrittenYearFilter('writtenYearMin', e.target.value)}
+              className={numInputClass}
+            />
+            <span className="text-ink-muted">—</span>
+            <input
+              type="text"
+              inputMode="numeric"
+              dir="ltr"
+              aria-label="حداکثر سال نگارش"
+              placeholder={filters.writtenYearCalendar === 'solar' ? 'مثلاً ۱۴۰۳' : 'مثلاً ۲۰۲۵'}
+              value={filters.writtenYearMax || ''}
+              onChange={(e) => updateWrittenYearFilter('writtenYearMax', e.target.value)}
               className={numInputClass}
             />
           </div>

@@ -46,9 +46,16 @@ const parseSortBy = (raw: string | null): SortOption => {
 export const defaultFilters: SearchFilters = {
   playwrights: [],
   translators: [],
+  publishers: [],
   sourceType: 'all',
+  sourceLanguage: 'all',
   yearMin: '',
   yearMax: '',
+  writtenYearMin: '',
+  writtenYearMax: '',
+  writtenYearCalendar: 'gregorian',
+  pageCountMin: '',
+  pageCountMax: '',
   status: 'all',
   tags: [],
   castMin: '',
@@ -67,6 +74,8 @@ export const defaultFilters: SearchFilters = {
   hasSynopsis: false,
   inCollection: false,
   hasLinks: false,
+  multipleEditionsOnly: false,
+  hasProductions: false,
   director: '',
   city: '',
   festival: '',
@@ -145,7 +154,11 @@ export async function fetchSearchResults(params: SearchQueryParams): Promise<Sea
     throw new Error('Supabase client is not initialized');
   }
 
-  const { data, error } = await supabase.rpc('search_editions', {
+  const writtenYearMinVal = parseOptionalInt(params.filters.writtenYearMin);
+  const writtenYearMaxVal = parseOptionalInt(params.filters.writtenYearMax);
+  const pageCountMinVal = parseOptionalInt(params.filters.pageCountMin);
+  const pageCountMaxVal = parseOptionalInt(params.filters.pageCountMax);
+  const rpcArgs: Record<string, unknown> = {
     search_term: normalizeFarsi(params.searchTerm),
     search_scope: params.searchScope,
     playwrights: params.filters.playwrights,
@@ -175,7 +188,32 @@ export async function fetchSearchResults(params: SearchQueryParams): Promise<Sea
     page_size: params.pageSize,
     sort_by: params.sortBy,
     group_by_work: Boolean(params.groupByWork),
-  });
+  };
+  if (writtenYearMinVal !== null || writtenYearMaxVal !== null) {
+    rpcArgs.written_year_min = writtenYearMinVal;
+    rpcArgs.written_year_max = writtenYearMaxVal;
+    rpcArgs.written_year_calendar = params.filters.writtenYearCalendar === 'solar' ? 'solar' : 'gregorian';
+  }
+  if (params.filters.publishers.length > 0) {
+    rpcArgs.publishers = params.filters.publishers;
+  }
+  if (params.filters.sourceLanguage && params.filters.sourceLanguage !== 'all') {
+    rpcArgs.source_language = params.filters.sourceLanguage;
+  }
+  if (pageCountMinVal !== null) {
+    rpcArgs.page_count_min = pageCountMinVal;
+  }
+  if (pageCountMaxVal !== null) {
+    rpcArgs.page_count_max = pageCountMaxVal;
+  }
+  if (params.filters.multipleEditionsOnly) {
+    rpcArgs.multiple_editions_only = true;
+  }
+  if (params.filters.hasProductions) {
+    rpcArgs.has_productions = true;
+  }
+
+  const { data, error } = await supabase.rpc('search_editions', rpcArgs);
 
   if (error) throw error;
 
@@ -255,10 +293,17 @@ function parseInitialSearchState(searchParams: URLSearchParams) {
     filters: {
       playwrights: searchParams.get('pw')?.split('|').filter(Boolean) || [],
       translators: searchParams.get('tr')?.split('|').filter(Boolean) || [],
+      publishers: searchParams.get('pub')?.split('|').filter(Boolean) || [],
       tags: searchParams.get('tags')?.split('|').filter(Boolean) || [],
       sourceType,
+      sourceLanguage: searchParams.get('lang') || 'all',
       yearMin: searchParams.get('ymin') || '',
       yearMax: searchParams.get('ymax') || '',
+      writtenYearMin: searchParams.get('wymin') || '',
+      writtenYearMax: searchParams.get('wymax') || '',
+      writtenYearCalendar: searchParams.get('wycal') === 'solar' ? 'solar' : 'gregorian',
+      pageCountMin: searchParams.get('pmin') || '',
+      pageCountMax: searchParams.get('pmax') || '',
       status: searchParams.get('status') || 'all',
       castMin: searchParams.get('cmin') || '',
       castMax: searchParams.get('cmax') || '',
@@ -276,6 +321,8 @@ function parseInitialSearchState(searchParams: URLSearchParams) {
       hasSynopsis: searchParams.get('syn') === '1',
       inCollection: searchParams.get('col') === '1',
       hasLinks: searchParams.get('lnk') === '1',
+      multipleEditionsOnly: searchParams.get('multi') === '1',
+      hasProductions: searchParams.get('prod') === '1',
       director: searchParams.get('dir') || '',
       city: searchParams.get('city') || '',
       festival: searchParams.get('fest') || '',
@@ -380,10 +427,19 @@ export function useSearch(options?: { enabled?: boolean }) {
 
       if (filters.playwrights.length > 0) params.set('pw', filters.playwrights.join('|'));
       if (filters.translators.length > 0) params.set('tr', filters.translators.join('|'));
+      if (filters.publishers.length > 0) params.set('pub', filters.publishers.join('|'));
       if (filters.tags.length > 0) params.set('tags', filters.tags.join('|'));
       if (filters.sourceType !== 'all') params.set('src', filters.sourceType);
+      if (filters.sourceLanguage && filters.sourceLanguage !== 'all') params.set('lang', filters.sourceLanguage);
       if (filters.yearMin) params.set('ymin', filters.yearMin);
       if (filters.yearMax) params.set('ymax', filters.yearMax);
+      if (filters.writtenYearMin) params.set('wymin', filters.writtenYearMin);
+      if (filters.writtenYearMax) params.set('wymax', filters.writtenYearMax);
+      if (filters.writtenYearCalendar === 'solar' && (filters.writtenYearMin || filters.writtenYearMax)) {
+        params.set('wycal', 'solar');
+      }
+      if (filters.pageCountMin) params.set('pmin', filters.pageCountMin);
+      if (filters.pageCountMax) params.set('pmax', filters.pageCountMax);
       if (filters.status !== 'all') params.set('status', filters.status);
       if (filters.castMin) params.set('cmin', filters.castMin);
       if (filters.castMax) params.set('cmax', filters.castMax);
@@ -401,6 +457,8 @@ export function useSearch(options?: { enabled?: boolean }) {
       if (filters.hasSynopsis) params.set('syn', '1');
       if (filters.inCollection) params.set('col', '1');
       if (filters.hasLinks) params.set('lnk', '1');
+      if (filters.multipleEditionsOnly) params.set('multi', '1');
+      if (filters.hasProductions) params.set('prod', '1');
       if (filters.director) params.set('dir', filters.director);
       if (filters.city) params.set('city', filters.city);
       if (filters.festival) params.set('fest', filters.festival);
@@ -443,7 +501,8 @@ export function useSearch(options?: { enabled?: boolean }) {
     queryClient.invalidateQueries({ queryKey: ['search_editions'] });
   }, [queryClient]);
 
-  const activeCount = Object.entries(filters).filter(([, val]) => {
+  const activeCount = Object.entries(filters).filter(([key, val]) => {
+    if (key === 'writtenYearCalendar') return false;
     if (Array.isArray(val)) return val.length > 0;
     if (typeof val === 'boolean') return val;
     if (typeof val === 'string') return val !== '' && val !== 'all';
