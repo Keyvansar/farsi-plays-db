@@ -88,7 +88,7 @@ export async function fetchProductions(params: Omit<SearchProductionsParams, 'en
     rpcArgs.written_year_calendar = params.filters.writtenYearCalendar === 'solar' ? 'solar' : 'gregorian';
   }
   if (params.filters.sourceLanguage && params.filters.sourceLanguage !== 'all') {
-    rpcArgs.source_language = params.filters.sourceLanguage;
+    rpcArgs.source_language_filter = params.filters.sourceLanguage;
   }
 
   const { data, error } = await supabase.rpc('search_productions', rpcArgs);

@@ -1206,7 +1206,7 @@ CREATE OR REPLACE FUNCTION public.search_productions (
   written_year_min integer DEFAULT NULL::integer,
   written_year_max integer DEFAULT NULL::integer,
   written_year_calendar text DEFAULT 'gregorian'::text,
-  source_language text DEFAULT 'all'::text
+  source_language_filter text DEFAULT 'all'::text
 )
 RETURNS TABLE (
   edition_id uuid,
@@ -1232,6 +1232,7 @@ RETURNS TABLE (
   is_verified boolean,
   is_auto_hidden boolean,
   flag_count integer,
+  can_edit_play boolean,
   premiere_year_solar integer,
   production_count bigint,
   productions json,
@@ -1244,6 +1245,8 @@ SET search_path TO 'public'
 AS $function$
 DECLARE
   v_is_mod             boolean;
+  v_user_id            uuid;
+  v_email_confirmed    boolean;
   v_term               text;
   v_key                text;
   v_compact_key        text;
@@ -1276,6 +1279,8 @@ DECLARE
   v_wy_max_greg        integer;
 BEGIN
   v_is_mod := public.get_user_role() IN ('moderator'::public.user_role_enum, 'admin'::public.user_role_enum);
+  v_user_id := auth.uid();
+  v_email_confirmed := CASE WHEN v_user_id IS NOT NULL THEN public.is_email_confirmed() ELSE false END;
   v_term := COALESCE(public.normalize_farsi_text(search_term), '');
   v_key := COALESCE(public.normalize_farsi_search_key(search_term), '');
   v_compact_key := COALESCE(public.normalize_farsi_compact_key(search_term), '');
@@ -1289,7 +1294,7 @@ BEGIN
   v_festival_key := COALESCE(public.normalize_farsi_search_key(festival_filter), '');
   v_festival_compact := COALESCE(public.normalize_farsi_compact_key(festival_filter), '');
   v_source_type := COALESCE(NULLIF(btrim(source_type), ''), 'all');
-  v_source_language := lower(COALESCE(NULLIF(btrim(source_language), ''), 'all'));
+  v_source_language := lower(COALESCE(NULLIF(btrim(source_language_filter), ''), 'all'));
   v_page := GREATEST(1, LEAST(COALESCE(page_number, 1), 10000));
   v_size := GREATEST(1, LEAST(COALESCE(page_size, 20), 100));
   offset_val := (v_page - 1) * v_size;
@@ -1551,6 +1556,16 @@ BEGIN
     p.is_verified,
     COALESCE(p.is_auto_hidden, false) AS is_auto_hidden,
     COALESCE(p.flag_count, 0) AS flag_count,
+    (
+      v_is_mod
+      OR (
+        v_user_id IS NOT NULL
+        AND v_email_confirmed
+        AND p.submitted_by = v_user_id
+        AND p.is_verified = false
+        AND COALESCE(p.is_auto_hidden, false) = false
+      )
+    ) AS can_edit_play,
     p.prem_year_solar AS premiere_year_solar,
     (
       SELECT COUNT(*)
@@ -1578,6 +1593,16 @@ BEGIN
             'notes', pr.notes,
             'is_premiere', pr.is_premiere,
             'is_verified', pr.is_verified,
+            'can_edit', (
+              v_is_mod
+              OR (
+                v_user_id IS NOT NULL
+                AND v_email_confirmed
+                AND pr.submitted_by = v_user_id
+                AND pr.is_verified = false
+                AND COALESCE(pr.is_auto_hidden, false) = false
+              )
+            ),
             'created_at', pr.created_at
           )
           ORDER BY pr.is_premiere DESC, pr.year_solar ASC NULLS LAST, pr.created_at ASC
