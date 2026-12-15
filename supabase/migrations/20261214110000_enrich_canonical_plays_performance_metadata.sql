@@ -11,7 +11,140 @@
 --   - synopsis (only when NULL/blank)
 --   - works.written_year / written_year_calendar & farsi_editions.original_year
 -- NEVER inserts new works/editions and NEVER overwrites existing curated values.
+--
+-- Also permanently fixes SQLSTATE 27000 ("tuple to be updated was already
+-- modified by an operation triggered by the current command") in the
+-- bidirectional written_year <-> original_year trigger pair by keeping
+-- cross-table UPDATEs strictly out of the BEFORE trigger on farsi_editions.
 -- ============================================================================
+
+-- 1. Refine works -> farsi_editions AFTER trigger with resolved calendar check
+CREATE OR REPLACE FUNCTION public.trg_sync_work_written_year_to_editions() RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public'
+AS $$
+DECLARE
+  v_resolved_cal text;
+BEGIN
+  IF NEW.written_year IS NOT NULL THEN
+    v_resolved_cal := CASE
+      WHEN NEW.written_year < 0 THEN 'gregorian'
+      WHEN NEW.written_year_calendar IN ('solar', 'gregorian') THEN NEW.written_year_calendar
+      WHEN NEW.source_language = 'fa' AND NEW.written_year BETWEEN 1000 AND 1550 THEN 'solar'
+      ELSE 'gregorian'
+    END;
+  ELSE
+    v_resolved_cal := NULL;
+  END IF;
+
+  IF NEW.written_year IS DISTINCT FROM OLD.written_year
+     OR NEW.written_year_calendar IS DISTINCT FROM OLD.written_year_calendar
+  THEN
+    UPDATE public.farsi_editions
+    SET
+      original_year = NEW.written_year,
+      original_year_calendar = v_resolved_cal
+    WHERE work_id = NEW.id
+      AND (
+        original_year IS DISTINCT FROM NEW.written_year
+        OR original_year_calendar IS DISTINCT FROM v_resolved_cal
+      );
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+-- 2. Keep BEFORE trigger on farsi_editions strictly pure (normalize NEW / inherit on INSERT; NO UPDATE on works)
+CREATE OR REPLACE FUNCTION public.trg_sync_edition_original_year_to_work() RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public'
+AS $$
+DECLARE
+  v_work_year integer;
+  v_work_cal text;
+  v_work_lang text;
+BEGIN
+  IF NEW.work_id IS NOT NULL THEN
+    SELECT written_year, written_year_calendar, source_language
+    INTO v_work_year, v_work_cal, v_work_lang
+    FROM public.works
+    WHERE id = NEW.work_id;
+  END IF;
+
+  IF TG_OP = 'INSERT' AND NEW.original_year IS NULL AND v_work_year IS NOT NULL THEN
+    NEW.original_year := v_work_year;
+    NEW.original_year_calendar := COALESCE(
+      v_work_cal,
+      CASE
+        WHEN v_work_year < 0 THEN 'gregorian'
+        WHEN v_work_lang = 'fa' AND v_work_year BETWEEN 1000 AND 1550 THEN 'solar'
+        ELSE 'gregorian'
+      END
+    );
+  ELSIF NEW.original_year IS NOT NULL THEN
+    NEW.original_year_calendar := CASE
+      WHEN NEW.original_year < 0 THEN 'gregorian'
+      WHEN NEW.original_year_calendar IN ('solar', 'gregorian') THEN NEW.original_year_calendar
+      WHEN v_work_lang = 'fa' AND NEW.original_year BETWEEN 1000 AND 1550 THEN 'solar'
+      ELSE 'gregorian'
+    END;
+  ELSE
+    NEW.original_year_calendar := NULL;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS sync_edition_original_year_to_work ON public.farsi_editions;
+CREATE TRIGGER sync_edition_original_year_to_work
+  BEFORE INSERT OR UPDATE OF original_year, original_year_calendar ON public.farsi_editions
+  FOR EACH ROW
+  EXECUTE FUNCTION public.trg_sync_edition_original_year_to_work();
+
+-- 3. Perform farsi_editions -> works sync in an AFTER trigger guarded by pg_trigger_depth()
+CREATE OR REPLACE FUNCTION public.trg_sync_edition_original_year_to_work_after() RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public'
+AS $$
+BEGIN
+  IF pg_trigger_depth() > 1 OR NEW.work_id IS NULL THEN
+    RETURN NEW;
+  END IF;
+
+  IF TG_OP = 'INSERT' AND NEW.original_year IS NOT NULL THEN
+    UPDATE public.works
+    SET
+      written_year = NEW.original_year,
+      written_year_calendar = NEW.original_year_calendar
+    WHERE id = NEW.work_id
+      AND written_year IS NULL;
+  ELSIF TG_OP = 'UPDATE'
+     AND (NEW.original_year IS DISTINCT FROM OLD.original_year OR NEW.original_year_calendar IS DISTINCT FROM OLD.original_year_calendar)
+  THEN
+    UPDATE public.works
+    SET
+      written_year = NEW.original_year,
+      written_year_calendar = NEW.original_year_calendar
+    WHERE id = NEW.work_id
+      AND (
+        written_year IS DISTINCT FROM NEW.original_year
+        OR written_year_calendar IS DISTINCT FROM NEW.original_year_calendar
+      );
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS sync_edition_original_year_to_work_after ON public.farsi_editions;
+CREATE TRIGGER sync_edition_original_year_to_work_after
+  AFTER INSERT OR UPDATE OF original_year, original_year_calendar ON public.farsi_editions
+  FOR EACH ROW
+  EXECUTE FUNCTION public.trg_sync_edition_original_year_to_work_after();
 
 DO $enrich_canonical_perf$
 DECLARE
