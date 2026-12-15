@@ -23,6 +23,7 @@ import Modal from '../ui/Modal';
 import SortControl from '../ui/SortControl';
 import { PUBLICATION_STATUS_OPTIONS } from '../../constants/editionConstants';
 import { formatPersianNumber } from '../../utils/bilingual';
+import { extractErrorMessage } from '../../utils/formErrorUtils';
 import {
   canonicalizePublisher,
   isValidHttpUrl,
@@ -382,8 +383,8 @@ export default function PublisherProfileView({
       toast.success('اطلاعات ناشر با موفقیت ذخیره شد.');
       setShowInfoModal(false);
     },
-    onError: (err: Error) => {
-      toast.error(`خطا در ذخیرهٔ اطلاعات ناشر: ${err.message}`);
+    onError: (err: unknown) => {
+      toast.error(`خطا در ذخیرهٔ اطلاعات ناشر: ${extractErrorMessage(err, 'خطای ناشناخته')}`);
     },
   });
 
@@ -871,6 +872,7 @@ export default function PublisherProfileView({
           <EditModal
             edition={editModalTarget}
             user={user}
+            canModerate={canModerate}
             onClose={() => setEditModalTarget(null)}
             onSubmitted={() => { setEditModalTarget(null); refreshProfile(); }}
           />

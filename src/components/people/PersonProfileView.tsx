@@ -25,6 +25,7 @@ import { PUBLICATION_STATUS_OPTIONS } from '../../constants/editionConstants';
 import { formatPersianNumber } from '../../utils/bilingual';
 import { isValidHttpUrl, normalizeFarsi, sanitizeUrl } from '../../utils/textUtils';
 import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
+import { extractErrorMessage } from '../../utils/formErrorUtils';
 import type { Book, Edition, PersonProfile, SortOption, Work } from '../../types';
 
 const CompareEditionsModal = lazy(() => import('../search/CompareEditionsModal'));
@@ -316,8 +317,8 @@ export default function PersonProfileView({
       toast.success('مشخصات و زندگینامه با موفقیت ذخیره شد.');
       setShowBioModal(false);
     },
-    onError: (err: Error) => {
-      toast.error(`خطا در ذخیرهٔ مشخصات: ${err.message}`);
+    onError: (err: unknown) => {
+      toast.error(`خطا در ذخیرهٔ مشخصات: ${extractErrorMessage(err, 'خطای ناشناخته')}`);
     },
   });
 
@@ -908,6 +909,7 @@ export default function PersonProfileView({
           <EditModal
             edition={editModalTarget}
             user={user}
+            canModerate={canModerate}
             onClose={() => setEditModalTarget(null)}
             onSubmitted={() => { setEditModalTarget(null); refreshProfile(); }}
           />

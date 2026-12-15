@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../../lib/supabase';
 import { invalidateModerationQueries } from '../../utils/cacheInvalidation';
+import { extractErrorMessage } from '../../utils/formErrorUtils';
 import Modal from '../ui/Modal';
 import { toast } from 'sonner';
 import type { Edition } from '../../types';
@@ -80,7 +81,7 @@ export default function DeleteConfirmModal({
       }, 1200);
     } catch (err) {
       console.error('Delete suggestion error:', err);
-      const message = err instanceof Error ? err.message : String(err);
+      const message = extractErrorMessage(err, 'خطای ناشناخته');
       toast.error(`خطا در ثبت پیشنهاد: ${message}`);
     } finally {
       setSubmitting(false);

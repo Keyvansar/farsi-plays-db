@@ -6,6 +6,7 @@ import Modal from '../ui/Modal';
 import { formatPersianNumber, formatPersianYear, formatWrittenYear, parseFlexibleDigits } from '../../utils/bilingual';
 import { isValidHttpUrl, normalizeFarsi } from '../../utils/textUtils';
 import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
+import { extractErrorMessage } from '../../utils/formErrorUtils';
 import {
   CAST_AGE_GROUP_OPTIONS,
   FLAG_TYPE_OPTIONS,
@@ -332,7 +333,7 @@ export default function EditSuggestModal({
       }, 1200);
     } catch (err) {
       console.error('Suggest/flag submission error:', err);
-      const message = err instanceof Error ? err.message : String(err);
+      const message = extractErrorMessage(err, 'خطای ناشناخته');
       toast.error(`خطا در ثبت: ${message}`);
     } finally {
       setSubmitting(false);

@@ -9,6 +9,7 @@ import {
 } from '../../constants/editionConstants';
 import { formatPersianNumber, formatPersianYear, parseFlexibleDigits } from '../../utils/bilingual';
 import { invalidateModerationQueries } from '../../utils/cacheInvalidation';
+import { extractErrorMessage } from '../../utils/formErrorUtils';
 import type { Book } from '../../types';
 
 const BOOK_SUGGESTABLE_FIELDS = [
@@ -143,7 +144,7 @@ export default function BookEditSuggestModal({
         onClose();
       }, 1100);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'خطا در ثبت پیشنهاد';
+      const message = extractErrorMessage(err, 'خطا در ثبت پیشنهاد');
       toast.error(`خطا در ثبت: ${message}`);
     } finally {
       setSubmitting(false);

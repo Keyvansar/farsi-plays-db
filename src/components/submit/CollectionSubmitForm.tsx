@@ -14,7 +14,7 @@ import { invalidateCatalogQueries, invalidateModerationQueries } from '../../uti
 import { useDuplicateDetection } from '../../hooks/useDuplicateDetection';
 import PlayItemsEditor from './PlayItemsEditor';
 import FormErrorSummary from '../ui/FormErrorSummary';
-import type { FormErrorItem } from '../../utils/formErrorUtils';
+import { extractErrorMessage, type FormErrorItem } from '../../utils/formErrorUtils';
 import {
   createEmptyPlayDraft,
   serializePlayDraftsForRpc,
@@ -332,7 +332,7 @@ export default function CollectionSubmitForm({ user, canModerate }: CollectionSu
       // Reset form & clear saved draft
       clearCollectionForm();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'خطا در ثبت کتاب مجموعه');
+      toast.error(extractErrorMessage(err, 'خطا در ثبت کتاب مجموعه'));
     } finally {
       setSubmitting(false);
     }

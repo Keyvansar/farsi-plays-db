@@ -23,6 +23,7 @@ import {
 } from '../submit/submitActions';
 import ProductionCrewEditor from '../submit/ProductionCrewEditor';
 import { invalidateCatalogQueries } from '../../utils/cacheInvalidation';
+import { extractErrorMessage } from '../../utils/formErrorUtils';
 import { joinNamesFromArray, sanitizeUrl } from '../../utils/textUtils';
 import { formatPersianNumber, formatPersianYear } from '../../utils/bilingual';
 import type { Edition, Production, ProductionCrewMember } from '../../types';
@@ -413,7 +414,7 @@ export default function ProductionsSection({
       setShowAddForm(false);
       await notifyChanged();
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'خطا در ثبت اجرای جدید';
+      const message = extractErrorMessage(err, 'خطا در ثبت اجرای جدید');
       toast.error(message);
     } finally {
       setAdding(false);
@@ -443,7 +444,7 @@ export default function ProductionsSection({
       setEditFieldErrors({});
       await notifyChanged();
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'خطا در ویرایش اطلاعات اجرا';
+      const message = extractErrorMessage(err, 'خطا در ویرایش اطلاعات اجرا');
       toast.error(message);
     } finally {
       setSavingEdit(false);
@@ -459,7 +460,7 @@ export default function ProductionsSection({
       if (editingProdId === prodId) setEditingProdId(null);
       await notifyChanged();
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'خطا در حذف اجرا';
+      const message = extractErrorMessage(err, 'خطا در حذف اجرا');
       toast.error(message);
     } finally {
       setDeletingId(null);

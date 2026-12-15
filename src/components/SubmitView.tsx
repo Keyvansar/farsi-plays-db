@@ -26,7 +26,7 @@ import CollectionSubmitForm from './submit/CollectionSubmitForm';
 import StagedPlaySubmitForm from './submit/StagedPlaySubmitForm';
 import FieldError from './ui/FieldError';
 import FormErrorSummary from './ui/FormErrorSummary';
-import { extractFormErrorItems } from '../utils/formErrorUtils';
+import { extractErrorMessage, extractFormErrorItems } from '../utils/formErrorUtils';
 import { toast } from 'sonner';
 import { invalidateCatalogQueries, invalidateModerationQueries } from '../utils/cacheInvalidation';
 
@@ -387,7 +387,7 @@ export default function SubmitView({ user }: SubmitViewProps) {
 
     } catch (err) {
       console.error('Submission error:', err);
-      const message = err instanceof Error ? err.message : String(err);
+      const message = extractErrorMessage(err, 'خطای ناشناخته');
       toast.error(`خطا در ثبت اثر: ${message}`);
       draft.unblockSave();
     } finally {
