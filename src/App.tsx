@@ -9,6 +9,7 @@ import {
   BookMarked,
   BookOpen,
   Building2,
+  ChevronDown,
   ClipboardCheck,
   LogIn,
   LogOut,
@@ -43,6 +44,7 @@ const AccountView = lazy(() => import('./components/AccountView'));
 const LibraryPageView = lazy(() => import('./components/account/LibraryPageView'));
 const ResetPasswordView = lazy(() => import('./components/ResetPasswordView'));
 const LoginForm = lazy(() => import('./components/LoginForm'));
+const QuickSearchModal = lazy(() => import('./components/search/QuickSearchModal'));
 
 // ===== ROUTE LOADING FALLBACK =====
 function RouteLoader() {
@@ -74,9 +76,15 @@ function AppContent() {
   const [menuOpenPath, setMenuOpenPath] = useState<string | null>(null);
   const mobileMenuOpen = menuOpenPath === location.pathname;
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const [profileMenuOpenPath, setProfileMenuOpenPath] = useState<string | null>(null);
+  const profileMenuOpen = profileMenuOpenPath === location.pathname;
+  const profileMenuRef = useRef<HTMLDivElement | null>(null);
+  const profileButtonRef = useRef<HTMLButtonElement | null>(null);
+  const [quickSearchOpen, setQuickSearchOpen] = useState(false);
   const [profileSetupError, setProfileSetupError] = useState('');
 
   const closeMobileMenu = () => setMenuOpenPath(null);
+  const closeProfileMenu = () => setProfileMenuOpenPath(null);
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -152,13 +160,57 @@ function AppContent() {
     applyTheme(next, true);
   };
 
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+
+    const handlePointerDown = (event: MouseEvent) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(event.target as Node)) {
+        setProfileMenuOpenPath(null);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setProfileMenuOpenPath(null);
+        profileButtonRef.current?.focus();
+      }
+    };
+
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [profileMenuOpen]);
+
+  useEffect(() => {
+    const handleQuickSearchShortcut = (event: KeyboardEvent) => {
+      const isCmdK = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k';
+      const isSlash = event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey;
+      if (!isCmdK && !isSlash) return;
+
+      if (isSlash) {
+        const target = event.target as HTMLElement | null;
+        const tag = target?.tagName?.toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
+          return;
+        }
+      }
+
+      event.preventDefault();
+      setProfileMenuOpenPath(null);
+      setMenuOpenPath(null);
+      setQuickSearchOpen(true);
+    };
+
+    window.addEventListener('keydown', handleQuickSearchShortcut);
+    return () => window.removeEventListener('keydown', handleQuickSearchShortcut);
+  }, []);
+
   const handleTopBarSearchClick = () => {
     closeMobileMenu();
-    if (location.pathname === '/') {
-      window.dispatchEvent(new CustomEvent('catalog:focus-search'));
-    } else {
-      navigate('/?focus=search');
-    }
+    closeProfileMenu();
+    setQuickSearchOpen(true);
   };
 
   // ===== PROFILE SETUP HANDLER =====
@@ -192,7 +244,7 @@ function AppContent() {
 
       const { error: updateError } = await supabase.auth.updateUser({
         password: setupPassword,
-        data: { display_name: normalizedName },
+        data: { display_name: normalizedName, profile_setup_completed: true },
       });
       if (updateError) throw updateError;
 
@@ -208,10 +260,13 @@ function AppContent() {
   };
 
   const displayName = typeof user?.user_metadata?.display_name === 'string'
-    ? user.user_metadata.display_name
+    ? user.user_metadata.display_name.trim()
     : '';
+  const hasCompletedProfileSetup = Boolean(
+    user?.user_metadata?.profile_setup_completed || displayName
+  );
   const needsProfileSetup = Boolean(
-    user && !displayName && location.pathname !== '/reset-password'
+    user && !hasCompletedProfileSetup && location.pathname !== '/reset-password'
   );
   const isActive = (path: string) => location.pathname === path;
   const isPeopleActive =
@@ -395,35 +450,34 @@ function AppContent() {
               className={navLinkClass(isActive('/submit'))}
             >
               <PlusCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              <span>ثبت اثر جدید</span>
+              <span>ثبت اثر</span>
             </Link>
-
-            {user && canModerate && (
-              <Link
-                to="/moderate"
-                aria-current={isActive('/moderate') ? 'page' : undefined}
-                className={`inline-flex items-center gap-1.5 min-h-[40px] ps-2.5 pe-3 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap shrink-0 transition-colors duration-150 ${
-                  isActive('/moderate')
-                    ? 'bg-success-soft text-success font-semibold'
-                    : 'text-success hover:bg-success-soft'
-                }`}
-              >
-                <ClipboardCheck className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                <span>کارتابل بررسی</span>
-              </Link>
-            )}
           </nav>
 
-          {/* Utilities anchored at inline-end: Search → Library → Account/Login → Theme → Logout */}
+          {/* Utilities anchored at inline-end: Search → Theme → Profile dropdown (far left) */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={handleTopBarSearchClick}
-              aria-label="جست‌وجو در آثار"
-              title="جست‌وجو در آثار ( / )"
+              aria-label="جست‌وجوی سریع"
+              title="جست‌وجوی سریع ( / )"
               className="w-10 h-10 inline-flex items-center justify-center rounded-lg border border-border bg-surface text-ink-muted hover:text-accent hover:border-border-strong transition-colors duration-150 cursor-pointer shrink-0"
             >
               <Search className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleToggleTheme}
+              aria-label={theme === 'dark' ? 'تغییر به حالت روشن' : 'تغییر به حالت تاریک'}
+              title={theme === 'dark' ? 'حالت روشن' : 'حالت تاریک'}
+              className="w-10 h-10 inline-flex items-center justify-center rounded-lg border border-border bg-surface text-ink-muted hover:text-ink hover:border-border-strong transition-colors duration-150 cursor-pointer shrink-0"
+            >
+              {theme === 'dark' ? (
+                <Sun className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+              ) : (
+                <Moon className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+              )}
             </button>
 
             {!user ? (
@@ -440,54 +494,110 @@ function AppContent() {
                 <span>ورود / ثبت‌نام</span>
               </Link>
             ) : (
-              <div className="hidden sm:flex items-center gap-1.5">
-                <Link
-                  to="/library"
-                  aria-current={isActive('/library') ? 'page' : undefined}
-                  title="کتابخانهٔ من"
-                  className={navLinkClass(isActive('/library'))}
-                >
-                  <BookMarked className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                  <span className="hidden xl:inline">کتابخانهٔ من</span>
-                </Link>
-                <Link
-                  to="/account"
-                  aria-current={isActive('/account') ? 'page' : undefined}
-                  className={navLinkClass(isActive('/account'))}
+              <div ref={profileMenuRef} className="relative hidden sm:block">
+                <button
+                  ref={profileButtonRef}
+                  type="button"
+                  aria-haspopup="menu"
+                  aria-expanded={profileMenuOpen}
+                  aria-controls="profile-dropdown-menu"
+                  aria-label="منوی حساب کاربری"
+                  onClick={() =>
+                    setProfileMenuOpenPath((prev) =>
+                      prev === location.pathname ? null : location.pathname,
+                    )
+                  }
+                  className={`inline-flex items-center gap-1.5 min-h-[40px] ps-2.5 pe-2.5 py-1.5 rounded-lg border text-sm font-medium whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer ${
+                    profileMenuOpen ||
+                    isActive('/account') ||
+                    isActive('/library') ||
+                    isActive('/moderate')
+                      ? 'bg-accent-soft border-accent/35 text-accent font-semibold'
+                      : 'bg-surface border-border text-ink hover:border-border-strong'
+                  }`}
                 >
                   <User className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <span className="max-w-[120px] truncate">
                     <bdi>{displayName || user.email?.split('@')[0] || 'حساب کاربری'}</bdi>
                   </span>
-                </Link>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 text-ink-muted shrink-0 transition-transform duration-150 ${
+                      profileMenuOpen ? 'rotate-180' : ''
+                    }`}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                </button>
+
+                <div
+                  id="profile-dropdown-menu"
+                  role="menu"
+                  aria-label="منوی پروفایل"
+                  data-open={profileMenuOpen ? 'true' : 'false'}
+                  aria-hidden={!profileMenuOpen}
+                  inert={!profileMenuOpen}
+                  className="dropdown-menu-panel absolute end-0 mt-1.5 w-52 rounded-xl border border-border bg-elevated shadow-lg py-1.5 z-50"
+                >
+                  {canModerate && (
+                    <Link
+                      to="/moderate"
+                      role="menuitem"
+                      onClick={closeProfileMenu}
+                      className={`flex items-center gap-2.5 px-3.5 py-2.5 text-sm font-medium transition-colors ${
+                        isActive('/moderate')
+                          ? 'bg-success-soft text-success font-semibold'
+                          : 'text-success hover:bg-success-soft/70'
+                      }`}
+                    >
+                      <ClipboardCheck className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                      <span>کارتابل بررسی</span>
+                    </Link>
+                  )}
+
+                  <Link
+                    to="/library"
+                    role="menuitem"
+                    onClick={closeProfileMenu}
+                    className={`flex items-center gap-2.5 px-3.5 py-2.5 text-sm font-medium transition-colors ${
+                      isActive('/library')
+                        ? 'bg-accent-soft text-accent font-semibold'
+                        : 'text-ink hover:bg-subtle'
+                    }`}
+                  >
+                    <BookMarked className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <span>کتابخانهٔ من</span>
+                  </Link>
+
+                  <Link
+                    to="/account"
+                    role="menuitem"
+                    onClick={closeProfileMenu}
+                    className={`flex items-center gap-2.5 px-3.5 py-2.5 text-sm font-medium transition-colors ${
+                      isActive('/account')
+                        ? 'bg-accent-soft text-accent font-semibold'
+                        : 'text-ink hover:bg-subtle'
+                    }`}
+                  >
+                    <User className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <span>حساب کاربری</span>
+                  </Link>
+
+                  <div className="my-1 border-t border-border" role="separator" />
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      closeProfileMenu();
+                      void handleSignOut();
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm font-medium text-danger hover:bg-danger-soft transition-colors cursor-pointer text-start"
+                  >
+                    <LogOut className="w-4 h-4 shrink-0 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
+                    <span>خروج</span>
+                  </button>
+                </div>
               </div>
-            )}
-
-            <button
-              type="button"
-              onClick={handleToggleTheme}
-              aria-label={theme === 'dark' ? 'تغییر به حالت روشن' : 'تغییر به حالت تاریک'}
-              title={theme === 'dark' ? 'حالت روشن' : 'حالت تاریک'}
-              className="w-10 h-10 inline-flex items-center justify-center rounded-lg border border-border bg-surface text-ink-muted hover:text-ink hover:border-border-strong transition-colors duration-150 cursor-pointer shrink-0"
-            >
-              {theme === 'dark' ? (
-                <Sun className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-              ) : (
-                <Moon className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-              )}
-            </button>
-
-            {user && (
-              <button
-                type="button"
-                onClick={handleSignOut}
-                aria-label="خروج از حساب کاربری"
-                title="خروج"
-                className="hidden sm:inline-flex items-center gap-1 min-h-[40px] px-2.5 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap shrink-0 bg-danger-soft text-danger hover:opacity-90 transition-opacity duration-150 cursor-pointer"
-              >
-                <LogOut className="w-4 h-4 shrink-0 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
-                <span className="hidden lg:inline">خروج</span>
-              </button>
             )}
 
             {/* Mobile Menu Button */}
@@ -574,19 +684,8 @@ function AppContent() {
                 className={`${navLinkClass(isActive('/submit'))} min-h-[44px] w-full mobile-drawer-item`}
               >
                 <PlusCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                <span>ثبت اثر جدید</span>
+                <span>ثبت اثر</span>
               </Link>
-              {user && (
-                <Link
-                  to="/library"
-                  onClick={closeMobileMenu}
-                  aria-current={isActive('/library') ? 'page' : undefined}
-                  className={`${navLinkClass(isActive('/library'))} min-h-[44px] w-full mobile-drawer-item`}
-                >
-                  <BookMarked className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                  <span>کتابخانهٔ من</span>
-                </Link>
-              )}
               {user && canModerate && (
                 <Link
                   to="/moderate"
@@ -598,6 +697,17 @@ function AppContent() {
                 >
                   <ClipboardCheck className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <span>کارتابل بررسی</span>
+                </Link>
+              )}
+              {user && (
+                <Link
+                  to="/library"
+                  onClick={closeMobileMenu}
+                  aria-current={isActive('/library') ? 'page' : undefined}
+                  className={`${navLinkClass(isActive('/library'))} min-h-[44px] w-full mobile-drawer-item`}
+                >
+                  <BookMarked className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span>کتابخانهٔ من</span>
                 </Link>
               )}
               <div className="pt-2 mt-2 border-t border-border sm:hidden mobile-drawer-item">
@@ -736,6 +846,12 @@ function AppContent() {
           </Routes>
         </Suspense>
       </div>
+
+      {quickSearchOpen && (
+        <Suspense fallback={null}>
+          <QuickSearchModal onClose={() => setQuickSearchOpen(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }

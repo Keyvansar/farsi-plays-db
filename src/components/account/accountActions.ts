@@ -358,6 +358,39 @@ export async function reviewPersonClaim(input: {
   }
 }
 
+export async function deletePersonClaim(claimId: string): Promise<void> {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('delete_my_person_claim', {
+    p_claim_id: claimId,
+  });
+
+  if (error) {
+    if (isAccountMigrationMissingError(error)) {
+      const { error: directErr, count } = await client
+        .from('person_profile_claims')
+        .delete({ count: 'exact' })
+        .eq('id', claimId);
+      if (directErr) {
+        throw new Error(
+          'حذف اتصال حساب نیازمند اعمال آخرین مایگریشن پایگاه داده است.'
+        );
+      }
+      if (count === 0) {
+        throw new Error(
+          'امکان حذف این اتصال در نسخهٔ فعلی پایگاه داده وجود ندارد؛ لطفاً آخرین مایگریشن را اعمال کنید.'
+        );
+      }
+      return;
+    }
+    throw error;
+  }
+
+  const res = data as { success?: boolean; error?: string } | null;
+  if (!res?.success) {
+    throw new Error(res?.error || 'خطا در حذف اتصال حساب');
+  }
+}
+
 // ===== PRIVACY-PRESERVING CONTACT REQUESTS =====
 
 export async function fetchPersonContactStatus(

@@ -61,7 +61,7 @@ export function usePersonSuggestions(role: PersonRole): string[] {
           const { data, error } = await supabase.rpc('list_people_directory', {
             p_role: 'director',
             p_search: '',
-            p_limit: 500,
+            p_limit: 2000,
           });
           if (cancelled || error || !Array.isArray(data)) return;
           const list = (data as Array<{ person_name?: string | null }>)
@@ -75,7 +75,7 @@ export function usePersonSuggestions(role: PersonRole): string[] {
         const rpcName = role === 'translator' ? 'search_translators' : 'search_playwrights';
         const { data, error } = await supabase.rpc(rpcName, {
           search_term: '',
-          limit_val: 1000,
+          limit_val: 2000,
         });
         if (cancelled || error || !Array.isArray(data)) return;
         const list = (data as Array<{ name?: string | null }>)

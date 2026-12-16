@@ -57,10 +57,18 @@ export default function AccountOverviewSection({
   onNavigateTab,
 }: AccountOverviewSectionProps) {
   const profile = overview?.profile;
+  const metaDisplayName =
+    typeof user.user_metadata?.display_name === 'string'
+      ? user.user_metadata.display_name.trim()
+      : '';
+  const metaFullName =
+    typeof user.user_metadata?.full_name === 'string'
+      ? user.user_metadata.full_name.trim()
+      : '';
   const displayName =
-    profile?.display_name ||
-    user.user_metadata?.display_name ||
-    user.user_metadata?.full_name ||
+    profile?.display_name?.trim() ||
+    metaDisplayName ||
+    metaFullName ||
     user.email?.split('@')[0] ||
     'کاربر';
 

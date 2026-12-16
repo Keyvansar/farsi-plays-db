@@ -1,0 +1,509 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import {
+  BarChart3,
+  BookOpen,
+  Building2,
+  ChevronLeft,
+  Loader2,
+  Search,
+  Users,
+  X,
+} from 'lucide-react';
+import { supabase } from '../../lib/supabase';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { getPersonProfilePath, getPersonRoleLabel } from '../../constants/editionConstants';
+import { formatPersianNumber, formatPersianYear } from '../../utils/bilingual';
+import { joinNamesFromArray, normalizeFarsi } from '../../utils/textUtils';
+import type { PersonRole } from '../../types';
+
+interface QuickPlayItem {
+  kind: 'play';
+  id: string;
+  title: string;
+  subtitle: string;
+  badge?: string;
+  to: string;
+}
+
+interface QuickPersonItem {
+  kind: 'person';
+  id: string;
+  title: string;
+  subtitle: string;
+  to: string;
+}
+
+interface QuickPublisherItem {
+  kind: 'publisher';
+  id: string;
+  title: string;
+  subtitle: string;
+  to: string;
+}
+
+interface QuickActionItem {
+  kind: 'all_results' | 'shortcut';
+  id: string;
+  title: string;
+  subtitle?: string;
+  to: string;
+  icon?: 'plays' | 'people' | 'publishers' | 'stats' | 'search';
+}
+
+type QuickItem = QuickPlayItem | QuickPersonItem | QuickPublisherItem | QuickActionItem;
+
+interface QuickSearchResults {
+  plays: QuickPlayItem[];
+  people: QuickPersonItem[];
+  publishers: QuickPublisherItem[];
+}
+
+interface RawPlayRow {
+  edition_id: string;
+  title_fa: string;
+  publisher?: string | null;
+  publication_year_solar?: number | null;
+  work_playwright_fa?: string[] | null;
+  work_edition_count?: number | null;
+}
+
+interface RawPersonRow {
+  person_name: string;
+  roles?: PersonRole[] | null;
+  work_count?: number | null;
+  edition_count?: number | null;
+  production_count?: number | null;
+}
+
+interface RawPublisherRow {
+  publisher_name: string;
+  edition_count?: number | null;
+  book_count?: number | null;
+}
+
+async function fetchQuickSearch(term: string): Promise<QuickSearchResults> {
+  const cleanTerm = normalizeFarsi(term);
+  if (!supabase || typeof supabase.rpc !== 'function' || cleanTerm.length < 2) {
+    return { plays: [], people: [], publishers: [] };
+  }
+
+  const [playsRes, peopleRes, publishersRes] = await Promise.allSettled([
+    supabase.rpc('search_editions', {
+      search_term: cleanTerm,
+      page_number: 1,
+      page_size: 4,
+      group_by_work: true,
+    }),
+    supabase.rpc('list_people_directory', {
+      p_role: 'all',
+      p_search: cleanTerm,
+      p_limit: 3,
+    }),
+    supabase.rpc('get_publishers_directory', {
+      search_query: cleanTerm,
+      sort_by: 'edition_count',
+      page_num: 1,
+      page_size: 3,
+    }),
+  ]);
+
+  const plays: QuickPlayItem[] =
+    playsRes.status === 'fulfilled' && !playsRes.value.error && Array.isArray(playsRes.value.data)
+      ? (playsRes.value.data as RawPlayRow[]).map((row) => {
+          const authors = row.work_playwright_fa?.length
+            ? joinNamesFromArray(row.work_playwright_fa)
+            : null;
+          const parts = [
+            authors,
+            row.publisher || null,
+            row.publication_year_solar ? formatPersianYear(row.publication_year_solar) : null,
+          ].filter(Boolean);
+          const edCount = Number(row.work_edition_count || 0);
+          return {
+            kind: 'play',
+            id: `play:${row.edition_id}`,
+            title: row.title_fa,
+            subtitle: parts.join(' · '),
+            badge: edCount > 1 ? `${formatPersianNumber(edCount)} نسخه` : undefined,
+            to: `/play/${row.edition_id}`,
+          };
+        })
+      : [];
+
+  const people: QuickPersonItem[] =
+    peopleRes.status === 'fulfilled' && !peopleRes.value.error && Array.isArray(peopleRes.value.data)
+      ? (peopleRes.value.data as RawPersonRow[]).map((row) => {
+          const rolesLabel =
+            Array.isArray(row.roles) && row.roles.length > 0
+              ? row.roles.map((r) => getPersonRoleLabel(r)).join('، ')
+              : 'پدیدآورنده';
+          const count = Number(row.work_count || row.edition_count || row.production_count || 0);
+          const subtitle =
+            count > 0 ? `${rolesLabel} · ${formatPersianNumber(count)} اثر` : rolesLabel;
+          return {
+            kind: 'person',
+            id: `person:${row.person_name}`,
+            title: row.person_name,
+            subtitle,
+            to: getPersonProfilePath(row.person_name),
+          };
+        })
+      : [];
+
+  const publishers: QuickPublisherItem[] =
+    publishersRes.status === 'fulfilled' &&
+    !publishersRes.value.error &&
+    Array.isArray(publishersRes.value.data)
+      ? (publishersRes.value.data as RawPublisherRow[]).map((row) => {
+          const edCount = Number(row.edition_count || 0);
+          return {
+            kind: 'publisher',
+            id: `pub:${row.publisher_name}`,
+            title: row.publisher_name,
+            subtitle:
+              edCount > 0 ? `${formatPersianNumber(edCount)} نمایشنامه` : 'ناشر',
+            to: `/publishers/${encodeURIComponent(row.publisher_name)}`,
+          };
+        })
+      : [];
+
+  return { plays, people, publishers };
+}
+
+const EMPTY_PLAYS: QuickPlayItem[] = [];
+const EMPTY_PEOPLE: QuickPersonItem[] = [];
+const EMPTY_PUBLISHERS: QuickPublisherItem[] = [];
+
+const SHORTCUTS: QuickActionItem[] = [
+  { kind: 'shortcut', id: 'sc:plays', title: 'آثار و نمایشنامه‌ها', subtitle: 'جست‌وجوی پیشرفته و فیلترها', to: '/', icon: 'plays' },
+  { kind: 'shortcut', id: 'sc:people', title: 'پدیدآورندگان', subtitle: 'نمایشنامه‌نویسان، مترجمان و کارگردانان', to: '/people', icon: 'people' },
+  { kind: 'shortcut', id: 'sc:publishers', title: 'ناشران', subtitle: 'فهرست ناشران نمایشنامه', to: '/publishers', icon: 'publishers' },
+  { kind: 'shortcut', id: 'sc:stats', title: 'آمار کاتالوگ', subtitle: 'نمودارها و پرتکرارترین‌ها', to: '/stats', icon: 'stats' },
+];
+
+export interface QuickSearchModalProps {
+  onClose: () => void;
+}
+
+export default function QuickSearchModal({ onClose }: QuickSearchModalProps) {
+  const navigate = useNavigate();
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const previouslyFocused = useRef<Element | null>(null);
+
+  const [query, setQuery] = useState('');
+  const [activeIndex, setActiveIndex] = useState(0);
+  const debouncedQuery = useDebouncedValue(query, 200);
+  const normalizedQuery = normalizeFarsi(debouncedQuery);
+  const hasQuery = normalizedQuery.length >= 2;
+
+  useEffect(() => {
+    previouslyFocused.current = document.activeElement;
+    const dialog = dialogRef.current;
+
+    if (dialog) {
+      if (typeof dialog.showModal === 'function' && !dialog.open) {
+        try {
+          dialog.showModal();
+        } catch {
+          dialog.setAttribute('open', '');
+        }
+      } else if (!dialog.open) {
+        dialog.setAttribute('open', '');
+      }
+    }
+
+    inputRef.current?.focus();
+
+    return () => {
+      if (dialog && typeof dialog.close === 'function' && dialog.open) {
+        dialog.close();
+      }
+      if (previouslyFocused.current instanceof HTMLElement) {
+        previouslyFocused.current.focus();
+      }
+    };
+  }, []);
+
+  const { data, isFetching } = useQuery<QuickSearchResults>({
+    queryKey: ['quick_search', normalizedQuery],
+    queryFn: () => fetchQuickSearch(normalizedQuery),
+    enabled: hasQuery && Boolean(supabase),
+    staleTime: 30 * 1000,
+  });
+
+  const plays = data?.plays ?? EMPTY_PLAYS;
+  const people = data?.people ?? EMPTY_PEOPLE;
+  const publishers = data?.publishers ?? EMPTY_PUBLISHERS;
+
+  const flatItems = useMemo<QuickItem[]>(() => {
+    if (!hasQuery) return SHORTCUTS;
+    const list: QuickItem[] = [...plays, ...people, ...publishers];
+    const trimmed = query.trim();
+    if (trimmed) {
+      list.push({
+        kind: 'all_results',
+        id: 'all-results',
+        title: `مشاهدهٔ همهٔ نتایج «${trimmed}» در کاتالوگ`,
+        to: `/?q=${encodeURIComponent(trimmed)}`,
+        icon: 'search',
+      });
+    }
+    return list;
+  }, [hasQuery, plays, people, publishers, query]);
+
+  const clampedIndex = flatItems.length > 0 ? Math.min(activeIndex, flatItems.length - 1) : 0;
+
+  const selectItem = (item: QuickItem) => {
+    onClose();
+    navigate(item.to);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown') {
+      if (flatItems.length === 0) return;
+      e.preventDefault();
+      setActiveIndex((prev) => (prev + 1) % flatItems.length);
+    } else if (e.key === 'ArrowUp') {
+      if (flatItems.length === 0) return;
+      e.preventDefault();
+      setActiveIndex((prev) => (prev - 1 + flatItems.length) % flatItems.length);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const target = flatItems[clampedIndex];
+      if (target) {
+        selectItem(target);
+      } else if (query.trim()) {
+        onClose();
+        navigate(`/?q=${encodeURIComponent(query.trim())}`);
+      }
+    }
+  };
+
+  const handleBackdropClick = (e: React.MouseEvent<HTMLDialogElement>) => {
+    if (e.target === dialogRef.current) {
+      onClose();
+    }
+  };
+
+  const getItemIndex = (id: string) => flatItems.findIndex((item) => item.id === id);
+
+  const renderSection = (
+    heading: string,
+    items: Array<QuickPlayItem | QuickPersonItem | QuickPublisherItem>,
+    Icon: React.ComponentType<{ className?: string; strokeWidth?: number; 'aria-hidden'?: boolean }>,
+  ) => {
+    if (items.length === 0) return null;
+    return (
+      <div className="py-1.5">
+        <p className="px-4 py-1.5 text-[11px] font-semibold text-ink-muted">{heading}</p>
+        <div role="group" aria-label={heading}>
+          {items.map((item) => {
+            const idx = getItemIndex(item.id);
+            const active = idx === clampedIndex;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="option"
+                aria-selected={active}
+                onMouseEnter={() => setActiveIndex(idx)}
+                onClick={() => selectItem(item)}
+                className={`w-full px-4 py-2.5 text-start flex items-center justify-between gap-3 transition-colors duration-100 cursor-pointer ${
+                  active ? 'bg-accent-soft text-ink' : 'text-ink hover:bg-subtle'
+                }`}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <Icon
+                    className={`w-4 h-4 shrink-0 ${active ? 'text-accent' : 'text-ink-muted'}`}
+                    strokeWidth={1.75}
+                    aria-hidden
+                  />
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold truncate">
+                      <bdi>{item.title}</bdi>
+                    </p>
+                    {item.subtitle && (
+                      <p className="text-xs text-ink-muted truncate tabular-nums">
+                        <bdi>{item.subtitle}</bdi>
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {item.kind === 'play' && item.badge && (
+                    <span className="text-xs text-ink-muted tabular-nums">{item.badge}</span>
+                  )}
+                  <ChevronLeft
+                    className={`w-4 h-4 shrink-0 ${active ? 'text-accent' : 'text-ink-muted/60'}`}
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
+  const renderShortcutIcon = (icon?: QuickActionItem['icon']) => {
+    if (icon === 'people') return <Users className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />;
+    if (icon === 'publishers') return <Building2 className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />;
+    if (icon === 'stats') return <BarChart3 className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />;
+    return <BookOpen className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />;
+  };
+
+  const allResultsItem = flatItems.find((item) => item.kind === 'all_results');
+  const allResultsIdx = allResultsItem ? getItemIndex(allResultsItem.id) : -1;
+  const noMatches = hasQuery && !isFetching && plays.length === 0 && people.length === 0 && publishers.length === 0;
+
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-label="جست‌وجوی سریع"
+      aria-modal="true"
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClick={handleBackdropClick}
+      className="app-dialog rounded-2xl max-w-xl w-[calc(100vw-2rem)] overflow-hidden"
+    >
+      <div className="bg-overlay text-ink flex flex-col max-h-[80dvh]">
+        {/* Search Input Header */}
+        <div className="flex items-center gap-2.5 px-4 py-3 border-b border-border">
+          {isFetching ? (
+            <Loader2 className="w-4 h-4 text-accent animate-spin shrink-0" strokeWidth={2} aria-hidden="true" />
+          ) : (
+            <Search className="w-4 h-4 text-ink-muted shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          )}
+          <input
+            ref={inputRef}
+            type="text"
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="quick-search-listbox"
+            aria-label="جست‌وجوی سریع در نمایشنامه‌ها، پدیدآورندگان و ناشران"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setActiveIndex(0);
+            }}
+            onKeyDown={handleKeyDown}
+            placeholder="جست‌وجوی نمایشنامه، نویسنده، مترجم، کارگردان یا ناشر…"
+            className="flex-1 min-w-0 bg-transparent text-sm text-ink placeholder:text-ink-muted focus:outline-none py-1"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery('');
+                setActiveIndex(0);
+                inputRef.current?.focus();
+              }}
+              aria-label="پاک کردن عبارت"
+              className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-subtle transition-colors cursor-pointer shrink-0"
+            >
+              <X className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="بستن جست‌وجوی سریع"
+            className="px-2 py-1 rounded-md border border-border text-[11px] font-medium text-ink-muted hover:text-ink hover:border-border-strong transition-colors cursor-pointer shrink-0"
+          >
+            Esc
+          </button>
+        </div>
+
+        {/* Results / Shortcuts Body */}
+        <div
+          id="quick-search-listbox"
+          role="listbox"
+          className="overflow-y-auto divide-y divide-border/70"
+        >
+          {!hasQuery ? (
+            <div className="py-2">
+              <p className="px-4 py-1.5 text-[11px] font-semibold text-ink-muted">دسترسی سریع</p>
+              {SHORTCUTS.map((sc, idx) => {
+                const active = idx === clampedIndex;
+                return (
+                  <button
+                    key={sc.id}
+                    type="button"
+                    role="option"
+                    aria-selected={active}
+                    onMouseEnter={() => setActiveIndex(idx)}
+                    onClick={() => selectItem(sc)}
+                    className={`w-full px-4 py-2.5 text-start flex items-center justify-between gap-3 transition-colors duration-100 cursor-pointer ${
+                      active ? 'bg-accent-soft text-ink' : 'text-ink hover:bg-subtle'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className={active ? 'text-accent' : 'text-ink-muted'}>
+                        {renderShortcutIcon(sc.icon)}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold truncate">{sc.title}</p>
+                        {sc.subtitle && (
+                          <p className="text-xs text-ink-muted truncate">{sc.subtitle}</p>
+                        )}
+                      </div>
+                    </div>
+                    <ChevronLeft className="w-4 h-4 text-ink-muted/60 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <>
+              {renderSection('نمایشنامه‌ها', plays, BookOpen)}
+              {renderSection('پدیدآورندگان', people, Users)}
+              {renderSection('ناشران', publishers, Building2)}
+
+              {noMatches && (
+                <div className="px-4 py-6 text-center text-xs text-ink-muted">
+                  نتیجهٔ مستقیمی پیدا نشد؛ می‌توانید جست‌وجوی کامل کاتالوگ را ببینید.
+                </div>
+              )}
+
+              {allResultsItem && (
+                <div className="py-1.5">
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={allResultsIdx === clampedIndex}
+                    onMouseEnter={() => setActiveIndex(allResultsIdx)}
+                    onClick={() => selectItem(allResultsItem)}
+                    className={`w-full px-4 py-2.5 text-start flex items-center justify-between gap-3 text-xs font-semibold transition-colors duration-100 cursor-pointer ${
+                      allResultsIdx === clampedIndex
+                        ? 'bg-accent-soft text-accent'
+                        : 'text-accent hover:bg-subtle'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2 min-w-0 truncate">
+                      <Search className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                      <span className="truncate">{allResultsItem.title}</span>
+                    </span>
+                    <ChevronLeft className="w-4 h-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+
+        {/* Subtle Keyboard Footer */}
+        <div className="px-4 py-2 border-t border-border bg-subtle/40 flex items-center justify-between gap-3 text-[11px] text-ink-muted">
+          <span>برای جست‌وجو از هر صفحه کلید «/» را بزنید</span>
+          <span className="hidden sm:inline tabular-nums">↑↓ جابه‌جایی · Enter انتخاب</span>
+        </div>
+      </div>
+    </dialog>
+  );
+}

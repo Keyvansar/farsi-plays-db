@@ -393,12 +393,21 @@ const RPC_INVARIANTS = [
     ],
   },
   {
+    fn: 'delete_my_person_claim',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'FOR UPDATE row lock', pattern: /\bFOR\s+UPDATE\b/i },
+      { label: 'strict owner ownership check', pattern: /v_claim\.user_id\s*<>\s*v_user_id/i },
+    ],
+  },
+  {
     fn: 'list_people_directory',
     rules: [
       { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
       { label: 'role-aware visibility and auto-hide gating', pattern: /v_is_mod[\s\S]*?staged_unpublished[\s\S]*?is_auto_hidden/i },
       { label: 'multi-role array aggregation (playwright, translator, director)', pattern: /'playwright'[\s\S]*?'translator'[\s\S]*?'director'/i },
       { label: 'compact-key space-tolerant fuzzy matching', pattern: /normalize_farsi_compact_key/i },
+      { label: 'pagination offset and total_count', pattern: /COUNT\(\*\)\s+OVER\(\)\s+AS\s+total_count[\s\S]*?OFFSET\s+v_offset/i },
     ],
   },
   {
