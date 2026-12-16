@@ -44,6 +44,7 @@ const ACCOUNT_QUERY_KEYS = [
   'my_contact_requests',
   'person_contact_status',
   'person_claims_moderation',
+  'public_reading_profile',
 ] as const;
 
 export function invalidateAccountQueries(queryClient: QueryClient): void {

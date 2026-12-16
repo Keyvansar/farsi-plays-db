@@ -432,3 +432,41 @@ dialog.app-dialog::backdrop {
     scroll-behavior: auto !important;
   }
 }
+
+/* Editorial print stylesheet for Personal Reading Reports */
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  :root,
+  :root[data-theme="dark"] {
+    --color-canvas: #ffffff;
+    --color-surface: #ffffff;
+    --color-subtle: #f3f5f7;
+    --color-ink: #111827;
+    --color-ink-muted: #4b5563;
+    --color-border: #d1d5db;
+    --color-border-strong: #9ca3af;
+    --color-accent: #1d4e68;
+    --color-accent-soft: #eef5f8;
+    --shadow-card: none;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .surface-card {
+    box-shadow: none !important;
+    border: 1px solid #d1d5db !important;
+  }
+
+  .print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

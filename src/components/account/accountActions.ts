@@ -11,9 +11,11 @@ import type {
   PersonContactStatus,
   PersonProfileClaim,
   PersonRole,
+  PublicReadingProfileResponse,
   ReadingStatus,
   ThemePreference,
   UserAccountProfile,
+  UserReadingGoal,
   UserReadingList,
   UserSavedSearch,
 } from '../../types';
@@ -70,6 +72,8 @@ export interface UpsertProfileInput {
   default_page_size?: 20 | 50 | 100;
   accept_contact_requests?: boolean;
   contact_guidance?: string | null;
+  auto_fill_reading_dates?: boolean;
+  show_reading_stats_publicly?: boolean;
 }
 
 export async function upsertUserProfile(input: UpsertProfileInput): Promise<UserAccountProfile> {
@@ -125,6 +129,12 @@ export async function upsertUserProfile(input: UpsertProfileInput): Promise<User
   if (input.contact_guidance !== undefined) {
     payload.contact_guidance = normalizeFarsi(input.contact_guidance) || null;
   }
+  if (input.auto_fill_reading_dates !== undefined) {
+    payload.auto_fill_reading_dates = Boolean(input.auto_fill_reading_dates);
+  }
+  if (input.show_reading_stats_publicly !== undefined) {
+    payload.show_reading_stats_publicly = Boolean(input.show_reading_stats_publicly);
+  }
 
   const { data, error } = await client
     .from('user_profiles')
@@ -150,6 +160,11 @@ export async function fetchMyLibrary(): Promise<MyLibraryResponse> {
     success: true,
     lists: Array.isArray(res.lists) ? res.lists : [],
     entries: Array.isArray(res.entries) ? res.entries : [],
+    goals: Array.isArray(res.goals) ? res.goals : [],
+    preferences: {
+      auto_fill_reading_dates: res.preferences?.auto_fill_reading_dates ?? true,
+      show_reading_stats_publicly: res.preferences?.show_reading_stats_publicly ?? false,
+    },
   };
 }
 
@@ -159,6 +174,9 @@ export interface UpsertLibraryEntryInput {
   isOwned: boolean;
   personalNote?: string | null;
   listIds?: string[] | null;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+  updateDates?: boolean;
 }
 
 export async function upsertLibraryEntry(input: UpsertLibraryEntryInput): Promise<{
@@ -166,13 +184,32 @@ export async function upsertLibraryEntry(input: UpsertLibraryEntryInput): Promis
   edition_id: string;
 }> {
   const client = requireSupabase();
-  const { data, error } = await client.rpc('upsert_library_entry', {
+  const basePayload = {
     p_edition_id: input.editionId,
     p_reading_status: input.readingStatus,
     p_is_owned: input.isOwned,
     p_personal_note: input.personalNote ? normalizeFarsi(input.personalNote) : null,
     p_list_ids: input.listIds === undefined ? null : input.listIds,
+  };
+
+  let { data, error } = await client.rpc('upsert_library_entry', {
+    ...basePayload,
+    p_started_at: input.startedAt ?? null,
+    p_finished_at: input.finishedAt ?? null,
+    p_update_dates: Boolean(input.updateDates),
   });
+
+  if (error && isAccountMigrationMissingError(error)) {
+    if (input.updateDates && (input.startedAt || input.finishedAt)) {
+      throw new Error(
+        'ثبت تاریخ مطالعه نیازمند اعمال آخرین مایگریشن پایگاه داده (20261216040000) است.'
+      );
+    }
+    const fallback = await client.rpc('upsert_library_entry', basePayload);
+    data = fallback.data;
+    error = fallback.error;
+  }
+
   if (error) throw error;
   const res = data as { success?: boolean; removed?: boolean; edition_id?: string; error?: string } | null;
   if (!res?.success) {
@@ -181,6 +218,78 @@ export async function upsertLibraryEntry(input: UpsertLibraryEntryInput): Promis
   return {
     removed: Boolean(res.removed),
     edition_id: res.edition_id || input.editionId,
+  };
+}
+
+export async function upsertReadingGoal(input: {
+  solarYear: number;
+  targetPlays: number;
+  targetPages?: number | null;
+}): Promise<UserReadingGoal> {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('upsert_reading_goal', {
+    p_solar_year: input.solarYear,
+    p_target_plays: input.targetPlays,
+    p_target_pages: input.targetPages ?? null,
+  });
+  if (error) {
+    if (isAccountMigrationMissingError(error)) {
+      throw new Error('ذخیرهٔ هدف مطالعه نیازمند اعمال آخرین مایگریشن پایگاه داده است.');
+    }
+    throw error;
+  }
+  const res = data as {
+    success?: boolean;
+    solar_year?: number;
+    target_plays?: number;
+    target_pages?: number | null;
+    error?: string;
+  } | null;
+  if (!res?.success) {
+    throw new Error(res?.error || 'خطا در ذخیرهٔ هدف مطالعهٔ سالانه');
+  }
+  return {
+    solar_year: res.solar_year ?? input.solarYear,
+    target_plays: res.target_plays ?? input.targetPlays,
+    target_pages: res.target_pages ?? null,
+  };
+}
+
+export async function deleteReadingGoal(solarYear: number): Promise<void> {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('delete_reading_goal', {
+    p_solar_year: solarYear,
+  });
+  if (error) throw error;
+  const res = data as { success?: boolean; error?: string } | null;
+  if (!res?.success) {
+    throw new Error(res?.error || 'خطا در حذف هدف مطالعه');
+  }
+}
+
+export async function fetchPublicReadingProfile(params: {
+  userId?: string | null;
+  personName?: string | null;
+}): Promise<PublicReadingProfileResponse> {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('get_public_reading_profile', {
+    p_user_id: params.userId || null,
+    p_person_name: params.personName || null,
+  });
+  if (error) {
+    if (isAccountMigrationMissingError(error)) {
+      return { success: true, is_public: false, found: false };
+    }
+    throw error;
+  }
+  const res = data as PublicReadingProfileResponse | null;
+  if (!res) {
+    return { success: true, is_public: false, found: false };
+  }
+  return {
+    ...res,
+    goals: Array.isArray(res.goals) ? res.goals : [],
+    entries: Array.isArray(res.entries) ? res.entries : [],
   };
 }
 

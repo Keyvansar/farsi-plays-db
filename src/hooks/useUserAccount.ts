@@ -7,6 +7,7 @@ import {
   fetchMyLibrary,
   fetchMySavedSearches,
   fetchPersonContactStatus,
+  fetchPublicReadingProfile,
   isAccountMigrationMissingError,
 } from '../components/account/accountActions';
 import type { UserLibraryEntry } from '../types';
@@ -48,6 +49,11 @@ export function useLibraryEntryMap(userId?: string | null) {
   return {
     entryMap,
     lists: query.data?.lists || [],
+    goals: query.data?.goals || [],
+    preferences: query.data?.preferences || {
+      auto_fill_reading_dates: true,
+      show_reading_stats_publicly: false,
+    },
     isLoading: query.isLoading,
     isMigrationMissing: query.isError && isAccountMigrationMissingError(query.error),
   };
@@ -92,6 +98,24 @@ export function usePersonContactStatus(
     queryKey: ['person_contact_status', role || 'unified', personName],
     queryFn: () => fetchPersonContactStatus(personName, role),
     enabled: Boolean(personName) && enabled,
+    staleTime: 60 * 1000,
+    retry: false,
+  });
+}
+
+export function usePublicReadingProfile(
+  params: { userId?: string | null; personName?: string | null },
+  enabled = true
+) {
+  const keyPart = params.userId
+    ? `user:${params.userId}`
+    : params.personName
+      ? `person:${params.personName}`
+      : 'none';
+  return useQuery({
+    queryKey: ['public_reading_profile', keyPart],
+    queryFn: () => fetchPublicReadingProfile(params),
+    enabled: enabled && Boolean(params.userId || params.personName),
     staleTime: 60 * 1000,
     retry: false,
   });

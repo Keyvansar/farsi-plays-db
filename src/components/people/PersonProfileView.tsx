@@ -5,6 +5,7 @@ import type { User } from '@supabase/supabase-js';
 import {
   Award,
   BadgeCheck,
+  BarChart3,
   Calendar,
   ExternalLink,
   Feather,
@@ -23,7 +24,12 @@ import {
 import { toast } from 'sonner';
 import { supabase } from '../../lib/supabase';
 import { usePageMeta } from '../../hooks/usePageMeta';
-import { useLibraryEntryMap, usePersonContactStatus } from '../../hooks/useUserAccount';
+import {
+  useLibraryEntryMap,
+  usePersonContactStatus,
+  usePublicReadingProfile,
+} from '../../hooks/useUserAccount';
+import { computeLibraryAnalytics } from '../../utils/libraryAnalytics';
 import { isAccountMigrationMissingError } from '../account/accountActions';
 import { getEditionFull } from '../submit/submitActions';
 import SearchResults from '../search/SearchResults';
@@ -550,7 +556,11 @@ export default function PersonProfileView({
     Boolean(personName) && unifiedLoaded && unifiedData === null
   );
 
-  const { entryMap: libraryEntryMap, lists: libraryLists } = useLibraryEntryMap(user?.id);
+  const {
+    entryMap: libraryEntryMap,
+    lists: libraryLists,
+    preferences: libraryPreferences,
+  } = useLibraryEntryMap(user?.id);
 
   const playwrightResults = useMemo(
     () => playwrightQuery.data?.results || [],
@@ -567,6 +577,27 @@ export default function PersonProfileView({
 
   const bioProfile: PersonProfile | null = unifiedData?.bio_profile ?? legacyBioQuery.data ?? null;
   const contactStatus = unifiedData?.contact_status ?? fallbackContactQuery.data ?? null;
+
+  const publicReadingQuery = usePublicReadingProfile(
+    { personName },
+    Boolean(personName) && Boolean(contactStatus?.is_claimed)
+  );
+
+  const publicReadingSummary = useMemo(() => {
+    const res = publicReadingQuery.data;
+    if (!res?.is_public || !res.reader) return null;
+    const allTime = computeLibraryAnalytics(res.entries || [], res.goals || [], 'all');
+    const thisYear = computeLibraryAnalytics(
+      res.entries || [],
+      res.goals || [],
+      allTime.currentSolarYear
+    );
+    return {
+      userId: res.reader.user_id,
+      allTime,
+      thisYear,
+    };
+  }, [publicReadingQuery.data]);
 
   // Determine all active roles this person holds across the catalog
   const activeRoles = useMemo<PersonRole[]>(() => {
@@ -1152,6 +1183,52 @@ export default function PersonProfileView({
         </div>
       </section>
 
+      {/* Opt-In Public Member Reading Stats Summary (only when claimed & publicly enabled) */}
+      {publicReadingSummary && publicReadingSummary.allTime.totals.playsRead > 0 && (
+        <section
+          className="surface-card rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          aria-label="آمار عمومی مطالعهٔ این عضو"
+        >
+          <div className="space-y-1 min-w-0">
+            <h2 className="text-sm font-bold text-ink flex items-center gap-2">
+              <BarChart3 className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>کارنامهٔ مطالعهٔ عضو در سامانه</span>
+            </h2>
+            <p className="text-xs text-ink-muted tabular-nums">
+              <strong className="font-bold text-ink">
+                {formatPersianNumber(publicReadingSummary.allTime.totals.playsRead)} نمایشنامه
+              </strong>{' '}
+              خوانده‌شده
+              {publicReadingSummary.allTime.totals.pagesRead > 0 && (
+                <> · {formatPersianNumber(publicReadingSummary.allTime.totals.pagesRead)} صفحه</>
+              )}
+              {publicReadingSummary.thisYear.totals.playsRead > 0 && (
+                <>
+                  {' '}· امسال ({formatPersianYear(publicReadingSummary.allTime.currentSolarYear)}):{' '}
+                  {formatPersianNumber(publicReadingSummary.thisYear.totals.playsRead)} متن
+                </>
+              )}
+              {publicReadingSummary.allTime.topPlaywrights.length > 0 && (
+                <>
+                  {' '}· پربسامدترین نویسنده:{' '}
+                  <bdi className="text-ink font-medium">
+                    {publicReadingSummary.allTime.topPlaywrights[0].label}
+                  </bdi>
+                </>
+              )}
+            </p>
+          </div>
+
+          <Link
+            to={`/reader/${publicReadingSummary.userId}`}
+            className="self-start sm:self-center inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-xl bg-accent-soft text-accent hover:opacity-90 text-xs font-bold whitespace-nowrap shrink-0 transition-opacity"
+          >
+            <span>مشاهدهٔ گزارش کامل مطالعه</span>
+            <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+          </Link>
+        </section>
+      )}
+
       {/* Multi-Role Switcher Tabs (only shown when person holds > 1 role) */}
       {roleTabs.length > 1 && (
         <div
@@ -1670,6 +1747,7 @@ export default function PersonProfileView({
             editionTitle={libraryTarget.title_fa}
             initialEntry={libraryEntryMap.get(libraryTarget.id) || null}
             lists={libraryLists}
+            autoFillDates={libraryPreferences.auto_fill_reading_dates}
             onClose={() => setLibraryTarget(null)}
           />
         )}
