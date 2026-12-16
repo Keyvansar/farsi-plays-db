@@ -294,11 +294,13 @@ export interface ExternalReferenceInput {
   title?: string;
 }
 
+export type PersonRole = 'playwright' | 'translator' | 'director';
+
 export interface PersonProfile {
   id: string;
   person_name: string;
   person_name_norm: string;
-  role: 'playwright' | 'translator';
+  role: PersonRole | 'unified';
   bio: string | null;
   birth_year: string | null;
   death_year: string | null;
@@ -307,6 +309,48 @@ export interface PersonProfile {
   wikipedia_url: string | null;
   website_url: string | null;
   updated_at?: string;
+}
+
+export interface DirectedProductionItem {
+  id: string;
+  edition_id: string;
+  work_id: string;
+  title_fa: string;
+  original_title: string | null;
+  playwright_fa: string[];
+  translator_fa: string[];
+  publication_status: string;
+  director_fa: string[];
+  cast_fa?: string[] | null;
+  crew?: ProductionCrewMember[] | null;
+  venue: string | null;
+  city: string | null;
+  year_solar: number | null;
+  year_gregorian: number | null;
+  theater_group: string | null;
+  festival: string | null;
+  source_url: string | null;
+  notes: string | null;
+  is_premiere: boolean;
+  is_verified: boolean;
+}
+
+export interface UnifiedPersonProfile {
+  success: boolean;
+  person_name: string;
+  person_name_norm: string;
+  roles: PersonRole[];
+  counts: {
+    playwright_works: number;
+    playwright_editions: number;
+    translator_works: number;
+    translator_editions: number;
+    director_productions: number;
+  };
+  latin_names: string[];
+  bio_profile: PersonProfile | null;
+  directed_productions: DirectedProductionItem[];
+  contact_status: PersonContactStatus;
 }
 
 export interface PublisherSummary {
@@ -492,7 +536,7 @@ export interface PersonProfileClaim {
   user_id?: string;
   person_name: string;
   person_name_norm: string;
-  role: 'playwright' | 'translator';
+  role: PersonRole;
   verification_note: string | null;
   verification_url: string | null;
   status: PersonClaimStatus;
@@ -508,12 +552,13 @@ export interface PersonContactStatus {
   accepts_contact: boolean;
   contact_guidance: string | null;
   is_self: boolean;
+  claimed_role?: PersonRole | null;
 }
 
 export interface PersonContactRequest {
   id: string;
   person_name: string;
-  person_role: 'playwright' | 'translator';
+  person_role: PersonRole;
   edition_id: string | null;
   edition_title: string | null;
   subject_type: ContactSubjectType;

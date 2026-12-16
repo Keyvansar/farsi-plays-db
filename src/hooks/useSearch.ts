@@ -299,7 +299,7 @@ function parseInitialSearchState(searchParams: URLSearchParams) {
 
   return {
     viewMode,
-    groupByWork: searchParams.get('grouped') === '1',
+    groupByWork: searchParams.get('grouped') !== '0',
     searchTerm: searchParams.get('q') || '',
     searchScope: (searchParams.get('scope') || 'all') as SearchScope | string,
     page: Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1),
@@ -435,7 +435,7 @@ export function useSearch(options?: { enabled?: boolean }) {
 
       if (viewMode === 'books') params.set('view', 'books');
       if (viewMode === 'productions') params.set('view', 'productions');
-      if (groupByWork) params.set('grouped', '1');
+      if (!groupByWork) params.set('grouped', '0');
       if (searchTerm) params.set('q', searchTerm);
       if (searchScope !== 'all') params.set('scope', searchScope);
       if (page > 1) params.set('page', String(page));

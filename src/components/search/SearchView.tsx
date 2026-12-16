@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { BookmarkPlus, BookOpen, ChevronDown, Layers, Library, List, Search, SlidersHorizontal, Theater, X } from 'lucide-react';
+import { BookmarkPlus, BookOpen, ChevronDown, Layers, Library, Search, SlidersHorizontal, Theater, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { PAGE_SIZE_OPTIONS, useSearch } from '../../hooks/useSearch';
 import { useSearchBooks } from '../../hooks/useSearchBooks';
@@ -37,25 +37,10 @@ interface SearchViewProps {
 }
 
 const VIEW_MODES = [
-  { id: 'editions' as const, label: 'فهرست نمایشنامه‌ها', Icon: BookOpen },
+  { id: 'editions' as const, label: 'نمایشنامه‌ها', Icon: BookOpen },
   { id: 'books' as const, label: 'کتاب‌ها', Icon: Library },
   { id: 'productions' as const, label: 'اجراها', Icon: Theater },
 ];
-
-const GROUPING_OPTIONS = [
-  {
-    grouped: false,
-    label: 'همهٔ نسخه‌ها',
-    title: 'نمایش جداگانهٔ همهٔ ترجمه‌ها و چاپ‌ها',
-    Icon: List,
-  },
-  {
-    grouped: true,
-    label: 'تجمیع‌شده',
-    title: 'ادغام ترجمه‌ها و چاپ‌های مختلف هر اثر در یک کارت',
-    Icon: Layers,
-  },
-] as const;
 
 export default function SearchView({ user, canModerate = false }: SearchViewProps) {
   const {
@@ -88,11 +73,58 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
   const [savingSearch, setSavingSearch] = useState(false);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const viewTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const groupOptionRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const appliedPrefsRef = useRef<string | null>(null);
 
   const { entryMap: libraryEntryMap, lists: libraryLists } = useLibraryEntryMap(user?.id);
   const accountOverviewQuery = useAccountOverview(user?.id);
+
+  // Focus & scroll search input on top-bar trigger, ?focus=search param, or '/' shortcut
+  useEffect(() => {
+    const focusSearchInput = () => {
+      const input = searchInputRef.current;
+      if (!input) return;
+      if (typeof input.scrollIntoView === 'function') {
+        input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      input.focus();
+      input.select();
+    };
+
+    const handleCustomFocus = () => focusSearchInput();
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
+        return;
+      }
+      e.preventDefault();
+      focusSearchInput();
+    };
+
+    window.addEventListener('catalog:focus-search', handleCustomFocus);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('catalog:focus-search', handleCustomFocus);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('focus') !== 'search') return;
+    const input = searchInputRef.current;
+    if (input) {
+      if (typeof input.scrollIntoView === 'function') {
+        input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      input.focus();
+    }
+    params.delete('focus');
+    const nextSearch = params.toString();
+    navigate(nextSearch ? `/?${nextSearch}` : '/', { replace: true });
+  }, [location.search, navigate]);
 
   // Apply user's default catalog preferences once when landing on `/` with no query params
   const userProfilePrefs = accountOverviewQuery.data?.profile;
@@ -105,8 +137,8 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
     if (userProfilePrefs.default_view_mode && userProfilePrefs.default_view_mode !== 'editions') {
       setViewMode(userProfilePrefs.default_view_mode);
     }
-    if (userProfilePrefs.default_group_by_work) {
-      setGroupByWork(true);
+    if (userProfilePrefs.default_group_by_work === false) {
+      setGroupByWork(false);
     }
     if (userProfilePrefs.default_page_size && userProfilePrefs.default_page_size !== 20) {
       setPageSize(userProfilePrefs.default_page_size);
@@ -303,9 +335,9 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
     invalidateModerationQueries(queryClient);
   };
 
-  const handleSelectPerson = (role: string, name: string) => {
+  const handleSelectPerson = (_role: string, name: string) => {
     setSelectedEdition(null);
-    navigate(`/${role}/${encodeURIComponent(name)}`);
+    navigate(`/person/${encodeURIComponent(name)}`);
   };
 
   const handleViewTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
@@ -319,18 +351,6 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
     setViewMode(VIEW_MODES[nextIdx].id);
     setPage(1);
     viewTabRefs.current[nextIdx]?.focus();
-  };
-
-  const handleGroupOptionKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
-    const action = mirrorHorizontalInRTL(e.key, e.currentTarget);
-    if (!action) return;
-    e.preventDefault();
-    const nextIdx =
-      action === 'next'
-        ? (idx + 1) % GROUPING_OPTIONS.length
-        : (idx - 1 + GROUPING_OPTIONS.length) % GROUPING_OPTIONS.length;
-    setGroupByWork(GROUPING_OPTIONS[nextIdx].grouped);
-    groupOptionRefs.current[nextIdx]?.focus();
   };
 
   const handleResetAll = () => {
@@ -407,6 +427,7 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
           <div className="flex-1 flex items-center gap-1 p-1 border border-border-strong rounded-xl bg-surface focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/25 transition-colors duration-150">
             <label htmlFor="catalog-search-input" className="sr-only">جست‌وجو در نمایشنامه‌ها</label>
             <input
+              ref={searchInputRef}
               id="catalog-search-input"
               type="text"
               dir="rtl"
@@ -499,185 +520,226 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
           </div>
         </div>
 
-        {/* Roving-Tabindex View Mode Switcher (above sort/results toolbar) */}
-        <div className="mb-3 flex items-center justify-between gap-3 flex-wrap">
-          <div
-            role="tablist"
-            aria-label="نحوهٔ نمایش نتایج"
-            className="inline-flex bg-surface border border-border p-1 rounded-xl gap-1"
-          >
-            {VIEW_MODES.map(({ id, label, Icon }, idx) => {
-              const active = viewMode === id;
-              return (
-                <button
-                  key={id}
-                  id={`catalog-tab-${id}`}
-                  ref={(el) => { viewTabRefs.current[idx] = el; }}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  aria-controls="catalog-results-panel"
-                  tabIndex={active ? 0 : -1}
-                  onClick={() => {
-                    setViewMode(id);
-                    setPage(1);
-                  }}
-                  onKeyDown={(e) => handleViewTabKeyDown(e, idx)}
-                  className={`inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold transition-colors duration-150 cursor-pointer ${
-                    active
-                      ? 'bg-accent text-accent-fg'
-                      : 'text-ink-muted hover:text-ink hover:bg-subtle'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-                  <span>{label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        {/* Row 1: View Mode Tabs + Result Count & Contextual Search Actions */}
+        {(() => {
+          const hasActiveSearchOrFilter = displayActiveCount > 0 || Boolean(searchTerm.trim());
+          const countLabel = activeLoading
+            ? hasActiveSearchOrFilter
+              ? 'در حال جست‌وجو…'
+              : 'در حال بارگذاری…'
+            : isBooksView
+              ? hasActiveSearchOrFilter
+                ? `${formatPersianNumber(activeTotalCount)} کتاب یافت شد`
+                : `${formatPersianNumber(activeTotalCount)} کتاب`
+              : isProductionsView
+                ? hasActiveSearchOrFilter
+                  ? `${formatPersianNumber(activeTotalCount)} اثر اجراشدهٔ چاپ‌نشده یافت شد`
+                  : `${formatPersianNumber(activeTotalCount)} اثر اجراشدهٔ چاپ‌نشده`
+                : groupByWork
+                  ? hasActiveSearchOrFilter
+                    ? `${formatPersianNumber(activeTotalCount)} اثر مستقل یافت شد`
+                    : `${formatPersianNumber(activeTotalCount)} اثر مستقل`
+                  : hasActiveSearchOrFilter
+                    ? `${formatPersianNumber(activeTotalCount)} نسخه یافت شد`
+                    : `${formatPersianNumber(activeTotalCount)} نسخه`;
 
-        {/* Results Count + Sort + Page Size Selector + Grouping + Export */}
-        <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
-          <div className="flex items-center gap-3 flex-wrap">
-            <p className="text-sm text-ink-muted tabular-nums" role="status" aria-live="polite">
-              {activeLoading
-                ? 'در حال جست‌وجو…'
-                : isBooksView
-                  ? `${formatPersianNumber(activeTotalCount)} کتاب یافت شد`
-                  : isProductionsView
-                    ? `${formatPersianNumber(activeTotalCount)} اثر اجراشدهٔ چاپ‌نشده یافت شد`
-                    : groupByWork
-                      ? `${formatPersianNumber(activeTotalCount)} اثر مستقل یافت شد`
-                      : `${formatPersianNumber(activeTotalCount)} نمایشنامه یافت شد`}
-            </p>
-            <SortControl
-              id="sort-by-select"
-              value={sortBy}
-              viewMode={viewMode}
-              onChange={(nextSort: SortOption) => {
-                setSortBy(nextSort);
-                setPage(1);
-              }}
-            />
-            <div className="inline-flex items-center gap-1.5 text-xs text-ink-muted">
-              <label htmlFor="page-size-select" className="whitespace-nowrap">
-                نمایش در صفحه:
-              </label>
-              <select
-                id="page-size-select"
-                value={pageSize}
-                onChange={(e) => {
-                  setPageSize(Number(e.target.value));
-                  setPage(1);
-                }}
-                className="min-h-[34px] px-2.5 py-1 border border-border rounded-lg text-xs font-semibold bg-surface text-ink tabular-nums focus:border-accent cursor-pointer"
-              >
-                {PAGE_SIZE_OPTIONS.map((opt) => (
-                  <option key={opt} value={opt}>
-                    {formatPersianNumber(opt)}
-                  </option>
-                ))}
-              </select>
-            </div>
-            {viewMode === 'editions' && (
-              <div
-                role="radiogroup"
-                aria-label="نحوهٔ نمایش نسخه‌ها"
-                className="inline-flex items-center bg-surface border border-border p-0.5 rounded-lg gap-0.5 shrink-0"
-              >
-                {GROUPING_OPTIONS.map(({ grouped, label, title, Icon }, idx) => {
-                  const selected = groupByWork === grouped;
-                  return (
-                    <button
-                      key={label}
-                      ref={(el) => { groupOptionRefs.current[idx] = el; }}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      tabIndex={selected ? 0 : -1}
-                      title={title}
-                      onClick={() => setGroupByWork(grouped)}
-                      onKeyDown={(e) => handleGroupOptionKeyDown(e, idx)}
-                      className={`inline-flex items-center gap-1.5 min-h-[28px] px-2.5 py-1 rounded-md text-xs font-semibold transition-colors duration-150 whitespace-nowrap cursor-pointer ${
-                        selected
-                          ? 'bg-accent-soft text-accent ring-1 ring-inset ring-accent/20'
-                          : 'text-ink-muted hover:text-ink hover:bg-subtle'
+          return (
+            <>
+              <div className="pb-3 border-b border-border flex items-center justify-between gap-3 flex-wrap">
+                <div
+                  role="tablist"
+                  aria-label="نحوهٔ نمایش نتایج"
+                  className="inline-flex bg-surface border border-border p-1 rounded-xl gap-1"
+                >
+                  {VIEW_MODES.map(({ id, label, Icon }, idx) => {
+                    const active = viewMode === id;
+                    return (
+                      <button
+                        key={id}
+                        id={`catalog-tab-${id}`}
+                        ref={(el) => { viewTabRefs.current[idx] = el; }}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        aria-controls="catalog-results-panel"
+                        tabIndex={active ? 0 : -1}
+                        onClick={() => {
+                          setViewMode(id);
+                          setPage(1);
+                        }}
+                        onKeyDown={(e) => handleViewTabKeyDown(e, idx)}
+                        className={`inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold transition-colors duration-150 cursor-pointer ${
+                          active
+                            ? 'bg-accent text-accent-fg'
+                            : 'text-ink-muted hover:text-ink hover:bg-subtle'
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        <span>{label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <p className="text-sm font-medium text-ink-muted tabular-nums whitespace-nowrap" role="status" aria-live="polite">
+                    {countLabel}
+                  </p>
+                  {hasActiveSearchOrFilter && (
+                    <>
+                      <ExportMenu
+                        viewMode={viewMode}
+                        groupByWork={groupByWork}
+                        searchTerm={searchTerm}
+                        searchScope={searchScope}
+                        filters={filters}
+                        sortBy={sortBy}
+                        totalCount={activeTotalCount}
+                        disabled={activeLoading}
+                      />
+                      {user?.id && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const defaultLabel = searchTerm.trim()
+                              ? `جست‌وجوی «${searchTerm.trim()}»`
+                              : displayActiveCount > 0
+                                ? `فیلترهای منتخب (${formatPersianNumber(displayActiveCount)})`
+                                : 'جست‌وجوی ذخیره‌شده';
+                            setSaveSearchName(defaultLabel);
+                            setSaveSearchOpen(true);
+                          }}
+                          className="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-lg border border-border bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                        >
+                          <BookmarkPlus className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                          <span>ذخیرهٔ جست‌وجو</span>
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {/* Row 2: Grouping Toggle (start) + Sort Control (end) */}
+              <div className="pt-3 mb-4 flex items-center justify-between gap-3 flex-wrap">
+                {viewMode === 'editions' ? (
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={groupByWork}
+                    onClick={() => setGroupByWork(!groupByWork)}
+                    title={
+                      groupByWork
+                        ? 'در حالت روشن، ترجمه‌ها و چاپ‌های هر نمایشنامه در یک کارت ادغام می‌شوند؛ برای دیدن جداگانهٔ همهٔ نسخه‌ها خاموش کنید'
+                        : 'همهٔ ترجمه‌ها و چاپ‌ها جداگانه نمایش داده می‌شوند؛ برای تجمیع نسخه‌های هر نمایشنامه روشن کنید'
+                    }
+                    className={`inline-flex items-center gap-2 min-h-[34px] ps-3 pe-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
+                      groupByWork
+                        ? 'bg-accent-soft border-accent/35 text-accent'
+                        : 'bg-surface border-border text-ink-muted hover:text-ink hover:border-border-strong'
+                    }`}
+                  >
+                    <Layers className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <span>تجمیع همهٔ نسخه‌ها</span>
+                    <span
+                      dir="ltr"
+                      aria-hidden="true"
+                      className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors duration-150 ${
+                        groupByWork ? 'bg-accent' : 'bg-border-strong'
                       }`}
                     >
-                      <Icon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                      <span>{label}</span>
-                    </button>
-                  );
-                })}
+                      <span
+                        className={`inline-block h-3 w-3 rounded-full bg-surface shadow-xs transition-transform duration-150 ${
+                          groupByWork ? 'translate-x-3.5' : 'translate-x-0.5'
+                        }`}
+                      />
+                    </span>
+                  </button>
+                ) : (
+                  <span aria-hidden="true" />
+                )}
+
+                <SortControl
+                  id="sort-by-select"
+                  value={sortBy}
+                  viewMode={viewMode}
+                  onChange={(nextSort: SortOption) => {
+                    setSortBy(nextSort);
+                    setPage(1);
+                  }}
+                />
               </div>
-            )}
-            <ExportMenu
-              viewMode={viewMode}
-              groupByWork={groupByWork}
-              searchTerm={searchTerm}
-              searchScope={searchScope}
-              filters={filters}
-              sortBy={sortBy}
-              totalCount={activeTotalCount}
-              disabled={activeLoading}
-            />
-            {user?.id && (
-              <button
-                type="button"
-                onClick={() => {
-                  const defaultLabel = searchTerm.trim()
-                    ? `جست‌وجوی «${searchTerm.trim()}»`
-                    : displayActiveCount > 0
-                      ? `فیلترهای منتخب (${formatPersianNumber(displayActiveCount)})`
-                      : 'جست‌وجوی ذخیره‌شده';
-                  setSaveSearchName(defaultLabel);
-                  setSaveSearchOpen(true);
-                }}
-                className="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-lg border border-border bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors cursor-pointer whitespace-nowrap shrink-0"
+
+              {/* Results */}
+              <div
+                id="catalog-results-panel"
+                role="tabpanel"
+                aria-labelledby={`catalog-tab-${viewMode}`}
               >
-                <BookmarkPlus className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                <span>ذخیرهٔ این جست‌وجو</span>
-              </button>
-            )}
-          </div>
-        </div>
+                <SearchResults
+                  results={results}
+                  books={books}
+                  productions={productions}
+                  loading={activeLoading}
+                  error={activeError}
+                  onRetry={activeRefetch}
+                  onResetFilters={handleResetAll}
+                  hasActiveFilters={hasActiveSearchOrFilter}
+                  viewMode={viewMode}
+                  groupByWork={groupByWork}
+                  canModerate={canModerate}
+                  onCardClick={setSelectedEdition}
+                  onEditProduction={handleOpenEditModal}
+                  onBookClick={(book: Book) => setSelectedBook({ id: book.id, initialBook: book })}
+                  onOpenPlayFromBook={handleOpenPlayFromBook}
+                  onCompareWork={(work: Work, currentEditionId: string) => setCompareTarget({ work, currentEditionId })}
+                  suggestions={suggestions}
+                  onSelectSuggestion={(text: string) => {
+                    setSearchTerm(text);
+                    setPage(1);
+                  }}
+                  libraryEntryMap={user?.id ? libraryEntryMap : undefined}
+                  onOpenLibrary={user?.id ? (ed: Edition) => setLibraryTarget(ed) : undefined}
+                />
 
-        {/* Results */}
-        <div
-          id="catalog-results-panel"
-          role="tabpanel"
-          aria-labelledby={`catalog-tab-${viewMode}`}
-        >
-          <SearchResults
-            results={results}
-            books={books}
-            productions={productions}
-            loading={activeLoading}
-            error={activeError}
-            onRetry={activeRefetch}
-            onResetFilters={handleResetAll}
-            hasActiveFilters={displayActiveCount > 0 || Boolean(searchTerm.trim())}
-            viewMode={viewMode}
-            groupByWork={groupByWork}
-            canModerate={canModerate}
-            onCardClick={setSelectedEdition}
-            onEditProduction={handleOpenEditModal}
-            onBookClick={(book: Book) => setSelectedBook({ id: book.id, initialBook: book })}
-            onOpenPlayFromBook={handleOpenPlayFromBook}
-            onCompareWork={(work: Work, currentEditionId: string) => setCompareTarget({ work, currentEditionId })}
-            suggestions={suggestions}
-            onSelectSuggestion={(text: string) => {
-              setSearchTerm(text);
-              setPage(1);
-            }}
-            libraryEntryMap={user?.id ? libraryEntryMap : undefined}
-            onOpenLibrary={user?.id ? (ed: Edition) => setLibraryTarget(ed) : undefined}
-          />
+                {/* Bottom Footer: Page Size Selector + Pagination */}
+                {!activeLoading && activeTotalCount > 0 && (activeTotalPages > 1 || activeTotalCount > PAGE_SIZE_OPTIONS[0]) && (
+                  <div className="mt-6 pt-4 border-t border-border/70 flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <div className="inline-flex items-center gap-2 text-xs text-ink-muted">
+                      <label htmlFor="page-size-select" className="whitespace-nowrap">
+                        نمایش در صفحه:
+                      </label>
+                      <select
+                        id="page-size-select"
+                        value={pageSize}
+                        onChange={(e) => {
+                          setPageSize(Number(e.target.value));
+                          setPage(1);
+                        }}
+                        className="min-h-[36px] px-2.5 py-1 border border-border rounded-lg text-xs font-semibold bg-surface text-ink tabular-nums focus:border-accent cursor-pointer"
+                      >
+                        {PAGE_SIZE_OPTIONS.map((opt) => (
+                          <option key={opt} value={opt}>
+                            {formatPersianNumber(opt)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
 
-          {/* Pagination */}
-          <Pagination page={page} totalPages={activeTotalPages} onPageChange={setPage} />
-        </div>
+                    {activeTotalPages > 1 && (
+                      <Pagination
+                        page={page}
+                        totalPages={activeTotalPages}
+                        onPageChange={setPage}
+                        className="pt-0"
+                      />
+                    )}
+                  </div>
+                )}
+              </div>
+            </>
+          );
+        })()}
       </main>
 
       {/* ===== MODALS ===== */}

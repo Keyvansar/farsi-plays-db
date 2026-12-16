@@ -7,6 +7,7 @@ import type { User as SupabaseUser } from '@supabase/supabase-js';
 import {
   BarChart3,
   BookMarked,
+  BookOpen,
   Building2,
   ClipboardCheck,
   LogIn,
@@ -151,6 +152,15 @@ function AppContent() {
     applyTheme(next, true);
   };
 
+  const handleTopBarSearchClick = () => {
+    closeMobileMenu();
+    if (location.pathname === '/') {
+      window.dispatchEvent(new CustomEvent('catalog:focus-search'));
+    } else {
+      navigate('/?focus=search');
+    }
+  };
+
   // ===== PROFILE SETUP HANDLER =====
   const handleProfileSetup = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -206,8 +216,10 @@ function AppContent() {
   const isActive = (path: string) => location.pathname === path;
   const isPeopleActive =
     location.pathname.startsWith('/people') ||
+    location.pathname.startsWith('/person/') ||
     location.pathname.startsWith('/playwright/') ||
-    location.pathname.startsWith('/translator/');
+    location.pathname.startsWith('/translator/') ||
+    location.pathname.startsWith('/director/');
   const isPublishersActive = location.pathname.startsWith('/publishers');
 
   const navLinkClass = (active: boolean) =>
@@ -344,8 +356,8 @@ function AppContent() {
               aria-current={isActive('/') ? 'page' : undefined}
               className={navLinkClass(isActive('/'))}
             >
-              <Search className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              <span>جست‌وجو</span>
+              <BookOpen className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>آثار</span>
             </Link>
 
             <Link
@@ -354,7 +366,7 @@ function AppContent() {
               className={navLinkClass(isPeopleActive)}
             >
               <Users className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              <span>نویسندگان و مترجمان</span>
+              <span>پدیدآورندگان</span>
             </Link>
 
             <Link
@@ -375,6 +387,8 @@ function AppContent() {
               <span>آمار</span>
             </Link>
 
+            <span className="h-5 w-px bg-border mx-1 shrink-0" aria-hidden="true" />
+
             <Link
               to="/submit"
               aria-current={isActive('/submit') ? 'page' : undefined}
@@ -388,7 +402,7 @@ function AppContent() {
               <Link
                 to="/moderate"
                 aria-current={isActive('/moderate') ? 'page' : undefined}
-                className={`inline-flex items-center gap-1.5 min-h-[40px] ps-2.5 pe-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-150 ${
+                className={`inline-flex items-center gap-1.5 min-h-[40px] ps-2.5 pe-3 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap shrink-0 transition-colors duration-150 ${
                   isActive('/moderate')
                     ? 'bg-success-soft text-success font-semibold'
                     : 'text-success hover:bg-success-soft'
@@ -400,27 +414,23 @@ function AppContent() {
             )}
           </nav>
 
-          {/* Utilities anchored at inline-end */}
+          {/* Utilities anchored at inline-end: Search → Library → Account/Login → Theme → Logout */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
-              onClick={handleToggleTheme}
-              aria-label={theme === 'dark' ? 'تغییر به حالت روشن' : 'تغییر به حالت تاریک'}
-              title={theme === 'dark' ? 'حالت روشن' : 'حالت تاریک'}
-              className="w-10 h-10 inline-flex items-center justify-center rounded-lg border border-border bg-surface text-ink-muted hover:text-ink hover:border-border-strong transition-colors duration-150 cursor-pointer"
+              onClick={handleTopBarSearchClick}
+              aria-label="جست‌وجو در آثار"
+              title="جست‌وجو در آثار ( / )"
+              className="w-10 h-10 inline-flex items-center justify-center rounded-lg border border-border bg-surface text-ink-muted hover:text-accent hover:border-border-strong transition-colors duration-150 cursor-pointer shrink-0"
             >
-              {theme === 'dark' ? (
-                <Sun className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-              ) : (
-                <Moon className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-              )}
+              <Search className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
             </button>
 
             {!user ? (
               <Link
                 to="/login"
                 aria-current={isActive('/login') ? 'page' : undefined}
-                className={`hidden sm:inline-flex items-center gap-1.5 min-h-[40px] ps-3 pe-3.5 py-1.5 rounded-lg text-sm font-semibold transition-colors duration-150 ${
+                className={`hidden sm:inline-flex items-center gap-1.5 min-h-[40px] ps-3 pe-3.5 py-1.5 rounded-lg text-sm font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 ${
                   isActive('/login')
                     ? 'bg-accent text-accent-fg'
                     : 'border border-border bg-surface text-ink hover:border-border-strong'
@@ -450,17 +460,34 @@ function AppContent() {
                     <bdi>{displayName || user.email?.split('@')[0] || 'حساب کاربری'}</bdi>
                   </span>
                 </Link>
-                <button
-                  type="button"
-                  onClick={handleSignOut}
-                  aria-label="خروج از حساب کاربری"
-                  title="خروج"
-                  className="inline-flex items-center gap-1 min-h-[40px] px-2.5 py-1.5 rounded-lg text-sm font-medium bg-danger-soft text-danger hover:opacity-90 transition-opacity duration-150 cursor-pointer"
-                >
-                  <LogOut className="w-4 h-4 shrink-0 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
-                  <span className="hidden lg:inline">خروج</span>
-                </button>
               </div>
+            )}
+
+            <button
+              type="button"
+              onClick={handleToggleTheme}
+              aria-label={theme === 'dark' ? 'تغییر به حالت روشن' : 'تغییر به حالت تاریک'}
+              title={theme === 'dark' ? 'حالت روشن' : 'حالت تاریک'}
+              className="w-10 h-10 inline-flex items-center justify-center rounded-lg border border-border bg-surface text-ink-muted hover:text-ink hover:border-border-strong transition-colors duration-150 cursor-pointer shrink-0"
+            >
+              {theme === 'dark' ? (
+                <Sun className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+              ) : (
+                <Moon className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+              )}
+            </button>
+
+            {user && (
+              <button
+                type="button"
+                onClick={handleSignOut}
+                aria-label="خروج از حساب کاربری"
+                title="خروج"
+                className="hidden sm:inline-flex items-center gap-1 min-h-[40px] px-2.5 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap shrink-0 bg-danger-soft text-danger hover:opacity-90 transition-opacity duration-150 cursor-pointer"
+              >
+                <LogOut className="w-4 h-4 shrink-0 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
+                <span className="hidden lg:inline">خروج</span>
+              </button>
             )}
 
             {/* Mobile Menu Button */}
@@ -510,8 +537,8 @@ function AppContent() {
                 aria-current={isActive('/') ? 'page' : undefined}
                 className={`${navLinkClass(isActive('/'))} min-h-[44px] w-full mobile-drawer-item`}
               >
-                <Search className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                <span>جست‌وجو</span>
+                <BookOpen className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>آثار</span>
               </Link>
               <Link
                 to="/people"
@@ -520,7 +547,7 @@ function AppContent() {
                 className={`${navLinkClass(isPeopleActive)} min-h-[44px] w-full mobile-drawer-item`}
               >
                 <Users className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                <span>نویسندگان و مترجمان</span>
+                <span>پدیدآورندگان و هنرمندان</span>
               </Link>
               <Link
                 to="/publishers"
@@ -636,8 +663,10 @@ function AppContent() {
           <Routes>
             <Route path="/" element={<ErrorBoundary><SearchView user={user} canModerate={canModerate} /></ErrorBoundary>} />
             <Route path="/people" element={<ErrorBoundary><PeopleDirectoryView /></ErrorBoundary>} />
-            <Route path="/playwright/:name" element={<ErrorBoundary><PersonProfileView role="playwright" user={user} canModerate={canModerate} /></ErrorBoundary>} />
-            <Route path="/translator/:name" element={<ErrorBoundary><PersonProfileView role="translator" user={user} canModerate={canModerate} /></ErrorBoundary>} />
+            <Route path="/person/:name" element={<ErrorBoundary><PersonProfileView initialRole="all" user={user} canModerate={canModerate} /></ErrorBoundary>} />
+            <Route path="/playwright/:name" element={<ErrorBoundary><PersonProfileView initialRole="playwright" user={user} canModerate={canModerate} /></ErrorBoundary>} />
+            <Route path="/translator/:name" element={<ErrorBoundary><PersonProfileView initialRole="translator" user={user} canModerate={canModerate} /></ErrorBoundary>} />
+            <Route path="/director/:name" element={<ErrorBoundary><PersonProfileView initialRole="director" user={user} canModerate={canModerate} /></ErrorBoundary>} />
             <Route path="/publishers" element={<ErrorBoundary><PublishersDirectoryView /></ErrorBoundary>} />
             <Route path="/publishers/:name" element={<ErrorBoundary><PublisherProfileView user={user} canModerate={canModerate} /></ErrorBoundary>} />
             <Route path="/play/:id" element={<ErrorBoundary><PlayPageView user={user} canModerate={canModerate} /></ErrorBoundary>} />

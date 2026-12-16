@@ -1029,7 +1029,13 @@ export default function ModerationView() {
             personClaims.map((claim) => {
               const isBusy = reviewingClaimId === claim.id;
               const safeUrl = claim.verification_url ? sanitizeUrl(claim.verification_url) : 'about:blank';
-              const personHref = `/${claim.role}/${encodeURIComponent(claim.person_name)}`;
+              const personHref = `/person/${encodeURIComponent(claim.person_name)}`;
+              const claimRoleLabel =
+                claim.role === 'playwright'
+                  ? 'نمایشنامه‌نویس'
+                  : claim.role === 'translator'
+                    ? 'مترجم'
+                    : 'کارگردان';
               const noteVal = claimNotesMap[claim.id] || '';
               return (
                 <article
@@ -1050,7 +1056,7 @@ export default function ModerationView() {
                           <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                         </a>
                         <span className="text-xs text-ink-muted">
-                          · {claim.role === 'playwright' ? 'نمایشنامه‌نویس' : 'مترجم'}
+                          · {claimRoleLabel}
                         </span>
                       </div>
                       <p className="text-xs text-ink-muted tabular-nums">

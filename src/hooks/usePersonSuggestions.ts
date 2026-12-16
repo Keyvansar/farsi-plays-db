@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabase';
 import { useDebouncedValue } from './useDebouncedValue';
 import { normalizeFarsi } from '../utils/textUtils';
 
-export type PersonRole = 'playwright' | 'translator';
+export type PersonRole = 'playwright' | 'translator' | 'director';
 
 export interface ResolvedPersonLatin {
   person_name: string;
@@ -36,7 +36,7 @@ function parseDistinctNormalizedNames(rawInput: string | null | undefined): stri
 }
 
 /**
- * Fetches existing canonical playwright or translator names for datalist autocomplete.
+ * Fetches existing canonical playwright, translator, or director names for datalist autocomplete.
  * Uses a lightweight module cache instead of React Query so forms stay resilient
  * even when rendered outside QueryClientProvider in isolated tests.
  */
@@ -54,10 +54,25 @@ export function usePersonSuggestions(role: PersonRole): string[] {
     }
 
     let cancelled = false;
-    const rpcName = role === 'translator' ? 'search_translators' : 'search_playwrights';
 
     void (async () => {
       try {
+        if (role === 'director') {
+          const { data, error } = await supabase.rpc('list_people_directory', {
+            p_role: 'director',
+            p_search: '',
+            p_limit: 500,
+          });
+          if (cancelled || error || !Array.isArray(data)) return;
+          const list = (data as Array<{ person_name?: string | null }>)
+            .map((row) => row?.person_name)
+            .filter((n): n is string => Boolean(n && n.trim()));
+          suggestionsCache[role] = { names: list, fetchedAt: Date.now() };
+          setTick((t) => t + 1);
+          return;
+        }
+
+        const rpcName = role === 'translator' ? 'search_translators' : 'search_playwrights';
         const { data, error } = await supabase.rpc(rpcName, {
           search_term: '',
           limit_val: 1000,

@@ -10,6 +10,7 @@ import type {
   PersonContactRequest,
   PersonContactStatus,
   PersonProfileClaim,
+  PersonRole,
   ReadingStatus,
   ThemePreference,
   UserAccountProfile,
@@ -304,7 +305,7 @@ export async function fetchMyEditHistory(limit = 40, offset = 0): Promise<{
 
 export async function submitPersonClaim(input: {
   personName: string;
-  role: 'playwright' | 'translator';
+  role: PersonRole;
   verificationNote: string;
   verificationUrl?: string;
 }): Promise<string> {
@@ -361,12 +362,12 @@ export async function reviewPersonClaim(input: {
 
 export async function fetchPersonContactStatus(
   personName: string,
-  role: 'playwright' | 'translator'
+  role?: PersonRole | null
 ): Promise<PersonContactStatus> {
   const client = requireSupabase();
   const { data, error } = await client.rpc('get_person_contact_status', {
     p_person_name: personName,
-    p_role: role,
+    p_role: role || 'playwright',
   });
   if (error) {
     if (isAccountMigrationMissingError(error)) {
@@ -380,12 +381,13 @@ export async function fetchPersonContactStatus(
     accepts_contact: Boolean(res?.accepts_contact),
     contact_guidance: res?.contact_guidance || null,
     is_self: Boolean(res?.is_self),
+    claimed_role: res?.claimed_role ?? null,
   };
 }
 
 export async function submitPersonContactRequest(input: {
   personName: string;
-  personRole: 'playwright' | 'translator';
+  personRole: PersonRole;
   subjectType: ContactSubjectType;
   message: string;
   requesterName: string;

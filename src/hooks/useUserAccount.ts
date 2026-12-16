@@ -85,12 +85,13 @@ export function useMyContactRequests(userId?: string | null, enabled = true) {
 
 export function usePersonContactStatus(
   personName: string,
-  role: 'playwright' | 'translator'
+  role?: 'playwright' | 'translator' | 'director' | null,
+  enabled = true
 ) {
   return useQuery({
-    queryKey: ['person_contact_status', role, personName],
+    queryKey: ['person_contact_status', role || 'unified', personName],
     queryFn: () => fetchPersonContactStatus(personName, role),
-    enabled: Boolean(personName),
+    enabled: Boolean(personName) && enabled,
     staleTime: 60 * 1000,
     retry: false,
   });

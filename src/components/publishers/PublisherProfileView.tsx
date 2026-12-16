@@ -500,9 +500,9 @@ export default function PublisherProfileView({
     }
   };
 
-  const handleSelectPerson = (targetRole: string, targetName: string) => {
+  const handleSelectPerson = (_targetRole: string, targetName: string) => {
     setSelectedEdition(null);
-    navigate(`/${targetRole}/${encodeURIComponent(targetName)}`);
+    navigate(`/person/${encodeURIComponent(targetName)}`);
   };
 
   const advancedSearchUrl = `/?q=${encodeURIComponent(displayPublisherName)}&scope=publisher`;

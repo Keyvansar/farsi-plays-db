@@ -217,3 +217,19 @@ export function getContactSubjectLabel(subject: string | null | undefined): stri
   return CONTACT_SUBJECT_LABELS[subject] || subject;
 }
 
+export const PERSON_ROLE_LABELS: Record<string, string> = {
+  playwright: 'نمایشنامه‌نویس',
+  translator: 'مترجم',
+  director: 'کارگردان',
+  unified: 'پدیدآورنده',
+};
+
+export function getPersonRoleLabel(role: string | null | undefined): string {
+  if (!role) return '';
+  return PERSON_ROLE_LABELS[role] || role;
+}
+
+export function getPersonProfilePath(personName: string): string {
+  return `/person/${encodeURIComponent(personName)}`;
+}
+

@@ -311,6 +311,20 @@ export default function PlayCard({
   }
 
   const workEditionCount = edition.work_edition_count ?? 0;
+  const otherEditionCount = Math.max(0, workEditionCount - 1);
+  const isGroupedMultiEdition = Boolean(groupByWork && workEditionCount > 1);
+  const workId = edition.work_id || work.id;
+  const resolvedWorkForCompare: Work | null = workId
+    ? ({
+        id: workId,
+        original_title: work.original_title ?? null,
+        title_en: work.title_en ?? null,
+        playwright_fa: work.playwright_fa || [],
+        playwright_latin: work.playwright_latin || [],
+        source_language: work.source_language || 'fa',
+        alternative_titles: work.alternative_titles || [],
+      } as Work)
+    : null;
   const libraryLabel = libraryEntry
     ? [
         libraryEntry.is_owned ? 'دارم' : null,
@@ -322,7 +336,8 @@ export default function PlayCard({
   const hasFooterRow = Boolean(castLabel || workEditionCount > 1 || tags.length > 0 || onOpenLibrary);
 
   return (
-    <article className="group relative surface-card surface-card-interactive rounded-xl p-5 has-[h3_button:focus-visible]:ring-2 has-[h3_button:focus-visible]:ring-accent">
+    <div className={isGroupedMultiEdition ? 'group' : undefined}>
+      <article className={`${isGroupedMultiEdition ? '' : 'group '}relative surface-card surface-card-interactive rounded-xl p-5 has-[h3_button:focus-visible]:ring-2 has-[h3_button:focus-visible]:ring-accent`}>
       {/* Header Row */}
       <div className="flex justify-between items-start gap-3 mb-2.5">
         <div className="min-w-0">
@@ -493,39 +508,56 @@ export default function PlayCard({
                 </span>
               ))}
 
-            {workEditionCount > 1 && (
-              <button
-                type="button"
-                aria-expanded={versionsExpanded}
-                title={versionsExpanded ? 'بستن فهرست نسخه‌ها' : 'مشاهده و مقایسهٔ نسخه‌های دیگر این اثر'}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setVersionsExpanded((prev) => !prev);
-                }}
-                className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
-                  versionsExpanded
-                    ? 'bg-accent text-accent-fg border-accent'
-                    : groupByWork
-                      ? 'bg-accent-soft text-accent border-accent/30 hover:border-accent'
-                      : 'bg-subtle text-ink border-border hover:border-accent/50 hover:text-accent'
-                }`}
-              >
-                <BookCopy className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                <span>
-                  {formatPersianNumber(workEditionCount)} نسخه
-                  {groupByWork &&
-                    edition.matched_edition_count &&
-                    edition.matched_edition_count < workEditionCount && (
+            {workEditionCount > 1 &&
+              (groupByWork ? (
+                <button
+                  type="button"
+                  aria-expanded={versionsExpanded}
+                  title={versionsExpanded ? 'بستن فهرست نسخه‌ها' : 'مشاهده و مقایسهٔ همهٔ نسخه‌های این اثر'}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setVersionsExpanded((prev) => !prev);
+                  }}
+                  className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
+                    versionsExpanded
+                      ? 'bg-accent text-accent-fg border-accent'
+                      : 'bg-accent-soft text-accent border-accent/30 hover:border-accent'
+                  }`}
+                >
+                  <BookCopy className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span>
+                    {formatPersianNumber(workEditionCount)} نسخه
+                    {edition.matched_edition_count &&
+                    edition.matched_edition_count < workEditionCount ? (
                       <> ({formatPersianNumber(edition.matched_edition_count)} مطابق فیلتر)</>
+                    ) : (
+                      <> (مشاهدهٔ همه)</>
                     )}
-                </span>
-                <ChevronDown
-                  className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${versionsExpanded ? 'rotate-180' : ''}`}
-                  strokeWidth={2}
-                  aria-hidden="true"
-                />
-              </button>
-            )}
+                  </span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${versionsExpanded ? 'rotate-180' : ''}`}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  title={`مقایسهٔ این نسخه با ${formatPersianNumber(otherEditionCount)} نسخهٔ دیگر این اثر`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (onCompareWork && resolvedWorkForCompare) {
+                      onCompareWork(resolvedWorkForCompare, edition.id);
+                    } else {
+                      setVersionsExpanded((prev) => !prev);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-1.5 py-1 text-xs font-medium text-ink-muted hover:text-accent hover:underline underline-offset-4 transition-colors duration-150 cursor-pointer"
+                >
+                  <Columns2 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span>مقایسه با {formatPersianNumber(otherEditionCount)} نسخهٔ دیگر</span>
+                </button>
+              ))}
 
             {onOpenLibrary && (
               <button
@@ -573,6 +605,14 @@ export default function PlayCard({
           onCompareWork={onCompareWork}
         />
       )}
-    </article>
+      </article>
+      {isGroupedMultiEdition && (
+        <div
+          aria-hidden="true"
+          data-testid="grouped-card-stack-edge"
+          className="pointer-events-none mx-3.5 h-1.5 rounded-b-lg border-x border-b border-border bg-subtle/80 group-hover:border-accent/40 transition-colors duration-150"
+        />
+      )}
+    </div>
   );
 }

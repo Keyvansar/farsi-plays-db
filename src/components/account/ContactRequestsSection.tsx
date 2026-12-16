@@ -16,7 +16,11 @@ import {
   isAccountMigrationMissingError,
   respondPersonContactRequest,
 } from './accountActions';
-import { getContactSubjectLabel } from '../../constants/editionConstants';
+import {
+  getContactSubjectLabel,
+  getPersonProfilePath,
+  getPersonRoleLabel,
+} from '../../constants/editionConstants';
 import { formatPersianNumber } from '../../utils/bilingual';
 import { invalidateAccountQueries } from '../../utils/cacheInvalidation';
 import { extractErrorMessage } from '../../utils/formErrorUtils';
@@ -392,7 +396,7 @@ export default function ContactRequestsSection({
       ) : (
         <ul className="divide-y divide-border">
           {outgoing.map((req) => {
-            const personPath = `/${req.person_role}/${encodeURIComponent(req.person_name)}`;
+            const personPath = getPersonProfilePath(req.person_name);
             return (
               <li key={req.id} className="py-4 first:pt-1 last:pb-1 space-y-2.5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -405,7 +409,7 @@ export default function ContactRequestsSection({
                         <bdi>{req.person_name}</bdi>
                       </Link>
                       <span className="text-xs text-ink-muted">
-                        · {req.person_role === 'playwright' ? 'نمایشنامه‌نویس' : 'مترجم'}
+                        · {getPersonRoleLabel(req.person_role)}
                       </span>
                     </div>
                     <p className="text-xs text-ink-muted tabular-nums">
