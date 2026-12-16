@@ -6,12 +6,16 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import PersonalLibrarySection from './PersonalLibrarySection';
+import { buildExportLookup, buildPersonalLibraryCsv } from '../../utils/libraryExport';
 import type { MyLibraryResponse } from '../../types';
 
 const fetchMyLibraryMock = vi.fn();
 const upsertLibraryEntryMock = vi.fn();
+const upsertBookLibraryEntryMock = vi.fn();
 const createReadingListMock = vi.fn();
 const deleteReadingListMock = vi.fn();
+const createPersonalTagMock = vi.fn();
+const deletePersonalTagMock = vi.fn();
 const upsertReadingGoalMock = vi.fn();
 const upsertUserProfileMock = vi.fn();
 
@@ -29,8 +33,11 @@ vi.mock('./accountActions', async () => {
     ...actual,
     fetchMyLibrary: () => fetchMyLibraryMock(),
     upsertLibraryEntry: (...args: unknown[]) => upsertLibraryEntryMock(...args),
+    upsertBookLibraryEntry: (...args: unknown[]) => upsertBookLibraryEntryMock(...args),
     createReadingList: (...args: unknown[]) => createReadingListMock(...args),
     deleteReadingList: (...args: unknown[]) => deleteReadingListMock(...args),
+    createPersonalTag: (...args: unknown[]) => createPersonalTagMock(...args),
+    deletePersonalTag: (...args: unknown[]) => deletePersonalTagMock(...args),
     upsertReadingGoal: (...args: unknown[]) => upsertReadingGoalMock(...args),
     upsertUserProfile: (...args: unknown[]) => upsertUserProfileMock(...args),
   };
@@ -45,7 +52,27 @@ const sampleLibrary: MyLibraryResponse = {
       description: 'برای تمرین ترم پاییز',
       created_at: '2026-12-01T10:00:00Z',
       updated_at: '2026-12-01T10:00:00Z',
+      item_count: 2,
+      play_count: 1,
+      book_count: 1,
+    },
+  ],
+  tags: [
+    {
+      id: 'tag-1',
+      name: 'کمدی سیاه',
+      color: 'accent',
+      item_count: 2,
+      play_count: 1,
+      book_count: 1,
+    },
+    {
+      id: 'tag-2',
+      name: 'کلاسیک',
+      color: 'success',
       item_count: 1,
+      play_count: 1,
+      book_count: 0,
     },
   ],
   goals: [{ solar_year: 1405, target_plays: 12, target_pages: 1200 }],
@@ -77,6 +104,7 @@ const sampleLibrary: MyLibraryResponse = {
       original_title: null,
       source_language: 'fa',
       list_ids: ['list-1'],
+      tag_ids: ['tag-1'],
     },
     {
       id: 'entry-2',
@@ -101,6 +129,7 @@ const sampleLibrary: MyLibraryResponse = {
       original_title: 'Вишнёвый сад',
       source_language: 'ru',
       list_ids: [],
+      tag_ids: ['tag-2'],
     },
     {
       id: 'entry-3',
@@ -125,6 +154,33 @@ const sampleLibrary: MyLibraryResponse = {
       original_title: 'En attendant Godot',
       source_language: 'fr',
       list_ids: [],
+      tag_ids: [],
+    },
+  ],
+  book_entries: [
+    {
+      id: 'bentry-1',
+      book_id: 'book-1',
+      reading_status: 'want_to_read',
+      is_owned: true,
+      personal_note: 'قفسه بالا',
+      started_at: null,
+      finished_at: null,
+      created_at: '2026-12-02T09:00:00Z',
+      updated_at: '2026-12-02T09:00:00Z',
+      title_fa: 'مجموعه آثار پینتر',
+      publisher: 'نیلا',
+      isbn: '978-964-8573-00-0',
+      publication_year_solar: 1398,
+      publication_year_gregorian: 2019,
+      publication_status: 'published',
+      total_page_count: 340,
+      is_collection: true,
+      play_count: 3,
+      playwrights_fa: ['هارولد پینتر'],
+      translators_fa: ['رضا دادویی'],
+      list_ids: ['list-1'],
+      tag_ids: ['tag-1'],
     },
   ],
 };
@@ -147,48 +203,101 @@ describe('PersonalLibrarySection', () => {
     vi.clearAllMocks();
     fetchMyLibraryMock.mockResolvedValue(sampleLibrary);
     upsertLibraryEntryMock.mockResolvedValue({ removed: false, edition_id: 'ed-1' });
+    upsertBookLibraryEntryMock.mockResolvedValue({ removed: false, book_id: 'book-1' });
+    createPersonalTagMock.mockResolvedValue({
+      id: 'tag-3',
+      name: 'برای کارگاه',
+      color: 'warning',
+      item_count: 0,
+      play_count: 0,
+      book_count: 0,
+    });
     upsertReadingGoalMock.mockResolvedValue({ solar_year: 1405, target_plays: 24, target_pages: null });
     upsertUserProfileMock.mockResolvedValue({ user_id: 'user-1', show_reading_stats_publicly: true });
   });
 
-  it('renders entries and filters by shelf status and owned mark', async () => {
+  it('renders plays and books, and filters by shelf status and owned mark', async () => {
     const user = userEvent.setup();
     renderLibrary();
 
     expect(await screen.findByText('مرگ یزدگرد')).toBeInTheDocument();
     expect(screen.getByText('باغ آلبالو')).toBeInTheDocument();
+    expect(screen.getByText('مجموعه آثار پینتر')).toBeInTheDocument();
 
-    // Filter by "دارم" shelf -> only owned entries
+    // Filter by "دارم" shelf -> owned plays & books
     await user.click(screen.getByRole('tab', { name: /دارم/ }));
     expect(screen.getByText('مرگ یزدگرد')).toBeInTheDocument();
+    expect(screen.getByText('مجموعه آثار پینتر')).toBeInTheDocument();
     expect(screen.queryByText('باغ آلبالو')).not.toBeInTheDocument();
 
-    // Filter by "می‌خواهم بخوانم" shelf -> only entry-2
+    // Filter by "می‌خواهم بخوانم" shelf -> باغ آلبالو and مجموعه آثار پینتر
     await user.click(screen.getByRole('tab', { name: /می‌خواهم بخوانم/ }));
     expect(screen.queryByText('مرگ یزدگرد')).not.toBeInTheDocument();
     expect(screen.getByText('باغ آلبالو')).toBeInTheDocument();
+    expect(screen.getByText('مجموعه آثار پینتر')).toBeInTheDocument();
   });
 
-  it('filters by custom reading list and searches by title/note', async () => {
+  it('filters by item type (plays vs books)', async () => {
+    const user = userEvent.setup();
+    renderLibrary();
+
+    expect(await screen.findByText('مجموعه آثار پینتر')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /کتاب‌ها/ }));
+    expect(screen.getByText('مجموعه آثار پینتر')).toBeInTheDocument();
+    expect(screen.queryByText('مرگ یزدگرد')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /نمایشنامه‌ها/ }));
+    expect(screen.getByText('مرگ یزدگرد')).toBeInTheDocument();
+    expect(screen.queryByText('مجموعه آثار پینتر')).not.toBeInTheDocument();
+  });
+
+  it('filters by personal category, personal tag, and search term', async () => {
     const user = userEvent.setup();
     renderLibrary();
 
     expect(await screen.findByText('مرگ یزدگرد')).toBeInTheDocument();
 
-    // Click custom reading list chip
-    await user.click(screen.getByRole('button', { name: /مونولوگ‌های تمرین/ }));
+    // Click category filter chip (with count)
+    await user.click(screen.getByRole('button', { name: /مونولوگ‌های تمرین \(۲\)/ }));
     expect(screen.getByText('مرگ یزدگرد')).toBeInTheDocument();
+    expect(screen.getByText('مجموعه آثار پینتر')).toBeInTheDocument();
     expect(screen.queryByText('باغ آلبالو')).not.toBeInTheDocument();
 
-    // Reset list filter by clicking again and search in library
+    // Reset category filter and filter by personal tag
     await user.click(screen.getByRole('button', { name: /همهٔ فهرست‌ها/ }));
-    const searchInput = screen.getByPlaceholderText(/جست‌وجو در عنوان، نویسنده یا یادداشت‌های کتابخانه/);
-    await user.type(searchInput, 'آلبالو');
+    await user.click(screen.getByRole('button', { name: /#کلاسیک \(۱\)/ }));
     expect(screen.getByText('باغ آلبالو')).toBeInTheDocument();
     expect(screen.queryByText('مرگ یزدگرد')).not.toBeInTheDocument();
+    expect(screen.queryByText('مجموعه آثار پینتر')).not.toBeInTheDocument();
+
+    // Reset tag filter and search by tag name
+    await user.click(screen.getByRole('button', { name: /همهٔ برچسب‌ها/ }));
+    const searchInput = screen.getByPlaceholderText(/جست‌وجو در عنوان، نویسنده/);
+    await user.type(searchInput, 'کمدی سیاه');
+    expect(screen.getByText('مرگ یزدگرد')).toBeInTheDocument();
+    expect(screen.getByText('مجموعه آثار پینتر')).toBeInTheDocument();
+    expect(screen.queryByText('باغ آلبالو')).not.toBeInTheDocument();
   });
 
-  it('calls upsertLibraryEntry when toggling owned status inline', async () => {
+  it('creates a new personal tag via inline form', async () => {
+    const user = userEvent.setup();
+    renderLibrary();
+
+    expect(await screen.findByText('مرگ یزدگرد')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /برچسب جدید/ }));
+    const tagInput = screen.getByPlaceholderText(/نام برچسب/);
+    await user.type(tagInput, 'برای کارگاه');
+    await user.click(screen.getByRole('radio', { name: 'رنگ کهربایی' }));
+    await user.click(screen.getByRole('button', { name: 'ایجاد برچسب' }));
+
+    await waitFor(() => {
+      expect(createPersonalTagMock).toHaveBeenCalledWith('برای کارگاه', 'warning');
+    });
+  });
+
+  it('calls upsertLibraryEntry when toggling owned status inline while preserving tags', async () => {
     const user = userEvent.setup();
     renderLibrary();
 
@@ -204,6 +313,32 @@ describe('PersonalLibrarySection', () => {
         expect.objectContaining({
           editionId: 'ed-1',
           isOwned: false,
+          listIds: ['list-1'],
+          tagIds: ['tag-1'],
+        })
+      );
+    });
+  });
+
+  it('calls upsertBookLibraryEntry when changing a book status inline', async () => {
+    const user = userEvent.setup();
+    renderLibrary();
+
+    expect(await screen.findByText('مجموعه آثار پینتر')).toBeInTheDocument();
+
+    const bookStatusSelect = screen.getByLabelText('تغییر وضعیت خوانش مجموعه آثار پینتر');
+    await user.selectOptions(bookStatusSelect, 'reading');
+
+    await waitFor(() => {
+      expect(upsertBookLibraryEntryMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          bookId: 'book-1',
+          readingStatus: 'reading',
+          isOwned: true,
+          listIds: ['list-1'],
+          tagIds: ['tag-1'],
+          updateDates: true,
+          startedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
         })
       );
     });
@@ -226,6 +361,7 @@ describe('PersonalLibrarySection', () => {
           updateDates: true,
           startedAt: '2026-12-01',
           finishedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+          tagIds: ['tag-1'],
         })
       );
     });
@@ -239,13 +375,11 @@ describe('PersonalLibrarySection', () => {
 
     await user.click(screen.getByRole('tab', { name: /آمار و گزارش‌ها/ }));
 
-    // Analytics sections render with sample read entry
     expect(screen.getByText(/دفترچهٔ زمانی مطالعه/)).toBeInTheDocument();
     expect(screen.getByText('ساموئل بکت')).toBeInTheDocument();
     expect(screen.getByText('چشمه')).toBeInTheDocument();
     expect(screen.getByText('در انتظار گودو')).toBeInTheDocument();
 
-    // Toggle public privacy switch
     const privacySwitch = screen.getByRole('switch');
     expect(privacySwitch).toHaveAttribute('aria-checked', 'false');
     await user.click(privacySwitch);
@@ -256,5 +390,14 @@ describe('PersonalLibrarySection', () => {
         show_reading_stats_publicly: true,
       });
     });
+  });
+
+  it('includes personal categories and personal tags in CSV export', () => {
+    const lookup = buildExportLookup(sampleLibrary.lists, sampleLibrary.tags);
+    const csv = buildPersonalLibraryCsv(sampleLibrary.entries, true, lookup);
+    expect(csv).toContain('دسته‌بندی‌های شخصی');
+    expect(csv).toContain('برچسب‌های شخصی');
+    expect(csv).toContain('مونولوگ‌های تمرین');
+    expect(csv).toContain('#کمدی سیاه');
   });
 });

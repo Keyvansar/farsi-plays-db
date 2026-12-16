@@ -2,6 +2,8 @@ import React, { Suspense, lazy, useState } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
+  Bookmark,
+  BookMarked,
   BookOpen,
   ChevronDown,
   ChevronLeft,
@@ -19,9 +21,9 @@ import { getBookDetail } from '../../hooks/useSearchBooks';
 import { getEditionFull } from '../submit/submitActions';
 import { joinNamesFromArray, sanitizeUrl } from '../../utils/textUtils';
 import { formatPersianNumber, formatPersianYear } from '../../utils/bilingual';
-import { getPublicationStatusLabel } from '../../constants/editionConstants';
+import { getPublicationStatusLabel, getReadingStatusLabel } from '../../constants/editionConstants';
 import { toast } from 'sonner';
-import type { Book, Edition } from '../../types';
+import type { Book, Edition, UserBookLibraryEntry } from '../../types';
 
 const BookEditModal = lazy(() => import('./BookEditModal'));
 const BookEditSuggestModal = lazy(() => import('./BookEditSuggestModal'));
@@ -42,6 +44,8 @@ export interface BookDetailModalProps {
   canModerate?: boolean;
   onClose: () => void;
   onOpenPlay?: (edition: Edition) => void;
+  libraryEntry?: UserBookLibraryEntry | null;
+  onOpenLibrary?: (book: Book) => void;
 }
 
 export default function BookDetailModal({
@@ -51,6 +55,8 @@ export default function BookDetailModal({
   canModerate = false,
   onClose,
   onOpenPlay,
+  libraryEntry = null,
+  onOpenLibrary,
 }: BookDetailModalProps) {
   const inRouter = useInRouterContext();
   const [expandedPlayId, setExpandedPlayId] = useState<string | null>(null);
@@ -122,6 +128,34 @@ export default function BookDetailModal({
         headerActions={
           resolvedBookId ? (
             <div className="flex items-center gap-1.5">
+              {onOpenLibrary && book && (
+                <button
+                  type="button"
+                  onClick={() => onOpenLibrary(book)}
+                  title={libraryEntry ? 'ویرایش در کتابخانهٔ من' : 'افزودن کتاب به کتابخانهٔ من'}
+                  aria-label={libraryEntry ? 'ویرایش در کتابخانهٔ من' : 'افزودن کتاب به کتابخانهٔ من'}
+                  className={`h-9 px-2.5 inline-flex items-center gap-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+                    libraryEntry
+                      ? 'border-accent/35 bg-accent-soft text-accent hover:bg-accent hover:text-accent-fg'
+                      : 'border-border bg-surface hover:bg-subtle text-ink hover:text-accent'
+                  }`}
+                >
+                  {libraryEntry?.is_owned ? (
+                    <BookMarked className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <Bookmark className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                  <span className="hidden sm:inline">
+                    {libraryEntry
+                      ? libraryEntry.reading_status
+                        ? getReadingStatusLabel(libraryEntry.reading_status)
+                        : libraryEntry.is_owned
+                          ? 'دارم'
+                          : 'در کتابخانه'
+                      : 'افزودن به کتابخانه'}
+                  </span>
+                </button>
+              )}
               {canModerate && book && (
                 <button
                   type="button"

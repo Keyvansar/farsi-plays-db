@@ -458,6 +458,37 @@ const RPC_INVARIANTS = [
       { label: 'strict read/reading-only filter', pattern: /reading_status\s+IN\s*\(\s*'read',\s*'reading'\s*\)/i },
     ],
   },
+  {
+    fn: 'upsert_book_library_entry',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'strict auth.uid() scoping', pattern: /v_user_id\s*:=\s*auth\.uid\(\)/i },
+      { label: 'valid reading_status allowlist', pattern: /'want_to_read',\s*'reading',\s*'read',\s*'dropped'/i },
+    ],
+  },
+  {
+    fn: 'create_personal_tag',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'strict auth.uid() scoping', pattern: /v_user_id\s*:=\s*auth\.uid\(\)/i },
+      { label: 'color allowlist validation', pattern: /'accent',\s*'success',\s*'warning',\s*'danger',\s*'neutral'/i },
+    ],
+  },
+  {
+    fn: 'update_personal_tag',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'FOR UPDATE row lock', pattern: /\bFOR\s+UPDATE\b/i },
+      { label: 'strict owner ownership check', pattern: /v_row\.user_id\s*<>\s*v_user_id/i },
+    ],
+  },
+  {
+    fn: 'delete_personal_tag',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'strict auth.uid() scoping', pattern: /v_user_id\s*:=\s*auth\.uid\(\)/i },
+    ],
+  },
 ];
 
 const REQUIRED_INDEXES = [
@@ -480,6 +511,8 @@ const REQUIRED_INDEXES = [
   'idx_edition_popularity_view_count',
   'idx_user_library_entries_edition_id',
   'idx_user_library_entries_user_finished',
+  'idx_user_book_library_entries_user_updated',
+  'idx_user_personal_tags_user_name_norm',
 ];
 
 export function verifyMigrationInvariants(migrationsDir = DEFAULT_MIGRATIONS_DIR) {

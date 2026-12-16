@@ -83,7 +83,12 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showLibraryModal, setShowLibraryModal] = useState(false);
 
-  const { entryMap: libraryEntryMap, lists: libraryLists } = useLibraryEntryMap(user?.id);
+  const {
+    entryMap: libraryEntryMap,
+    lists: libraryLists,
+    tags: libraryTags,
+    preferences: libraryPreferences,
+  } = useLibraryEntryMap(user?.id);
 
   useEffect(() => {
     return () => {
@@ -768,6 +773,8 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
             editionTitle={edition.title_fa}
             initialEntry={libraryEntryMap.get(edition.id) || null}
             lists={libraryLists}
+            tags={libraryTags}
+            autoFillDates={libraryPreferences.auto_fill_reading_dates}
             onClose={() => setShowLibraryModal(false)}
           />
         )}

@@ -5,7 +5,7 @@ import BookCard from './BookCard';
 import ProductionCard from './ProductionCard';
 import SearchSkeleton from './SearchSkeleton';
 import { SUGGESTION_CATEGORY_LABELS, type SearchSuggestion } from '../../hooks/useSearchSuggestions';
-import type { Book, Edition, UserLibraryEntry, Work } from '../../types';
+import type { Book, Edition, UserBookLibraryEntry, UserLibraryEntry, Work } from '../../types';
 
 export interface SearchResultsProps {
   results: Edition[];
@@ -29,6 +29,8 @@ export interface SearchResultsProps {
   onSelectSuggestion?: (suggestion: string) => void;
   libraryEntryMap?: Map<string, UserLibraryEntry>;
   onOpenLibrary?: (edition: Edition) => void;
+  bookLibraryEntryMap?: Map<string, UserBookLibraryEntry>;
+  onOpenBookLibrary?: (book: Book) => void;
 }
 
 export default function SearchResults({
@@ -52,6 +54,8 @@ export default function SearchResults({
   onSelectSuggestion,
   libraryEntryMap,
   onOpenLibrary,
+  bookLibraryEntryMap,
+  onOpenBookLibrary,
 }: SearchResultsProps) {
   if (loading) {
     return <SearchSkeleton count={5} />;
@@ -155,6 +159,8 @@ export default function SearchResults({
             book={book}
             onClick={() => onBookClick?.(book)}
             onOpenPlay={onOpenPlayFromBook}
+            libraryEntry={bookLibraryEntryMap?.get(book.id) || null}
+            onOpenLibrary={onOpenBookLibrary}
           />
         ))}
       </div>

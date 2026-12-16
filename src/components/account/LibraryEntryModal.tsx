@@ -16,6 +16,7 @@ import {
 import { toast } from 'sonner';
 import Modal from '../ui/Modal';
 import JalaliDateInput from '../ui/JalaliDateInput';
+import PersonalTagPicker from './PersonalTagPicker';
 import { READING_STATUS_OPTIONS } from '../../constants/editionConstants';
 import { createReadingList, upsertLibraryEntry } from './accountActions';
 import { invalidateAccountQueries } from '../../utils/cacheInvalidation';
@@ -26,7 +27,12 @@ import {
   isFinishBeforeStart,
 } from '../../utils/jalaliDate';
 import { formatPersianNumber } from '../../utils/bilingual';
-import type { ReadingStatus, UserLibraryEntry, UserReadingList } from '../../types';
+import type {
+  ReadingStatus,
+  UserLibraryEntry,
+  UserPersonalTag,
+  UserReadingList,
+} from '../../types';
 
 export interface LibraryEntryModalProps {
   userId: string;
@@ -34,6 +40,7 @@ export interface LibraryEntryModalProps {
   editionTitle: string;
   initialEntry?: UserLibraryEntry | null;
   lists: UserReadingList[];
+  tags?: UserPersonalTag[];
   autoFillDates?: boolean;
   onClose: () => void;
   onSaved?: () => void;
@@ -52,6 +59,7 @@ export default function LibraryEntryModal({
   editionTitle,
   initialEntry,
   lists,
+  tags = [],
   autoFillDates = true,
   onClose,
   onSaved,
@@ -68,7 +76,11 @@ export default function LibraryEntryModal({
   const [selectedListIds, setSelectedListIds] = useState<string[]>(
     initialEntry?.list_ids ? [...initialEntry.list_ids] : []
   );
+  const [selectedTagIds, setSelectedTagIds] = useState<string[]>(
+    initialEntry?.tag_ids ? [...initialEntry.tag_ids] : []
+  );
   const [availableLists, setAvailableLists] = useState<UserReadingList[]>(lists);
+  const [availableTags, setAvailableTags] = useState<UserPersonalTag[]>(tags);
 
   const [newListName, setNewListName] = useState('');
   const [creatingList, setCreatingList] = useState(false);
@@ -105,9 +117,9 @@ export default function LibraryEntryModal({
       setSelectedListIds((prev) => [...prev, created.id]);
       setNewListName('');
       invalidateAccountQueries(queryClient);
-      toast.success(`فهرست «${created.name}» ساخته شد.`);
+      toast.success(`دسته‌بندی «${created.name}» ساخته شد.`);
     } catch (err) {
-      toast.error(extractErrorMessage(err, 'خطا در ساخت فهرست جدید'));
+      toast.error(extractErrorMessage(err, 'خطا در ساخت دسته‌بندی جدید'));
     } finally {
       setCreatingList(false);
     }
@@ -128,6 +140,7 @@ export default function LibraryEntryModal({
         isOwned,
         personalNote: personalNote.trim() || null,
         listIds: selectedListIds,
+        tagIds: selectedTagIds,
         startedAt,
         finishedAt,
         updateDates: true,
@@ -154,6 +167,7 @@ export default function LibraryEntryModal({
         isOwned: false,
         personalNote: null,
         listIds: [],
+        tagIds: [],
         startedAt: null,
         finishedAt: null,
         updateDates: true,
@@ -276,9 +290,9 @@ export default function LibraryEntryModal({
           </div>
         </label>
 
-        {/* Custom Reading Lists */}
+        {/* Personal Categories / Reading Lists */}
         <div className="space-y-2.5">
-          <p className="text-sm font-semibold text-ink">فهرست‌های سفارشی</p>
+          <p className="text-sm font-semibold text-ink">دسته‌بندی‌ها و فهرست‌های شخصی</p>
 
           {availableLists.length > 0 && (
             <div className="flex flex-wrap gap-2">
@@ -319,7 +333,7 @@ export default function LibraryEntryModal({
                   void handleCreateList();
                 }
               }}
-              placeholder="ساخت فهرست جدید (مثلاً: برای اجرا، مونولوگ‌ها)..."
+              placeholder="ساخت دسته‌بندی جدید (مثلاً: برای اجرا، مونولوگ‌ها)..."
               maxLength={100}
               className="flex-1 min-h-[40px] px-3 py-2 text-xs sm:text-sm border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20"
             />
@@ -340,6 +354,15 @@ export default function LibraryEntryModal({
             </button>
           </div>
         </div>
+
+        {/* Personal Tags */}
+        <PersonalTagPicker
+          availableTags={availableTags}
+          selectedTagIds={selectedTagIds}
+          onChangeSelected={setSelectedTagIds}
+          onTagCreated={(tag) => setAvailableTags((prev) => [...prev, tag])}
+          disabled={saving}
+        />
 
         {/* Personal Note */}
         <div>
