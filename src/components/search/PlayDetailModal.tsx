@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, ChevronLeft, ExternalLink, Library, Link2 } from 'lucide-react';
+import { AlertTriangle, BookMarked, ChevronLeft, ExternalLink, Library, Link2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import Modal from '../ui/Modal';
 import { joinNamesFromArray, sanitizeUrl } from '../../utils/textUtils';
@@ -9,6 +9,7 @@ import { formatPersianNumber, formatPersianYear, formatWrittenYear } from '../..
 import {
   getCastAgeGroupLabel,
   getPublicationStatusLabel,
+  getReadingStatusLabel,
   getSourceLanguageLabel,
 } from '../../constants/editionConstants';
 import { toast } from 'sonner';
@@ -17,7 +18,7 @@ import EditHistorySection from './EditHistorySection';
 import ProductionsSection from './ProductionsSection';
 import OwnerStagedPlayEditModal from './OwnerStagedPlayEditModal';
 import { fetchWorkEditionsForComparison } from '../../utils/workEditions';
-import type { Edition, Work } from '../../types';
+import type { Edition, UserLibraryEntry, Work } from '../../types';
 
 interface OtherEditionRow {
   id: string;
@@ -56,6 +57,8 @@ export interface PlayDetailModalProps {
   onSelectBook?: (bookId: string) => void;
   onProductionAdded?: (editionId?: string) => void | Promise<void>;
   onProductionChanged?: () => void | Promise<void>;
+  libraryEntry?: UserLibraryEntry | null;
+  onOpenLibrary?: (edition: Edition) => void;
 }
 
 export default function PlayDetailModal({
@@ -73,6 +76,8 @@ export default function PlayDetailModal({
   onSelectBook,
   onProductionAdded,
   onProductionChanged,
+  libraryEntry = null,
+  onOpenLibrary,
 }: PlayDetailModalProps) {
   const inRouter = useInRouterContext();
   const [switchingId, setSwitchingId] = useState<string | null>(null);
@@ -596,6 +601,31 @@ export default function PlayDetailModal({
                 className="min-h-[40px] px-4 py-2 bg-accent text-accent-fg rounded-lg font-semibold hover:bg-accent-hover transition-colors duration-150 text-sm cursor-pointer"
               >
                 ویرایش مشخصات نمایشنامه
+              </button>
+            )}
+            {onOpenLibrary && (
+              <button
+                type="button"
+                onClick={() => onOpenLibrary(activeEdition)}
+                className={`inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg font-semibold transition-colors duration-150 text-sm cursor-pointer border ${
+                  libraryEntry
+                    ? 'bg-accent-soft text-accent border-accent/30 hover:border-accent'
+                    : 'bg-surface text-ink border-border-strong hover:border-accent hover:text-accent'
+                }`}
+              >
+                <BookMarked className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>
+                  {libraryEntry
+                    ? [
+                        libraryEntry.is_owned ? 'دارم' : null,
+                        libraryEntry.reading_status
+                          ? getReadingStatusLabel(libraryEntry.reading_status)
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ') || 'در کتابخانه'
+                    : 'افزودن به کتابخانه'}
+                </span>
               </button>
             )}
             <button

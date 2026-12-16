@@ -7,6 +7,7 @@ import {
   Clock,
   ExternalLink,
   FileText,
+  History,
   Pencil,
   RotateCcw,
   Theater,
@@ -14,12 +15,43 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { fetchMyContributions, getEditionFull } from '../submit/submitActions';
+import { useMyEditHistory } from '../../hooks/useUserAccount';
+import { isAccountMigrationMissingError } from './accountActions';
 import { formatPersianNumber, formatPersianYear } from '../../utils/bilingual';
 import { joinNamesFromArray } from '../../utils/textUtils';
 import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
-import type { Edition, MyContributionSubmission } from '../../types';
+import type { AccountOverviewResponse, Edition, MyContributionSubmission } from '../../types';
 
 const OwnerStagedPlayEditModal = lazy(() => import('../search/OwnerStagedPlayEditModal'));
+
+const EDIT_FIELD_LABELS: Record<string, string> = {
+  title_fa: 'عنوان فارسی',
+  original_title: 'عنوان اصلی',
+  title_en: 'عنوان انگلیسی',
+  playwright_fa: 'نمایشنامه‌نویس',
+  translator_fa: 'مترجم',
+  publisher: 'ناشر',
+  publication_year_solar: 'سال انتشار (شمسی)',
+  publication_year_gregorian: 'سال انتشار (میلادی)',
+  original_year: 'سال نگارش',
+  publication_status: 'وضعیت انتشار',
+  source_language: 'زبان اصلی',
+  page_count: 'تعداد صفحات',
+  isbn: 'شابک',
+  synopsis: 'خلاصه داستان',
+  cast_total: 'تعداد بازیگران',
+  cast_women: 'بازیگر زن',
+  cast_men: 'بازیگر مرد',
+  duration_minutes: 'مدت اجرا',
+  tags: 'برچسب‌ها',
+};
+
+function formatHistoryValue(val: unknown): string {
+  if (val === null || val === undefined || val === '') return '—';
+  if (Array.isArray(val)) return val.map((item) => String(item)).join('، ') || '—';
+  if (typeof val === 'object') return JSON.stringify(val);
+  return String(val);
+}
 
 function getSubmissionTypeLabel(item: MyContributionSubmission): string {
   const payload = item.payload || {};
@@ -86,11 +118,15 @@ function StatusIndicator({ status }: { status: string }) {
 
 interface MyContributionsSectionProps {
   user: { id?: string } | null;
+  contributionStats?: AccountOverviewResponse['contributions'] | null;
 }
 
-export default function MyContributionsSection({ user }: MyContributionsSectionProps) {
+export default function MyContributionsSection({
+  user,
+  contributionStats = null,
+}: MyContributionsSectionProps) {
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState<'submissions' | 'staged'>('submissions');
+  const [activeTab, setActiveTab] = useState<'submissions' | 'staged' | 'edits'>('submissions');
   const [ownerEditTarget, setOwnerEditTarget] = useState<Edition | null>(null);
   const [loadingEditId, setLoadingEditId] = useState<string | null>(null);
 
@@ -101,10 +137,22 @@ export default function MyContributionsSection({ user }: MyContributionsSectionP
     staleTime: 30 * 1000,
   });
 
+  const editHistoryQuery = useMyEditHistory(user?.id, activeTab === 'edits');
+
   if (!user?.id) return null;
 
   const submissions = data?.submissions || [];
   const stagedEditions = data?.staged_editions || [];
+  const editItems = editHistoryQuery.data?.items || [];
+  const editTotal = contributionStats?.direct_edits ?? editHistoryQuery.data?.total ?? 0;
+
+  const approvedCount =
+    contributionStats?.submissions_approved ??
+    submissions.filter((s) => s.status === 'approved').length;
+  const pendingCount =
+    contributionStats?.submissions_pending ??
+    submissions.filter((s) => s.status === 'pending').length;
+  const stagedCount = contributionStats?.staged_plays ?? stagedEditions.length;
 
   const handleOpenOwnerEdit = async (editionId: string) => {
     setLoadingEditId(editionId);
@@ -127,33 +175,61 @@ export default function MyContributionsSection({ user }: MyContributionsSectionP
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 id="my-contributions-heading" className="text-lg font-bold text-ink">
-            مشارکت‌های من
+            مشارکت‌ها و تاریخچهٔ ویرایش‌ها
           </h2>
           <p className="text-xs text-ink-muted mt-0.5">
-            پیگیری وضعیت درخواست‌ها، پیشنهادهای ویرایش و نمایشنامه‌های اجراشده‌ای که ثبت کرده‌اید.
+            پیگیری وضعیت درخواست‌ها، پیشنهادهای ویرایش، نمایشنامه‌های اجراشده و ویرایش‌های ثبت‌شدهٔ شما.
           </p>
         </div>
 
         <Link
           to="/submit"
-          className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg bg-accent-soft text-accent text-xs font-semibold hover:opacity-90 transition-opacity"
+          className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg bg-accent-soft text-accent text-xs font-semibold hover:opacity-90 transition-opacity whitespace-nowrap shrink-0"
         >
           <span>ثبت اثر جدید</span>
         </Link>
+      </div>
+
+      {/* Summary metrics strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="p-3 rounded-xl bg-subtle/70 border border-border">
+          <p className="text-xs text-ink-muted">مشارکت‌های تأییدشده</p>
+          <p className="text-lg font-bold text-success tabular-nums mt-0.5">
+            {formatPersianNumber(approvedCount)}
+          </p>
+        </div>
+        <div className="p-3 rounded-xl bg-subtle/70 border border-border">
+          <p className="text-xs text-ink-muted">در انتظار بررسی</p>
+          <p className="text-lg font-bold text-warning tabular-nums mt-0.5">
+            {formatPersianNumber(pendingCount)}
+          </p>
+        </div>
+        <div className="p-3 rounded-xl bg-subtle/70 border border-border">
+          <p className="text-xs text-ink-muted">اجراشده‌های ثبت‌شده</p>
+          <p className="text-lg font-bold text-ink tabular-nums mt-0.5">
+            {formatPersianNumber(stagedCount)}
+          </p>
+        </div>
+        <div className="p-3 rounded-xl bg-subtle/70 border border-border">
+          <p className="text-xs text-ink-muted">ویرایش‌های مستقیم</p>
+          <p className="text-lg font-bold text-accent tabular-nums mt-0.5">
+            {formatPersianNumber(editTotal)}
+          </p>
+        </div>
       </div>
 
       {/* Tabs */}
       <div
         role="tablist"
         aria-label="بخش‌های مشارکت‌های من"
-        className="grid grid-cols-2 gap-1.5 p-1 bg-subtle rounded-xl border border-border"
+        className="flex gap-1.5 p-1 bg-subtle rounded-xl border border-border overflow-x-auto"
       >
         <button
           type="button"
           role="tab"
           aria-selected={activeTab === 'submissions'}
           onClick={() => setActiveTab('submissions')}
-          className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer tabular-nums ${
+          className={`flex-1 min-h-[38px] px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer tabular-nums whitespace-nowrap shrink-0 ${
             activeTab === 'submissions'
               ? 'bg-surface text-accent shadow-sm'
               : 'text-ink-muted hover:text-ink'
@@ -171,22 +247,108 @@ export default function MyContributionsSection({ user }: MyContributionsSectionP
           role="tab"
           aria-selected={activeTab === 'staged'}
           onClick={() => setActiveTab('staged')}
-          className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer tabular-nums ${
+          className={`flex-1 min-h-[38px] px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer tabular-nums whitespace-nowrap shrink-0 ${
             activeTab === 'staged'
               ? 'bg-surface text-accent shadow-sm'
               : 'text-ink-muted hover:text-ink'
           }`}
         >
           <Theater className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-          <span>نمایشنامه‌های اجراشدهٔ من</span>
+          <span>نمایشنامه‌های اجراشده</span>
           {!isLoading && (
             <span className="text-xs opacity-80">({formatPersianNumber(stagedEditions.length)})</span>
           )}
         </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'edits'}
+          onClick={() => setActiveTab('edits')}
+          className={`flex-1 min-h-[38px] px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer tabular-nums whitespace-nowrap shrink-0 ${
+            activeTab === 'edits'
+              ? 'bg-surface text-accent shadow-sm'
+              : 'text-ink-muted hover:text-ink'
+          }`}
+        >
+          <History className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <span>تاریخچهٔ ویرایش‌ها</span>
+          <span className="text-xs opacity-80">({formatPersianNumber(editTotal)})</span>
+        </button>
       </div>
 
       {/* Content */}
-      {isLoading ? (
+      {activeTab === 'edits' ? (
+        editHistoryQuery.isLoading ? (
+          <div className="space-y-2.5 animate-pulse" role="status" aria-live="polite">
+            <div className="h-16 rounded-xl bg-subtle" />
+            <div className="h-16 rounded-xl bg-subtle" />
+          </div>
+        ) : editHistoryQuery.isError ? (
+          isAccountMigrationMissingError(editHistoryQuery.error) ? (
+            <div className="p-4 rounded-xl bg-subtle border border-border text-xs text-ink-muted">
+              تاریخچهٔ ویرایش‌های مستقیم پس از اعمال مایگریشن جدید پایگاه داده در دسترس قرار می‌گیرد.
+            </div>
+          ) : (
+            <div
+              role="alert"
+              className="p-4 rounded-xl bg-danger-soft/70 border border-danger/25 flex items-center justify-between gap-3 text-xs text-danger"
+            >
+              <span>خطا در دریافت تاریخچهٔ ویرایش‌ها.</span>
+              <button
+                type="button"
+                onClick={() => editHistoryQuery.refetch()}
+                className="inline-flex items-center gap-1 font-semibold text-accent hover:underline cursor-pointer shrink-0"
+              >
+                <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                <span>تلاش مجدد</span>
+              </button>
+            </div>
+          )
+        ) : editItems.length === 0 ? (
+          <div className="py-8 text-center space-y-1.5">
+            <p className="text-sm text-ink-muted">هنوز ویرایش مستقیمی در تاریخچهٔ حساب شما ثبت نشده است.</p>
+          </div>
+        ) : (
+          <ul className="divide-y divide-border">
+            {editItems.map((item) => (
+              <li key={item.id} className="py-3.5 first:pt-1 last:pb-1 space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {item.edition_id ? (
+                      <Link
+                        to={`/play/${item.edition_id}`}
+                        className="text-sm font-bold text-ink hover:text-accent transition-colors inline-flex items-center gap-1"
+                      >
+                        <bdi>{item.edition_title || 'نمایشنامه'}</bdi>
+                        <ExternalLink className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />
+                      </Link>
+                    ) : (
+                      <span className="text-sm font-bold text-ink">
+                        <bdi>{item.edition_title || 'اثر حذف‌شده'}</bdi>
+                      </span>
+                    )}
+                    <span className="text-xs text-ink-muted">
+                      · فیلد: {EDIT_FIELD_LABELS[item.field_name] || item.field_name}
+                    </span>
+                  </div>
+                  <span className="text-xs text-ink-muted tabular-nums">
+                    {new Date(item.changed_at).toLocaleDateString('fa-IR')}
+                  </span>
+                </div>
+                <p className="text-xs text-ink-muted leading-relaxed break-words">
+                  <span className="line-through opacity-75 me-2">
+                    <bdi>{formatHistoryValue(item.old_value)}</bdi>
+                  </span>
+                  <span className="text-ink font-medium">
+                    ← <bdi>{formatHistoryValue(item.new_value)}</bdi>
+                  </span>
+                </p>
+              </li>
+            ))}
+          </ul>
+        )
+      ) : isLoading ? (
         <div className="space-y-2.5 animate-pulse" role="status" aria-live="polite">
           <div className="h-16 rounded-xl bg-subtle" />
           <div className="h-16 rounded-xl bg-subtle" />

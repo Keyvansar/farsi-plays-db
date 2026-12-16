@@ -1,0 +1,460 @@
+import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  CheckCircle2,
+  Clock,
+  Inbox,
+  Mail,
+  RotateCcw,
+  Send,
+  XCircle,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { useMyContactRequests } from '../../hooks/useUserAccount';
+import {
+  isAccountMigrationMissingError,
+  respondPersonContactRequest,
+} from './accountActions';
+import { getContactSubjectLabel } from '../../constants/editionConstants';
+import { formatPersianNumber } from '../../utils/bilingual';
+import { invalidateAccountQueries } from '../../utils/cacheInvalidation';
+import { extractErrorMessage } from '../../utils/formErrorUtils';
+import type { PersonContactRequest, PersonProfileClaim } from '../../types';
+
+interface ContactRequestsSectionProps {
+  userId: string;
+  approvedClaims?: PersonProfileClaim[];
+}
+
+function ContactStatusLabel({ status }: { status: PersonContactRequest['status'] }) {
+  if (status === 'responded') {
+    return (
+      <span className="inline-flex items-center gap-1 text-xs font-semibold text-success">
+        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+        <span>پاسخ داده شده</span>
+      </span>
+    );
+  }
+  if (status === 'declined') {
+    return (
+      <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink-muted">
+        <XCircle className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+        <span>رد شده</span>
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 text-xs font-semibold text-warning">
+      <Clock className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+      <span>در انتظار پاسخ</span>
+    </span>
+  );
+}
+
+export default function ContactRequestsSection({
+  userId,
+  approvedClaims = [],
+}: ContactRequestsSectionProps) {
+  const queryClient = useQueryClient();
+  const hasVerifiedProfile = approvedClaims.length > 0;
+  const [selectedSubTab, setSelectedSubTab] = useState<'incoming' | 'outgoing' | null>(null);
+  const [replyingId, setReplyingId] = useState<string | null>(null);
+  const [responseMessage, setResponseMessage] = useState('');
+  const [sharedContact, setSharedContact] = useState('');
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const { data, isLoading, isError, error, refetch } = useMyContactRequests(userId, true);
+
+  const incoming = data?.incoming || [];
+  const outgoing = data?.outgoing || [];
+  const subTab: 'incoming' | 'outgoing' =
+    selectedSubTab ?? (hasVerifiedProfile || incoming.length > 0 ? 'incoming' : 'outgoing');
+  const setSubTab = (tab: 'incoming' | 'outgoing') => setSelectedSubTab(tab);
+  const pendingIncomingCount = incoming.filter((r) => r.status === 'pending').length;
+
+  const handleOpenReply = (req: PersonContactRequest) => {
+    setReplyingId(req.id);
+    setResponseMessage(req.response_message || '');
+    setSharedContact(req.shared_contact || '');
+  };
+
+  const handleRespond = async (
+    requestId: string,
+    status: 'responded' | 'declined'
+  ) => {
+    if (status === 'responded' && !responseMessage.trim() && !sharedContact.trim()) {
+      toast.error('لطفاً پیام پاسخ یا اطلاعات تماس را وارد کنید.');
+      return;
+    }
+
+    setBusyId(requestId);
+    try {
+      await respondPersonContactRequest({
+        requestId,
+        status,
+        responseMessage: status === 'responded' ? responseMessage.trim() : responseMessage.trim() || undefined,
+        sharedContact: status === 'responded' ? sharedContact.trim() || undefined : undefined,
+      });
+      invalidateAccountQueries(queryClient);
+      toast.success(status === 'responded' ? 'پاسخ شما ارسال شد.' : 'درخواست رد شد.');
+      setReplyingId(null);
+      setResponseMessage('');
+      setSharedContact('');
+    } catch (err) {
+      toast.error(extractErrorMessage(err, 'خطا در ثبت پاسخ'));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      setSubTab(subTab === 'incoming' ? 'outgoing' : 'incoming');
+    }
+  };
+
+  return (
+    <section className="surface-card rounded-xl p-6 space-y-5" aria-labelledby="contact-requests-heading">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 id="contact-requests-heading" className="text-lg font-bold text-ink">
+            درخواست‌های تماس
+          </h2>
+          <p className="text-xs text-ink-muted mt-0.5 leading-relaxed">
+            مدیریت درخواست‌های ارتباط با نویسندگان و مترجمان تاییدشده در سامانه، بدون انتشار عمومی اطلاعات تماس.
+          </p>
+        </div>
+
+        {!hasVerifiedProfile && (
+          <Link
+            to="/account?tab=profile"
+            className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg bg-accent-soft text-accent text-xs font-semibold hover:opacity-90 transition-opacity whitespace-nowrap shrink-0"
+          >
+            <span>اتصال به صفحهٔ نویسنده / مترجم</span>
+          </Link>
+        )}
+      </div>
+
+      {/* Sub-tabs */}
+      <div
+        role="tablist"
+        aria-label="بخش‌های درخواست تماس"
+        onKeyDown={handleTabKeyDown}
+        className="grid grid-cols-2 gap-1.5 p-1 bg-subtle rounded-xl border border-border"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={subTab === 'incoming'}
+          onClick={() => setSubTab('incoming')}
+          className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer tabular-nums whitespace-nowrap shrink-0 ${
+            subTab === 'incoming'
+              ? 'bg-surface text-accent shadow-sm'
+              : 'text-ink-muted hover:text-ink'
+          }`}
+        >
+          <Inbox className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <span>درخواست‌های دریافتی</span>
+          {!isLoading && (
+            <span className="text-xs opacity-80">
+              ({formatPersianNumber(incoming.length)}
+              {pendingIncomingCount > 0 ? ` · ${formatPersianNumber(pendingIncomingCount)} جدید` : ''})
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={subTab === 'outgoing'}
+          onClick={() => setSubTab('outgoing')}
+          className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer tabular-nums whitespace-nowrap shrink-0 ${
+            subTab === 'outgoing'
+              ? 'bg-surface text-accent shadow-sm'
+              : 'text-ink-muted hover:text-ink'
+          }`}
+        >
+          <Send className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <span>درخواست‌های ارسالی من</span>
+          {!isLoading && (
+            <span className="text-xs opacity-80">({formatPersianNumber(outgoing.length)})</span>
+          )}
+        </button>
+      </div>
+
+      {/* Content */}
+      {isLoading ? (
+        <div className="space-y-3 animate-pulse" role="status" aria-live="polite">
+          <div className="h-24 rounded-xl bg-subtle" />
+          <div className="h-24 rounded-xl bg-subtle" />
+        </div>
+      ) : isError ? (
+        isAccountMigrationMissingError(error) ? (
+          <div className="p-4 rounded-xl bg-subtle border border-border text-xs text-ink-muted leading-relaxed">
+            بخش درخواست‌های تماس پس از اعمال مایگریشن جدید پایگاه داده فعال می‌شود.
+          </div>
+        ) : (
+          <div
+            role="alert"
+            className="p-4 rounded-xl bg-danger-soft/70 border border-danger/25 flex items-center justify-between gap-3 text-xs text-danger"
+          >
+            <span>{extractErrorMessage(error, 'خطا در دریافت درخواست‌های تماس')}</span>
+            <button
+              type="button"
+              onClick={() => refetch()}
+              className="inline-flex items-center gap-1 font-semibold text-accent hover:underline cursor-pointer shrink-0"
+            >
+              <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <span>تلاش مجدد</span>
+            </button>
+          </div>
+        )
+      ) : subTab === 'incoming' ? (
+        incoming.length === 0 ? (
+          <div className="py-10 text-center space-y-2">
+            <Mail className="w-8 h-8 text-ink-muted/60 mx-auto" strokeWidth={1.5} aria-hidden="true" />
+            <p className="text-sm font-medium text-ink">
+              {hasVerifiedProfile
+                ? 'هنوز درخواست تماسی برای صفحهٔ شما ارسال نشده است.'
+                : 'درخواست دریافتی ندارید.'}
+            </p>
+            <p className="text-xs text-ink-muted max-w-md mx-auto leading-relaxed">
+              {hasVerifiedProfile
+                ? 'می‌توانید در بخش «تنظیمات و امنیت» پذیرش درخواست تماس و یادداشت راهنمای تماس‌گیرندگان را تنظیم کنید.'
+                : 'اگر نویسنده یا مترجم آثار موجود در پایگاه هستید، از تب «پروفایل و اتصال به آثار» درخواست اتصال حساب خود را ثبت کنید تا مخاطبان بتوانند با شما مکاتبه کنند.'}
+            </p>
+          </div>
+        ) : (
+          <ul className="divide-y divide-border">
+            {incoming.map((req) => {
+              const isReplying = replyingId === req.id;
+              const isBusy = busyId === req.id;
+              return (
+                <li key={req.id} className="py-4 first:pt-1 last:pb-1 space-y-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-sm font-bold text-ink">
+                          <bdi>{req.requester_name}</bdi>
+                        </span>
+                        {req.requester_group && (
+                          <span className="text-xs text-ink-muted">
+                            · <bdi>{req.requester_group}</bdi>
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-ink-muted tabular-nums">
+                        {[
+                          getContactSubjectLabel(req.subject_type),
+                          `برای صفحهٔ ${req.person_name}`,
+                          req.edition_title ? `اثر: ${req.edition_title}` : null,
+                          new Date(req.created_at).toLocaleDateString('fa-IR'),
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                    </div>
+                    <ContactStatusLabel status={req.status} />
+                  </div>
+
+                  <p className="text-sm text-ink leading-relaxed whitespace-pre-line">
+                    {req.message}
+                  </p>
+
+                  {req.requester_contact && (
+                    <p className="text-xs text-ink-muted">
+                      <span className="font-semibold text-ink me-1">راه ارتباطی درخواست‌کننده:</span>
+                      <bdi dir="auto">{req.requester_contact}</bdi>
+                    </p>
+                  )}
+
+                  {req.status === 'pending' && !isReplying && (
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenReply(req)}
+                        disabled={isBusy}
+                        className="min-h-[36px] px-3.5 py-1.5 rounded-lg bg-accent text-accent-fg text-xs font-semibold hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-50"
+                      >
+                        پاسخ و ارسال راه ارتباطی
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRespond(req.id, 'declined')}
+                        disabled={isBusy}
+                        className="min-h-[36px] px-3.5 py-1.5 rounded-lg border border-border-strong bg-surface text-xs font-semibold text-ink-muted hover:text-danger hover:border-danger transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        رد درخواست
+                      </button>
+                    </div>
+                  )}
+
+                  {isReplying && (
+                    <div className="p-4 rounded-xl bg-subtle border border-border space-y-3">
+                      <div>
+                        <label
+                          htmlFor={`reply-msg-${req.id}`}
+                          className="block text-xs font-semibold text-ink mb-1"
+                        >
+                          پیام پاسخ شما
+                        </label>
+                        <textarea
+                          id={`reply-msg-${req.id}`}
+                          rows={3}
+                          maxLength={2000}
+                          value={responseMessage}
+                          onChange={(e) => setResponseMessage(e.target.value)}
+                          placeholder="پاسخ خود را بنویسید…"
+                          className="w-full px-3 py-2 rounded-lg border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor={`reply-contact-${req.id}`}
+                          className="block text-xs font-semibold text-ink mb-1"
+                        >
+                          اطلاعات تماس برای اشتراک‌گذاری با این کاربر (اختیاری)
+                        </label>
+                        <input
+                          id={`reply-contact-${req.id}`}
+                          type="text"
+                          dir="auto"
+                          maxLength={200}
+                          value={sharedContact}
+                          onChange={(e) => setSharedContact(e.target.value)}
+                          placeholder="ایمیل، شماره یا شناسهٔ ارتباطی دلخواه شما"
+                          className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent"
+                        />
+                        <p className="text-xs text-ink-muted mt-1">
+                          این مقدار فقط برای همین درخواست‌کننده نمایش داده می‌شود.
+                        </p>
+                      </div>
+
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setReplyingId(null)}
+                          disabled={isBusy}
+                          className="min-h-[36px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface text-xs font-medium text-ink hover:bg-subtle cursor-pointer"
+                        >
+                          انصراف
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRespond(req.id, 'responded')}
+                          disabled={isBusy}
+                          className="min-h-[36px] px-4 py-1.5 rounded-lg bg-accent text-accent-fg text-xs font-semibold hover:opacity-95 cursor-pointer disabled:opacity-50"
+                        >
+                          {isBusy ? 'در حال ثبت…' : 'ارسال پاسخ'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {req.status !== 'pending' && (req.response_message || req.shared_contact) && (
+                    <div className="p-3 rounded-lg bg-subtle border border-border text-xs space-y-1">
+                      {req.response_message && (
+                        <p className="text-ink leading-relaxed">
+                          <span className="font-semibold text-ink-muted me-1">پاسخ شما:</span>
+                          {req.response_message}
+                        </p>
+                      )}
+                      {req.shared_contact && (
+                        <p className="text-ink">
+                          <span className="font-semibold text-ink-muted me-1">اطلاعات تماس ارسال‌شده:</span>
+                          <bdi dir="auto">{req.shared_contact}</bdi>
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )
+      ) : outgoing.length === 0 ? (
+        <div className="py-10 text-center space-y-2">
+          <Send className="w-8 h-8 text-ink-muted/60 mx-auto" strokeWidth={1.5} aria-hidden="true" />
+          <p className="text-sm font-medium text-ink">هنوز درخواست تماسی ارسال نکرده‌اید.</p>
+          <p className="text-xs text-ink-muted max-w-md mx-auto leading-relaxed">
+            در صفحهٔ نویسندگان و مترجمانی که عضو تاییدشدهٔ سامانه هستند، می‌توانید دکمهٔ «درخواست تماس» را انتخاب کنید.
+          </p>
+          <Link
+            to="/people"
+            className="inline-block text-xs font-semibold text-accent hover:underline pt-1"
+          >
+            مرور فهرست نویسندگان و مترجمان
+          </Link>
+        </div>
+      ) : (
+        <ul className="divide-y divide-border">
+          {outgoing.map((req) => {
+            const personPath = `/${req.person_role}/${encodeURIComponent(req.person_name)}`;
+            return (
+              <li key={req.id} className="py-4 first:pt-1 last:pb-1 space-y-2.5">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Link
+                        to={personPath}
+                        className="text-sm font-bold text-ink hover:text-accent transition-colors"
+                      >
+                        <bdi>{req.person_name}</bdi>
+                      </Link>
+                      <span className="text-xs text-ink-muted">
+                        · {req.person_role === 'playwright' ? 'نمایشنامه‌نویس' : 'مترجم'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-ink-muted tabular-nums">
+                      {[
+                        getContactSubjectLabel(req.subject_type),
+                        req.edition_title ? `اثر: ${req.edition_title}` : null,
+                        new Date(req.created_at).toLocaleDateString('fa-IR'),
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                  </div>
+                  <ContactStatusLabel status={req.status} />
+                </div>
+
+                <p className="text-xs text-ink-muted leading-relaxed whitespace-pre-line">
+                  {req.message}
+                </p>
+
+                {req.status === 'responded' && (req.response_message || req.shared_contact) && (
+                  <div className="p-3.5 rounded-xl bg-accent-soft/45 border border-accent/25 text-xs space-y-1.5">
+                    {req.response_message && (
+                      <p className="text-ink leading-relaxed">
+                        <span className="font-semibold text-accent me-1">پاسخ:</span>
+                        {req.response_message}
+                      </p>
+                    )}
+                    {req.shared_contact && (
+                      <p className="text-ink font-medium">
+                        <span className="font-semibold text-accent me-1">راه ارتباطی ارسالی:</span>
+                        <bdi dir="auto" className="select-all">
+                          {req.shared_contact}
+                        </bdi>
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {req.status === 'declined' && req.response_message && (
+                  <div className="p-3 rounded-lg bg-subtle border border-border text-xs text-ink-muted">
+                    <span className="font-semibold text-ink me-1">توضیح:</span>
+                    {req.response_message}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}

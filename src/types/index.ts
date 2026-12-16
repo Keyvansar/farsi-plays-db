@@ -414,3 +414,155 @@ export interface MyContributionsResponse {
   submissions: MyContributionSubmission[];
   staged_editions: MySubmittedEdition[];
 }
+
+export type ReadingStatus = 'want_to_read' | 'reading' | 'read' | 'dropped';
+export type ThemePreference = 'system' | 'light' | 'dark';
+export type ContactSubjectType = 'contact_info' | 'read_script' | 'stage_rights' | 'collaboration';
+export type ContactRequestStatus = 'pending' | 'responded' | 'declined';
+export type PersonClaimStatus = 'pending' | 'approved' | 'rejected';
+
+export interface UserAccountProfile {
+  user_id: string;
+  display_name: string | null;
+  theater_roles: string[];
+  city: string | null;
+  bio: string | null;
+  website_url: string | null;
+  social_url: string | null;
+  theme_preference: ThemePreference;
+  default_view_mode: 'editions' | 'books' | 'productions';
+  default_group_by_work: boolean;
+  default_page_size: 20 | 50 | 100;
+  accept_contact_requests: boolean;
+  contact_guidance: string | null;
+  updated_at?: string;
+}
+
+export interface UserReadingList {
+  id: string;
+  name: string;
+  description: string | null;
+  created_at: string;
+  updated_at: string;
+  item_count: number;
+}
+
+export interface UserLibraryEntry {
+  id: string;
+  edition_id: string;
+  reading_status: ReadingStatus | null;
+  is_owned: boolean;
+  personal_note: string | null;
+  created_at: string;
+  updated_at: string;
+  title_fa: string;
+  publisher: string | null;
+  publication_year_solar: number | null;
+  publication_year_gregorian: number | null;
+  publication_status: string;
+  translator_fa: string[] | null;
+  page_count: number | null;
+  cast_total: number | null;
+  duration_minutes: number | null;
+  playwright_fa: string[] | null;
+  original_title: string | null;
+  source_language: string | null;
+  list_ids: string[];
+}
+
+export interface MyLibraryResponse {
+  success: boolean;
+  lists: UserReadingList[];
+  entries: UserLibraryEntry[];
+}
+
+export interface UserSavedSearch {
+  id: string;
+  user_id: string;
+  name: string;
+  view_mode: 'editions' | 'books' | 'productions';
+  query_string: string;
+  filters_json: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PersonProfileClaim {
+  id: string;
+  user_id?: string;
+  person_name: string;
+  person_name_norm: string;
+  role: 'playwright' | 'translator';
+  verification_note: string | null;
+  verification_url: string | null;
+  status: PersonClaimStatus;
+  review_notes: string | null;
+  reviewed_at?: string | null;
+  created_at: string;
+  user_display_name?: string;
+  user_email?: string;
+}
+
+export interface PersonContactStatus {
+  is_claimed: boolean;
+  accepts_contact: boolean;
+  contact_guidance: string | null;
+  is_self: boolean;
+}
+
+export interface PersonContactRequest {
+  id: string;
+  person_name: string;
+  person_role: 'playwright' | 'translator';
+  edition_id: string | null;
+  edition_title: string | null;
+  subject_type: ContactSubjectType;
+  requester_name: string;
+  requester_group: string | null;
+  requester_contact: string | null;
+  message: string;
+  status: ContactRequestStatus;
+  response_message: string | null;
+  shared_contact: string | null;
+  created_at: string;
+  responded_at: string | null;
+}
+
+export interface MyEditHistoryItem {
+  id: string;
+  edition_id: string | null;
+  edition_title: string | null;
+  field_name: string;
+  old_value: unknown;
+  new_value: unknown;
+  changed_at: string;
+}
+
+export interface AccountOverviewResponse {
+  success: boolean;
+  profile: UserAccountProfile | null;
+  library: {
+    total: number;
+    owned: number;
+    want_to_read: number;
+    reading: number;
+    read: number;
+    dropped: number;
+    lists_count: number;
+  };
+  saved_searches_count: number;
+  contributions: {
+    submissions_total: number;
+    submissions_approved: number;
+    submissions_pending: number;
+    submissions_rejected: number;
+    staged_plays: number;
+    direct_edits: number;
+  };
+  claims: PersonProfileClaim[];
+  contacts: {
+    pending_incoming: number;
+    outgoing_total: number;
+  };
+}
+

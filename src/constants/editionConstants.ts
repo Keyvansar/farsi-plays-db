@@ -164,3 +164,56 @@ export const PRODUCTION_CREW_ROLE_SUGGESTIONS: string[] = [
   'طراح حرکت',
   'طراح پوستر و بروشور',
 ];
+
+export const READING_STATUS_OPTIONS = [
+  { value: 'want_to_read' as const, label: 'می‌خواهم بخوانم' },
+  { value: 'reading' as const, label: 'در حال خواندن' },
+  { value: 'read' as const, label: 'خوانده‌ام' },
+  { value: 'dropped' as const, label: 'رها شده' },
+] as const;
+
+export const READING_STATUS_LABELS: Record<string, string> = Object.fromEntries(
+  READING_STATUS_OPTIONS.map((opt) => [opt.value, opt.label])
+);
+
+export function getReadingStatusLabel(status: string | null | undefined): string {
+  if (!status) return '';
+  return READING_STATUS_LABELS[status] || status;
+}
+
+export const THEATER_ROLE_OPTIONS = [
+  { value: 'playwright', label: 'نمایشنامه‌نویس' },
+  { value: 'director', label: 'کارگردان' },
+  { value: 'actor', label: 'بازیگر' },
+  { value: 'translator', label: 'مترجم' },
+  { value: 'researcher', label: 'پژوهشگر / منتقد' },
+  { value: 'dramaturg', label: 'دراماتورژ' },
+  { value: 'designer', label: 'طراح / عوامل اجرا' },
+  { value: 'reader', label: 'علاقه‌مند و خواننده' },
+] as const;
+
+export const THEATER_ROLE_LABELS: Record<string, string> = Object.fromEntries(
+  THEATER_ROLE_OPTIONS.map((opt) => [opt.value, opt.label])
+);
+
+export function getTheaterRoleLabel(role: string | null | undefined): string {
+  if (!role) return '';
+  return THEATER_ROLE_LABELS[role] || role;
+}
+
+export const CONTACT_SUBJECT_OPTIONS = [
+  { value: 'contact_info' as const, label: 'درخواست اطلاعات تماس' },
+  { value: 'read_script' as const, label: 'درخواست مطالعهٔ متن' },
+  { value: 'stage_rights' as const, label: 'درخواست مجوز اجرا' },
+  { value: 'collaboration' as const, label: 'پژوهش یا پیشنهاد همکاری' },
+] as const;
+
+export const CONTACT_SUBJECT_LABELS: Record<string, string> = Object.fromEntries(
+  CONTACT_SUBJECT_OPTIONS.map((opt) => [opt.value, opt.label])
+);
+
+export function getContactSubjectLabel(subject: string | null | undefined): string {
+  if (!subject) return '';
+  return CONTACT_SUBJECT_LABELS[subject] || subject;
+}
+

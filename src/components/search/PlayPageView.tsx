@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
+  BookMarked,
   BookOpen,
   Building2,
   Check,
@@ -20,6 +21,7 @@ import { toast } from 'sonner';
 import { getEditionFull } from '../submit/submitActions';
 import { fetchWorkEditionsForComparison } from '../../utils/workEditions';
 import { usePageMeta } from '../../hooks/usePageMeta';
+import { useLibraryEntryMap } from '../../hooks/useUserAccount';
 import { joinNamesFromArray, sanitizeUrl } from '../../utils/textUtils';
 import {
   formatPersianNumber,
@@ -29,6 +31,7 @@ import {
 import {
   getCastAgeGroupLabel,
   getPublicationStatusLabel,
+  getReadingStatusLabel,
   getSourceLanguageLabel,
 } from '../../constants/editionConstants';
 import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
@@ -40,6 +43,7 @@ const EditModal = lazy(() => import('./EditModal'));
 const OwnerStagedPlayEditModal = lazy(() => import('./OwnerStagedPlayEditModal'));
 const EditSuggestModal = lazy(() => import('./EditSuggestModal'));
 const DeleteConfirmModal = lazy(() => import('./DeleteConfirmModal'));
+const LibraryEntryModal = lazy(() => import('../account/LibraryEntryModal'));
 
 interface OtherEditionRow {
   id: string;
@@ -75,6 +79,9 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
   const [showOwnerEditModal, setShowOwnerEditModal] = useState(false);
   const [suggestMode, setSuggestMode] = useState<'suggest' | 'flag' | null>(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [showLibraryModal, setShowLibraryModal] = useState(false);
+
+  const { entryMap: libraryEntryMap, lists: libraryLists } = useLibraryEntryMap(user?.id);
 
   useEffect(() => {
     return () => {
@@ -257,18 +264,56 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={handleCopyPermalink}
-            className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl border border-border-strong bg-surface hover:bg-subtle text-xs font-semibold text-ink transition-colors cursor-pointer shrink-0"
-          >
-            {copied ? (
-              <Check className="w-4 h-4 text-success" strokeWidth={2} aria-hidden="true" />
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {user?.id ? (
+              (() => {
+                const entry = libraryEntryMap.get(edition.id) || null;
+                const label = entry
+                  ? [
+                      entry.is_owned ? 'دارم' : null,
+                      entry.reading_status ? getReadingStatusLabel(entry.reading_status) : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ') || 'در کتابخانه'
+                  : 'افزودن به کتابخانه';
+                return (
+                  <button
+                    type="button"
+                    onClick={() => setShowLibraryModal(true)}
+                    className={`inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+                      entry
+                        ? 'border-accent/35 bg-accent-soft text-accent hover:border-accent'
+                        : 'border-border-strong bg-surface hover:border-accent hover:text-accent text-ink'
+                    }`}
+                  >
+                    <BookMarked className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <span>{label}</span>
+                  </button>
+                );
+              })()
             ) : (
-              <Link2 className="w-4 h-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
+              <Link
+                to="/login"
+                className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl border border-border-strong bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors"
+              >
+                <BookMarked className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>افزودن به کتابخانه</span>
+              </Link>
             )}
-            <span>{copied ? 'کپی شد' : 'کپی لینک مستقیم'}</span>
-          </button>
+
+            <button
+              type="button"
+              onClick={handleCopyPermalink}
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl border border-border-strong bg-surface hover:bg-subtle text-xs font-semibold text-ink transition-colors cursor-pointer shrink-0"
+            >
+              {copied ? (
+                <Check className="w-4 h-4 text-success" strokeWidth={2} aria-hidden="true" />
+              ) : (
+                <Link2 className="w-4 h-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
+              )}
+              <span>{copied ? 'کپی شد' : 'کپی لینک مستقیم'}</span>
+            </button>
+          </div>
         </header>
 
         {/* Body */}
@@ -695,6 +740,17 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
               setShowDeleteModal(false);
               refreshData();
             }}
+          />
+        )}
+
+        {showLibraryModal && user?.id && (
+          <LibraryEntryModal
+            userId={user.id}
+            editionId={edition.id}
+            editionTitle={edition.title_fa}
+            initialEntry={libraryEntryMap.get(edition.id) || null}
+            lists={libraryLists}
+            onClose={() => setShowLibraryModal(false)}
           />
         )}
       </Suspense>

@@ -32,5 +32,23 @@ export function invalidateCatalogQueries(queryClient: QueryClient): void {
 export function invalidateModerationQueries(queryClient: QueryClient): void {
   queryClient.invalidateQueries({ queryKey: ['pending_submissions'] });
   queryClient.invalidateQueries({ queryKey: ['flagged_editions'] });
+  queryClient.invalidateQueries({ queryKey: ['person_claims_moderation'] });
   queryClient.invalidateQueries({ queryKey: ['my_contributions'] });
 }
+
+const ACCOUNT_QUERY_KEYS = [
+  'account_overview',
+  'my_library',
+  'my_saved_searches',
+  'my_edit_history',
+  'my_contact_requests',
+  'person_contact_status',
+  'person_claims_moderation',
+] as const;
+
+export function invalidateAccountQueries(queryClient: QueryClient): void {
+  for (const key of ACCOUNT_QUERY_KEYS) {
+    queryClient.invalidateQueries({ queryKey: [key] });
+  }
+}
+
