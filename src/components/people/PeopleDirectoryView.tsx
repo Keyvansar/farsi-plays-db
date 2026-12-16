@@ -19,9 +19,12 @@ import { getPersonProfilePath, getPersonRoleLabel } from '../../constants/editio
 import { formatPersianNumber, mirrorHorizontalInRTL } from '../../utils/bilingual';
 import { normalizeFarsi } from '../../utils/textUtils';
 import DirectorDeskIcon from '../ui/DirectorDeskIcon';
+import Pagination from '../search/Pagination';
 import type { PersonRole } from '../../types';
 
 type DirectoryRoleTab = 'all' | PersonRole;
+
+const PEOPLE_PAGE_SIZE = 60;
 
 interface PersonDirectoryRow {
   person_name: string;
@@ -30,28 +33,31 @@ interface PersonDirectoryRow {
   work_count: number;
   edition_count: number;
   production_count?: number;
+  total_count?: number | null;
 }
 
 interface DirectoryQueryResult {
   rows: PersonDirectoryRow[];
+  totalCount: number;
   isLegacySchema: boolean;
 }
 
-async function fetchPeopleDirectory(
-  role: DirectoryRoleTab,
-  search: string
-): Promise<DirectoryQueryResult> {
-  if (!supabase) return { rows: [], isLegacySchema: false };
-  const cleanSearch = normalizeFarsi(search);
-  const { data, error } = await supabase.rpc('list_people_directory', {
-    p_role: role,
-    p_search: cleanSearch,
-    p_limit: 200,
-  });
-  if (error) throw error;
+function isMissingPaginatedSignatureError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const code = 'code' in err ? String((err as { code?: unknown }).code || '') : '';
+  const msg = 'message' in err ? String((err as { message?: unknown }).message || '').toLowerCase() : '';
+  return (
+    code === 'PGRST202' ||
+    code === '42883' ||
+    msg.includes('could not find the function') ||
+    msg.includes('schema cache')
+  );
+}
 
-  const rawRows = (data as PersonDirectoryRow[] | null) || [];
-  // Detect pre-migration RPC shape (did not return `roles` or `production_count`)
+function normalizeDirectoryRows(
+  rawRows: PersonDirectoryRow[],
+  role: DirectoryRoleTab
+): { rows: PersonDirectoryRow[]; isLegacySchema: boolean } {
   const isLegacySchema = rawRows.length > 0 && rawRows[0].roles === undefined;
 
   if (isLegacySchema) {
@@ -79,6 +85,57 @@ async function fetchPeopleDirectory(
   };
 }
 
+async function fetchPeopleDirectory(
+  role: DirectoryRoleTab,
+  search: string,
+  page: number
+): Promise<DirectoryQueryResult> {
+  if (!supabase) return { rows: [], totalCount: 0, isLegacySchema: false };
+  const cleanSearch = normalizeFarsi(search);
+  const offset = Math.max(0, (page - 1) * PEOPLE_PAGE_SIZE);
+
+  const paginatedRes = await supabase.rpc('list_people_directory', {
+    p_role: role,
+    p_search: cleanSearch,
+    p_limit: PEOPLE_PAGE_SIZE,
+    p_offset: offset,
+  });
+
+  if (!paginatedRes.error) {
+    const rawRows = (paginatedRes.data as PersonDirectoryRow[] | null) || [];
+    const { rows, isLegacySchema } = normalizeDirectoryRows(rawRows, role);
+    const serverTotal =
+      rawRows.length > 0 && rawRows[0].total_count != null
+        ? Number(rawRows[0].total_count)
+        : rows.length;
+    return {
+      rows,
+      totalCount: Number.isFinite(serverTotal) ? serverTotal : rows.length,
+      isLegacySchema,
+    };
+  }
+
+  if (!isMissingPaginatedSignatureError(paginatedRes.error)) {
+    throw paginatedRes.error;
+  }
+
+  // Fallback for databases that still have the 3-argument list_people_directory RPC
+  const fallbackRes = await supabase.rpc('list_people_directory', {
+    p_role: role,
+    p_search: cleanSearch,
+    p_limit: 500,
+  });
+  if (fallbackRes.error) throw fallbackRes.error;
+
+  const rawRows = (fallbackRes.data as PersonDirectoryRow[] | null) || [];
+  const { rows, isLegacySchema } = normalizeDirectoryRows(rawRows, role);
+  return {
+    rows: rows.slice(offset, offset + PEOPLE_PAGE_SIZE),
+    totalCount: rows.length,
+    isLegacySchema,
+  };
+}
+
 type RoleIconComponent = React.ComponentType<{
   className?: string;
   strokeWidth?: number | string;
@@ -97,15 +154,44 @@ function parseTabParam(raw: string | null): DirectoryRoleTab {
   return 'all';
 }
 
+function parsePageParam(raw: string | null): number {
+  if (!raw) return 1;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isFinite(parsed) && parsed >= 1 ? parsed : 1;
+}
+
 export default function PeopleDirectoryView() {
   const [searchParams, setSearchParams] = useSearchParams();
   const role: DirectoryRoleTab = parseTabParam(searchParams.get('tab'));
+  const page = parsePageParam(searchParams.get('page'));
   const [searchTerm, setSearchTerm] = useState('');
   const debouncedSearch = useDebouncedValue(searchTerm, 250);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
+  const updateParams = (nextRole: DirectoryRoleTab, nextPage: number, replace = true) => {
+    const next = new URLSearchParams();
+    if (nextRole !== 'all') next.set('tab', nextRole);
+    if (nextPage > 1) next.set('page', String(nextPage));
+    setSearchParams(next, { replace });
+  };
+
   const handleTabChange = (nextRole: DirectoryRoleTab) => {
-    setSearchParams(nextRole === 'all' ? {} : { tab: nextRole }, { replace: true });
+    updateParams(nextRole, 1, true);
+  };
+
+  const handleSearchChange = (value: string) => {
+    setSearchTerm(value);
+    if (page !== 1) {
+      updateParams(role, 1, true);
+    }
+  };
+
+  const handlePageChange = (nextPage: number) => {
+    const clamped = Math.max(1, nextPage);
+    updateParams(role, clamped, false);
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
   const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
@@ -123,12 +209,16 @@ export default function PeopleDirectoryView() {
   const normalizedDebouncedSearch = normalizeFarsi(debouncedSearch);
 
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ['people_directory', role, normalizedDebouncedSearch],
-    queryFn: () => fetchPeopleDirectory(role, normalizedDebouncedSearch),
+    queryKey: ['people_directory', role, normalizedDebouncedSearch, page],
+    queryFn: () => fetchPeopleDirectory(role, normalizedDebouncedSearch, page),
     staleTime: 60 * 1000,
   });
 
   const people = data?.rows || [];
+  const totalCount = data?.totalCount ?? people.length;
+  const totalPages = Math.max(1, Math.ceil(totalCount / PEOPLE_PAGE_SIZE));
+  const rangeStart = totalCount === 0 ? 0 : (page - 1) * PEOPLE_PAGE_SIZE + 1;
+  const rangeEnd = Math.min(totalCount, (page - 1) * PEOPLE_PAGE_SIZE + people.length);
   const isLegacySchema = Boolean(data?.isLegacySchema);
 
   const { suggestions } = useSearchSuggestions({
@@ -218,7 +308,7 @@ export default function PeopleDirectoryView() {
             type="text"
             dir="rtl"
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => handleSearchChange(e.target.value)}
             placeholder={searchPlaceholder}
             className="flex-1 min-w-0 h-9 ps-3 pe-1 bg-transparent text-ink text-start placeholder:text-ink-muted text-sm focus:outline-none focus-visible:outline-none"
           />
@@ -226,7 +316,7 @@ export default function PeopleDirectoryView() {
             <>
               <button
                 type="button"
-                onClick={() => setSearchTerm('')}
+                onClick={() => handleSearchChange('')}
                 aria-label="پاک کردن عبارت جست‌وجو"
                 title="پاک کردن"
                 className="w-9 h-9 inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-subtle transition-colors duration-150 shrink-0 cursor-pointer"
@@ -252,11 +342,21 @@ export default function PeopleDirectoryView() {
       </div>
 
       {/* Results Count */}
-      <p className="text-sm text-ink-muted tabular-nums" role="status" aria-live="polite">
-        {isLoading
-          ? 'در حال بارگذاری فهرست…'
-          : `${formatPersianNumber(people.length)} ${countEntityLabel} یافت شد`}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-ink-muted tabular-nums">
+        <p role="status" aria-live="polite">
+          {isLoading
+            ? 'در حال بارگذاری فهرست…'
+            : normalizedDebouncedSearch
+              ? `${formatPersianNumber(totalCount)} ${countEntityLabel} یافت شد`
+              : `${formatPersianNumber(totalCount)} ${countEntityLabel}`}
+        </p>
+        {!isLoading && totalPages > 1 && people.length > 0 && (
+          <p className="text-xs text-ink-muted tabular-nums">
+            نمایش {formatPersianNumber(rangeStart)} تا {formatPersianNumber(rangeEnd)} از{' '}
+            {formatPersianNumber(totalCount)}
+          </p>
+        )}
+      </div>
 
       {error && (
         <div
@@ -288,12 +388,23 @@ export default function PeopleDirectoryView() {
             <SearchX className="w-5 h-5" strokeWidth={1.5} aria-hidden="true" />
           </div>
           <p className="text-sm text-ink-muted font-medium">
-            {isLegacySchema && role === 'director'
-              ? 'فهرست کارگردانان پس از اجرای مایگریشن یکپارچه‌سازی اشخاص در پایگاه داده فعال می‌شود.'
-              : normalizeFarsi(searchTerm)
-                ? 'موردی با این نام یافت نشد.'
-                : `هنوز موردی در بخش ${countEntityLabel} ثبت نشده است.`}
+            {page > 1
+              ? 'در این صفحه موردی وجود ندارد.'
+              : isLegacySchema && role === 'director'
+                ? 'فهرست کارگردانان پس از اجرای مایگریشن یکپارچه‌سازی اشخاص در پایگاه داده فعال می‌شود.'
+                : normalizeFarsi(searchTerm)
+                  ? 'موردی با این نام یافت نشد.'
+                  : `هنوز موردی در بخش ${countEntityLabel} ثبت نشده است.`}
           </p>
+          {page > 1 && (
+            <button
+              type="button"
+              onClick={() => handlePageChange(1)}
+              className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-2 rounded-lg bg-accent-soft text-accent text-xs font-semibold cursor-pointer"
+            >
+              <span>بازگشت به صفحهٔ اول</span>
+            </button>
+          )}
           {suggestions.length > 0 && (
             <div className="pt-1 space-y-2 max-w-md mx-auto">
               <p className="text-xs font-semibold text-ink-muted inline-flex items-center gap-1.5">
@@ -305,7 +416,7 @@ export default function PeopleDirectoryView() {
                   <button
                     key={item.suggestion}
                     type="button"
-                    onClick={() => setSearchTerm(item.suggestion)}
+                    onClick={() => handleSearchChange(item.suggestion)}
                     className="min-h-[34px] px-3 py-1 rounded-xl border border-border-strong bg-surface hover:border-accent hover:bg-accent-soft text-xs font-semibold text-ink hover:text-accent transition-colors cursor-pointer"
                   >
                     <bdi>{item.suggestion}</bdi>
@@ -317,7 +428,7 @@ export default function PeopleDirectoryView() {
           {searchTerm && (
             <button
               type="button"
-              onClick={() => setSearchTerm('')}
+              onClick={() => handleSearchChange('')}
               className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-2 rounded-lg bg-accent-soft text-accent text-xs font-semibold cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
@@ -326,58 +437,66 @@ export default function PeopleDirectoryView() {
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {people.map((person) => {
-            const targetUrl = getPersonProfilePath(person.person_name);
-            const activeRoles = person.roles && person.roles.length > 0 ? person.roles : [];
-            const roleSummary = activeRoles.map((r) => getPersonRoleLabel(r)).join(' · ');
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {people.map((person) => {
+              const targetUrl = getPersonProfilePath(person.person_name);
+              const activeRoles = person.roles && person.roles.length > 0 ? person.roles : [];
+              const roleSummary = activeRoles.map((r) => getPersonRoleLabel(r)).join(' · ');
 
-            const countParts: string[] = [];
-            if (person.work_count > 0) {
-              countParts.push(`${formatPersianNumber(person.work_count)} اثر`);
-            }
-            if (person.edition_count > 0) {
-              countParts.push(`${formatPersianNumber(person.edition_count)} نسخه`);
-            }
-            if (person.production_count && person.production_count > 0) {
-              countParts.push(`${formatPersianNumber(person.production_count)} کارگردانی`);
-            }
+              const countParts: string[] = [];
+              if (person.work_count > 0) {
+                countParts.push(`${formatPersianNumber(person.work_count)} اثر`);
+              }
+              if (person.edition_count > 0) {
+                countParts.push(`${formatPersianNumber(person.edition_count)} نسخه`);
+              }
+              if (person.production_count && person.production_count > 0) {
+                countParts.push(`${formatPersianNumber(person.production_count)} کارگردانی`);
+              }
 
-            return (
-              <Link
-                key={person.person_name}
-                to={targetUrl}
-                className="group surface-card surface-card-interactive p-4 rounded-xl flex items-center justify-between gap-3"
-              >
-                <div className="min-w-0 space-y-1">
-                  <h2 className="font-bold text-ink group-hover:text-accent transition-colors duration-150 truncate">
-                    <bdi>{person.person_name}</bdi>
-                  </h2>
-                  {person.latin_names && person.latin_names.length > 0 && (
-                    <p className="text-xs text-ink-muted truncate" dir="ltr">
-                      <bdi>{person.latin_names.join(', ')}</bdi>
-                    </p>
-                  )}
-                  {roleSummary && (
-                    <p className="text-xs font-semibold text-accent truncate">
-                      {roleSummary}
-                    </p>
-                  )}
-                  {countParts.length > 0 && (
-                    <p className="text-xs text-ink-muted tabular-nums">
-                      {countParts.join(' · ')}
-                    </p>
-                  )}
-                </div>
-                <ChevronRight
-                  className="w-4 h-4 text-ink-muted group-hover:text-accent icon-mirror shrink-0 transition-colors duration-150"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
-              </Link>
-            );
-          })}
-        </div>
+              return (
+                <Link
+                  key={person.person_name}
+                  to={targetUrl}
+                  className="group surface-card surface-card-interactive p-4 rounded-xl flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <h2 className="font-bold text-ink group-hover:text-accent transition-colors duration-150 truncate">
+                      <bdi>{person.person_name}</bdi>
+                    </h2>
+                    {person.latin_names && person.latin_names.length > 0 && (
+                      <p className="text-xs text-ink-muted truncate" dir="ltr">
+                        <bdi>{person.latin_names.join(', ')}</bdi>
+                      </p>
+                    )}
+                    {roleSummary && (
+                      <p className="text-xs font-semibold text-accent truncate">
+                        {roleSummary}
+                      </p>
+                    )}
+                    {countParts.length > 0 && (
+                      <p className="text-xs text-ink-muted tabular-nums">
+                        {countParts.join(' · ')}
+                      </p>
+                    )}
+                  </div>
+                  <ChevronRight
+                    className="w-4 h-4 text-ink-muted group-hover:text-accent icon-mirror shrink-0 transition-colors duration-150"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                </Link>
+              );
+            })}
+          </div>
+
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            onPageChange={handlePageChange}
+          />
+        </>
       )}
     </main>
   );

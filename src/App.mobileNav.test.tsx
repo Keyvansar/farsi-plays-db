@@ -77,4 +77,26 @@ describe('App mobile navigation drawer', () => {
     expect(toggleButton).toHaveAttribute('aria-expanded', 'false');
     expect(document.activeElement).toBe(toggleButton);
   });
+
+  it('orders Search and Theme toggle before Login/Profile and opens Quick Search modal', async () => {
+    renderApp();
+    await screen.findByTestId('mock-search-view');
+
+    const searchBtn = screen.getByRole('button', { name: 'جست‌وجوی سریع' });
+    const themeBtn = screen.getByRole('button', { name: /تغییر به حالت/ });
+    const loginLink = screen.getAllByRole('link', { name: 'ورود / ثبت‌نام' })[0];
+
+    expect(
+      Boolean(searchBtn.compareDocumentPosition(themeBtn) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true);
+    expect(
+      Boolean(themeBtn.compareDocumentPosition(loginLink) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true);
+
+    fireEvent.click(searchBtn);
+    const quickSearchInput = await screen.findByRole('combobox', {
+      name: /جست‌وجوی سریع/,
+    });
+    expect(quickSearchInput).toBeInTheDocument();
+  });
 });

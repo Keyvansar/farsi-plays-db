@@ -16,6 +16,8 @@ const respondPersonContactRequestMock = vi.fn();
 const fetchMySavedSearchesMock = vi.fn();
 const fetchMyContributionsMock = vi.fn();
 const submitPersonClaimMock = vi.fn();
+const deletePersonClaimMock = vi.fn();
+const upsertUserProfileMock = vi.fn();
 
 vi.mock('sonner', () => ({
   toast: {
@@ -51,6 +53,8 @@ vi.mock('./account/accountActions', async () => {
     respondPersonContactRequest: (...args: unknown[]) => respondPersonContactRequestMock(...args),
     fetchMySavedSearches: () => fetchMySavedSearchesMock(),
     submitPersonClaim: (...args: unknown[]) => submitPersonClaimMock(...args),
+    deletePersonClaim: (...args: unknown[]) => deletePersonClaimMock(...args),
+    upsertUserProfile: (...args: unknown[]) => upsertUserProfileMock(...args),
   };
 });
 
@@ -171,6 +175,12 @@ describe('AccountView Dashboard', () => {
     });
     respondPersonContactRequestMock.mockResolvedValue(undefined);
     submitPersonClaimMock.mockResolvedValue('claim-new');
+    deletePersonClaimMock.mockResolvedValue(undefined);
+    upsertUserProfileMock.mockImplementation(async (input: Record<string, unknown>) => ({
+      ...sampleOverview.profile,
+      ...input,
+      updated_at: '2026-12-16T12:00:00Z',
+    }));
   });
 
   it('renders overview identity, verified claim link, and navigates to saved searches', async () => {
@@ -232,6 +242,165 @@ describe('AccountView Dashboard', () => {
           role: 'playwright',
         })
       );
+    });
+  });
+
+  it('allows editing display name and city and persists updated profile', async () => {
+    const user = userEvent.setup();
+    fetchAccountOverviewMock
+      .mockResolvedValueOnce(sampleOverview)
+      .mockResolvedValue({
+        ...sampleOverview,
+        profile: {
+          ...sampleOverview.profile!,
+          display_name: 'سارا مرادی',
+          city: 'شیراز',
+          updated_at: '2026-12-16T12:00:00Z',
+        },
+      });
+
+    renderAccount('/account?tab=profile');
+
+    const displayNameInput = await screen.findByLabelText('نام نمایشی');
+    const cityInput = screen.getByLabelText('شهر فعالیت');
+
+    await waitFor(() => {
+      expect(cityInput).toHaveValue('تهران');
+    });
+
+    await user.clear(displayNameInput);
+    await user.type(displayNameInput, 'سارا مرادی');
+    await user.clear(cityInput);
+    await user.type(cityInput, 'شیراز');
+    await user.click(screen.getByRole('button', { name: 'ذخیرهٔ پروفایل' }));
+
+    await waitFor(() => {
+      expect(upsertUserProfileMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          user_id: 'user-42',
+          display_name: 'سارا مرادی',
+          city: 'شیراز',
+        })
+      );
+    });
+    expect(displayNameInput).toHaveValue('سارا مرادی');
+    expect(cityInput).toHaveValue('شیراز');
+  });
+
+  it('allows clearing display name and city via inline clear buttons without snapping back after refetch', async () => {
+    const user = userEvent.setup();
+    fetchAccountOverviewMock
+      .mockResolvedValueOnce(sampleOverview)
+      .mockResolvedValue({
+        ...sampleOverview,
+        profile: {
+          ...sampleOverview.profile!,
+          display_name: null,
+          city: null,
+          updated_at: '2026-12-16T12:05:00Z',
+        },
+      });
+
+    renderAccount('/account?tab=profile');
+
+    const displayNameInput = await screen.findByLabelText('نام نمایشی');
+    const cityInput = screen.getByLabelText('شهر فعالیت');
+
+    await waitFor(() => {
+      expect(cityInput).toHaveValue('تهران');
+    });
+
+    await user.click(screen.getByRole('button', { name: 'پاک کردن نام نمایشی' }));
+    await user.click(screen.getByRole('button', { name: 'پاک کردن شهر فعالیت' }));
+    expect(displayNameInput).toHaveValue('');
+    expect(cityInput).toHaveValue('');
+
+    await user.click(screen.getByRole('button', { name: 'ذخیرهٔ پروفایل' }));
+
+    await waitFor(() => {
+      expect(upsertUserProfileMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          user_id: 'user-42',
+          display_name: null,
+          city: null,
+        })
+      );
+    });
+
+    // Must remain cleared even after overview refetch completes
+    await waitFor(() => {
+      expect(fetchAccountOverviewMock).toHaveBeenCalledTimes(2);
+    });
+    expect(displayNameInput).toHaveValue('');
+    expect(cityInput).toHaveValue('');
+  });
+
+  it('allows clearing all professional profile fields via inline confirmation', async () => {
+    const user = userEvent.setup();
+    fetchAccountOverviewMock
+      .mockResolvedValueOnce(sampleOverview)
+      .mockResolvedValue({
+        ...sampleOverview,
+        profile: {
+          ...sampleOverview.profile!,
+          display_name: null,
+          city: null,
+          bio: null,
+          theater_roles: [],
+          website_url: null,
+          social_url: null,
+          updated_at: '2026-12-16T12:10:00Z',
+        },
+      });
+
+    renderAccount('/account?tab=profile');
+
+    const cityInput = await screen.findByLabelText('شهر فعالیت');
+    await waitFor(() => {
+      expect(cityInput).toHaveValue('تهران');
+    });
+
+    await user.click(screen.getByRole('button', { name: 'پاک کردن اطلاعات پروفایل' }));
+    await user.click(screen.getByRole('button', { name: 'تأیید حذف' }));
+
+    await waitFor(() => {
+      expect(upsertUserProfileMock).toHaveBeenCalledWith({
+        user_id: 'user-42',
+        display_name: null,
+        theater_roles: [],
+        city: null,
+        bio: null,
+        website_url: null,
+        social_url: null,
+      });
+    });
+
+    expect(screen.getByLabelText('نام نمایشی')).toHaveValue('');
+    expect(cityInput).toHaveValue('');
+    expect(screen.getByLabelText('معرفی کوتاه')).toHaveValue('');
+  });
+
+  it('allows disconnecting an existing approved person claim via inline confirmation', async () => {
+    const user = userEvent.setup();
+    fetchAccountOverviewMock
+      .mockResolvedValueOnce(sampleOverview)
+      .mockResolvedValue({
+        ...sampleOverview,
+        claims: [],
+      });
+
+    renderAccount('/account?tab=profile');
+
+    const disconnectBtn = await screen.findByRole('button', { name: /قطع اتصال مریم رضایی/ });
+    await user.click(disconnectBtn);
+    await user.click(screen.getByRole('button', { name: 'تأیید قطع اتصال' }));
+
+    await waitFor(() => {
+      expect(deletePersonClaimMock).toHaveBeenCalledWith('claim-1');
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /قطع اتصال مریم رضایی/ })).not.toBeInTheDocument();
     });
   });
 });

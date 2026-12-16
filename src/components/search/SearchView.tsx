@@ -79,9 +79,9 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
   const { entryMap: libraryEntryMap, lists: libraryLists } = useLibraryEntryMap(user?.id);
   const accountOverviewQuery = useAccountOverview(user?.id);
 
-  // Focus & scroll search input on top-bar trigger, ?focus=search param, or '/' shortcut
+  // Focus & scroll search input if navigated with ?focus=search param
   useEffect(() => {
-    const focusSearchInput = () => {
+    const handleCustomFocus = () => {
       const input = searchInputRef.current;
       if (!input) return;
       if (typeof input.scrollIntoView === 'function') {
@@ -91,23 +91,9 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
       input.select();
     };
 
-    const handleCustomFocus = () => focusSearchInput();
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
-      const target = e.target as HTMLElement | null;
-      const tag = target?.tagName?.toLowerCase();
-      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
-        return;
-      }
-      e.preventDefault();
-      focusSearchInput();
-    };
-
     window.addEventListener('catalog:focus-search', handleCustomFocus);
-    window.addEventListener('keydown', handleKeyDown);
     return () => {
       window.removeEventListener('catalog:focus-search', handleCustomFocus);
-      window.removeEventListener('keydown', handleKeyDown);
     };
   }, []);
 
