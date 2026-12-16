@@ -35,7 +35,7 @@ import {
   getCurrentSolarYear,
   getTodayIsoDate,
 } from '../../utils/jalaliDate';
-import { downloadPersonalLibraryCsv } from '../../utils/libraryExport';
+import { buildExportLookup, downloadPersonalLibraryCsv } from '../../utils/libraryExport';
 import {
   deleteReadingGoal,
   upsertReadingGoal,
@@ -50,7 +50,9 @@ import type {
   LibraryPreferences,
   PublicReadingEntry,
   UserLibraryEntry,
+  UserPersonalTag,
   UserReadingGoal,
+  UserReadingList,
 } from '../../types';
 
 type MetricMode = 'plays' | 'pages';
@@ -61,6 +63,8 @@ export interface LibraryStatsSectionProps {
   ownerDisplayName?: string;
   entries: Array<UserLibraryEntry | PublicReadingEntry>;
   goals: UserReadingGoal[];
+  lists?: UserReadingList[];
+  tags?: UserPersonalTag[];
   preferences?: LibraryPreferences;
   onEditEntry?: (entry: UserLibraryEntry) => void;
   onJumpToUndated?: () => void;
@@ -146,6 +150,8 @@ export default function LibraryStatsSection({
   ownerDisplayName,
   entries,
   goals,
+  lists = [],
+  tags = [],
   preferences,
   onEditEntry,
   onJumpToUndated,
@@ -291,7 +297,7 @@ export default function LibraryStatsSection({
     }
 
     const tag = selectedYear === 'all' ? 'all' : String(selectedYear);
-    downloadPersonalLibraryCsv(toExport, tag, true);
+    downloadPersonalLibraryCsv(toExport, tag, true, buildExportLookup(lists, tags));
     toast.success(`فایل گزارش (${formatPersianNumber(toExport.length)} ردیف) دانلود شد.`);
   };
 

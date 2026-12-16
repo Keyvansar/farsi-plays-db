@@ -2,6 +2,8 @@ import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
+  Bookmark,
+  BookMarked,
   BookOpen,
   Building2,
   Check,
@@ -16,15 +18,17 @@ import {
 import { toast } from 'sonner';
 import { getBookDetail } from '../../hooks/useSearchBooks';
 import { getEditionFull } from '../submit/submitActions';
+import { useLibraryEntryMap } from '../../hooks/useUserAccount';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { joinNamesFromArray, sanitizeUrl } from '../../utils/textUtils';
 import { formatPersianNumber, formatPersianYear } from '../../utils/bilingual';
-import { getPublicationStatusLabel } from '../../constants/editionConstants';
+import { getPublicationStatusLabel, getReadingStatusLabel } from '../../constants/editionConstants';
 import type { Book, Edition } from '../../types';
 
 const BookEditModal = lazy(() => import('./BookEditModal'));
 const BookEditSuggestModal = lazy(() => import('./BookEditSuggestModal'));
 const EditSuggestModal = lazy(() => import('./EditSuggestModal'));
+const BookLibraryEntryModal = lazy(() => import('../account/BookLibraryEntryModal'));
 
 interface BookPageViewProps {
   user?: { id?: string; email?: string } | null;
@@ -37,7 +41,15 @@ export default function BookPageView({ user = null, canModerate = false }: BookP
   const [showEditBook, setShowEditBook] = useState(false);
   const [showSuggestBook, setShowSuggestBook] = useState(false);
   const [flagEdition, setFlagEdition] = useState<Edition | null>(null);
+  const [showLibraryModal, setShowLibraryModal] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const {
+    bookEntryMap,
+    lists: libraryLists,
+    tags: libraryTags,
+    preferences: libraryPreferences,
+  } = useLibraryEntryMap(user?.id);
 
   useEffect(() => {
     return () => {
@@ -163,6 +175,31 @@ export default function BookPageView({ user = null, canModerate = false }: BookP
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {user?.id && (
+              <button
+                type="button"
+                onClick={() => setShowLibraryModal(true)}
+                className={`inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+                  bookEntryMap.get(book.id)
+                    ? 'bg-accent-soft text-accent border-accent/35 hover:bg-accent hover:text-accent-fg'
+                    : 'border-border-strong bg-surface hover:bg-subtle text-ink hover:text-accent'
+                }`}
+              >
+                {bookEntryMap.get(book.id)?.is_owned ? (
+                  <BookMarked className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                ) : (
+                  <Bookmark className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                )}
+                <span>
+                  {(() => {
+                    const entry = bookEntryMap.get(book.id);
+                    if (!entry) return 'افزودن به کتابخانه';
+                    if (entry.reading_status) return getReadingStatusLabel(entry.reading_status);
+                    return entry.is_owned ? 'در کتابخانه (دارم)' : 'در کتابخانهٔ من';
+                  })()}
+                </span>
+              </button>
+            )}
             {canModerate && (
               <button
                 type="button"
@@ -364,6 +401,19 @@ export default function BookPageView({ user = null, canModerate = false }: BookP
             initialFlagType="collection_split"
             onClose={() => setFlagEdition(null)}
             onSubmitted={() => setFlagEdition(null)}
+          />
+        )}
+
+        {showLibraryModal && user?.id && book && (
+          <BookLibraryEntryModal
+            userId={user.id}
+            bookId={book.id}
+            bookTitle={book.title_fa}
+            initialEntry={bookEntryMap.get(book.id) || null}
+            lists={libraryLists}
+            tags={libraryTags}
+            autoFillDates={libraryPreferences.auto_fill_reading_dates}
+            onClose={() => setShowLibraryModal(false)}
           />
         )}
       </Suspense>

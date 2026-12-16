@@ -11,10 +11,12 @@ import type {
   PersonContactStatus,
   PersonProfileClaim,
   PersonRole,
+  PersonalTagColor,
   PublicReadingProfileResponse,
   ReadingStatus,
   ThemePreference,
   UserAccountProfile,
+  UserPersonalTag,
   UserReadingGoal,
   UserReadingList,
   UserSavedSearch,
@@ -159,7 +161,19 @@ export async function fetchMyLibrary(): Promise<MyLibraryResponse> {
   return {
     success: true,
     lists: Array.isArray(res.lists) ? res.lists : [],
-    entries: Array.isArray(res.entries) ? res.entries : [],
+    tags: Array.isArray(res.tags) ? res.tags : [],
+    entries: Array.isArray(res.entries)
+      ? res.entries.map((e) => ({ ...e, tag_ids: Array.isArray(e.tag_ids) ? e.tag_ids : [] }))
+      : [],
+    book_entries: Array.isArray(res.book_entries)
+      ? res.book_entries.map((b) => ({
+          ...b,
+          list_ids: Array.isArray(b.list_ids) ? b.list_ids : [],
+          tag_ids: Array.isArray(b.tag_ids) ? b.tag_ids : [],
+          playwrights_fa: Array.isArray(b.playwrights_fa) ? b.playwrights_fa : [],
+          translators_fa: Array.isArray(b.translators_fa) ? b.translators_fa : [],
+        }))
+      : [],
     goals: Array.isArray(res.goals) ? res.goals : [],
     preferences: {
       auto_fill_reading_dates: res.preferences?.auto_fill_reading_dates ?? true,
@@ -174,6 +188,7 @@ export interface UpsertLibraryEntryInput {
   isOwned: boolean;
   personalNote?: string | null;
   listIds?: string[] | null;
+  tagIds?: string[] | null;
   startedAt?: string | null;
   finishedAt?: string | null;
   updateDates?: boolean;
@@ -192,22 +207,38 @@ export async function upsertLibraryEntry(input: UpsertLibraryEntryInput): Promis
     p_list_ids: input.listIds === undefined ? null : input.listIds,
   };
 
-  let { data, error } = await client.rpc('upsert_library_entry', {
+  const datesPayload = {
     ...basePayload,
     p_started_at: input.startedAt ?? null,
     p_finished_at: input.finishedAt ?? null,
     p_update_dates: Boolean(input.updateDates),
+  };
+
+  let { data, error } = await client.rpc('upsert_library_entry', {
+    ...datesPayload,
+    p_tag_ids: input.tagIds === undefined ? null : input.tagIds,
   });
 
   if (error && isAccountMigrationMissingError(error)) {
-    if (input.updateDates && (input.startedAt || input.finishedAt)) {
+    if (Array.isArray(input.tagIds) && input.tagIds.length > 0) {
       throw new Error(
-        'ثبت تاریخ مطالعه نیازمند اعمال آخرین مایگریشن پایگاه داده (20261216040000) است.'
+        'ذخیرهٔ برچسب‌های شخصی نیازمند اعمال آخرین مایگریشن پایگاه داده (20261216050000) است.'
       );
     }
-    const fallback = await client.rpc('upsert_library_entry', basePayload);
-    data = fallback.data;
-    error = fallback.error;
+    const fallbackDates = await client.rpc('upsert_library_entry', datesPayload);
+    data = fallbackDates.data;
+    error = fallbackDates.error;
+
+    if (error && isAccountMigrationMissingError(error)) {
+      if (input.updateDates && (input.startedAt || input.finishedAt)) {
+        throw new Error(
+          'ثبت تاریخ مطالعه نیازمند اعمال آخرین مایگریشن پایگاه داده (20261216040000) است.'
+        );
+      }
+      const fallbackBase = await client.rpc('upsert_library_entry', basePayload);
+      data = fallbackBase.data;
+      error = fallbackBase.error;
+    }
   }
 
   if (error) throw error;
@@ -219,6 +250,128 @@ export async function upsertLibraryEntry(input: UpsertLibraryEntryInput): Promis
     removed: Boolean(res.removed),
     edition_id: res.edition_id || input.editionId,
   };
+}
+
+export interface UpsertBookLibraryEntryInput {
+  bookId: string;
+  readingStatus: ReadingStatus | null;
+  isOwned: boolean;
+  personalNote?: string | null;
+  listIds?: string[] | null;
+  tagIds?: string[] | null;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+  updateDates?: boolean;
+}
+
+export async function upsertBookLibraryEntry(input: UpsertBookLibraryEntryInput): Promise<{
+  removed: boolean;
+  book_id: string;
+}> {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('upsert_book_library_entry', {
+    p_book_id: input.bookId,
+    p_reading_status: input.readingStatus,
+    p_is_owned: input.isOwned,
+    p_personal_note: input.personalNote ? normalizeFarsi(input.personalNote) : null,
+    p_list_ids: input.listIds === undefined ? null : input.listIds,
+    p_started_at: input.startedAt ?? null,
+    p_finished_at: input.finishedAt ?? null,
+    p_update_dates: Boolean(input.updateDates),
+    p_tag_ids: input.tagIds === undefined ? null : input.tagIds,
+  });
+
+  if (error) {
+    if (isAccountMigrationMissingError(error)) {
+      throw new Error(
+        'افزودن کتاب به کتابخانهٔ شخصی نیازمند اعمال آخرین مایگریشن پایگاه داده (20261216050000) است.'
+      );
+    }
+    throw error;
+  }
+
+  const res = data as { success?: boolean; removed?: boolean; book_id?: string; error?: string } | null;
+  if (!res?.success) {
+    throw new Error(res?.error || 'خطا در ذخیرهٔ کتاب در کتابخانهٔ شخصی');
+  }
+  return {
+    removed: Boolean(res.removed),
+    book_id: res.book_id || input.bookId,
+  };
+}
+
+export async function createPersonalTag(
+  name: string,
+  color: PersonalTagColor = 'accent'
+): Promise<UserPersonalTag> {
+  const client = requireSupabase();
+  const cleanName = normalizeFarsi(name).replace(/^#+/, '').trim();
+  if (!cleanName) throw new Error('نام برچسب الزامی است.');
+
+  const { data, error } = await client.rpc('create_personal_tag', {
+    p_name: cleanName,
+    p_color: color,
+  });
+  if (error) {
+    if (isAccountMigrationMissingError(error)) {
+      throw new Error(
+        'ساخت برچسب شخصی نیازمند اعمال آخرین مایگریشن پایگاه داده (20261216050000) است.'
+      );
+    }
+    throw error;
+  }
+  const res = data as { success?: boolean; tag?: UserPersonalTag; error?: string } | null;
+  if (!res?.success || !res.tag) {
+    throw new Error(res?.error || 'خطا در ساخت برچسب شخصی');
+  }
+  return res.tag;
+}
+
+export async function updatePersonalTag(
+  tagId: string,
+  name: string,
+  color: PersonalTagColor = 'accent'
+): Promise<void> {
+  const client = requireSupabase();
+  const cleanName = normalizeFarsi(name).replace(/^#+/, '').trim();
+  if (!cleanName) throw new Error('نام برچسب الزامی است.');
+
+  const { data, error } = await client.rpc('update_personal_tag', {
+    p_tag_id: tagId,
+    p_name: cleanName,
+    p_color: color,
+  });
+  if (error) {
+    if (isAccountMigrationMissingError(error)) {
+      throw new Error(
+        'ویرایش برچسب شخصی نیازمند اعمال آخرین مایگریشن پایگاه داده (20261216050000) است.'
+      );
+    }
+    throw error;
+  }
+  const res = data as { success?: boolean; error?: string } | null;
+  if (!res?.success) {
+    throw new Error(res?.error || 'خطا در ویرایش برچسب شخصی');
+  }
+}
+
+export async function deletePersonalTag(tagId: string): Promise<void> {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('delete_personal_tag', {
+    p_tag_id: tagId,
+  });
+  if (error) {
+    if (isAccountMigrationMissingError(error)) {
+      throw new Error(
+        'حذف برچسب شخصی نیازمند اعمال آخرین مایگریشن پایگاه داده (20261216050000) است.'
+      );
+    }
+    throw error;
+  }
+  const res = data as { success?: boolean; error?: string } | null;
+  if (!res?.success) {
+    throw new Error(res?.error || 'خطا در حذف برچسب شخصی');
+  }
 }
 
 export async function upsertReadingGoal(input: {

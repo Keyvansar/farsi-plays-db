@@ -10,7 +10,7 @@ import {
   fetchPublicReadingProfile,
   isAccountMigrationMissingError,
 } from '../components/account/accountActions';
-import type { UserLibraryEntry } from '../types';
+import type { UserBookLibraryEntry, UserLibraryEntry } from '../types';
 
 export function useAccountOverview(userId?: string | null) {
   return useQuery({
@@ -33,8 +33,8 @@ export function useMyLibrary(userId?: string | null) {
 }
 
 /**
- * Lightweight lookup map (edition_id -> UserLibraryEntry) shared across
- * catalog cards, modals, and play pages without extra network requests.
+ * Lightweight lookup maps (edition_id -> UserLibraryEntry, book_id -> UserBookLibraryEntry)
+ * plus personal categories & tags shared across catalog cards, modals, and detail pages.
  */
 export function useLibraryEntryMap(userId?: string | null) {
   const query = useMyLibrary(userId);
@@ -46,9 +46,19 @@ export function useLibraryEntryMap(userId?: string | null) {
     return map;
   }, [query.data]);
 
+  const bookEntryMap = useMemo(() => {
+    const map = new Map<string, UserBookLibraryEntry>();
+    for (const entry of query.data?.book_entries || []) {
+      map.set(entry.book_id, entry);
+    }
+    return map;
+  }, [query.data]);
+
   return {
     entryMap,
+    bookEntryMap,
     lists: query.data?.lists || [],
+    tags: query.data?.tags || [],
     goals: query.data?.goals || [],
     preferences: query.data?.preferences || {
       auto_fill_reading_dates: true,

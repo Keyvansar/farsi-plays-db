@@ -1,8 +1,19 @@
 import React, { useState } from 'react';
-import { BookOpen, ChevronLeft, Feather, Languages, Library, Users, X } from 'lucide-react';
+import {
+  Bookmark,
+  BookMarked,
+  BookOpen,
+  ChevronLeft,
+  Feather,
+  Languages,
+  Library,
+  Users,
+  X,
+} from 'lucide-react';
 import { joinNamesFromArray } from '../../utils/textUtils';
 import { formatPersianNumber, formatPersianYear } from '../../utils/bilingual';
-import type { Book } from '../../types';
+import { getReadingStatusLabel } from '../../constants/editionConstants';
+import type { Book, UserBookLibraryEntry } from '../../types';
 
 const INITIAL_CHIP_LIMIT = 8;
 
@@ -18,9 +29,17 @@ export interface BookCardProps {
   book: Book | null | undefined;
   onClick: (book: Book) => void;
   onOpenPlay?: (editionId: string) => void | Promise<void>;
+  libraryEntry?: UserBookLibraryEntry | null;
+  onOpenLibrary?: (book: Book) => void;
 }
 
-export default function BookCard({ book, onClick, onOpenPlay }: BookCardProps) {
+export default function BookCard({
+  book,
+  onClick,
+  onOpenPlay,
+  libraryEntry = null,
+  onOpenLibrary,
+}: BookCardProps) {
   const [expandedPlayId, setExpandedPlayId] = useState<string | null>(null);
   const [showAllChips, setShowAllChips] = useState(false);
   const [openingPlayId, setOpeningPlayId] = useState<string | null>(null);
@@ -106,6 +125,41 @@ export default function BookCard({ book, onClick, onOpenPlay }: BookCardProps) {
               <BookOpen className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
               <span>تک‌نمایشنامه</span>
             </span>
+          )}
+
+          {onOpenLibrary && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenLibrary(book);
+              }}
+              aria-label={
+                libraryEntry
+                  ? `ویرایش وضعیت «${book.title_fa}» در کتابخانهٔ شخصی`
+                  : `افزودن «${book.title_fa}» به کتابخانهٔ شخصی`
+              }
+              className={`relative z-10 min-h-[32px] px-2.5 py-1 rounded-lg border text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                libraryEntry
+                  ? 'bg-accent-soft text-accent border-accent/35 hover:bg-accent hover:text-accent-fg'
+                  : 'bg-surface text-ink-muted border-border hover:border-accent/50 hover:text-accent'
+              }`}
+            >
+              {libraryEntry?.is_owned ? (
+                <BookMarked className="w-3.5 h-3.5 shrink-0" strokeWidth={1.85} aria-hidden="true" />
+              ) : (
+                <Bookmark className="w-3.5 h-3.5 shrink-0" strokeWidth={1.85} aria-hidden="true" />
+              )}
+              <span className="whitespace-nowrap">
+                {libraryEntry
+                  ? libraryEntry.reading_status
+                    ? getReadingStatusLabel(libraryEntry.reading_status)
+                    : libraryEntry.is_owned
+                      ? 'دارم'
+                      : 'در کتابخانه'
+                  : 'کتابخانه'}
+              </span>
+            </button>
           )}
         </div>
       </div>

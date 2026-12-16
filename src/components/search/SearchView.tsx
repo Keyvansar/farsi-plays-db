@@ -30,6 +30,7 @@ const OwnerStagedPlayEditModal = lazy(() => import('./OwnerStagedPlayEditModal')
 const EditSuggestModal = lazy(() => import('./EditSuggestModal'));
 const DeleteConfirmModal = lazy(() => import('./DeleteConfirmModal'));
 const LibraryEntryModal = lazy(() => import('../account/LibraryEntryModal'));
+const BookLibraryEntryModal = lazy(() => import('../account/BookLibraryEntryModal'));
 
 interface SearchViewProps {
   user: { id?: string; email?: string; email_confirmed_at?: string | null } | null;
@@ -68,6 +69,7 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
   const [editMode, setEditMode] = useState<'suggest' | 'flag'>('suggest');
   const [deleteTarget, setDeleteTarget] = useState<Edition | null>(null);
   const [libraryTarget, setLibraryTarget] = useState<Edition | null>(null);
+  const [bookLibraryTarget, setBookLibraryTarget] = useState<Book | null>(null);
   const [saveSearchOpen, setSaveSearchOpen] = useState(false);
   const [saveSearchName, setSaveSearchName] = useState('');
   const [savingSearch, setSavingSearch] = useState(false);
@@ -76,7 +78,13 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const appliedPrefsRef = useRef<string | null>(null);
 
-  const { entryMap: libraryEntryMap, lists: libraryLists } = useLibraryEntryMap(user?.id);
+  const {
+    entryMap: libraryEntryMap,
+    bookEntryMap: bookLibraryEntryMap,
+    lists: libraryLists,
+    tags: libraryTags,
+    preferences: libraryPreferences,
+  } = useLibraryEntryMap(user?.id);
   const accountOverviewQuery = useAccountOverview(user?.id);
 
   // Focus & scroll search input if navigated with ?focus=search param
@@ -686,6 +694,8 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
                   }}
                   libraryEntryMap={user?.id ? libraryEntryMap : undefined}
                   onOpenLibrary={user?.id ? (ed: Edition) => setLibraryTarget(ed) : undefined}
+                  bookLibraryEntryMap={user?.id ? bookLibraryEntryMap : undefined}
+                  onOpenBookLibrary={user?.id ? (b: Book) => setBookLibraryTarget(b) : undefined}
                 />
 
                 {/* Bottom Footer: Page Size Selector + Pagination */}
@@ -768,6 +778,8 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
             setSelectedBook(null);
             setSelectedEdition(fullEdition);
           }}
+          libraryEntry={user?.id ? bookLibraryEntryMap.get(selectedBook.id) || null : null}
+          onOpenLibrary={user?.id ? (b: Book) => setBookLibraryTarget(b) : undefined}
         />
       )}
 
@@ -828,7 +840,22 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
             editionTitle={libraryTarget.title_fa}
             initialEntry={libraryEntryMap.get(libraryTarget.id) || null}
             lists={libraryLists}
+            tags={libraryTags}
+            autoFillDates={libraryPreferences.auto_fill_reading_dates}
             onClose={() => setLibraryTarget(null)}
+          />
+        )}
+
+        {bookLibraryTarget && user?.id && (
+          <BookLibraryEntryModal
+            userId={user.id}
+            bookId={bookLibraryTarget.id}
+            bookTitle={bookLibraryTarget.title_fa}
+            initialEntry={bookLibraryEntryMap.get(bookLibraryTarget.id) || null}
+            lists={libraryLists}
+            tags={libraryTags}
+            autoFillDates={libraryPreferences.auto_fill_reading_dates}
+            onClose={() => setBookLibraryTarget(null)}
           />
         )}
       </Suspense>

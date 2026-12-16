@@ -484,6 +484,8 @@ export interface UserAccountProfile {
   updated_at?: string;
 }
 
+export type PersonalTagColor = 'accent' | 'success' | 'warning' | 'danger' | 'neutral';
+
 export interface UserReadingList {
   id: string;
   name: string;
@@ -491,6 +493,19 @@ export interface UserReadingList {
   created_at: string;
   updated_at: string;
   item_count: number;
+  play_count?: number;
+  book_count?: number;
+}
+
+export interface UserPersonalTag {
+  id: string;
+  name: string;
+  color: PersonalTagColor;
+  created_at?: string;
+  updated_at?: string;
+  item_count: number;
+  play_count?: number;
+  book_count?: number;
 }
 
 export interface UserReadingGoal {
@@ -528,12 +543,40 @@ export interface UserLibraryEntry {
   original_title: string | null;
   source_language: string | null;
   list_ids: string[];
+  tag_ids?: string[];
+}
+
+export interface UserBookLibraryEntry {
+  id: string;
+  book_id: string;
+  reading_status: ReadingStatus | null;
+  is_owned: boolean;
+  personal_note: string | null;
+  started_at?: string | null;
+  finished_at?: string | null;
+  created_at: string;
+  updated_at: string;
+  title_fa: string;
+  publisher: string | null;
+  isbn: string | null;
+  publication_year_solar: number | null;
+  publication_year_gregorian: number | null;
+  publication_status: string;
+  total_page_count: number | null;
+  is_collection: boolean;
+  play_count: number;
+  playwrights_fa: string[];
+  translators_fa: string[];
+  list_ids: string[];
+  tag_ids: string[];
 }
 
 export interface MyLibraryResponse {
   success: boolean;
   lists: UserReadingList[];
+  tags?: UserPersonalTag[];
   entries: UserLibraryEntry[];
+  book_entries?: UserBookLibraryEntry[];
   goals?: UserReadingGoal[];
   preferences?: LibraryPreferences;
 }

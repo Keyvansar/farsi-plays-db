@@ -559,6 +559,7 @@ export default function PersonProfileView({
   const {
     entryMap: libraryEntryMap,
     lists: libraryLists,
+    tags: libraryTags,
     preferences: libraryPreferences,
   } = useLibraryEntryMap(user?.id);
 
@@ -1747,6 +1748,7 @@ export default function PersonProfileView({
             editionTitle={libraryTarget.title_fa}
             initialEntry={libraryEntryMap.get(libraryTarget.id) || null}
             lists={libraryLists}
+            tags={libraryTags}
             autoFillDates={libraryPreferences.auto_fill_reading_dates}
             onClose={() => setLibraryTarget(null)}
           />
