@@ -53,8 +53,9 @@ export default function AccountView({ user, onThemeApplied }: AccountViewProps) 
   const activeTab: AccountTabId = isAccountTab(rawTab) ? rawTab : 'overview';
 
   const claimPersonParam = searchParams.get('claimPerson') || '';
-  const claimRoleParam =
-    searchParams.get('claimRole') === 'translator' ? 'translator' : 'playwright';
+  const rawClaimRole = searchParams.get('claimRole');
+  const claimRoleParam: 'playwright' | 'translator' | 'director' =
+    rawClaimRole === 'translator' || rawClaimRole === 'director' ? rawClaimRole : 'playwright';
 
   const { role: userRole, isLoading: roleLoading } = useUserRole(user);
   const overviewQuery = useAccountOverview(user.id);

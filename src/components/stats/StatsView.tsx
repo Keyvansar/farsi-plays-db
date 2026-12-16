@@ -365,25 +365,25 @@ export default function StatsView() {
             />
 
             <BarListCard
-              title="پرکارترین ناشران"
+              title="پرتکرارترین ناشران"
               icon={Building2}
               items={stats.top_publishers}
               getLink={(item) => `/publishers/${encodeURIComponent(item.label)}`}
             />
 
             <BarListCard
-              title="پرکارترین نمایشنامه‌نویسان"
+              title="پرتکرارترین نمایشنامه‌نویسان"
               icon={Feather}
               items={stats.top_playwrights}
-              getLink={(item) => `/playwright/${encodeURIComponent(item.label)}`}
+              getLink={(item) => `/person/${encodeURIComponent(item.label)}`}
             />
 
             {stats.top_translators.length > 0 && (
               <BarListCard
-                title="پرکارترین مترجمان"
+                title="پرتکرارترین مترجمان"
                 icon={Languages}
                 items={stats.top_translators}
-                getLink={(item) => `/translator/${encodeURIComponent(item.label)}`}
+                getLink={(item) => `/person/${encodeURIComponent(item.label)}`}
               />
             )}
           </div>

@@ -6,13 +6,19 @@ export interface PaginationProps {
   page: number;
   totalPages: number;
   onPageChange: (nextPage: number) => void;
+  className?: string;
 }
 
-export default function Pagination({ page, totalPages, onPageChange }: PaginationProps) {
+export default function Pagination({
+  page,
+  totalPages,
+  onPageChange,
+  className = 'pt-6',
+}: PaginationProps) {
   if (totalPages <= 1) return null;
 
   return (
-    <nav aria-label="صفحه‌بندی نتایج" className="flex flex-wrap justify-center items-center gap-1.5 sm:gap-2 pt-6">
+    <nav aria-label="صفحه‌بندی نتایج" className={`flex flex-wrap justify-center items-center gap-1.5 sm:gap-2 ${className}`}>
       <button
         type="button"
         onClick={() => onPageChange(page - 1)}

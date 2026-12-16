@@ -85,7 +85,7 @@ function renderSearchView() {
   );
 }
 
-describe('SearchView group-by-work segmented control', () => {
+describe('SearchView plays tab & group-by-work switch', () => {
   const setGroupByWork = vi.fn();
 
   beforeEach(() => {
@@ -93,7 +93,7 @@ describe('SearchView group-by-work segmented control', () => {
     mockUseSearch.mockReturnValue({
       viewMode: 'editions',
       setViewMode: vi.fn(),
-      groupByWork: false,
+      groupByWork: true,
       setGroupByWork,
       searchTerm: '',
       setSearchTerm: vi.fn(),
@@ -118,57 +118,93 @@ describe('SearchView group-by-work segmented control', () => {
     });
   });
 
-  it('renders a two-part segmented control defaulting to همهٔ نسخه‌ها and switches to تجمیع‌شده on click', () => {
+  it('labels the primary plays tab as نمایشنامه‌ها without فهرست', () => {
     renderSearchView();
 
-    const group = screen.getByRole('radiogroup', { name: 'نحوهٔ نمایش نسخه‌ها' });
-    expect(group).toBeInTheDocument();
-
-    const allBtn = screen.getByRole('radio', { name: 'همهٔ نسخه‌ها' });
-    const groupedBtn = screen.getByRole('radio', { name: 'تجمیع‌شده' });
-
-    expect(allBtn).toHaveAttribute('aria-checked', 'true');
-    expect(groupedBtn).toHaveAttribute('aria-checked', 'false');
-
-    fireEvent.click(groupedBtn);
-    expect(setGroupByWork).toHaveBeenCalledWith(true);
+    const playsTab = screen.getByRole('tab', { name: 'نمایشنامه‌ها' });
+    expect(playsTab).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'فهرست نمایشنامه‌ها' })).not.toBeInTheDocument();
   });
 
-  it('reflects تجمیع‌شده when groupByWork is true and switches back to همهٔ نسخه‌ها', () => {
-    mockUseSearch.mockReturnValue({
-      ...mockUseSearch(),
-      groupByWork: true,
-    });
+  it('renders تجمیع همهٔ نسخه‌ها switch ON by default and turns it OFF on click', () => {
     renderSearchView();
 
-    const allBtn = screen.getByRole('radio', { name: 'همهٔ نسخه‌ها' });
-    const groupedBtn = screen.getByRole('radio', { name: 'تجمیع‌شده' });
+    const groupSwitch = screen.getByRole('switch', { name: 'تجمیع همهٔ نسخه‌ها' });
+    expect(groupSwitch).toBeInTheDocument();
+    expect(groupSwitch).toHaveAttribute('aria-checked', 'true');
 
-    expect(allBtn).toHaveAttribute('aria-checked', 'false');
-    expect(groupedBtn).toHaveAttribute('aria-checked', 'true');
-
-    fireEvent.click(allBtn);
+    fireEvent.click(groupSwitch);
     expect(setGroupByWork).toHaveBeenCalledWith(false);
   });
 
-  it('hides the segmented control outside the editions tab', () => {
+  it('reflects OFF state when groupByWork is false and turns it ON on click', () => {
+    mockUseSearch.mockReturnValue({
+      ...mockUseSearch(),
+      groupByWork: false,
+    });
+    renderSearchView();
+
+    const groupSwitch = screen.getByRole('switch', { name: 'تجمیع همهٔ نسخه‌ها' });
+    expect(groupSwitch).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByText('۱۲ نسخه')).toBeInTheDocument();
+
+    fireEvent.click(groupSwitch);
+    expect(setGroupByWork).toHaveBeenCalledWith(true);
+  });
+
+  it('hides the grouping switch outside the editions tab', () => {
     mockUseSearch.mockReturnValue({
       ...mockUseSearch(),
       viewMode: 'books',
     });
     renderSearchView();
 
-    expect(screen.queryByRole('radiogroup', { name: 'نحوهٔ نمایش نسخه‌ها' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'تجمیع همهٔ نسخه‌ها' })).not.toBeInTheDocument();
   });
 
   it('renders the view mode tablist above the sort and grouping toolbar line', () => {
     renderSearchView();
 
     const viewTabs = screen.getByRole('tablist', { name: 'نحوهٔ نمایش نتایج' });
-    const groupToggle = screen.getByRole('radiogroup', { name: 'نحوهٔ نمایش نسخه‌ها' });
+    const groupSwitch = screen.getByRole('switch', { name: 'تجمیع همهٔ نسخه‌ها' });
 
     expect(
-      Boolean(viewTabs.compareDocumentPosition(groupToggle) & Node.DOCUMENT_POSITION_FOLLOWING)
+      Boolean(viewTabs.compareDocumentPosition(groupSwitch) & Node.DOCUMENT_POSITION_FOLLOWING)
+    ).toBe(true);
+  });
+
+  it('omits Export button and "یافت شد" wording when no search or filter is active', () => {
+    renderSearchView();
+
+    expect(screen.getByText('۱۲ اثر مستقل')).toBeInTheDocument();
+    expect(screen.queryByText(/یافت شد/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /خروجی/ })).not.toBeInTheDocument();
+  });
+
+  it('shows Export button and "یافت شد" wording when a search term or filter is active', () => {
+    mockUseSearch.mockReturnValue({
+      ...mockUseSearch(),
+      searchTerm: 'بکت',
+      totalCount: 5,
+    });
+    renderSearchView();
+
+    expect(screen.getByText('۵ اثر مستقل یافت شد')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /خروجی/ })).toBeInTheDocument();
+  });
+
+  it('places the page-size selector below the search results list', () => {
+    mockUseSearch.mockReturnValue({
+      ...mockUseSearch(),
+      totalCount: 45,
+      totalPages: 3,
+    });
+    renderSearchView();
+
+    const resultsList = screen.getByTestId('search-results');
+    const pageSizeSelect = screen.getByLabelText('نمایش در صفحه:');
+    expect(
+      Boolean(resultsList.compareDocumentPosition(pageSizeSelect) & Node.DOCUMENT_POSITION_FOLLOWING)
     ).toBe(true);
   });
 });

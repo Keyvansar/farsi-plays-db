@@ -10,6 +10,8 @@ import {
   MapPin,
 } from 'lucide-react';
 import {
+  getPersonProfilePath,
+  getPersonRoleLabel,
   getReadingStatusLabel,
   getTheaterRoleLabel,
   ROLE_LABELS,
@@ -159,12 +161,12 @@ export default function AccountOverviewSection({
             {approvedClaims.map((claim) => (
               <Link
                 key={claim.id}
-                to={`/${claim.role}/${encodeURIComponent(claim.person_name)}`}
+                to={getPersonProfilePath(claim.person_name)}
                 className="font-semibold text-accent hover:underline inline-flex items-center gap-1"
               >
                 <bdi>{claim.person_name}</bdi>
                 <span className="text-ink-muted font-normal">
-                  ({claim.role === 'playwright' ? 'نمایشنامه‌نویس' : 'مترجم'})
+                  ({getPersonRoleLabel(claim.role)})
                 </span>
               </Link>
             ))}

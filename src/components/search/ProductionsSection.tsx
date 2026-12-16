@@ -655,7 +655,26 @@ export default function ProductionsSection({
                       </span>
                     )}
                     <span className="text-sm font-bold text-ink">
-                      کارگردان: <bdi>{joinNamesFromArray(prod.director_fa) || 'نامشخص'}</bdi>
+                      کارگردان:{' '}
+                      {Array.isArray(prod.director_fa) && prod.director_fa.length > 0 ? (
+                        prod.director_fa.map((dir, idx) => (
+                          <React.Fragment key={`${dir}-${idx}`}>
+                            {idx > 0 && <span className="text-ink-muted font-normal">، </span>}
+                            {inRouter ? (
+                              <Link
+                                to={`/person/${encodeURIComponent(dir)}`}
+                                className="text-accent hover:underline"
+                              >
+                                <bdi>{dir}</bdi>
+                              </Link>
+                            ) : (
+                              <bdi>{dir}</bdi>
+                            )}
+                          </React.Fragment>
+                        ))
+                      ) : (
+                        <bdi>نامشخص</bdi>
+                      )}
                     </span>
                   </div>
 

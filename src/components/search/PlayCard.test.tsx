@@ -102,7 +102,7 @@ describe('PlayCard', () => {
     expect(screen.getByText('انگلیسی')).toBeInTheDocument();
   });
 
-  it('shows matched-vs-total edition clarity when groupByWork is enabled', () => {
+  it('shows matched-vs-total edition clarity and stacked edge when groupByWork is enabled', () => {
     const groupedEdition: Edition = {
       ...mockEdition,
       work_edition_count: 5,
@@ -111,6 +111,46 @@ describe('PlayCard', () => {
     render(<PlayCard edition={groupedEdition} groupByWork onClick={vi.fn()} />);
     expect(screen.getByText(/۵ نسخه/)).toBeInTheDocument();
     expect(screen.getByText(/۲ مطابق فیلتر/)).toBeInTheDocument();
+    expect(screen.getByTestId('grouped-card-stack-edge')).toBeInTheDocument();
+  });
+
+  it('shows "مشاهدهٔ همه" on grouped multi-edition cards when all editions match', () => {
+    const groupedEdition: Edition = {
+      ...mockEdition,
+      work_edition_count: 4,
+      matched_edition_count: 4,
+    };
+    render(<PlayCard edition={groupedEdition} groupByWork onClick={vi.fn()} />);
+    expect(screen.getByRole('button', { name: /۴ نسخه \(مشاهدهٔ همه\)/ })).toBeInTheDocument();
+    expect(screen.getByTestId('grouped-card-stack-edge')).toBeInTheDocument();
+  });
+
+  it('renders a plain inline compare link (and no stack edge) when groupByWork is disabled', async () => {
+    const ungroupedEdition: Edition = {
+      ...mockEdition,
+      work_edition_count: 4,
+      matched_edition_count: 4,
+    };
+    const onCompareWork = vi.fn();
+    render(
+      <PlayCard
+        edition={ungroupedEdition}
+        groupByWork={false}
+        onClick={vi.fn()}
+        onCompareWork={onCompareWork}
+      />,
+    );
+
+    expect(screen.queryByTestId('grouped-card-stack-edge')).not.toBeInTheDocument();
+    const compareLink = screen.getByRole('button', { name: 'مقایسه با ۳ نسخهٔ دیگر' });
+    expect(compareLink).toBeInTheDocument();
+
+    await userEvent.click(compareLink);
+    expect(onCompareWork).toHaveBeenCalledTimes(1);
+    expect(onCompareWork).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'w-1' }),
+      'ed-1',
+    );
   });
 
   it('has accessible button role and is focusable via keyboard', () => {

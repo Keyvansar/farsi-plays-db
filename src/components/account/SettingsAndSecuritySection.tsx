@@ -52,7 +52,7 @@ export default function SettingsAndSecuritySection({
     profile?.default_view_mode || 'editions'
   );
   const [defaultGroupByWork, setDefaultGroupByWork] = useState<boolean>(
-    Boolean(profile?.default_group_by_work)
+    profile?.default_group_by_work ?? true
   );
   const [defaultPageSize, setDefaultPageSize] = useState<20 | 50 | 100>(
     profile?.default_page_size || 20
@@ -82,7 +82,7 @@ export default function SettingsAndSecuritySection({
     if (profile) {
       setThemePref(profile.theme_preference || 'system');
       setDefaultViewMode(profile.default_view_mode || 'editions');
-      setDefaultGroupByWork(Boolean(profile.default_group_by_work));
+      setDefaultGroupByWork(profile.default_group_by_work ?? true);
       setDefaultPageSize(profile.default_page_size || 20);
       setAcceptContactRequests(profile.accept_contact_requests ?? true);
       setContactGuidance(profile.contact_guidance || '');

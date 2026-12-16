@@ -20,6 +20,7 @@ import {
 import { toast } from 'sonner';
 import { getEditionFull } from '../submit/submitActions';
 import { fetchWorkEditionsForComparison } from '../../utils/workEditions';
+import { recordEditionInteraction } from '../../utils/editionPopularity';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { useLibraryEntryMap } from '../../hooks/useUserAccount';
 import { joinNamesFromArray, sanitizeUrl } from '../../utils/textUtils';
@@ -51,6 +52,7 @@ interface OtherEditionRow {
   translator_fa: string[] | null;
   publisher: string | null;
   publication_year_solar: number | null;
+  is_verified?: boolean;
 }
 
 async function fetchOtherEditions(
@@ -100,6 +102,12 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
     enabled: Boolean(id),
     staleTime: 60 * 1000,
   });
+
+  useEffect(() => {
+    if (edition?.id) {
+      recordEditionInteraction(edition.id);
+    }
+  }, [edition?.id]);
 
   const workId = edition?.works?.id || edition?.work_id || '';
   const { data: otherEditions = [] } = useQuery<OtherEditionRow[]>({
@@ -342,7 +350,7 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
                     <React.Fragment key={pw}>
                       {idx > 0 && <span className="text-ink-muted">، </span>}
                       <Link
-                        to={`/playwright/${encodeURIComponent(pw)}`}
+                        to={`/person/${encodeURIComponent(pw)}`}
                         className="font-bold text-accent hover:underline"
                       >
                         <bdi>{pw}</bdi>
@@ -361,7 +369,7 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
                     <React.Fragment key={tr}>
                       {idx > 0 && <span className="text-ink-muted">، </span>}
                       <Link
-                        to={`/translator/${encodeURIComponent(tr)}`}
+                        to={`/person/${encodeURIComponent(tr)}`}
                         className="font-bold text-accent hover:underline"
                       >
                         <bdi>{tr}</bdi>
@@ -615,8 +623,18 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
                     className="flex items-center justify-between gap-3 p-3 rounded-xl bg-subtle hover:bg-accent-soft border border-border hover:border-accent/30 transition-colors"
                   >
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-ink truncate">
-                        <bdi>{ed.title_fa}</bdi>
+                      <p className="text-sm font-semibold text-ink flex items-center gap-1.5 min-w-0">
+                        <bdi className="truncate">{ed.title_fa}</bdi>
+                        {ed.is_verified && (
+                          <span
+                            title="تأییدشده"
+                            aria-label="تأییدشده"
+                            className="inline-flex items-center justify-center shrink-0 text-success"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                            <span className="sr-only">تأییدشده</span>
+                          </span>
+                        )}
                       </p>
                       <p className="text-xs text-ink-muted mt-0.5 tabular-nums">
                         {[

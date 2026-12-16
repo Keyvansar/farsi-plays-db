@@ -12,13 +12,13 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '../../lib/supabase';
-import { THEATER_ROLE_OPTIONS } from '../../constants/editionConstants';
+import { THEATER_ROLE_OPTIONS, getPersonProfilePath, getPersonRoleLabel } from '../../constants/editionConstants';
 import { usePersonSuggestions } from '../../hooks/usePersonSuggestions';
 import { submitPersonClaim, upsertUserProfile } from './accountActions';
 import { invalidateAccountQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
 import { extractErrorMessage } from '../../utils/formErrorUtils';
 import { isValidHttpUrl } from '../../utils/textUtils';
-import type { PersonProfileClaim, UserAccountProfile } from '../../types';
+import type { PersonProfileClaim, PersonRole, UserAccountProfile } from '../../types';
 
 interface ProfileAndClaimsSectionProps {
   user: {
@@ -29,7 +29,7 @@ interface ProfileAndClaimsSectionProps {
   profile: UserAccountProfile | null;
   claims: PersonProfileClaim[];
   initialClaimPerson?: string;
-  initialClaimRole?: 'playwright' | 'translator';
+  initialClaimRole?: PersonRole;
 }
 
 function ClaimStatusBadge({ status }: { status: PersonProfileClaim['status'] }) {
@@ -79,7 +79,7 @@ export default function ProfileAndClaimsSection({
   const [savingProfile, setSavingProfile] = useState(false);
 
   // Person claim state
-  const [claimRole, setClaimRole] = useState<'playwright' | 'translator'>(initialClaimRole);
+  const [claimRole, setClaimRole] = useState<PersonRole>(initialClaimRole);
   const [claimPersonName, setClaimPersonName] = useState(initialClaimPerson);
   const [claimNote, setClaimNote] = useState('');
   const [claimUrl, setClaimUrl] = useState('');
@@ -335,15 +335,15 @@ export default function ProfileAndClaimsSection({
         </form>
       </section>
 
-      {/* Author / Translator Profile Claims */}
+      {/* Author / Translator / Director Profile Claims */}
       <section className="surface-card rounded-xl p-6 space-y-5" aria-labelledby="person-claim-heading">
         <div>
           <h2 id="person-claim-heading" className="text-lg font-bold text-ink flex items-center gap-2">
             <BadgeCheck className="w-5 h-5 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            <span>اتصال حساب به صفحهٔ نویسنده یا مترجم</span>
+            <span>اتصال حساب به صفحهٔ پدیدآورنده (نویسنده، مترجم یا کارگردان)</span>
           </h2>
           <p className="text-xs text-ink-muted mt-1 leading-relaxed">
-            اگر آثار یا ترجمه‌های شما در پایگاه نمایشنامه‌های فارسی ثبت شده است، می‌توانید درخواست اتصال حساب خود به صفحهٔ مربوطه را ارسال کنید. پس از تأیید ویراستار، نشان «عضو تاییدشده» روی صفحهٔ شما نمایش داده می‌شود و در صورت تمایل می‌توانید درخواست‌های تماس مخاطبان را دریافت کنید.
+            اگر نمایشنامه، ترجمه یا کارگردانی شما در پایگاه ثبت شده است، با یک‌بار تأیید اتصال حساب به صفحهٔ یکپارچهٔ خود، تمام نقش‌های شما تحت آن نام متصل می‌شوند و می‌توانید درخواست‌های تماس مخاطبان را دریافت کنید.
           </p>
         </div>
 
@@ -353,7 +353,7 @@ export default function ProfileAndClaimsSection({
             <h3 className="text-xs font-semibold text-ink-muted">درخواست‌های ثبت‌شدهٔ شما</h3>
             <ul className="divide-y divide-border rounded-xl border border-border bg-subtle/40 px-4">
               {claims.map((claim) => {
-                const personPath = `/${claim.role}/${encodeURIComponent(claim.person_name)}`;
+                const personPath = getPersonProfilePath(claim.person_name);
                 return (
                   <li key={claim.id} className="py-3 space-y-1.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -366,7 +366,7 @@ export default function ProfileAndClaimsSection({
                           <ExternalLink className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />
                         </Link>
                         <span className="text-xs text-ink-muted tabular-nums">
-                          · {claim.role === 'playwright' ? 'نمایشنامه‌نویس' : 'مترجم'} ·{' '}
+                          · {getPersonRoleLabel(claim.role)} ·{' '}
                           {new Date(claim.created_at).toLocaleDateString('fa-IR')}
                         </span>
                       </div>
@@ -391,16 +391,17 @@ export default function ProfileAndClaimsSection({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             <div>
               <label htmlFor="claim-role" className="block text-xs font-semibold text-ink mb-1.5">
-                نقش در پایگاه
+                نقش اصلی در پایگاه
               </label>
               <select
                 id="claim-role"
                 value={claimRole}
-                onChange={(e) => setClaimRole(e.target.value as 'playwright' | 'translator')}
+                onChange={(e) => setClaimRole(e.target.value as PersonRole)}
                 className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent"
               >
                 <option value="playwright">نمایشنامه‌نویس</option>
                 <option value="translator">مترجم</option>
+                <option value="director">کارگردان</option>
               </select>
             </div>
 
@@ -415,7 +416,7 @@ export default function ProfileAndClaimsSection({
                 list={personListId}
                 value={claimPersonName}
                 onChange={(e) => setClaimPersonName(e.target.value)}
-                placeholder="جست‌وجو یا تایپ نام دقیق نویسنده / مترجم…"
+                placeholder="جست‌وجو یا تایپ نام دقیق نویسنده، مترجم یا کارگردان…"
                 className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent"
               />
               <datalist id={personListId}>

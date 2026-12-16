@@ -11,48 +11,101 @@ import {
   Sparkles,
   Users,
   X,
-  type LucideIcon,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useSearchSuggestions } from '../../hooks/useSearchSuggestions';
+import { getPersonProfilePath, getPersonRoleLabel } from '../../constants/editionConstants';
 import { formatPersianNumber, mirrorHorizontalInRTL } from '../../utils/bilingual';
 import { normalizeFarsi } from '../../utils/textUtils';
+import DirectorDeskIcon from '../ui/DirectorDeskIcon';
+import type { PersonRole } from '../../types';
 
-type PersonRole = 'playwright' | 'translator';
+type DirectoryRoleTab = 'all' | PersonRole;
 
 interface PersonDirectoryRow {
   person_name: string;
   latin_names?: string[] | null;
+  roles?: PersonRole[] | null;
   work_count: number;
   edition_count: number;
+  production_count?: number;
 }
 
-async function fetchPeopleDirectory(role: PersonRole, search: string): Promise<PersonDirectoryRow[]> {
-  if (!supabase) return [];
+interface DirectoryQueryResult {
+  rows: PersonDirectoryRow[];
+  isLegacySchema: boolean;
+}
+
+async function fetchPeopleDirectory(
+  role: DirectoryRoleTab,
+  search: string
+): Promise<DirectoryQueryResult> {
+  if (!supabase) return { rows: [], isLegacySchema: false };
+  const cleanSearch = normalizeFarsi(search);
   const { data, error } = await supabase.rpc('list_people_directory', {
     p_role: role,
-    p_search: normalizeFarsi(search),
+    p_search: cleanSearch,
     p_limit: 200,
   });
   if (error) throw error;
-  return (data as PersonDirectoryRow[] | null) || [];
+
+  const rawRows = (data as PersonDirectoryRow[] | null) || [];
+  // Detect pre-migration RPC shape (did not return `roles` or `production_count`)
+  const isLegacySchema = rawRows.length > 0 && rawRows[0].roles === undefined;
+
+  if (isLegacySchema) {
+    if (role === 'director') {
+      return { rows: [], isLegacySchema: true };
+    }
+    const inferredRole: PersonRole = role === 'translator' ? 'translator' : 'playwright';
+    return {
+      rows: rawRows.map((row) => ({
+        ...row,
+        roles: [inferredRole],
+        production_count: 0,
+      })),
+      isLegacySchema: true,
+    };
+  }
+
+  return {
+    rows: rawRows.map((row) => ({
+      ...row,
+      roles: Array.isArray(row.roles) ? row.roles : [],
+      production_count: Number(row.production_count || 0),
+    })),
+    isLegacySchema: false,
+  };
 }
 
-const ROLE_TABS: Array<{ id: PersonRole; label: string; Icon: LucideIcon }> = [
+type RoleIconComponent = React.ComponentType<{
+  className?: string;
+  strokeWidth?: number | string;
+  'aria-hidden'?: boolean | 'true' | 'false';
+}>;
+
+const ROLE_TABS: Array<{ id: DirectoryRoleTab; label: string; Icon: RoleIconComponent }> = [
+  { id: 'all', label: 'همه', Icon: Users },
   { id: 'playwright', label: 'نمایشنامه‌نویسان', Icon: Feather },
   { id: 'translator', label: 'مترجمان', Icon: Languages },
+  { id: 'director', label: 'کارگردانان', Icon: DirectorDeskIcon },
 ];
+
+function parseTabParam(raw: string | null): DirectoryRoleTab {
+  if (raw === 'playwright' || raw === 'translator' || raw === 'director') return raw;
+  return 'all';
+}
 
 export default function PeopleDirectoryView() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const role: PersonRole = searchParams.get('tab') === 'translator' ? 'translator' : 'playwright';
+  const role: DirectoryRoleTab = parseTabParam(searchParams.get('tab'));
   const [searchTerm, setSearchTerm] = useState('');
   const debouncedSearch = useDebouncedValue(searchTerm, 250);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
-  const handleTabChange = (nextRole: PersonRole) => {
-    setSearchParams(nextRole === 'translator' ? { tab: 'translator' } : {}, { replace: true });
+  const handleTabChange = (nextRole: DirectoryRoleTab) => {
+    setSearchParams(nextRole === 'all' ? {} : { tab: nextRole }, { replace: true });
   };
 
   const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
@@ -69,58 +122,79 @@ export default function PeopleDirectoryView() {
 
   const normalizedDebouncedSearch = normalizeFarsi(debouncedSearch);
 
-  const { data: people = [], isLoading, error, refetch } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['people_directory', role, normalizedDebouncedSearch],
     queryFn: () => fetchPeopleDirectory(role, normalizedDebouncedSearch),
     staleTime: 60 * 1000,
   });
 
+  const people = data?.rows || [];
+  const isLegacySchema = Boolean(data?.isLegacySchema);
+
   const { suggestions } = useSearchSuggestions({
     searchTerm: normalizedDebouncedSearch,
-    searchScope: role === 'translator' ? 'translator' : 'author',
+    searchScope: role === 'translator' ? 'translator' : role === 'playwright' ? 'author' : 'all',
     enabled: !isLoading && !error && people.length === 0 && normalizedDebouncedSearch.length >= 2,
     maxResults: 4,
   });
+
+  const countEntityLabel =
+    role === 'playwright'
+      ? 'نمایشنامه‌نویس'
+      : role === 'translator'
+        ? 'مترجم'
+        : role === 'director'
+          ? 'کارگردان'
+          : 'پدیدآورنده و هنرمند';
+
+  const searchPlaceholder =
+    role === 'playwright'
+      ? 'جست‌وجوی نام نمایشنامه‌نویس (فارسی یا لاتین)…'
+      : role === 'translator'
+        ? 'جست‌وجوی نام مترجم…'
+        : role === 'director'
+          ? 'جست‌وجوی نام کارگردان…'
+          : 'جست‌وجوی نام نمایشنامه‌نویس، مترجم یا کارگردان (فارسی یا لاتین)…';
 
   return (
     <main className="space-y-6" dir="rtl">
       {/* Header & Tabs */}
       <div className="surface-card rounded-xl p-5 sm:p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <h1 className="text-xl sm:text-2xl font-bold text-ink flex items-center gap-2">
               <Users className="w-6 h-6 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              <span>فهرست نویسندگان و مترجمان</span>
+              <span>پدیدآورندگان و هنرمندان</span>
             </h1>
             <p className="text-sm text-ink-muted mt-1">
-              مرور نمایشنامه‌نویسان و مترجمان و مشاهده همه آثار ثبت‌شده هر فرد
+              مرور نمایشنامه‌نویسان، مترجمان و کارگردانان با صفحهٔ یکپارچه برای تمام نقش‌های هر فرد
             </p>
           </div>
 
           <div
             role="tablist"
             aria-label="فهرست اشخاص"
-            className="inline-flex bg-subtle border border-border p-1 rounded-xl gap-1 shrink-0"
+            className="inline-flex flex-wrap bg-subtle border border-border p-1 rounded-xl gap-1 shrink-0"
           >
             {ROLE_TABS.map(({ id, label, Icon }, idx) => {
               const active = role === id;
               return (
                 <button
                   key={id}
-                  ref={(el) => { tabRefs.current[idx] = el; }}
+                  ref={(el) => {
+                    tabRefs.current[idx] = el;
+                  }}
                   type="button"
                   role="tab"
                   aria-selected={active}
                   tabIndex={active ? 0 : -1}
                   onClick={() => handleTabChange(id)}
                   onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                  className={`inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-colors duration-150 cursor-pointer ${
-                    active
-                      ? 'bg-accent text-accent-fg'
-                      : 'text-ink-muted hover:text-ink'
+                  className={`inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-lg text-sm font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer ${
+                    active ? 'bg-accent text-accent-fg' : 'text-ink-muted hover:text-ink'
                   }`}
                 >
-                  <Icon className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                  <Icon className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <span>{label}</span>
                 </button>
               );
@@ -137,7 +211,7 @@ export default function PeopleDirectoryView() {
           className="flex items-center gap-1 p-1 border border-border-strong rounded-xl bg-surface focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/25 transition-colors duration-150"
         >
           <label htmlFor="people-search" className="sr-only">
-            {role === 'playwright' ? 'جست‌وجوی نام نمایشنامه‌نویس' : 'جست‌وجوی نام مترجم'}
+            {searchPlaceholder}
           </label>
           <input
             id="people-search"
@@ -145,11 +219,7 @@ export default function PeopleDirectoryView() {
             dir="rtl"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder={
-              role === 'playwright'
-                ? 'جست‌وجوی نام نمایشنامه‌نویس (فارسی یا لاتین)…'
-                : 'جست‌وجوی نام مترجم…'
-            }
+            placeholder={searchPlaceholder}
             className="flex-1 min-w-0 h-9 ps-3 pe-1 bg-transparent text-ink text-start placeholder:text-ink-muted text-sm focus:outline-none focus-visible:outline-none"
           />
           {searchTerm && (
@@ -185,11 +255,14 @@ export default function PeopleDirectoryView() {
       <p className="text-sm text-ink-muted tabular-nums" role="status" aria-live="polite">
         {isLoading
           ? 'در حال بارگذاری فهرست…'
-          : `${formatPersianNumber(people.length)} ${role === 'playwright' ? 'نمایشنامه‌نویس' : 'مترجم'} یافت شد`}
+          : `${formatPersianNumber(people.length)} ${countEntityLabel} یافت شد`}
       </p>
 
       {error && (
-        <div role="alert" className="surface-card p-5 rounded-xl flex items-center justify-between gap-4 border-danger">
+        <div
+          role="alert"
+          className="surface-card p-5 rounded-xl flex items-center justify-between gap-4 border-danger"
+        >
           <p className="text-sm text-danger">خطا در بارگذاری فهرست. لطفاً دوباره تلاش کنید.</p>
           <button
             type="button"
@@ -215,11 +288,11 @@ export default function PeopleDirectoryView() {
             <SearchX className="w-5 h-5" strokeWidth={1.5} aria-hidden="true" />
           </div>
           <p className="text-sm text-ink-muted font-medium">
-            {normalizeFarsi(searchTerm)
-              ? 'موردی با این نام یافت نشد.'
-              : role === 'playwright'
-                ? 'هنوز نمایشنامه‌نویسی ثبت نشده است.'
-                : 'هنوز مترجمی ثبت نشده است.'}
+            {isLegacySchema && role === 'director'
+              ? 'فهرست کارگردانان پس از اجرای مایگریشن یکپارچه‌سازی اشخاص در پایگاه داده فعال می‌شود.'
+              : normalizeFarsi(searchTerm)
+                ? 'موردی با این نام یافت نشد.'
+                : `هنوز موردی در بخش ${countEntityLabel} ثبت نشده است.`}
           </p>
           {suggestions.length > 0 && (
             <div className="pt-1 space-y-2 max-w-md mx-auto">
@@ -255,30 +328,46 @@ export default function PeopleDirectoryView() {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {people.map((person) => {
-            const targetUrl = `/${role}/${encodeURIComponent(person.person_name)}`;
+            const targetUrl = getPersonProfilePath(person.person_name);
+            const activeRoles = person.roles && person.roles.length > 0 ? person.roles : [];
+            const roleSummary = activeRoles.map((r) => getPersonRoleLabel(r)).join(' · ');
+
+            const countParts: string[] = [];
+            if (person.work_count > 0) {
+              countParts.push(`${formatPersianNumber(person.work_count)} اثر`);
+            }
+            if (person.edition_count > 0) {
+              countParts.push(`${formatPersianNumber(person.edition_count)} نسخه`);
+            }
+            if (person.production_count && person.production_count > 0) {
+              countParts.push(`${formatPersianNumber(person.production_count)} کارگردانی`);
+            }
+
             return (
               <Link
                 key={person.person_name}
                 to={targetUrl}
                 className="group surface-card surface-card-interactive p-4 rounded-xl flex items-center justify-between gap-3"
               >
-                <div className="min-w-0">
+                <div className="min-w-0 space-y-1">
                   <h2 className="font-bold text-ink group-hover:text-accent transition-colors duration-150 truncate">
                     <bdi>{person.person_name}</bdi>
                   </h2>
                   {person.latin_names && person.latin_names.length > 0 && (
-                    <p className="text-xs text-ink-muted truncate mt-0.5" dir="ltr">
+                    <p className="text-xs text-ink-muted truncate" dir="ltr">
                       <bdi>{person.latin_names.join(', ')}</bdi>
                     </p>
                   )}
-                  <div className="flex flex-wrap items-center gap-2 mt-2 text-xs tabular-nums">
-                    <span className="px-2 py-0.5 bg-accent-soft text-accent rounded-full font-semibold">
-                      {formatPersianNumber(person.work_count)} اثر
-                    </span>
-                    <span className="px-2 py-0.5 bg-subtle text-ink-muted rounded-full font-medium">
-                      {formatPersianNumber(person.edition_count)} نسخه
-                    </span>
-                  </div>
+                  {roleSummary && (
+                    <p className="text-xs font-semibold text-accent truncate">
+                      {roleSummary}
+                    </p>
+                  )}
+                  {countParts.length > 0 && (
+                    <p className="text-xs text-ink-muted tabular-nums">
+                      {countParts.join(' · ')}
+                    </p>
+                  )}
                 </div>
                 <ChevronRight
                   className="w-4 h-4 text-ink-muted group-hover:text-accent icon-mirror shrink-0 transition-colors duration-150"

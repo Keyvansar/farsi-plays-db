@@ -3,15 +3,15 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Send, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import Modal from '../ui/Modal';
-import { CONTACT_SUBJECT_OPTIONS } from '../../constants/editionConstants';
+import { CONTACT_SUBJECT_OPTIONS, getPersonRoleLabel } from '../../constants/editionConstants';
 import { submitPersonContactRequest } from './accountActions';
 import { invalidateAccountQueries } from '../../utils/cacheInvalidation';
 import { extractErrorMessage } from '../../utils/formErrorUtils';
-import type { ContactSubjectType } from '../../types';
+import type { ContactSubjectType, PersonRole } from '../../types';
 
 interface ContactRequestModalProps {
   personName: string;
-  personRole: 'playwright' | 'translator';
+  personRole: PersonRole;
   contactGuidance?: string | null;
   editionId?: string | null;
   editionTitle?: string | null;
@@ -41,7 +41,7 @@ export default function ContactRequestModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  const roleLabel = personRole === 'playwright' ? 'نمایشنامه‌نویس' : 'مترجم';
+  const roleLabel = getPersonRoleLabel(personRole);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

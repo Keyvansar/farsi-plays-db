@@ -115,6 +115,7 @@ const RPC_INVARIANTS = [
       { label: 'LIKE wildcard escaping', pattern: /escape_like_pattern/i },
       { label: 'compact-key space-tolerant fuzzy matching', pattern: /normalize_farsi_compact_key/i },
       { label: 'optional server-side work grouping', pattern: /group_by_work[\s\S]*?matched_edition_count/i },
+      { label: 'popularity-aware and oldest-first representative edition selection', pattern: /edition_popularity_metrics[\s\S]*?user_library_entries[\s\S]*?ASC\s+NULLS\s+LAST/i },
     ],
   },
   {
@@ -391,6 +392,39 @@ const RPC_INVARIANTS = [
       { label: 'strict target ownership check', pattern: /v_req\.target_user_id\s*<>\s*v_user_id/i },
     ],
   },
+  {
+    fn: 'list_people_directory',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'role-aware visibility and auto-hide gating', pattern: /v_is_mod[\s\S]*?staged_unpublished[\s\S]*?is_auto_hidden/i },
+      { label: 'multi-role array aggregation (playwright, translator, director)', pattern: /'playwright'[\s\S]*?'translator'[\s\S]*?'director'/i },
+      { label: 'compact-key space-tolerant fuzzy matching', pattern: /normalize_farsi_compact_key/i },
+    ],
+  },
+  {
+    fn: 'get_person_unified_profile',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'role-aware visibility and auto-hide gating', pattern: /v_is_mod[\s\S]*?staged_unpublished[\s\S]*?is_auto_hidden/i },
+      { label: 'directed productions aggregation', pattern: /visible_dir_prods[\s\S]*?director_fa/i },
+    ],
+  },
+  {
+    fn: 'upsert_person_profile_unified',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'moderator/admin role check', pattern: /v_caller_role\s+NOT\s+IN\s*\(\s*'moderator'/i },
+      { label: 'http(s) URL validation', pattern: /\^https\?:\/\// },
+    ],
+  },
+  {
+    fn: 'record_edition_interaction',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'public edition visibility guard', pattern: /is_edition_publicly_visible/i },
+      { label: 'aggregate popularity counter upsert', pattern: /edition_popularity_metrics[\s\S]*?view_count\s*\+\s*1/i },
+    ],
+  },
 ];
 
 const REQUIRED_INDEXES = [
@@ -410,6 +444,8 @@ const REQUIRED_INDEXES = [
   'idx_books_title_compact_key_trgm',
   'idx_farsi_editions_publisher_compact_key_trgm',
   'idx_works_original_title_compact_key_trgm',
+  'idx_edition_popularity_view_count',
+  'idx_user_library_entries_edition_id',
 ];
 
 export function verifyMigrationInvariants(migrationsDir = DEFAULT_MIGRATIONS_DIR) {

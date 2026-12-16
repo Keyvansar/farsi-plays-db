@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, BookMarked, ChevronLeft, ExternalLink, Library, Link2 } from 'lucide-react';
+import { AlertTriangle, BookMarked, CheckCircle2, ChevronLeft, ExternalLink, Library, Link2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import Modal from '../ui/Modal';
 import { joinNamesFromArray, sanitizeUrl } from '../../utils/textUtils';
@@ -18,6 +18,7 @@ import EditHistorySection from './EditHistorySection';
 import ProductionsSection from './ProductionsSection';
 import OwnerStagedPlayEditModal from './OwnerStagedPlayEditModal';
 import { fetchWorkEditionsForComparison } from '../../utils/workEditions';
+import { recordEditionInteraction } from '../../utils/editionPopularity';
 import type { Edition, UserLibraryEntry, Work } from '../../types';
 
 interface OtherEditionRow {
@@ -85,6 +86,12 @@ export default function PlayDetailModal({
 
   const workId = edition?.work_id || edition?.works?.id;
   const editionId = edition?.id;
+
+  useEffect(() => {
+    if (editionId) {
+      recordEditionInteraction(editionId);
+    }
+  }, [editionId]);
 
   const { data: fullEdition, refetch: refetchFullEdition } = useQuery({
     queryKey: ['edition_full', editionId],
@@ -527,8 +534,18 @@ export default function PlayDetailModal({
                   >
                     <div className="flex justify-between items-center gap-3">
                       <div className="min-w-0">
-                        <p className="text-sm font-bold text-ink group-hover:text-accent transition-colors">
-                          <bdi>{ed.title_fa}</bdi>
+                        <p className="text-sm font-bold text-ink group-hover:text-accent transition-colors flex items-center gap-1.5">
+                          <bdi className="truncate">{ed.title_fa}</bdi>
+                          {ed.is_verified && (
+                            <span
+                              title="تأییدشده"
+                              aria-label="تأییدشده"
+                              className="inline-flex items-center justify-center shrink-0 text-success"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                              <span className="sr-only">تأییدشده</span>
+                            </span>
+                          )}
                         </p>
                         <p className="text-xs text-ink-muted mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 tabular-nums">
                           {ed.translator_fa && ed.translator_fa.length > 0 && (
@@ -550,15 +567,10 @@ export default function PlayDetailModal({
                           )}
                         </p>
                       </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        {ed.is_verified && (
-                          <span className="text-success text-xs font-semibold">تایید شده</span>
-                        )}
-                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-accent">
-                          <span>{switchingId === ed.id ? '…' : 'مشاهده'}</span>
-                          <ChevronLeft className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
-                        </span>
-                      </div>
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-accent shrink-0">
+                        <span>{switchingId === ed.id ? '…' : 'مشاهده'}</span>
+                        <ChevronLeft className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
+                      </span>
                     </div>
                   </button>
                 ))}

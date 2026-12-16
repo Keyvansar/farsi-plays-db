@@ -809,7 +809,7 @@ export default function FilterSidebar({
 
       {isBooksView && (
         <p className="text-xs text-ink-muted leading-relaxed pt-2 border-t border-border">
-          فیلترهای ویژهٔ نمایشنامه (تعداد بازیگر، زمان اجرا، ردهٔ سنی، برچسب‌ها و مونولوگ) در تب «فهرست نمایشنامه‌ها» در دسترس است.
+          فیلترهای ویژهٔ نمایشنامه (تعداد بازیگر، زمان اجرا، ردهٔ سنی، برچسب‌ها و مونولوگ) در تب «نمایشنامه‌ها» در دسترس است.
         </p>
       )}
     </div>
