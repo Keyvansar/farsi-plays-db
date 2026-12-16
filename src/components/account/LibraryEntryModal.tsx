@@ -4,6 +4,7 @@ import {
   Bookmark,
   BookMarked,
   BookOpen,
+  CalendarClock,
   Check,
   CheckCircle2,
   FolderPlus,
@@ -14,10 +15,17 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import Modal from '../ui/Modal';
+import JalaliDateInput from '../ui/JalaliDateInput';
 import { READING_STATUS_OPTIONS } from '../../constants/editionConstants';
 import { createReadingList, upsertLibraryEntry } from './accountActions';
 import { invalidateAccountQueries } from '../../utils/cacheInvalidation';
 import { extractErrorMessage } from '../../utils/formErrorUtils';
+import {
+  calculateReadingDays,
+  getTodayIsoDate,
+  isFinishBeforeStart,
+} from '../../utils/jalaliDate';
+import { formatPersianNumber } from '../../utils/bilingual';
 import type { ReadingStatus, UserLibraryEntry, UserReadingList } from '../../types';
 
 export interface LibraryEntryModalProps {
@@ -26,6 +34,7 @@ export interface LibraryEntryModalProps {
   editionTitle: string;
   initialEntry?: UserLibraryEntry | null;
   lists: UserReadingList[];
+  autoFillDates?: boolean;
   onClose: () => void;
   onSaved?: () => void;
 }
@@ -43,6 +52,7 @@ export default function LibraryEntryModal({
   editionTitle,
   initialEntry,
   lists,
+  autoFillDates = true,
   onClose,
   onSaved,
 }: LibraryEntryModalProps) {
@@ -51,6 +61,9 @@ export default function LibraryEntryModal({
     initialEntry?.reading_status ?? null
   );
   const [isOwned, setIsOwned] = useState<boolean>(Boolean(initialEntry?.is_owned));
+  const [startedAt, setStartedAt] = useState<string | null>(initialEntry?.started_at ?? null);
+  const [finishedAt, setFinishedAt] = useState<string | null>(initialEntry?.finished_at ?? null);
+  const [autoFillEnabled, setAutoFillEnabled] = useState<boolean>(autoFillDates);
   const [personalNote, setPersonalNote] = useState<string>(initialEntry?.personal_note || '');
   const [selectedListIds, setSelectedListIds] = useState<string[]>(
     initialEntry?.list_ids ? [...initialEntry.list_ids] : []
@@ -60,6 +73,21 @@ export default function LibraryEntryModal({
   const [newListName, setNewListName] = useState('');
   const [creatingList, setCreatingList] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  const dateOrderInvalid = isFinishBeforeStart(startedAt, finishedAt);
+  const readingDays = calculateReadingDays(startedAt, finishedAt);
+
+  const handleStatusSelect = (nextStatus: ReadingStatus | null) => {
+    setReadingStatus(nextStatus);
+    if (!autoFillEnabled || !nextStatus) return;
+
+    const today = getTodayIsoDate();
+    if (nextStatus === 'reading' && !startedAt) {
+      setStartedAt(today);
+    } else if (nextStatus === 'read' && !finishedAt) {
+      setFinishedAt(today);
+    }
+  };
 
   const toggleList = (listId: string) => {
     setSelectedListIds((prev) =>
@@ -87,6 +115,11 @@ export default function LibraryEntryModal({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (dateOrderInvalid) {
+      toast.error('تاریخ پایان مطالعه نمی‌تواند پیش از تاریخ شروع باشد.');
+      return;
+    }
+
     setSaving(true);
     try {
       const res = await upsertLibraryEntry({
@@ -95,6 +128,9 @@ export default function LibraryEntryModal({
         isOwned,
         personalNote: personalNote.trim() || null,
         listIds: selectedListIds,
+        startedAt,
+        finishedAt,
+        updateDates: true,
       });
       invalidateAccountQueries(queryClient);
       toast.success(
@@ -118,6 +154,9 @@ export default function LibraryEntryModal({
         isOwned: false,
         personalNote: null,
         listIds: [],
+        startedAt: null,
+        finishedAt: null,
+        updateDates: true,
       });
       invalidateAccountQueries(queryClient);
       toast.success('اثر از کتابخانهٔ شخصی حذف شد.');
@@ -151,7 +190,7 @@ export default function LibraryEntryModal({
                 <button
                   key={opt.value}
                   type="button"
-                  onClick={() => setReadingStatus(active ? null : opt.value)}
+                  onClick={() => handleStatusSelect(active ? null : opt.value)}
                   aria-pressed={active}
                   className={`min-h-[42px] px-3 py-2 rounded-xl border text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                     active
@@ -165,6 +204,57 @@ export default function LibraryEntryModal({
               );
             })}
           </div>
+        </div>
+
+        {/* Solar Reading Dates (Start & Finish) */}
+        <div className="rounded-xl border border-border bg-subtle/35 p-3.5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm font-semibold text-ink inline-flex items-center gap-1.5">
+              <CalendarClock className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>تاریخ مطالعه (شمسی، اختیاری)</span>
+            </p>
+            <label className="inline-flex items-center gap-1.5 text-xs text-ink-muted cursor-pointer">
+              <input
+                type="checkbox"
+                checked={autoFillEnabled}
+                onChange={(e) => setAutoFillEnabled(e.target.checked)}
+                className="w-3.5 h-3.5 rounded accent-accent"
+              />
+              <span>ثبت خودکار تاریخ امروز</span>
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <JalaliDateInput
+              id="library-started-at"
+              label="تاریخ شروع"
+              value={startedAt}
+              onChange={setStartedAt}
+              hasError={dateOrderInvalid}
+              disabled={saving}
+            />
+            <JalaliDateInput
+              id="library-finished-at"
+              label="تاریخ پایان"
+              value={finishedAt}
+              onChange={setFinishedAt}
+              hasError={dateOrderInvalid}
+              disabled={saving}
+            />
+          </div>
+
+          {dateOrderInvalid ? (
+            <p role="alert" className="text-xs font-medium text-danger">
+              تاریخ پایان مطالعه نمی‌تواند پیش از تاریخ شروع باشد.
+            </p>
+          ) : readingDays !== null ? (
+            <p className="text-xs text-ink-muted tabular-nums">
+              مدت مطالعه:{' '}
+              <strong className="font-semibold text-ink">
+                {formatPersianNumber(readingDays)} روز
+              </strong>
+            </p>
+          ) : null}
         </div>
 
         {/* Independent Ownership Mark ("دارم") */}
@@ -293,7 +383,7 @@ export default function LibraryEntryModal({
             </button>
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || dateOrderInvalid}
               className="min-h-[42px] px-5 py-2 rounded-xl bg-accent text-accent-fg text-sm font-bold hover:bg-accent-hover disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-4 h-4" strokeWidth={2} aria-hidden="true" />

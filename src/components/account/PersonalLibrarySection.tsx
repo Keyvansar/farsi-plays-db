@@ -2,13 +2,17 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  BarChart3,
   Bookmark,
   BookMarked,
   BookOpen,
+  Calendar,
+  CalendarClock,
   CheckCircle2,
   ExternalLink,
   FolderPlus,
   Library,
+  ListFilter,
   Pencil,
   RotateCcw,
   Search,
@@ -25,8 +29,10 @@ import {
   isAccountMigrationMissingError,
   updateReadingList,
   upsertLibraryEntry,
+  upsertUserProfile,
 } from './accountActions';
 import LibraryEntryModal from './LibraryEntryModal';
+import LibraryStatsSection from './LibraryStatsSection';
 import {
   READING_STATUS_OPTIONS,
   getReadingStatusLabel,
@@ -36,16 +42,25 @@ import {
   formatPersianYear,
   mirrorHorizontalInRTL,
 } from '../../utils/bilingual';
+import {
+  calculateReadingDays,
+  formatJalaliDate,
+  getTodayIsoDate,
+} from '../../utils/jalaliDate';
 import { joinNamesFromArray, normalizeFarsi } from '../../utils/textUtils';
 import { invalidateAccountQueries } from '../../utils/cacheInvalidation';
 import { extractErrorMessage } from '../../utils/formErrorUtils';
 import type { ReadingStatus, UserLibraryEntry, UserReadingList } from '../../types';
 
 type ShelfFilter = 'all' | 'owned' | ReadingStatus;
+type LibraryViewTab = 'list' | 'stats';
+type LibrarySortMode = 'updated' | 'read_date' | 'title';
 
 interface PersonalLibrarySectionProps {
   userId: string;
   compactHeader?: boolean;
+  initialView?: LibraryViewTab;
+  ownerDisplayName?: string;
 }
 
 const SHELF_TABS: Array<{ id: ShelfFilter; label: string }> = [
@@ -60,14 +75,19 @@ const SHELF_TABS: Array<{ id: ShelfFilter; label: string }> = [
 export default function PersonalLibrarySection({
   userId,
   compactHeader = false,
+  initialView = 'list',
+  ownerDisplayName,
 }: PersonalLibrarySectionProps) {
   const queryClient = useQueryClient();
   const { data, isLoading, isError, error, refetch } = useMyLibrary(userId);
+  const [activeView, setActiveView] = useState<LibraryViewTab>(initialView);
   const [shelf, setShelf] = useState<ShelfFilter>('all');
   const [activeListId, setActiveListId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [sortMode, setSortMode] = useState<LibrarySortMode>('updated');
   const [editTarget, setEditTarget] = useState<UserLibraryEntry | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [savingAutoFill, setSavingAutoFill] = useState(false);
 
   // Custom list create / rename state
   const [showNewListForm, setShowNewListForm] = useState(false);
@@ -78,9 +98,19 @@ export default function PersonalLibrarySection({
   const [editListName, setEditListName] = useState('');
 
   const shelfRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const viewTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const entries = useMemo(() => data?.entries || [], [data]);
   const lists = useMemo(() => data?.lists || [], [data]);
+  const goals = useMemo(() => data?.goals || [], [data]);
+  const preferences = useMemo(
+    () =>
+      data?.preferences || {
+        auto_fill_reading_dates: true,
+        show_reading_stats_publicly: false,
+      },
+    [data]
+  );
 
   const counts = useMemo(() => {
     const c: Record<ShelfFilter, number> = {
@@ -100,7 +130,7 @@ export default function PersonalLibrarySection({
 
   const filteredEntries = useMemo(() => {
     const q = normalizeFarsi(searchTerm).toLowerCase();
-    return entries.filter((entry) => {
+    const matched = entries.filter((entry) => {
       if (activeListId && !entry.list_ids.includes(activeListId)) return false;
       if (shelf === 'owned' && !entry.is_owned) return false;
       if (shelf !== 'all' && shelf !== 'owned' && entry.reading_status !== shelf) return false;
@@ -118,13 +148,38 @@ export default function PersonalLibrarySection({
       }
       return true;
     });
-  }, [entries, shelf, activeListId, searchTerm]);
+
+    if (sortMode === 'title') {
+      return [...matched].sort((a, b) => a.title_fa.localeCompare(b.title_fa, 'fa'));
+    }
+    if (sortMode === 'read_date') {
+      return [...matched].sort((a, b) => {
+        const da = a.finished_at || a.started_at || '';
+        const db = b.finished_at || b.started_at || '';
+        if (da && db) return db.localeCompare(da);
+        if (da) return -1;
+        if (db) return 1;
+        return b.updated_at.localeCompare(a.updated_at);
+      });
+    }
+    return matched;
+  }, [entries, shelf, activeListId, searchTerm, sortMode]);
 
   const listNameById = useMemo(() => {
     const map = new Map<string, string>();
     for (const l of lists) map.set(l.id, l.name);
     return map;
   }, [lists]);
+
+  const handleViewTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    const dir = mirrorHorizontalInRTL(e.key, e.currentTarget);
+    if (!dir) return;
+    e.preventDefault();
+    const nextIdx = (idx + 1) % 2;
+    const nextView: LibraryViewTab = nextIdx === 0 ? 'list' : 'stats';
+    setActiveView(nextView);
+    viewTabRefs.current[nextIdx]?.focus();
+  };
 
   const handleShelfKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
     const dir = mirrorHorizontalInRTL(e.key, e.currentTarget);
@@ -142,12 +197,34 @@ export default function PersonalLibrarySection({
   ) => {
     setUpdatingId(entry.edition_id);
     try {
+      let nextStartedAt = entry.started_at ?? null;
+      let nextFinishedAt = entry.finished_at ?? null;
+      let shouldUpdateDates = false;
+
+      if (preferences.auto_fill_reading_dates && nextStatus) {
+        const today = getTodayIsoDate();
+        if (nextStatus === 'reading' && !nextStartedAt) {
+          nextStartedAt = today;
+          shouldUpdateDates = true;
+        } else if (nextStatus === 'read' && !nextFinishedAt) {
+          nextFinishedAt = today;
+          shouldUpdateDates = true;
+        }
+      }
+
       await upsertLibraryEntry({
         editionId: entry.edition_id,
         readingStatus: nextStatus,
         isOwned: entry.is_owned,
         personalNote: entry.personal_note,
         listIds: entry.list_ids,
+        ...(shouldUpdateDates
+          ? {
+              startedAt: nextStartedAt,
+              finishedAt: nextFinishedAt,
+              updateDates: true,
+            }
+          : {}),
       });
       invalidateAccountQueries(queryClient);
     } catch (err) {
@@ -172,6 +249,28 @@ export default function PersonalLibrarySection({
       toast.error(extractErrorMessage(err, 'خطا در تغییر وضعیت مالکیت'));
     } finally {
       setUpdatingId(null);
+    }
+  };
+
+  const handleToggleAutoFillDates = async () => {
+    if (savingAutoFill) return;
+    const nextVal = !preferences.auto_fill_reading_dates;
+    setSavingAutoFill(true);
+    try {
+      await upsertUserProfile({
+        user_id: userId,
+        auto_fill_reading_dates: nextVal,
+      });
+      invalidateAccountQueries(queryClient);
+      toast.success(
+        nextVal
+          ? 'ثبت خودکار تاریخ مطالعه هنگام تغییر وضعیت فعال شد.'
+          : 'ثبت خودکار تاریخ مطالعه غیرفعال شد.'
+      );
+    } catch (err) {
+      toast.error(extractErrorMessage(err, 'خطا در ذخیرهٔ تنظیم ثبت خودکار تاریخ'));
+    } finally {
+      setSavingAutoFill(false);
     }
   };
 
@@ -226,7 +325,7 @@ export default function PersonalLibrarySection({
   return (
     <section className="space-y-5" dir="rtl" aria-labelledby="personal-library-heading">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <div>
           {compactHeader ? (
             <h2 id="personal-library-heading" className="text-lg font-bold text-ink">
@@ -238,19 +337,21 @@ export default function PersonalLibrarySection({
             </h1>
           )}
           <p className="text-xs text-ink-muted mt-0.5">
-            مدیریت نمایشنامه‌هایی که دارید، وضعیت مطالعه (در حال خواندن، خوانده‌ام، رها شده، می‌خواهم بخوانم) و فهرست‌های سفارشی.
+            مدیریت نمایشنامه‌های کتابخانه، ثبت تاریخ‌های مطالعهٔ شمسی، هدف سالانه و گزارش‌های تحلیلی.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowNewListForm((prev) => !prev)}
-            className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-border-strong bg-surface hover:bg-subtle text-xs font-semibold text-ink inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <FolderPlus className="w-3.5 h-3.5 text-accent" strokeWidth={1.75} aria-hidden="true" />
-            <span>فهرست جدید</span>
-          </button>
+          {activeView === 'list' && (
+            <button
+              type="button"
+              onClick={() => setShowNewListForm((prev) => !prev)}
+              className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-border-strong bg-surface hover:bg-subtle text-xs font-semibold text-ink inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <FolderPlus className="w-3.5 h-3.5 text-accent" strokeWidth={1.75} aria-hidden="true" />
+              <span>فهرست جدید</span>
+            </button>
+          )}
           <Link
             to="/"
             className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-accent text-accent-fg hover:bg-accent-hover text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
@@ -261,11 +362,66 @@ export default function PersonalLibrarySection({
         </div>
       </div>
 
+      {/* Top-Level Library Mode Tabs: فهرست کتابخانه | آمار و گزارش‌ها */}
+      {!migrationMissing && !isError && (
+        <div
+          role="tablist"
+          aria-label="بخش‌های کتابخانهٔ شخصی"
+          className="inline-flex items-center rounded-xl bg-subtle border border-border p-1 gap-1 print:hidden"
+        >
+          <button
+            ref={(el) => {
+              viewTabRefs.current[0] = el;
+            }}
+            type="button"
+            role="tab"
+            aria-selected={activeView === 'list'}
+            tabIndex={activeView === 'list' ? 0 : -1}
+            onClick={() => setActiveView('list')}
+            onKeyDown={(e) => handleViewTabKeyDown(e, 0)}
+            className={`min-h-[38px] px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
+              activeView === 'list'
+                ? 'bg-surface text-ink shadow-xs'
+                : 'text-ink-muted hover:text-ink'
+            }`}
+          >
+            <Library className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>فهرست کتابخانه</span>
+            {!isLoading && (
+              <span className="text-xs opacity-75">({formatPersianNumber(entries.length)})</span>
+            )}
+          </button>
+
+          <button
+            ref={(el) => {
+              viewTabRefs.current[1] = el;
+            }}
+            type="button"
+            role="tab"
+            aria-selected={activeView === 'stats'}
+            tabIndex={activeView === 'stats' ? 0 : -1}
+            onClick={() => setActiveView('stats')}
+            onKeyDown={(e) => handleViewTabKeyDown(e, 1)}
+            className={`min-h-[38px] px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
+              activeView === 'stats'
+                ? 'bg-surface text-ink shadow-xs'
+                : 'text-ink-muted hover:text-ink'
+            }`}
+          >
+            <BarChart3 className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>آمار و گزارش‌ها</span>
+            {!isLoading && counts.read > 0 && (
+              <span className="text-xs opacity-75">({formatPersianNumber(counts.read)})</span>
+            )}
+          </button>
+        </div>
+      )}
+
       {/* Create New Custom List Form */}
-      {showNewListForm && (
+      {showNewListForm && activeView === 'list' && (
         <form
           onSubmit={handleCreateList}
-          className="surface-card rounded-xl p-4 space-y-3"
+          className="surface-card rounded-xl p-4 space-y-3 print:hidden"
         >
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-bold text-ink">ساخت فهرست سفارشی جدید</h3>
@@ -341,6 +497,34 @@ export default function PersonalLibrarySection({
             <span>تلاش مجدد</span>
           </button>
         </div>
+      ) : activeView === 'stats' ? (
+        isLoading ? (
+          <div className="space-y-4 animate-pulse" role="status" aria-live="polite">
+            <div className="h-16 rounded-xl bg-subtle" />
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="h-24 rounded-xl bg-subtle" />
+              <div className="h-24 rounded-xl bg-subtle" />
+              <div className="h-24 rounded-xl bg-subtle" />
+              <div className="h-24 rounded-xl bg-subtle" />
+            </div>
+            <div className="h-56 rounded-xl bg-subtle" />
+          </div>
+        ) : (
+          <LibraryStatsSection
+            mode="owner"
+            userId={userId}
+            ownerDisplayName={ownerDisplayName}
+            entries={entries}
+            goals={goals}
+            preferences={preferences}
+            onEditEntry={setEditTarget}
+            onJumpToUndated={() => {
+              setActiveView('list');
+              setShelf('read');
+              setSortMode('read_date');
+            }}
+          />
+        )
       ) : (
         <div className="surface-card rounded-xl p-4 sm:p-5 space-y-4">
           {/* Shelf Filter Tabs */}
@@ -380,8 +564,8 @@ export default function PersonalLibrarySection({
             })}
           </div>
 
-          {/* Custom Lists Filter + Search Row */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          {/* Search + Sort + Auto-Fill Dates Row */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="relative flex-1 max-w-md">
               <Search
                 className="w-4 h-4 text-ink-muted absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none"
@@ -397,65 +581,94 @@ export default function PersonalLibrarySection({
               />
             </div>
 
-            {lists.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setActiveListId(null)}
-                  className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                    activeListId === null
-                      ? 'bg-accent text-accent-fg'
-                      : 'bg-subtle text-ink-muted hover:text-ink'
-                  }`}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-1.5">
+                <ListFilter className="w-3.5 h-3.5 text-ink-muted shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <select
+                  aria-label="مرتب‌سازی کتابخانه"
+                  value={sortMode}
+                  onChange={(e) => setSortMode(e.target.value as LibrarySortMode)}
+                  className="min-h-[38px] px-2.5 py-1 text-xs font-medium border border-border-strong rounded-lg bg-surface text-ink focus:border-accent"
                 >
-                  همهٔ فهرست‌ها
-                </button>
-                {lists.map((list) => {
-                  const active = activeListId === list.id;
-                  return (
-                    <div key={list.id} className="inline-flex items-center gap-0.5">
-                      <button
-                        type="button"
-                        onClick={() => setActiveListId(active ? null : list.id)}
-                        className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
-                          active
-                            ? 'bg-accent text-accent-fg'
-                            : 'bg-subtle text-ink hover:bg-accent-soft hover:text-accent'
-                        }`}
-                      >
-                        <bdi>{list.name}</bdi> ({formatPersianNumber(list.item_count)})
-                      </button>
-                      {active && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingList(list);
-                              setEditListName(list.name);
-                            }}
-                            title="تغییر نام فهرست"
-                            aria-label={`تغییر نام فهرست ${list.name}`}
-                            className="p-1.5 text-ink-muted hover:text-accent cursor-pointer"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteList(list)}
-                            title="حذف فهرست"
-                            aria-label={`حذف فهرست ${list.name}`}
-                            className="p-1.5 text-ink-muted hover:text-danger cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  );
-                })}
+                  <option value="updated">آخرین تغییر</option>
+                  <option value="read_date">جدیدترین تاریخ مطالعه</option>
+                  <option value="title">عنوان (الفبایی)</option>
+                </select>
               </div>
-            )}
+
+              <label className="inline-flex items-center gap-1.5 min-h-[38px] px-2.5 py-1 rounded-lg border border-border bg-subtle/40 text-xs text-ink-muted cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={preferences.auto_fill_reading_dates}
+                  disabled={savingAutoFill}
+                  onChange={handleToggleAutoFillDates}
+                  className="w-3.5 h-3.5 rounded accent-accent"
+                />
+                <CalendarClock className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span className="whitespace-nowrap">ثبت خودکار تاریخ مطالعه</span>
+              </label>
+            </div>
           </div>
+
+          {/* Custom Lists Filter Chips */}
+          {lists.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setActiveListId(null)}
+                className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  activeListId === null
+                    ? 'bg-accent text-accent-fg'
+                    : 'bg-subtle text-ink-muted hover:text-ink'
+                }`}
+              >
+                همهٔ فهرست‌ها
+              </button>
+              {lists.map((list) => {
+                const active = activeListId === list.id;
+                return (
+                  <div key={list.id} className="inline-flex items-center gap-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setActiveListId(active ? null : list.id)}
+                      className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
+                        active
+                          ? 'bg-accent text-accent-fg'
+                          : 'bg-subtle text-ink hover:bg-accent-soft hover:text-accent'
+                      }`}
+                    >
+                      <bdi>{list.name}</bdi> ({formatPersianNumber(list.item_count)})
+                    </button>
+                    {active && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingList(list);
+                            setEditListName(list.name);
+                          }}
+                          title="تغییر نام فهرست"
+                          aria-label={`تغییر نام فهرست ${list.name}`}
+                          className="p-1.5 text-ink-muted hover:text-accent cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteList(list)}
+                          title="حذف فهرست"
+                          aria-label={`حذف فهرست ${list.name}`}
+                          className="p-1.5 text-ink-muted hover:text-danger cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
           {/* Inline List Rename Bar */}
           {editingList && (
@@ -501,7 +714,7 @@ export default function PersonalLibrarySection({
               <div className="space-y-1">
                 <p className="text-sm font-semibold text-ink">کتابخانهٔ شخصی شما هنوز خالی است</p>
                 <p className="text-xs text-ink-muted max-w-md mx-auto">
-                  روی هر نمایشنامه در کاتالوگ دکمهٔ «افزودن به کتابخانه» را بزنید تا آن را با برچسب «دارم»، «در حال خواندن»، «خوانده‌ام» یا فهرست‌های دلخواه ذخیره کنید.
+                  روی هر نمایشنامه در کاتالوگ دکمهٔ «افزودن به کتابخانه» را بزنید تا آن را با برچسب «دارم»، «در حال خواندن»، «خوانده‌ام»، تاریخ مطالعه یا فهرست‌های دلخواه ذخیره کنید.
                 </p>
               </div>
               <Link
@@ -541,6 +754,13 @@ export default function PersonalLibrarySection({
                   entry.publication_year_solar
                     ? formatPersianYear(entry.publication_year_solar)
                     : null,
+                ].filter(Boolean);
+
+                const days = calculateReadingDays(entry.started_at, entry.finished_at);
+                const readingDateParts = [
+                  entry.started_at ? `شروع: ${formatJalaliDate(entry.started_at, 'long')}` : null,
+                  entry.finished_at ? `پایان: ${formatJalaliDate(entry.finished_at, 'long')}` : null,
+                  days !== null ? `در ${formatPersianNumber(days)} روز` : null,
                 ].filter(Boolean);
 
                 const listLabels = entry.list_ids
@@ -585,6 +805,13 @@ export default function PersonalLibrarySection({
                         {metaParts.length > 0 && (
                           <p className="text-xs text-ink-muted tabular-nums">
                             {metaParts.join(' · ')}
+                          </p>
+                        )}
+
+                        {readingDateParts.length > 0 && (
+                          <p className="text-xs text-accent font-medium inline-flex items-center gap-1.5 tabular-nums">
+                            <Calendar className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                            <span>{readingDateParts.join(' · ')}</span>
                           </p>
                         )}
 
@@ -638,7 +865,7 @@ export default function PersonalLibrarySection({
                           className="min-h-[36px] px-2.5 py-1 rounded-lg border border-border-strong bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink inline-flex items-center gap-1 cursor-pointer"
                         >
                           <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-                          <span>فهرست و یادداشت</span>
+                          <span>تاریخ، فهرست و یادداشت</span>
                         </button>
 
                         <Link
@@ -672,6 +899,7 @@ export default function PersonalLibrarySection({
           editionTitle={editTarget.title_fa}
           initialEntry={editTarget}
           lists={lists}
+          autoFillDates={preferences.auto_fill_reading_dates}
           onClose={() => setEditTarget(null)}
         />
       )}

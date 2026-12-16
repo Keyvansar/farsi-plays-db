@@ -434,6 +434,30 @@ const RPC_INVARIANTS = [
       { label: 'aggregate popularity counter upsert', pattern: /edition_popularity_metrics[\s\S]*?view_count\s*\+\s*1/i },
     ],
   },
+  {
+    fn: 'upsert_reading_goal',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'strict auth.uid() scoping', pattern: /v_user_id\s*:=\s*auth\.uid\(\)/i },
+      { label: 'solar_year and target_plays bounds validation', pattern: /p_solar_year\s*<\s*1300[\s\S]*?p_target_plays\s*<\s*1/i },
+    ],
+  },
+  {
+    fn: 'delete_reading_goal',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'strict auth.uid() scoping', pattern: /v_user_id\s*:=\s*auth\.uid\(\)/i },
+    ],
+  },
+  {
+    fn: 'get_public_reading_profile',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'opt-in show_reading_stats_publicly enforcement', pattern: /show_reading_stats_publicly\s+IS\s+NOT\s+TRUE/i },
+      { label: 'public edition visibility guard', pattern: /is_edition_publicly_visible/i },
+      { label: 'strict read/reading-only filter', pattern: /reading_status\s+IN\s*\(\s*'read',\s*'reading'\s*\)/i },
+    ],
+  },
 ];
 
 const REQUIRED_INDEXES = [
@@ -455,6 +479,7 @@ const REQUIRED_INDEXES = [
   'idx_works_original_title_compact_key_trgm',
   'idx_edition_popularity_view_count',
   'idx_user_library_entries_edition_id',
+  'idx_user_library_entries_user_finished',
 ];
 
 export function verifyMigrationInvariants(migrationsDir = DEFAULT_MIGRATIONS_DIR) {

@@ -479,6 +479,8 @@ export interface UserAccountProfile {
   default_page_size: 20 | 50 | 100;
   accept_contact_requests: boolean;
   contact_guidance: string | null;
+  auto_fill_reading_dates?: boolean;
+  show_reading_stats_publicly?: boolean;
   updated_at?: string;
 }
 
@@ -491,12 +493,26 @@ export interface UserReadingList {
   item_count: number;
 }
 
+export interface UserReadingGoal {
+  solar_year: number;
+  target_plays: number;
+  target_pages: number | null;
+  updated_at?: string;
+}
+
+export interface LibraryPreferences {
+  auto_fill_reading_dates: boolean;
+  show_reading_stats_publicly: boolean;
+}
+
 export interface UserLibraryEntry {
   id: string;
   edition_id: string;
   reading_status: ReadingStatus | null;
   is_owned: boolean;
   personal_note: string | null;
+  started_at?: string | null;
+  finished_at?: string | null;
   created_at: string;
   updated_at: string;
   title_fa: string;
@@ -518,6 +534,44 @@ export interface MyLibraryResponse {
   success: boolean;
   lists: UserReadingList[];
   entries: UserLibraryEntry[];
+  goals?: UserReadingGoal[];
+  preferences?: LibraryPreferences;
+}
+
+export interface PublicReadingEntry {
+  edition_id: string;
+  reading_status: Extract<ReadingStatus, 'read' | 'reading'>;
+  started_at: string | null;
+  finished_at: string | null;
+  updated_at: string;
+  title_fa: string;
+  publisher: string | null;
+  publication_year_solar: number | null;
+  translator_fa: string[] | null;
+  page_count: number | null;
+  playwright_fa: string[] | null;
+  source_language: string | null;
+}
+
+export interface PublicReadingProfileResponse {
+  success: boolean;
+  is_public: boolean;
+  found?: boolean;
+  is_self?: boolean;
+  reader?: {
+    user_id: string;
+    display_name: string;
+    city: string | null;
+    theater_roles: string[];
+    bio: string | null;
+    claimed_persons: Array<{
+      person_name: string;
+      role: PersonRole;
+      created_at?: string;
+    }>;
+  };
+  goals?: UserReadingGoal[];
+  entries?: PublicReadingEntry[];
 }
 
 export interface UserSavedSearch {

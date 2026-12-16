@@ -42,6 +42,7 @@ const SubmitView = lazy(() => import('./components/SubmitView'));
 const ModerationView = lazy(() => import('./components/ModerationView'));
 const AccountView = lazy(() => import('./components/AccountView'));
 const LibraryPageView = lazy(() => import('./components/account/LibraryPageView'));
+const PublicReaderProfileView = lazy(() => import('./components/account/PublicReaderProfileView'));
 const ResetPasswordView = lazy(() => import('./components/ResetPasswordView'));
 const LoginForm = lazy(() => import('./components/LoginForm'));
 const QuickSearchModal = lazy(() => import('./components/search/QuickSearchModal'));
@@ -389,7 +390,7 @@ function AppContent() {
       )}
 
       {/* COMPACT STICKY TOP BAR (56-64px, Tier-2 Elevated Surface) */}
-      <header className="sticky top-0 z-40 bg-elevated border-b border-border">
+      <header className="sticky top-0 z-40 bg-elevated border-b border-border print:hidden">
         {user && (
           <div className="h-0.5 w-full bg-success" aria-hidden="true" />
         )}
@@ -806,6 +807,10 @@ function AppContent() {
                   <Navigate to="/login" replace />
                 )
               }
+            />
+            <Route
+              path="/reader/:userId"
+              element={<ErrorBoundary><PublicReaderProfileView /></ErrorBoundary>}
             />
             <Route
               path="/account"
