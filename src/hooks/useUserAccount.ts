@@ -1,0 +1,97 @@
+import { useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import {
+  fetchAccountOverview,
+  fetchMyContactRequests,
+  fetchMyEditHistory,
+  fetchMyLibrary,
+  fetchMySavedSearches,
+  fetchPersonContactStatus,
+  isAccountMigrationMissingError,
+} from '../components/account/accountActions';
+import type { UserLibraryEntry } from '../types';
+
+export function useAccountOverview(userId?: string | null) {
+  return useQuery({
+    queryKey: ['account_overview', userId],
+    queryFn: fetchAccountOverview,
+    enabled: Boolean(userId),
+    staleTime: 30 * 1000,
+    retry: (count, err) => !isAccountMigrationMissingError(err) && count < 1,
+  });
+}
+
+export function useMyLibrary(userId?: string | null) {
+  return useQuery({
+    queryKey: ['my_library', userId],
+    queryFn: fetchMyLibrary,
+    enabled: Boolean(userId),
+    staleTime: 30 * 1000,
+    retry: (count, err) => !isAccountMigrationMissingError(err) && count < 1,
+  });
+}
+
+/**
+ * Lightweight lookup map (edition_id -> UserLibraryEntry) shared across
+ * catalog cards, modals, and play pages without extra network requests.
+ */
+export function useLibraryEntryMap(userId?: string | null) {
+  const query = useMyLibrary(userId);
+  const entryMap = useMemo(() => {
+    const map = new Map<string, UserLibraryEntry>();
+    for (const entry of query.data?.entries || []) {
+      map.set(entry.edition_id, entry);
+    }
+    return map;
+  }, [query.data]);
+
+  return {
+    entryMap,
+    lists: query.data?.lists || [],
+    isLoading: query.isLoading,
+    isMigrationMissing: query.isError && isAccountMigrationMissingError(query.error),
+  };
+}
+
+export function useMySavedSearches(userId?: string | null) {
+  return useQuery({
+    queryKey: ['my_saved_searches', userId],
+    queryFn: fetchMySavedSearches,
+    enabled: Boolean(userId),
+    staleTime: 30 * 1000,
+    retry: (count, err) => !isAccountMigrationMissingError(err) && count < 1,
+  });
+}
+
+export function useMyEditHistory(userId?: string | null, enabled = true) {
+  return useQuery({
+    queryKey: ['my_edit_history', userId],
+    queryFn: () => fetchMyEditHistory(50, 0),
+    enabled: Boolean(userId) && enabled,
+    staleTime: 30 * 1000,
+    retry: (count, err) => !isAccountMigrationMissingError(err) && count < 1,
+  });
+}
+
+export function useMyContactRequests(userId?: string | null, enabled = true) {
+  return useQuery({
+    queryKey: ['my_contact_requests', userId],
+    queryFn: fetchMyContactRequests,
+    enabled: Boolean(userId) && enabled,
+    staleTime: 20 * 1000,
+    retry: (count, err) => !isAccountMigrationMissingError(err) && count < 1,
+  });
+}
+
+export function usePersonContactStatus(
+  personName: string,
+  role: 'playwright' | 'translator'
+) {
+  return useQuery({
+    queryKey: ['person_contact_status', role, personName],
+    queryFn: () => fetchPersonContactStatus(personName, role),
+    enabled: Boolean(personName),
+    staleTime: 60 * 1000,
+    retry: false,
+  });
+}

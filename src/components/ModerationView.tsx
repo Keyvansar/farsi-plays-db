@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Check, ChevronDown, ExternalLink, EyeOff, RefreshCw, ShieldCheck, Theater, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, ExternalLink, EyeOff, RefreshCw, ShieldCheck, Theater, Trash2, UserCheck, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { joinNamesFromArray, sanitizeUrl } from '../utils/textUtils';
 import { formatPersianNumber, formatPersianYear, formatWrittenYear, mirrorHorizontalInRTL } from '../utils/bilingual';
@@ -11,9 +11,15 @@ import {
   getSourceLanguageLabel,
 } from '../constants/editionConstants';
 import Modal from './ui/Modal';
-import { invalidateCatalogQueries } from '../utils/cacheInvalidation';
+import { invalidateAccountQueries, invalidateCatalogQueries } from '../utils/cacheInvalidation';
+import {
+  fetchPersonClaimsForModeration,
+  isAccountMigrationMissingError,
+  reviewPersonClaim,
+} from './account/accountActions';
+import { extractErrorMessage } from '../utils/formErrorUtils';
 import { toast } from 'sonner';
-import type { FlaggedEditionItem, PendingSubmission } from '../types';
+import type { FlaggedEditionItem, PendingSubmission, PersonProfileClaim } from '../types';
 
 interface MutationResultItem {
   id: string;
@@ -83,6 +89,7 @@ const TABS = [
   { key: 'delete_suggestion', label: 'پیشنهاد حذف' },
   { key: 'flag', label: 'گزارش خطا' },
   { key: 'flagged_editions', label: 'اجراهای گزارش‌شده / تأییدنشده' },
+  { key: 'person_claims', label: 'اتصال پروفایل نویسنده/مترجم' },
 ];
 
 const TYPE_STYLES: Record<string, { badge: string; border: string; label: string }> = {
@@ -96,6 +103,7 @@ const TYPE_STYLES: Record<string, { badge: string; border: string; label: string
 // 🆕 Query keys for cache management
 const PENDING_QUERY_KEY = ['pending_submissions'];
 const FLAGGED_EDITIONS_QUERY_KEY = ['flagged_editions'];
+const PERSON_CLAIMS_QUERY_KEY = ['person_claims_moderation'];
 
 // 🆕 Fetch function (extracted for useQuery)
 async function fetchPendingSubmissions(): Promise<PendingSubmission[]> {
@@ -138,6 +146,18 @@ export default function ModerationView() {
   } = useQuery({
     queryKey: FLAGGED_EDITIONS_QUERY_KEY,
     queryFn: fetchFlaggedEditions,
+  });
+
+  const {
+    data: personClaims = [],
+    isLoading: loadingClaims,
+    isError: errorClaims,
+    error: claimsErrorObj,
+    refetch: refetchClaims,
+  } = useQuery<PersonProfileClaim[]>({
+    queryKey: PERSON_CLAIMS_QUERY_KEY,
+    queryFn: fetchPersonClaimsForModeration,
+    retry: (count, err) => !isAccountMigrationMissingError(err) && count < 1,
   });
 
   // 🆕 Approve mutation
@@ -293,6 +313,29 @@ export default function ModerationView() {
     },
   });
 
+  const reviewClaimMutation = useMutation<
+    void,
+    Error,
+    { claimId: string; decision: 'approved' | 'rejected'; reviewNotes?: string }
+  >({
+    mutationFn: reviewPersonClaim,
+    onSuccess: (_data, { decision }) => {
+      toast.success(
+        decision === 'approved'
+          ? 'اتصال پروفایل تأیید شد.'
+          : 'درخواست اتصال پروفایل رد شد.'
+      );
+      queryClient.invalidateQueries({ queryKey: PERSON_CLAIMS_QUERY_KEY });
+      invalidateAccountQueries(queryClient);
+    },
+    onError: (err) => {
+      toast.error(extractErrorMessage(err, 'خطا در بررسی درخواست اتصال'));
+    },
+    onSettled: () => {
+      setReviewingClaimId(null);
+    },
+  });
+
   // UI state
   const [activeTab, setActiveTab] = useState<string>('all');
   const [processingIds, setProcessingIds] = useState<Set<string>>(new Set());
@@ -302,11 +345,13 @@ export default function ModerationView() {
   const [rejectReason, setRejectReason] = useState<string>('');
   const [moderatingEditionId, setModeratingEditionId] = useState<string | null>(null);
   const [confirmDeleteEditionId, setConfirmDeleteEditionId] = useState<string | null>(null);
+  const [reviewingClaimId, setReviewingClaimId] = useState<string | null>(null);
+  const [claimNotesMap, setClaimNotesMap] = useState<Record<string, string>>({});
 
   const filtered =
     activeTab === 'all'
       ? submissions
-      : activeTab === 'flagged_editions'
+      : activeTab === 'flagged_editions' || activeTab === 'person_claims'
         ? []
         : submissions.filter((s) => s.action_type === activeTab);
 
@@ -728,7 +773,9 @@ export default function ModerationView() {
               ? submissions.length
               : tab.key === 'flagged_editions'
                 ? flaggedEditions.length
-                : submissions.filter((s) => s.action_type === tab.key).length;
+                : tab.key === 'person_claims'
+                  ? personClaims.length
+                  : submissions.filter((s) => s.action_type === tab.key).length;
           const isSelected = activeTab === tab.key;
           return (
             <button
@@ -944,6 +991,158 @@ export default function ModerationView() {
                         <span>حذف</span>
                       </button>
                     )}
+                  </div>
+                </article>
+              );
+            })
+          )}
+        </div>
+      ) : activeTab === 'person_claims' ? (
+        <div className="space-y-4">
+          {loadingClaims ? (
+            <div role="status" aria-live="polite" className="text-center py-12 text-ink-muted">
+              در حال بارگذاری درخواست‌های اتصال پروفایل…
+            </div>
+          ) : errorClaims ? (
+            isAccountMigrationMissingError(claimsErrorObj) ? (
+              <div className="p-5 rounded-xl bg-subtle border border-border text-xs text-ink-muted text-center">
+                بخش بررسی درخواست‌های اتصال پروفایل پس از اعمال مایگریشن جدید پایگاه داده فعال می‌شود.
+              </div>
+            ) : (
+              <div role="alert" className="p-6 rounded-xl border border-danger/30 bg-danger-soft text-center space-y-3">
+                <p className="text-sm text-danger font-medium">خطا در دریافت درخواست‌های اتصال پروفایل.</p>
+                <button
+                  type="button"
+                  onClick={() => refetchClaims()}
+                  className="inline-flex items-center gap-2 min-h-[38px] px-4 py-1.5 rounded-lg bg-accent text-accent-fg text-xs font-semibold cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>تلاش مجدد</span>
+                </button>
+              </div>
+            )
+          ) : personClaims.length === 0 ? (
+            <div className="text-center py-12 text-ink-muted border border-dashed border-border-strong rounded-xl">
+              درخواست اتصال پروفایلی در صف بررسی نیست.
+            </div>
+          ) : (
+            personClaims.map((claim) => {
+              const isBusy = reviewingClaimId === claim.id;
+              const safeUrl = claim.verification_url ? sanitizeUrl(claim.verification_url) : 'about:blank';
+              const personHref = `/${claim.role}/${encodeURIComponent(claim.person_name)}`;
+              const noteVal = claimNotesMap[claim.id] || '';
+              return (
+                <article
+                  key={claim.id}
+                  className="border border-border rounded-xl overflow-hidden bg-surface"
+                >
+                  <div className="p-4 bg-subtle flex flex-wrap items-start justify-between gap-3">
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <UserCheck className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                        <a
+                          href={personHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-base font-bold text-ink hover:text-accent inline-flex items-center gap-1"
+                        >
+                          <bdi>{claim.person_name}</bdi>
+                          <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        </a>
+                        <span className="text-xs text-ink-muted">
+                          · {claim.role === 'playwright' ? 'نمایشنامه‌نویس' : 'مترجم'}
+                        </span>
+                      </div>
+                      <p className="text-xs text-ink-muted tabular-nums">
+                        درخواست‌کننده:{' '}
+                        <strong className="text-ink">
+                          <bdi>{claim.user_display_name || 'بدون نام'}</bdi>
+                        </strong>
+                        {claim.user_email && (
+                          <span className="ms-2" dir="ltr">
+                            ({claim.user_email})
+                          </span>
+                        )}
+                      </p>
+                    </div>
+
+                    <span className="text-xs text-ink-muted tabular-nums shrink-0">
+                      {new Date(claim.created_at).toLocaleDateString('fa-IR')}
+                    </span>
+                  </div>
+
+                  <div className="p-4 space-y-3 border-t border-border">
+                    {claim.verification_note && (
+                      <p className="text-sm text-ink leading-relaxed whitespace-pre-line">
+                        {claim.verification_note}
+                      </p>
+                    )}
+
+                    {safeUrl !== 'about:blank' && (
+                      <a
+                        href={safeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                        <bdi dir="ltr">{claim.verification_url}</bdi>
+                      </a>
+                    )}
+
+                    <div>
+                      <label
+                        htmlFor={`claim-review-note-${claim.id}`}
+                        className="block text-xs font-medium text-ink-muted mb-1"
+                      >
+                        یادداشت ویراستار (اختیاری)
+                      </label>
+                      <input
+                        id={`claim-review-note-${claim.id}`}
+                        type="text"
+                        value={noteVal}
+                        onChange={(e) =>
+                          setClaimNotesMap((prev) => ({ ...prev, [claim.id]: e.target.value }))
+                        }
+                        placeholder="مثلاً دلیل رد یا توضیح کوتاه برای کاربر…"
+                        className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface text-xs text-ink focus:outline-none focus:border-accent"
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => {
+                          setReviewingClaimId(claim.id);
+                          reviewClaimMutation.mutate({
+                            claimId: claim.id,
+                            decision: 'approved',
+                            reviewNotes: noteVal.trim() || undefined,
+                          });
+                        }}
+                        className="min-h-[38px] px-4 py-1.5 rounded-lg bg-success text-accent-fg text-xs font-bold hover:opacity-90 disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Check className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
+                        <span>تأیید اتصال</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => {
+                          setReviewingClaimId(claim.id);
+                          reviewClaimMutation.mutate({
+                            claimId: claim.id,
+                            decision: 'rejected',
+                            reviewNotes: noteVal.trim() || undefined,
+                          });
+                        }}
+                        className="min-h-[38px] px-4 py-1.5 rounded-lg border border-danger/30 bg-surface text-danger text-xs font-bold hover:bg-danger-soft disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <X className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
+                        <span>رد درخواست</span>
+                      </button>
+                    </div>
                   </div>
                 </article>
               );

@@ -1,15 +1,18 @@
-import React, { Suspense, lazy, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { BookOpen, ChevronDown, Layers, Library, List, Search, SlidersHorizontal, Theater, X } from 'lucide-react';
+import { BookmarkPlus, BookOpen, ChevronDown, Layers, Library, List, Search, SlidersHorizontal, Theater, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { PAGE_SIZE_OPTIONS, useSearch } from '../../hooks/useSearch';
 import { useSearchBooks } from '../../hooks/useSearchBooks';
 import { useSearchProductions } from '../../hooks/useSearchProductions';
 import { useSearchSuggestions } from '../../hooks/useSearchSuggestions';
+import { useAccountOverview, useLibraryEntryMap } from '../../hooks/useUserAccount';
+import { createSavedSearch } from '../account/accountActions';
 import { getEditionFull } from '../submit/submitActions';
 import { formatPersianNumber, mirrorHorizontalInRTL } from '../../utils/bilingual';
-import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
+import { invalidateAccountQueries, invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
+import { extractErrorMessage } from '../../utils/formErrorUtils';
 import FilterSidebar from './FilterSidebar';
 import SearchResults from './SearchResults';
 import PlayDetailModal from './PlayDetailModal';
@@ -17,6 +20,7 @@ import BookDetailModal from './BookDetailModal';
 import Pagination from './Pagination';
 import SortControl from '../ui/SortControl';
 import ExportMenu from './ExportMenu';
+import Modal from '../ui/Modal';
 import type { Book, Edition, SearchScope, Work } from '../../types';
 import type { SortOption } from '../../hooks/useSearch';
 
@@ -25,6 +29,7 @@ const EditModal = lazy(() => import('./EditModal'));
 const OwnerStagedPlayEditModal = lazy(() => import('./OwnerStagedPlayEditModal'));
 const EditSuggestModal = lazy(() => import('./EditSuggestModal'));
 const DeleteConfirmModal = lazy(() => import('./DeleteConfirmModal'));
+const LibraryEntryModal = lazy(() => import('../account/LibraryEntryModal'));
 
 interface SearchViewProps {
   user: { id?: string; email?: string; email_confirmed_at?: string | null } | null;
@@ -67,6 +72,7 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
   } = useSearch();
 
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
   const [selectedEdition, setSelectedEdition] = useState<Edition | null>(null);
   const [selectedBook, setSelectedBook] = useState<{ id: string; initialBook: Book | null } | null>(null);
@@ -76,9 +82,85 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
   const [editTarget, setEditTarget] = useState<Edition | null>(null);
   const [editMode, setEditMode] = useState<'suggest' | 'flag'>('suggest');
   const [deleteTarget, setDeleteTarget] = useState<Edition | null>(null);
+  const [libraryTarget, setLibraryTarget] = useState<Edition | null>(null);
+  const [saveSearchOpen, setSaveSearchOpen] = useState(false);
+  const [saveSearchName, setSaveSearchName] = useState('');
+  const [savingSearch, setSavingSearch] = useState(false);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const viewTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const groupOptionRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const appliedPrefsRef = useRef<string | null>(null);
+
+  const { entryMap: libraryEntryMap, lists: libraryLists } = useLibraryEntryMap(user?.id);
+  const accountOverviewQuery = useAccountOverview(user?.id);
+
+  // Apply user's default catalog preferences once when landing on `/` with no query params
+  const userProfilePrefs = accountOverviewQuery.data?.profile;
+  useEffect(() => {
+    if (!user?.id || !userProfilePrefs) return;
+    if (appliedPrefsRef.current === user.id) return;
+    appliedPrefsRef.current = user.id;
+    if (location.search && location.search !== '?') return;
+
+    if (userProfilePrefs.default_view_mode && userProfilePrefs.default_view_mode !== 'editions') {
+      setViewMode(userProfilePrefs.default_view_mode);
+    }
+    if (userProfilePrefs.default_group_by_work) {
+      setGroupByWork(true);
+    }
+    if (userProfilePrefs.default_page_size && userProfilePrefs.default_page_size !== 20) {
+      setPageSize(userProfilePrefs.default_page_size);
+    }
+  }, [
+    user?.id,
+    userProfilePrefs,
+    location.search,
+    setViewMode,
+    setGroupByWork,
+    setPageSize,
+  ]);
+
+  const handleSaveCurrentSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user?.id) return;
+    const cleanName = saveSearchName.trim();
+    if (!cleanName) {
+      toast.error('لطفاً نامی برای این جست‌وجو وارد کنید.');
+      return;
+    }
+
+    setSavingSearch(true);
+    try {
+      const qs = location.search.replace(/^\?/, '');
+      const summaryJson: Record<string, unknown> = {
+        query: searchTerm.trim() || undefined,
+        scope: searchScope !== 'all' ? searchScope : undefined,
+        playwrights: filters.playwrights.length ? filters.playwrights : undefined,
+        translators: filters.translators.length ? filters.translators : undefined,
+        publishers: filters.publishers.length ? filters.publishers : undefined,
+        tags: filters.tags.length ? filters.tags : undefined,
+        sourceType: filters.sourceType !== 'all' ? filters.sourceType : undefined,
+        monologueOnly: filters.monologueOnly || undefined,
+        castMin: filters.castMin || undefined,
+        castMax: filters.castMax || undefined,
+      };
+      await createSavedSearch({
+        userId: user.id,
+        name: cleanName,
+        viewMode,
+        queryString: qs,
+        filtersJson: summaryJson,
+      });
+      invalidateAccountQueries(queryClient);
+      toast.success('جست‌وجو در حساب کاربری شما ذخیره شد.');
+      setSaveSearchOpen(false);
+      setSaveSearchName('');
+    } catch (err) {
+      toast.error(extractErrorMessage(err, 'خطا در ذخیرهٔ جست‌وجو'));
+    } finally {
+      setSavingSearch(false);
+    }
+  };
 
   const {
     books,
@@ -540,6 +622,24 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
               totalCount={activeTotalCount}
               disabled={activeLoading}
             />
+            {user?.id && (
+              <button
+                type="button"
+                onClick={() => {
+                  const defaultLabel = searchTerm.trim()
+                    ? `جست‌وجوی «${searchTerm.trim()}»`
+                    : displayActiveCount > 0
+                      ? `فیلترهای منتخب (${formatPersianNumber(displayActiveCount)})`
+                      : 'جست‌وجوی ذخیره‌شده';
+                  setSaveSearchName(defaultLabel);
+                  setSaveSearchOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-lg border border-border bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <BookmarkPlus className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>ذخیرهٔ این جست‌وجو</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -571,6 +671,8 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
               setSearchTerm(text);
               setPage(1);
             }}
+            libraryEntryMap={user?.id ? libraryEntryMap : undefined}
+            onOpenLibrary={user?.id ? (ed: Edition) => setLibraryTarget(ed) : undefined}
           />
 
           {/* Pagination */}
@@ -602,6 +704,8 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
             setSelectedEdition(null);
             setSelectedBook({ id: bookId, initialBook: null });
           }}
+          libraryEntry={user?.id ? libraryEntryMap.get(selectedEdition.id) || null : null}
+          onOpenLibrary={user?.id ? (ed: Edition) => setLibraryTarget(ed) : undefined}
         />
       )}
 
@@ -668,7 +772,62 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
             onSubmitted={() => { setDeleteTarget(null); handleDataMutated(); }}
           />
         )}
+
+        {libraryTarget && user?.id && (
+          <LibraryEntryModal
+            userId={user.id}
+            editionId={libraryTarget.id}
+            editionTitle={libraryTarget.title_fa}
+            initialEntry={libraryEntryMap.get(libraryTarget.id) || null}
+            lists={libraryLists}
+            onClose={() => setLibraryTarget(null)}
+          />
+        )}
       </Suspense>
+
+      {saveSearchOpen && (
+        <Modal
+          onClose={() => setSaveSearchOpen(false)}
+          title="ذخیرهٔ این جست‌وجو"
+          subtitle="جست‌وجوی فعلی با تمام فیلترهای انتخاب‌شده در حساب کاربری شما ذخیره می‌شود."
+          maxWidth="max-w-md"
+        >
+          <form onSubmit={handleSaveCurrentSearch} className="p-6 space-y-4">
+            <div>
+              <label htmlFor="save-search-name-input" className="block text-xs font-semibold text-ink mb-1.5">
+                عنوان دلخواه برای این جست‌وجو
+              </label>
+              <input
+                id="save-search-name-input"
+                type="text"
+                required
+                maxLength={120}
+                value={saveSearchName}
+                onChange={(e) => setSaveSearchName(e.target.value)}
+                placeholder="مثلاً مونولوگ‌های زن بالای ۳۰ دقیقه"
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent"
+              />
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
+              <button
+                type="button"
+                onClick={() => setSaveSearchOpen(false)}
+                disabled={savingSearch}
+                className="min-h-[38px] px-4 py-1.5 rounded-xl border border-border-strong bg-surface text-xs font-medium text-ink hover:bg-subtle cursor-pointer"
+              >
+                انصراف
+              </button>
+              <button
+                type="submit"
+                disabled={savingSearch}
+                className="min-h-[38px] px-4 py-1.5 rounded-xl bg-accent text-accent-fg text-xs font-semibold hover:opacity-95 cursor-pointer disabled:opacity-50"
+              >
+                {savingSearch ? 'در حال ذخیره…' : 'ذخیرهٔ جست‌وجو'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </div>
   );
 }

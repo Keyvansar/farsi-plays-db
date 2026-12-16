@@ -342,6 +342,55 @@ const RPC_INVARIANTS = [
       { label: 'written-year period and solar decade breakdowns', pattern: /by_written_period[\s\S]*?by_written_decade_solar/i },
     ],
   },
+  {
+    fn: 'get_account_overview',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'strict auth.uid() scoping', pattern: /v_user_id\s*:=\s*auth\.uid\(\)/i },
+    ],
+  },
+  {
+    fn: 'upsert_library_entry',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'strict auth.uid() scoping', pattern: /v_user_id\s*:=\s*auth\.uid\(\)/i },
+      { label: 'valid reading_status allowlist', pattern: /'want_to_read',\s*'reading',\s*'read',\s*'dropped'/i },
+    ],
+  },
+  {
+    fn: 'submit_person_claim',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'email confirmation check', pattern: /is_email_confirmed\(\)/i },
+      { label: 'http(s) verification_url validation', pattern: /\^https\?:\/\// },
+      { label: '24h rate limit', pattern: /INTERVAL\s+'24 hours'/i },
+    ],
+  },
+  {
+    fn: 'review_person_claim',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'moderator/admin role check', pattern: /v_caller_role\s+NOT\s+IN\s*\(\s*'moderator'/i },
+      { label: 'FOR UPDATE row lock', pattern: /\bFOR\s+UPDATE\b/i },
+    ],
+  },
+  {
+    fn: 'submit_person_contact_request',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'email confirmation check', pattern: /is_email_confirmed\(\)/i },
+      { label: 'opt-in accept_contact_requests check', pattern: /accept_contact_requests/i },
+      { label: '24h rate limit', pattern: /INTERVAL\s+'24 hours'/i },
+    ],
+  },
+  {
+    fn: 'respond_person_contact_request',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'FOR UPDATE row lock', pattern: /\bFOR\s+UPDATE\b/i },
+      { label: 'strict target ownership check', pattern: /v_req\.target_user_id\s*<>\s*v_user_id/i },
+    ],
+  },
 ];
 
 const REQUIRED_INDEXES = [

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   AlertTriangle,
   BookCopy,
+  BookMarked,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
@@ -17,9 +18,9 @@ import {
 } from 'lucide-react';
 import { joinNamesFromArray } from '../../utils/textUtils';
 import { formatPersianNumber, formatPersianYear, formatWrittenYear } from '../../utils/bilingual';
-import { getSourceLanguageLabel } from '../../constants/editionConstants';
+import { getReadingStatusLabel, getSourceLanguageLabel } from '../../constants/editionConstants';
 import { fetchWorkEditionsForComparison } from '../../utils/workEditions';
-import type { Edition, Work } from '../../types';
+import type { Edition, UserLibraryEntry, Work } from '../../types';
 
 interface PlayVersionsDrawerProps {
   edition: Edition;
@@ -170,6 +171,8 @@ export interface PlayCardProps {
   onClick: (edition: Edition) => void;
   onOpenEditionId?: (editionId: string) => void | Promise<void>;
   onCompareWork?: (work: Work, currentEditionId: string) => void;
+  libraryEntry?: UserLibraryEntry | null;
+  onOpenLibrary?: (edition: Edition) => void;
 }
 
 export default function PlayCard({
@@ -178,6 +181,8 @@ export default function PlayCard({
   onClick,
   onOpenEditionId,
   onCompareWork,
+  libraryEntry = null,
+  onOpenLibrary,
 }: PlayCardProps) {
   const [castExpanded, setCastExpanded] = useState(false);
   const [versionsExpanded, setVersionsExpanded] = useState(false);
@@ -306,7 +311,15 @@ export default function PlayCard({
   }
 
   const workEditionCount = edition.work_edition_count ?? 0;
-  const hasFooterRow = Boolean(castLabel || workEditionCount > 1 || tags.length > 0);
+  const libraryLabel = libraryEntry
+    ? [
+        libraryEntry.is_owned ? 'دارم' : null,
+        libraryEntry.reading_status ? getReadingStatusLabel(libraryEntry.reading_status) : null,
+      ]
+        .filter(Boolean)
+        .join(' · ') || 'در کتابخانه'
+    : 'کتابخانه';
+  const hasFooterRow = Boolean(castLabel || workEditionCount > 1 || tags.length > 0 || onOpenLibrary);
 
   return (
     <article className="group relative surface-card surface-card-interactive rounded-xl p-5 has-[h3_button:focus-visible]:ring-2 has-[h3_button:focus-visible]:ring-accent">
@@ -511,6 +524,25 @@ export default function PlayCard({
                   strokeWidth={2}
                   aria-hidden="true"
                 />
+              </button>
+            )}
+
+            {onOpenLibrary && (
+              <button
+                type="button"
+                title={libraryEntry ? `ویرایش وضعیت در کتابخانه (${libraryLabel})` : 'افزودن به کتابخانهٔ شخصی'}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenLibrary(edition);
+                }}
+                className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
+                  libraryEntry
+                    ? 'bg-accent-soft text-accent border-accent/30 hover:border-accent'
+                    : 'bg-surface text-ink-muted border-border hover:border-accent hover:text-accent'
+                }`}
+              >
+                <BookMarked className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>{libraryLabel}</span>
               </button>
             )}
           </div>

@@ -51,6 +51,25 @@ export function applyTheme(theme: ThemeMode, persist = true): void {
   }
 }
 
+export function clearStoredTheme(): void {
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+export function applyThemePreference(pref: 'system' | 'light' | 'dark'): ThemeMode {
+  if (pref === 'system') {
+    clearStoredTheme();
+    const resolved = getPreferredTheme();
+    applyTheme(resolved, false);
+    return resolved;
+  }
+  applyTheme(pref, true);
+  return pref;
+}
+
 export function initTheme(): ThemeMode {
   const theme = getPreferredTheme();
   applyTheme(theme, false);

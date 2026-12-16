@@ -3,18 +3,22 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import type { User } from '@supabase/supabase-js';
 import {
+  BadgeCheck,
   Calendar,
   ExternalLink,
   Globe,
+  Mail,
   MapPin,
   Pencil,
   RotateCcw,
   Search,
+  UserCheck,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '../../lib/supabase';
 import { usePageMeta } from '../../hooks/usePageMeta';
+import { useLibraryEntryMap, usePersonContactStatus } from '../../hooks/useUserAccount';
 import { getEditionFull } from '../submit/submitActions';
 import SearchResults from '../search/SearchResults';
 import PlayDetailModal from '../search/PlayDetailModal';
@@ -32,6 +36,8 @@ const CompareEditionsModal = lazy(() => import('../search/CompareEditionsModal')
 const EditModal = lazy(() => import('../search/EditModal'));
 const EditSuggestModal = lazy(() => import('../search/EditSuggestModal'));
 const DeleteConfirmModal = lazy(() => import('../search/DeleteConfirmModal'));
+const ContactRequestModal = lazy(() => import('../account/ContactRequestModal'));
+const LibraryEntryModal = lazy(() => import('../account/LibraryEntryModal'));
 
 interface SearchEditionsRpcRow {
   edition_id: string;
@@ -240,6 +246,11 @@ export default function PersonProfileView({
   const [editTarget, setEditTarget] = useState<Edition | null>(null);
   const [editMode, setEditMode] = useState<'edit' | 'suggest' | 'flag'>('edit');
   const [deleteTarget, setDeleteTarget] = useState<Edition | null>(null);
+  const [showContactModal, setShowContactModal] = useState(false);
+  const [libraryTarget, setLibraryTarget] = useState<Edition | null>(null);
+
+  const { data: contactStatus } = usePersonContactStatus(personName, role);
+  const { entryMap: libraryEntryMap, lists: libraryLists } = useLibraryEntryMap(user?.id);
 
   const [showBioModal, setShowBioModal] = useState(false);
   const [bioForm, setBioForm] = useState<BioFormState>({
@@ -473,9 +484,17 @@ export default function PersonProfileView({
       <section className="surface-card rounded-xl p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div className="min-w-0">
-            <span className="inline-block text-xs font-bold px-2.5 py-1 rounded-full bg-accent-soft text-accent border border-accent/25 mb-2">
-              {isTranslator ? 'مترجم' : 'نمایشنامه‌نویس'}
-            </span>
+            <div className="flex flex-wrap items-center gap-2 mb-2">
+              <span className="inline-block text-xs font-bold px-2.5 py-1 rounded-full bg-accent-soft text-accent border border-accent/25">
+                {isTranslator ? 'مترجم' : 'نمایشنامه‌نویس'}
+              </span>
+              {contactStatus?.is_claimed && (
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-success">
+                  <BadgeCheck className="w-4 h-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  <span>عضو تاییدشده در سامانه</span>
+                </span>
+              )}
+            </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
               <bdi>{personName}</bdi>
             </h1>
@@ -497,6 +516,26 @@ export default function PersonProfileView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {contactStatus?.accepts_contact && !contactStatus.is_self && (
+              user?.id ? (
+                <button
+                  type="button"
+                  onClick={() => setShowContactModal(true)}
+                  className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl text-xs font-bold bg-accent text-accent-fg hover:bg-accent-hover transition-colors cursor-pointer"
+                >
+                  <Mail className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span>درخواست تماس</span>
+                </button>
+              ) : (
+                <Link
+                  to="/login"
+                  className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl text-xs font-bold bg-accent text-accent-fg hover:bg-accent-hover transition-colors"
+                >
+                  <Mail className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span>ورود برای درخواست تماس</span>
+                </Link>
+              )
+            )}
             {canModerate && (
               <button
                 type="button"
@@ -565,6 +604,18 @@ export default function PersonProfileView({
             <p className="text-xs text-ink-muted">
               زندگینامهٔ کوتاه و مشخصات عمومی برای <bdi className="font-semibold text-ink">{personName}</bdi> هنوز تکمیل نشده است.
             </p>
+          )}
+
+          {user?.id && contactStatus && !contactStatus.is_claimed && (
+            <div className="pt-1">
+              <Link
+                to={`/account?tab=profile&claimPerson=${encodeURIComponent(personName)}&claimRole=${role}`}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted hover:text-accent transition-colors"
+              >
+                <UserCheck className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>این صفحه متعلق به شماست؟ درخواست اتصال حساب کاربری</span>
+              </Link>
+            </div>
           )}
         </div>
       </section>
@@ -695,6 +746,8 @@ export default function PersonProfileView({
         onOpenPlayFromBook={handleOpenPlayById}
         onCompareWork={(work, currentEditionId) => setCompareTarget({ work, currentEditionId })}
         onSelectPerson={handleSelectPerson}
+        libraryEntryMap={user?.id ? libraryEntryMap : undefined}
+        onOpenLibrary={user?.id ? (ed) => setLibraryTarget(ed) : undefined}
       />
 
       {/* Biography Editor Modal (Moderators/Admins) */}
@@ -875,6 +928,8 @@ export default function PersonProfileView({
               if (refreshed) setSelectedEdition(refreshed);
             }
           }}
+          libraryEntry={user?.id ? libraryEntryMap.get(selectedEdition.id) || null : null}
+          onOpenLibrary={user?.id ? (ed) => setLibraryTarget(ed) : undefined}
         />
       )}
 
@@ -931,6 +986,32 @@ export default function PersonProfileView({
             user={user}
             onClose={() => setDeleteTarget(null)}
             onSubmitted={() => { setDeleteTarget(null); refreshProfile(); }}
+          />
+        )}
+
+        {showContactModal && user?.id && (
+          <ContactRequestModal
+            personName={personName}
+            personRole={role}
+            contactGuidance={contactStatus?.contact_guidance || null}
+            defaultRequesterName={
+              typeof user.user_metadata?.display_name === 'string'
+                ? user.user_metadata.display_name
+                : ''
+            }
+            defaultRequesterEmail={user.email || ''}
+            onClose={() => setShowContactModal(false)}
+          />
+        )}
+
+        {libraryTarget && user?.id && (
+          <LibraryEntryModal
+            userId={user.id}
+            editionId={libraryTarget.id}
+            editionTitle={libraryTarget.title_fa}
+            initialEntry={libraryEntryMap.get(libraryTarget.id) || null}
+            lists={libraryLists}
+            onClose={() => setLibraryTarget(null)}
           />
         )}
       </Suspense>

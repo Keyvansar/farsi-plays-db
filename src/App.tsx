@@ -6,6 +6,7 @@ import { Toaster, toast } from 'sonner';
 import type { User as SupabaseUser } from '@supabase/supabase-js';
 import {
   BarChart3,
+  BookMarked,
   Building2,
   ClipboardCheck,
   LogIn,
@@ -38,6 +39,7 @@ const StatsView = lazy(() => import('./components/stats/StatsView'));
 const SubmitView = lazy(() => import('./components/SubmitView'));
 const ModerationView = lazy(() => import('./components/ModerationView'));
 const AccountView = lazy(() => import('./components/AccountView'));
+const LibraryPageView = lazy(() => import('./components/account/LibraryPageView'));
 const ResetPasswordView = lazy(() => import('./components/ResetPasswordView'));
 const LoginForm = lazy(() => import('./components/LoginForm'));
 
@@ -209,7 +211,7 @@ function AppContent() {
   const isPublishersActive = location.pathname.startsWith('/publishers');
 
   const navLinkClass = (active: boolean) =>
-    `inline-flex items-center gap-1.5 min-h-[40px] ps-2.5 pe-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-150 ${
+    `inline-flex items-center gap-1.5 min-h-[40px] ps-2.5 pe-3 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap shrink-0 transition-colors duration-150 ${
       active
         ? 'bg-accent-soft text-accent font-semibold'
         : 'text-ink-muted hover:text-ink hover:bg-subtle'
@@ -430,6 +432,15 @@ function AppContent() {
             ) : (
               <div className="hidden sm:flex items-center gap-1.5">
                 <Link
+                  to="/library"
+                  aria-current={isActive('/library') ? 'page' : undefined}
+                  title="کتابخانهٔ من"
+                  className={navLinkClass(isActive('/library'))}
+                >
+                  <BookMarked className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span className="hidden xl:inline">کتابخانهٔ من</span>
+                </Link>
+                <Link
                   to="/account"
                   aria-current={isActive('/account') ? 'page' : undefined}
                   className={navLinkClass(isActive('/account'))}
@@ -538,6 +549,17 @@ function AppContent() {
                 <PlusCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 <span>ثبت اثر جدید</span>
               </Link>
+              {user && (
+                <Link
+                  to="/library"
+                  onClick={closeMobileMenu}
+                  aria-current={isActive('/library') ? 'page' : undefined}
+                  className={`${navLinkClass(isActive('/library'))} min-h-[44px] w-full mobile-drawer-item`}
+                >
+                  <BookMarked className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span>کتابخانهٔ من</span>
+                </Link>
+              )}
               {user && canModerate && (
                 <Link
                   to="/moderate"
@@ -635,12 +657,24 @@ function AppContent() {
               }
             />
             <Route
+              path="/library"
+              element={
+                authLoading ? (
+                  <RouteLoader />
+                ) : user ? (
+                  <ErrorBoundary><LibraryPageView user={user} /></ErrorBoundary>
+                ) : (
+                  <Navigate to="/login" replace />
+                )
+              }
+            />
+            <Route
               path="/account"
               element={
                 authLoading ? (
                   <RouteLoader />
                 ) : user ? (
-                  <ErrorBoundary><AccountView user={user} /></ErrorBoundary>
+                  <ErrorBoundary><AccountView user={user} onThemeApplied={setTheme} /></ErrorBoundary>
                 ) : (
                   <Navigate to="/" replace />
                 )
