@@ -66,14 +66,11 @@ function generateUuidV4(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID().toLowerCase();
   }
-  const bytes = new Uint8Array(16);
-  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
-    crypto.getRandomValues(bytes);
-  } else {
-    for (let i = 0; i < 16; i += 1) {
-      bytes[i] = Math.floor(Math.random() * 256);
-    }
+  if (typeof crypto === 'undefined' || typeof crypto.getRandomValues !== 'function') {
+    throw new Error('مرورگر از تولید شناسهٔ امن پشتیبانی نمی‌کند.');
   }
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
   bytes[6] = (bytes[6] & 0x0f) | 0x40;
   bytes[8] = (bytes[8] & 0x3f) | 0x80;
   const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
@@ -136,7 +133,7 @@ export function getScriptSamplePublicUrl(objectPath: string | null | undefined):
   }
   const { data } = supabase.storage.from(SCRIPT_SAMPLES_BUCKET).getPublicUrl(objectPath);
   const safe = sanitizeUrl(data?.publicUrl);
-  return safe || null;
+  return safe && safe !== 'about:blank' ? safe : null;
 }
 
 export function formatFileSizeKb(bytes: number): string {

@@ -28,7 +28,7 @@ Farsi Plays Database is an open-source, research-oriented platform cataloging **
 - 🎭 **سه فاز کامل متون نمایشی** — نمایشنامه‌ها و کتاب‌های چاپ‌شده، اجراهای صحنه‌ای (`productions`) و نمایشنامه‌های اجرانشده همراه با بارگذاری نمونهٔ PDF و سامانهٔ درخواست مطالعه/اجرای حافظ حریم خصوصی
 - 🏷️ **برچسب‌گذاری استاندارد (`taxonomy`)** — مرور دسته‌بندی‌شدهٔ برچسب‌های استاندارد (ژانر، قالب و سبک، موضوع، دوره، مخاطب) هنگام ثبت اثر + ابزار تأیید، دسته‌بندی و ادغام اتمی برچسب‌ها در کارتابل بررسی
 - 👥 **پروفایل یکپارچهٔ پدیدآورندگان (`/person/:name`)** — تجمیع آثار هر فرد در نقش‌های نمایشنامه‌نویس، مترجم و کارگردان همراه با نام‌های جایگزین، جوایز، پیوندها، اتصال حساب صاحب صفحه، پیشنهاد ویرایش زندگینامه و ادغام/پیوند آثار توسط ویراستاران
-- 📚 **مرکز حساب کاربری و کتابخانهٔ شخصی** — ثبت وضعیت مطالعهٔ نمایشنامه‌ها و کتاب‌ها، تاریخ شمسی مطالعه، قفسه‌ها و برچسب‌های شخصی، نمودار آمار مطالعه و پروفایل عمومی اختیاری (`/u/:username`)
+- 📚 **مرکز حساب کاربری و کتابخانهٔ شخصی** — ثبت وضعیت مطالعهٔ نمایشنامه‌ها و کتاب‌ها، تاریخ شمسی مطالعه، قفسه‌ها و برچسب‌های شخصی، نمودار آمار مطالعه و پروفایل عمومی اختیاری (`/reader/:userId`)
 - 📋 **کارتابل بررسی و تاریخچهٔ ویرایش** — بررسی پیشنهادها و ثبت‌های جدید، مدیریت آثار گزارش‌شده/تأییدنشده، بررسی درخواست‌های اتصال پروفایل و ثبت کامل تاریخچهٔ تغییرات
 - 🌐 **متن‌باز** — کد و ساختار داده در دسترس عموم برای پژوهشگران و فعالان تئاتر
 
@@ -38,7 +38,7 @@ Farsi Plays Database is an open-source, research-oriented platform cataloging **
 - 🎭 **Full 3-Phase Catalog** — published plays & collection books, staged unpublished plays & production histories (`productions`), and unproduced scripts showcase with PDF samples & privacy-preserving read/stage request relay
 - 🏷️ **Standardized Dramatic Taxonomy** — categorized tag browser (genre, form/style, theme, period, audience) during submission plus moderator approval, recategorization, and atomic tag merging
 - 👥 **Unified Multi-Role Creator Profiles (`/person/:name`)** — playwright, translator, and director credits unified on one page with aliases, awards, social links, verified owner self-editing, member bio suggestions, and moderator rename/merge/work-linking tools
-- 📚 **Account Hub & Personal Library** — track plays and books with Jalali reading dates, personal categories/tags, reading analytics, and optional public reading profiles (`/u/:username`)
+- 📚 **Account Hub & Personal Library** — track plays and books with Jalali reading dates, personal categories/tags, reading analytics, and optional public reading profiles (`/reader/:userId`)
 - 📋 **Moderation Dashboard & Audit Trail** — pending submission queue, flagged/auto-hidden review, creator claim verification, taxonomy curation, and full per-edition edit history
 - 🌐 **Open Source** — code and schema openly available for researchers and theater practitioners
 
@@ -124,17 +124,17 @@ The project uses a relational PostgreSQL schema managed via ordered migrations i
 | `taxonomy` & `edition_tags` | Standardized canonical categories (`genre`, `form`, `theme`, `period`, `audience`, `user_tag`) and edition links |
 | `person_profiles` & `publisher_profiles` | Unified creator bios/aliases/awards/links & publisher profiles |
 | `user_profiles`, `user_library_entries`, `user_book_library_entries`, `user_personal_tags` | Account hub, personal reading libraries, Jalali reading dates, analytics, and personal tags |
-| `person_profile_claims` & `contact_requests` | Verified author claiming & privacy-preserving read/stage request relay |
+| `person_profile_claims` & `person_contact_requests` | Verified author claiming & privacy-preserving read/stage request relay |
 | `external_references`, `pending_submissions`, `edit_history`, `flags`, `user_roles` | External links, moderation queue, audit trail, flags, and RBAC |
 
 ### راه‌اندازی اولیه | Initial Setup
 
 1. Create a new Supabase project and link it with the Supabase CLI (`supabase link --project-ref <your-ref>`).
-2. Apply the ordered schema migrations in `supabase/migrations/` with `supabase db push` (or `supabase db reset` locally) — these create all tables, indexes, RLS policies, storage bucket policies, PL/pgSQL RPC functions, and triggers. (`supabase_schema.sql` is a historical snapshot only; `supabase/migrations/` is the single source of truth.)
+2. Apply the ordered schema migrations in `supabase/migrations/` with `supabase db push` (or `supabase db reset` locally) — these are the single source of truth for all tables, indexes, RLS policies, storage bucket policies, PL/pgSQL RPC functions, and triggers.
 3. In **Authentication → URL Configuration**, set the Site URL to your deployed app (e.g. `https://farsiplays.netlify.app`) and add `/reset-password` and `/submit` to the redirect URLs.
 4. In **Authentication → Email Templates**, point the reset link to `{{ .SiteURL }}/reset-password`.
 5. Invite moderators via **Authentication → Users → Invite user**.
-6. (Optional for Phase 3 email alerts) Deploy `supabase/functions/notify-contact-request` and configure `RESEND_API_KEY` & `CONTACT_FROM_EMAIL` in Supabase Edge Function secrets.
+6. (Optional for Phase 3 email alerts) Deploy `supabase/functions/notify-contact-request` and configure `RESEND_API_KEY`, `CONTACT_RELAY_FROM_EMAIL`, and `APP_PUBLIC_URL` in Supabase Edge Function secrets.
 7. Deploy the frontend with an SPA redirect rule so deep links work (already configured in `netlify.toml`):
 
 ```toml
@@ -180,7 +180,7 @@ For the complete bilingual vision, completed history, and upcoming plan, see [`R
 - [x] Unified multi-role creator profiles & advanced creator management, publisher directories/profiles, top-20 Iranian drama publisher catalogs, edition comparison, public CSV/JSON research export & catalog statistics dashboard
 - [x] Phase 2: Staged unpublished plays (`productions`), open email-verified contributor signup, 3-flag auto-hide, owner self-editing & "My Contributions"
 - [x] Phase 3: Unproduced scripts showcase (sample PDF upload + privacy-preserving read/stage request relay + verified author claiming)
-- [x] Account Hub, personal play & book library, Jalali reading dates, reading analytics, public reading profiles (`/u/:username`), and personal categories & tags
+- [x] Account Hub, personal play & book library, Jalali reading dates, reading analytics, public reading profiles (`/reader/:userId`), and personal categories & tags
 - [x] Standardized dramatic taxonomy (canonical categories, grouped tag browser, moderator approval & atomic merge tools)
 - [x] Moderation dashboard, book/play/bio edit suggestions, edit history, 100% TypeScript `src/`, automated tests & SQL migration invariant checks
 - [ ] Optional English UI toggle for international researchers

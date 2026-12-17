@@ -2,7 +2,7 @@ export type ThemeMode = 'light' | 'dark';
 
 const STORAGE_KEY = 'farsi-plays-theme';
 
-export function getStoredTheme(): ThemeMode | null {
+function getStoredTheme(): ThemeMode | null {
   try {
     const val = window.localStorage.getItem(STORAGE_KEY);
     if (val === 'light' || val === 'dark') return val;
@@ -51,7 +51,7 @@ export function applyTheme(theme: ThemeMode, persist = true): void {
   }
 }
 
-export function clearStoredTheme(): void {
+function clearStoredTheme(): void {
   try {
     window.localStorage.removeItem(STORAGE_KEY);
   } catch {
@@ -68,10 +68,4 @@ export function applyThemePreference(pref: 'system' | 'light' | 'dark'): ThemeMo
   }
   applyTheme(pref, true);
   return pref;
-}
-
-export function initTheme(): ThemeMode {
-  const theme = getPreferredTheme();
-  applyTheme(theme, false);
-  return theme;
 }

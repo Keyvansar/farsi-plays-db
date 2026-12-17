@@ -31,7 +31,7 @@
 
 ```text
 src/
-├── App.tsx                         # Auth state, lazy routes, role-gated /moderate, /person/:name, /u/:username, ProfileSetupGate
+├── App.tsx                         # Auth state, lazy routes, role-gated /moderate, /person/:name, /reader/:userId, ProfileSetupGate
 ├── main.tsx                        # QueryClientProvider setup
 ├── index.css                       # Semantic design tokens, Tailwind CSS 4, IBM Plex Sans + Vazirmatn
 ├── vite-env.d.ts                   # Vite import.meta.env type declarations
@@ -73,7 +73,7 @@ src/
     ├── account/
     │   ├── accountActions.ts       # User profile, play/book library, Jalali reading dates, personal tags, person claims, & contact relay RPCs
     │   ├── PersonalLibrarySection.tsx / LibraryReadingDatesFields.tsx / PersonalTagsManager.tsx / ReadingAnalyticsSection.tsx
-    │   ├── PublicProfileView.tsx   # Public reading profile (/u/:username)
+    │   ├── PublicReaderProfileView.tsx   # Public reading profile (/reader/:userId)
     │   ├── MyContributionsSection.tsx # Contributor tracking of submitted plays/productions/unproduced scripts & pending suggestions
     │   └── ContactRequestsSection.tsx / ContactAuthorModal.tsx # Privacy-preserving read/stage request inbox & modal
     ├── ResetPasswordView.tsx       # /reset-password route (Supabase recovery token)
@@ -106,7 +106,7 @@ src/
         ├── RequiredFields.tsx / OptionalFields.tsx / TagsSection.tsx / ExternalLinksSection.tsx / DuplicateWarning.tsx
 ```
 
-Root & DB files: `README.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `SECURITY.md`, `LICENSE` (MIT), `tokens.dtcg.json`, `docs/ui-spec.md`, `.env.example`, `.prettierrc`, `.oxlintrc.json`, `netlify.toml`, `tsconfig.json`, `vite.config.js`, `.github/workflows/ci.yml` (lint, typecheck, migration invariants, test, build), `scripts/check-migration-invariants.mjs`, `scripts/mrc-enrich.mjs`, `scripts/mrcParser.mjs`, `supabase/functions/notify-contact-request/`, and `supabase/migrations/` (single source of truth; `supabase_schema.sql` is a historical `2026-12-05` snapshot).
+Root & DB files: `README.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `SECURITY.md`, `LICENSE` (MIT), `tokens.dtcg.json`, `docs/ui-spec.md`, `.env.example`, `.prettierrc`, `.oxlintrc.json`, `netlify.toml`, `tsconfig.json`, `vite.config.js`, `.github/workflows/ci.yml` (lint, typecheck, migration invariants, test, build), `scripts/check-migration-invariants.mjs`, `scripts/mrc-enrich.mjs`, `scripts/mrcParser.mjs`, `supabase/functions/notify-contact-request/`, and `supabase/migrations/` (single source of truth).
 
 ## 4. Database & Security Model (Supabase PostgreSQL)
 
@@ -156,10 +156,10 @@ Write mutations use `src/utils/cacheInvalidation.ts` (`invalidateCatalogQueries`
 
 ## 6. Deployment & Operational Notes
 
-- **Migrations:** Managed solely via `supabase/migrations/` (66 migrations through `20261217020000_taxonomy_standardization.sql`). Apply pending migrations to remote Supabase (`fznjnpbomymaufuskeyt`) with `supabase db push`.
-- **Storage & Edge Functions:** Phase 3 PDF script samples use the `script-samples` Supabase Storage bucket with owner-folder RLS; contact relay email notifications use `supabase/functions/notify-contact-request` (requires `RESEND_API_KEY` & `CONTACT_FROM_EMAIL` secrets in Supabase).
+- **Migrations:** Managed solely via `supabase/migrations/` (67 migrations through `20261217030000_security_audit_hardening.sql`). Apply pending migrations to remote Supabase with `supabase db push`.
+- **Storage & Edge Functions:** Phase 3 PDF script samples use the `script-samples` Supabase Storage bucket with owner-folder RLS (and owner/moderator listing scope); contact relay email notifications use `supabase/functions/notify-contact-request` (requires `RESEND_API_KEY`, `CONTACT_RELAY_FROM_EMAIL`, and `APP_PUBLIC_URL` secrets in Supabase).
 - **MARC Enrichment CLI:** `scripts/mrc-enrich.mjs` + `scripts/mrcParser.mjs` support author-surname disambiguation, numeric cast/duration extraction, and non-destructive SQL migration generation (`--out-sql`).
-- **Migration Invariants:** `pnpm run check:migrations` validates the latest chronological definition of 60 critical RPCs and 25 required indexes (runs in CI and Vitest).
+- **Migration Invariants:** `pnpm run check:migrations` validates the latest chronological definition of 63 critical RPCs, RLS policy invariants, and 25 required indexes (runs in CI and Vitest).
 - **Auth config:** Supabase Site URL `https://farsiplays.netlify.app`, redirect includes `/reset-password` and `/submit`, Email provider **Confirm email** enabled; `src/lib/supabase.ts` includes clock-skew retry handling for `PGRST303` ("JWT issued at future"); first-login `ProfileSetupGate` in `App.tsx` requires `display_name` + password.
 
 ## 7. Quick Commands

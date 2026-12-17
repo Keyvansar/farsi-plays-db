@@ -103,10 +103,10 @@ describe('LoginForm', () => {
     });
   });
 
-  it('shows raw error toast for other auth failures', async () => {
+  it('shows localized fallback toast instead of raw backend errors on unexpected auth failures', async () => {
     authMocks.signInWithPassword.mockResolvedValue({
       data: null,
-      error: { message: 'Network error' },
+      error: { message: 'Internal provider error 500' },
     });
     render(<LoginForm />);
 
@@ -116,7 +116,7 @@ describe('LoginForm', () => {
     await userEvent.click(screen.getByRole('button', { name: 'ورود' }));
 
     await waitFor(() => {
-      expect(toast.error).toHaveBeenCalledWith('Network error');
+      expect(toast.error).toHaveBeenCalledWith('خطا در ورود به سامانه. لطفاً دوباره تلاش کنید.');
     });
   });
 

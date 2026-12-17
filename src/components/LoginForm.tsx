@@ -7,6 +7,23 @@ import { toast } from 'sonner';
 
 type AuthMode = 'login' | 'signup' | 'reset';
 
+function mapAuthError(message: string | undefined, fallback: string): string {
+  const msg = (message || '').toLowerCase();
+  if (msg.includes('invalid login credentials')) {
+    return 'ایمیل یا رمز عبور اشتباه است.';
+  }
+  if (msg.includes('email not confirmed')) {
+    return 'لطفاً ابتدا ایمیل خود را از طریق لینک ارسال‌شده تأیید کنید.';
+  }
+  if (msg.includes('rate limit') || msg.includes('too many requests')) {
+    return 'تعداد درخواست‌ها بیش از حد مجاز است. لطفاً چند دقیقه دیگر دوباره تلاش کنید.';
+  }
+  if (msg.includes('password should be at least') || msg.includes('weak password')) {
+    return 'رمز عبور انتخاب‌شده ضعیف است. لطفاً رمز عبور قوی‌تری انتخاب کنید.';
+  }
+  return fallback;
+}
+
 function LoginForm() {
   const [mode, setMode] = useState<AuthMode>('login');
   const [displayName, setDisplayName] = useState('');
@@ -35,13 +52,7 @@ function LoginForm() {
       });
 
       if (error) {
-        if (error.message === 'Invalid login credentials') {
-          toast.error('ایمیل یا رمز عبور اشتباه است.');
-        } else if (/email not confirmed/i.test(error.message)) {
-          toast.error('لطفاً ابتدا ایمیل خود را از طریق لینک ارسال‌شده تأیید کنید.');
-        } else {
-          toast.error(error.message);
-        }
+        toast.error(mapAuthError(error.message, 'خطا در ورود به سامانه. لطفاً دوباره تلاش کنید.'));
       } else {
         toast.success('ورود موفقیت‌آمیز بود!');
         navigate('/submit');
@@ -95,9 +106,9 @@ function LoginForm() {
 
       if (error) {
         if (/already registered/i.test(error.message)) {
-          toast.error('این ایمیل قبلاً ثبت شده است. لطفاً وارد شوید.');
+          toast.error('ثبت‌نام با این نشانی ایمیل انجام نشد. اگر قبلاً حساب ساخته‌اید، از بخش ورود یا بازیابی رمز عبور استفاده کنید.');
         } else {
-          toast.error(error.message);
+          toast.error(mapAuthError(error.message, 'خطا در ثبت‌نام. لطفاً دوباره تلاش کنید.'));
         }
         return;
       }
@@ -129,7 +140,7 @@ function LoginForm() {
         },
       });
       if (error) {
-        toast.error(error.message);
+        toast.error(mapAuthError(error.message, 'خطا در ارسال مجدد ایمیل تأیید.'));
       } else {
         toast.success('ایمیل تأیید مجدداً ارسال شد.');
       }
@@ -161,7 +172,7 @@ function LoginForm() {
       });
 
       if (error) {
-        toast.error(error.message);
+        toast.error(mapAuthError(error.message, 'خطا در ارسال ایمیل بازیابی. لطفاً دوباره تلاش کنید.'));
       } else {
         setResetSent(true);
         toast.success('لینک بازیابی رمز عبور به ایمیل شما ارسال شد.');

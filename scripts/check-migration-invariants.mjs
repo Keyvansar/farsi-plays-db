@@ -316,7 +316,8 @@ const RPC_INVARIANTS = [
     rules: [
       { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
       { label: 'SECURITY DEFINER', pattern: /\bSECURITY\s+DEFINER\b/i },
-      { label: 'verified or visible staged_unpublished check', pattern: /is_verified\s*=\s*true[\s\S]*?staged_unpublished[\s\S]*?is_auto_hidden/i },
+      { label: 'universal auto-hide gating', pattern: /COALESCE\(fe\.is_auto_hidden,\s*false\)\s*=\s*false/i },
+      { label: 'verified or visible staged/unproduced check', pattern: /is_verified\s*=\s*true[\s\S]*?staged_unpublished[\s\S]*?unproduced/i },
     ],
   },
   {
@@ -595,6 +596,28 @@ const RPC_INVARIANTS = [
       { label: 'FOR UPDATE row lock', pattern: /\bFOR\s+UPDATE\b/i },
     ],
   },
+  {
+    fn: 'search_duplicates',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'LIKE wildcard escaping', pattern: /escape_like_pattern\(/i },
+      { label: 'Phase 2/3 public visibility gating', pattern: /is_edition_publicly_visible\(fe\.id\)/i },
+    ],
+  },
+  {
+    fn: 'is_work_publicly_visible',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'universal auto-hide gating', pattern: /COALESCE\(fe\.is_auto_hidden,\s*false\)\s*=\s*false/i },
+    ],
+  },
+  {
+    fn: 'reject_pending_submission',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'FOR UPDATE row lock', pattern: /\bFOR\s+UPDATE\b/i },
+    ],
+  },
 ];
 
 const REQUIRED_INDEXES = [
@@ -624,6 +647,20 @@ const REQUIRED_INDEXES = [
   'idx_taxonomy_label_fa_norm_unique',
   'idx_taxonomy_approved_category',
 ];
+
+function extractLatestPolicy(allSql, policyName, tableName) {
+  const escapedPolicy = policyName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const escapedTable = tableName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(
+    `CREATE\\s+POLICY\\s+"${escapedPolicy}"\\s+ON\\s+${escapedTable}[\\s\\S]*?;`,
+    'gi'
+  );
+  let lastMatch = null;
+  for (const m of allSql.matchAll(re)) {
+    lastMatch = m[0];
+  }
+  return lastMatch;
+}
 
 export function verifyMigrationInvariants(migrationsDir = DEFAULT_MIGRATIONS_DIR) {
   const { files, latest, allSql } = loadLatestFunctionDefinitions(migrationsDir);
@@ -657,7 +694,6 @@ export function verifyMigrationInvariants(migrationsDir = DEFAULT_MIGRATIONS_DIR
       errors.push(`Missing function definition for public.${check.fn}`);
       continue;
     }
-
     for (const rule of check.rules) {
       if (!rule.pattern.test(fnDef.definition)) {
         errors.push(
@@ -673,6 +709,34 @@ export function verifyMigrationInvariants(migrationsDir = DEFAULT_MIGRATIONS_DIR
     if (!indexRe.test(allSql)) {
       errors.push(`Missing required index in migrations: ${indexName}`);
     }
+  }
+
+  // Guard against dead insecure legacy RPCs returning
+  if (!/DROP\s+FUNCTION\s+IF\s+EXISTS\s+public\.search_archive\s*\(\s*text\s*\)/i.test(allSql)) {
+    errors.push('Legacy unverified RPC public.search_archive(text) must be dropped in migrations');
+  }
+  if (!/DROP\s+FUNCTION\s+IF\s+EXISTS\s+public\.resolve_flag\s*\(\s*uuid\s*,\s*text\s*\)/i.test(allSql)) {
+    errors.push('Legacy unused RPC public.resolve_flag(uuid, text) must be dropped in migrations');
+  }
+
+  // Guard against RLS regressions on critical policies
+  const anyoneFlagPolicy = extractLatestPolicy(allSql, 'Anyone flag', 'public.flags');
+  if (!anyoneFlagPolicy) {
+    errors.push('Missing RLS policy "Anyone flag" on public.flags');
+  } else {
+    if (!/status::text\s*=\s*'open'/i.test(anyoneFlagPolicy)) {
+      errors.push('RLS policy "Anyone flag" on public.flags must enforce status::text = \'open\'');
+    }
+    if (!/\bTO\s+authenticated\b/i.test(anyoneFlagPolicy)) {
+      errors.push('RLS policy "Anyone flag" on public.flags must be restricted TO authenticated');
+    }
+  }
+
+  const publicReadEditionsPolicy = extractLatestPolicy(allSql, 'Public read editions', 'public.farsi_editions');
+  if (!publicReadEditionsPolicy) {
+    errors.push('Missing RLS policy "Public read editions" on public.farsi_editions');
+  } else if (/\bis_verified\s*=\s*true\b/i.test(publicReadEditionsPolicy)) {
+    errors.push('RLS policy "Public read editions" must delegate to is_edition_publicly_visible(id) without bypassing is_auto_hidden');
   }
 
   // Guard against schema-drift references to client-only form fields that do not exist in PostgreSQL
