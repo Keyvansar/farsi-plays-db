@@ -83,11 +83,3 @@ export function mirrorHorizontalInRTL(
   if (key === 'ArrowRight') return isRtl ? 'prev' : 'next';
   return isRtl ? 'next' : 'prev';
 }
-
-/**
- * Normalize negative RTL scrollLeft across modern browsers.
- */
-export function getLogicalScrollStart(el: HTMLElement): number {
-  const isRtl = getComputedStyle(el).direction === 'rtl';
-  return isRtl ? Math.abs(el.scrollLeft) : el.scrollLeft;
-}

@@ -136,7 +136,12 @@ function AppContent() {
       if (event === 'SIGNED_OUT') {
         queryClient.clear();
       }
-      if (!session?.user && window.location.pathname === '/moderate') {
+      if (
+        !session?.user &&
+        (window.location.pathname === '/moderate' ||
+          window.location.pathname === '/account' ||
+          window.location.pathname === '/library')
+      ) {
         navigate('/');
       }
     });
@@ -383,6 +388,15 @@ function AppContent() {
                 className="w-full min-h-[44px] py-2.5 bg-accent hover:bg-accent-hover text-accent-fg font-semibold rounded-lg transition-colors duration-150 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {isUpdatingProfile ? 'در حال ثبت…' : 'ذخیره و ورود به سامانه'}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleSignOut}
+                disabled={isUpdatingProfile}
+                className="w-full min-h-[40px] py-2 text-xs font-medium text-ink-muted hover:text-danger transition-colors cursor-pointer disabled:opacity-60"
+              >
+                خروج از این حساب کاربری
               </button>
             </form>
           </div>

@@ -38,7 +38,7 @@ export const CATALOG_PHASE_OPTIONS: SelectOption<
   { value: 'unproduced', label: 'اجرانشده' },
 ];
 
-export const PUBLICATION_STATUS_LABELS: Record<string, string> = Object.fromEntries(
+const PUBLICATION_STATUS_LABELS: Record<string, string> = Object.fromEntries(
   PUBLICATION_STATUS_OPTIONS.map((opt) => [opt.value, opt.label])
 );
 
@@ -76,7 +76,7 @@ export const SOURCE_LANGUAGE_OPTIONS: SelectOption<SourceLanguage>[] = [
   { value: 'sa', label: 'سانسکریت' },
 ];
 
-export const SOURCE_LANGUAGE_LABELS: Record<string, string> = Object.fromEntries(
+const SOURCE_LANGUAGE_LABELS: Record<string, string> = Object.fromEntries(
   SOURCE_LANGUAGE_OPTIONS.map((opt) => [opt.value, opt.label])
 );
 
@@ -92,14 +92,6 @@ export const EXTERNAL_REF_TYPE_OPTIONS: SelectOption<ExternalRefType>[] = [
   { value: 'video', label: 'ویدیو' },
   { value: 'other', label: 'سایر' },
 ];
-
-export const EXTERNAL_REF_ICONS: Record<string, string> = {
-  ebook: '',
-  article: '',
-  review: '',
-  video: '',
-  other: '',
-};
 
 export const EXTERNAL_REF_SHORT_LABELS: Record<string, string> = {
   ebook: 'کتاب',
@@ -130,7 +122,7 @@ export const FLAG_TYPE_OPTIONS: SelectOption<FlagType>[] = [
   { value: 'other', label: 'سایر' },
 ];
 
-export const FLAG_TYPE_LABELS: Record<string, string> = Object.fromEntries(
+const FLAG_TYPE_LABELS: Record<string, string> = Object.fromEntries(
   FLAG_TYPE_OPTIONS.map((opt) => [opt.value, opt.label])
 );
 
@@ -147,7 +139,7 @@ export const CAST_AGE_GROUP_OPTIONS: SelectOption<CastAgeGroup>[] = [
   { value: 'elderly', label: 'سالمند' },
 ];
 
-export const CAST_AGE_GROUP_LABELS: Record<string, string> = Object.fromEntries(
+const CAST_AGE_GROUP_LABELS: Record<string, string> = Object.fromEntries(
   CAST_AGE_GROUP_OPTIONS.map((opt) => [opt.value, opt.label])
 );
 
@@ -178,7 +170,7 @@ export const READING_STATUS_OPTIONS = [
   { value: 'dropped' as const, label: 'رها شده' },
 ] as const;
 
-export const READING_STATUS_LABELS: Record<string, string> = Object.fromEntries(
+const READING_STATUS_LABELS: Record<string, string> = Object.fromEntries(
   READING_STATUS_OPTIONS.map((opt) => [opt.value, opt.label])
 );
 
@@ -198,7 +190,7 @@ export const THEATER_ROLE_OPTIONS = [
   { value: 'reader', label: 'علاقه‌مند و خواننده' },
 ] as const;
 
-export const THEATER_ROLE_LABELS: Record<string, string> = Object.fromEntries(
+const THEATER_ROLE_LABELS: Record<string, string> = Object.fromEntries(
   THEATER_ROLE_OPTIONS.map((opt) => [opt.value, opt.label])
 );
 
@@ -214,7 +206,7 @@ export const CONTACT_SUBJECT_OPTIONS = [
   { value: 'collaboration' as const, label: 'پژوهش یا پیشنهاد همکاری' },
 ] as const;
 
-export const CONTACT_SUBJECT_LABELS: Record<string, string> = Object.fromEntries(
+const CONTACT_SUBJECT_LABELS: Record<string, string> = Object.fromEntries(
   CONTACT_SUBJECT_OPTIONS.map((opt) => [opt.value, opt.label])
 );
 
@@ -223,7 +215,7 @@ export function getContactSubjectLabel(subject: string | null | undefined): stri
   return CONTACT_SUBJECT_LABELS[subject] || subject;
 }
 
-export const PERSON_ROLE_LABELS: Record<string, string> = {
+const PERSON_ROLE_LABELS: Record<string, string> = {
   playwright: 'نمایشنامه‌نویس',
   translator: 'مترجم',
   director: 'کارگردان',
@@ -258,7 +250,7 @@ export const TAXONOMY_CANONICAL_CATEGORIES: SelectOption<Exclude<TaxonomyCategor
   { value: 'audience', label: 'مخاطب' },
 ];
 
-export const TAXONOMY_CATEGORY_LABELS: Record<string, string> = Object.fromEntries(
+const TAXONOMY_CATEGORY_LABELS: Record<string, string> = Object.fromEntries(
   TAXONOMY_CATEGORY_OPTIONS.map((opt) => [opt.value, opt.label])
 );
 

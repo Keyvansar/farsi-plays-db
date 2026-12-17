@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 import type { UserRole } from '../types';
 
-export const USER_ROLE_QUERY_KEY = (userId?: string | null) => ['user_role', userId] as const;
+const USER_ROLE_QUERY_KEY = (userId?: string | null) => ['user_role', userId] as const;
 
 const VALID_ROLES: readonly UserRole[] = ['guest', 'contributor', 'moderator', 'admin'];
 const ROLE_CLOCK_SKEW_RETRY_DELAYS_MS = [1200, 2200];

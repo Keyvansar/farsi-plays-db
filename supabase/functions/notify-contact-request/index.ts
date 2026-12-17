@@ -32,13 +32,15 @@ function getCorsHeaders(req: Request): Record<string, string> {
     .filter(Boolean);
 
   const normalizedOrigin = origin.replace(/\/+$/, '');
+  const allowLocalhost =
+    Deno.env.get('ALLOW_LOCALHOST_CORS') === 'true' || configured.length === 0;
   const isLocalDev =
-    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(normalizedOrigin);
+    allowLocalhost && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(normalizedOrigin);
 
   const allowedOrigin =
     normalizedOrigin && (isLocalDev || configured.includes(normalizedOrigin))
       ? normalizedOrigin
-      : configured[0] || '';
+      : '';
 
   const headers: Record<string, string> = {
     'Vary': 'Origin',
@@ -49,6 +51,10 @@ function getCorsHeaders(req: Request): Record<string, string> {
     headers['Access-Control-Allow-Origin'] = allowedOrigin;
   }
   return headers;
+}
+
+function sanitizeEmailHeader(raw: string): string {
+  return raw.replaceAll('\0', ' ').replace(/[\r\n]+/g, ' ').trim();
 }
 
 function jsonResponse(
@@ -140,7 +146,7 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ ok: false, error: 'Forbidden' }, 403, corsHeaders);
   }
 
-  // Idempotency guard: never re-send email for an already notified request
+  // Fast-path idempotency check before external lookups
   if (contactReq.email_notified_at) {
     return jsonResponse({ ok: true, notified: false, reason: 'already_notified' }, 200, corsHeaders);
   }
@@ -167,6 +173,26 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ ok: true, notified: false, reason: 'recipient_unavailable' }, 200, corsHeaders);
   }
 
+  // Atomically claim notification slot to prevent duplicate emails under concurrent requests
+  const claimTimestamp = new Date().toISOString();
+  const { data: claimedRow, error: claimErr } = await adminClient
+    .from('person_contact_requests')
+    .update({ email_notified_at: claimTimestamp })
+    .eq('id', requestId)
+    .eq('requester_user_id', caller.id)
+    .is('email_notified_at', null)
+    .select('id')
+    .maybeSingle();
+
+  if (claimErr) {
+    console.error('Failed to claim notification lock:', claimErr.message);
+    return jsonResponse({ ok: false, notified: false, reason: 'claim_failed' }, 500, corsHeaders);
+  }
+
+  if (!claimedRow) {
+    return jsonResponse({ ok: true, notified: false, reason: 'already_notified' }, 200, corsHeaders);
+  }
+
   let editionTitle = '';
   if (contactReq.edition_id) {
     const { data: ed } = await adminClient
@@ -178,9 +204,11 @@ Deno.serve(async (req: Request) => {
   }
 
   const subjectLabel = SUBJECT_LABELS[contactReq.subject_type] || 'درخواست تماس جدید';
-  const emailSubject = editionTitle
-    ? `${subjectLabel} — «${editionTitle}»`
-    : `${subjectLabel} در بانک اطلاعات نمایشنامه‌های فارسی`;
+  const emailSubject = sanitizeEmailHeader(
+    editionTitle
+      ? `${subjectLabel} — «${editionTitle}»`
+      : `${subjectLabel} در بانک اطلاعات نمایشنامه‌های فارسی`
+  );
 
   const safePersonName = escapeHtml(String(contactReq.person_name || 'نمایشنامه‌نویس'));
   const safeRequesterName = escapeHtml(String(contactReq.requester_name || 'کاربر'));
@@ -243,30 +271,42 @@ Deno.serve(async (req: Request) => {
     .filter(Boolean)
     .join('\n');
 
-  const resendResp = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${resendApiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      from: fromEmail,
-      to: [recipientEmail],
-      subject: emailSubject,
-      html,
-      text,
-    }),
-  });
-
-  if (!resendResp.ok) {
-    console.error('Resend API failed with status:', resendResp.status);
+  let resendResp: Response;
+  try {
+    resendResp = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${resendApiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: fromEmail,
+        to: [recipientEmail],
+        subject: emailSubject,
+        html,
+        text,
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch (err) {
+    console.error('Resend API network/timeout error:', err instanceof Error ? err.message : 'unknown');
+    await adminClient
+      .from('person_contact_requests')
+      .update({ email_notified_at: null })
+      .eq('id', requestId)
+      .eq('email_notified_at', claimTimestamp);
     return jsonResponse({ ok: false, notified: false, reason: 'email_delivery_failed' }, 502, corsHeaders);
   }
 
-  await adminClient
-    .from('person_contact_requests')
-    .update({ email_notified_at: new Date().toISOString() })
-    .eq('id', requestId);
+  if (!resendResp.ok) {
+    console.error('Resend API failed with status:', resendResp.status);
+    await adminClient
+      .from('person_contact_requests')
+      .update({ email_notified_at: null })
+      .eq('id', requestId)
+      .eq('email_notified_at', claimTimestamp);
+    return jsonResponse({ ok: false, notified: false, reason: 'email_delivery_failed' }, 502, corsHeaders);
+  }
 
   return jsonResponse({ ok: true, notified: true }, 200, corsHeaders);
 });
