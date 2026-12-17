@@ -5,6 +5,7 @@ export type PublicationStatus =
   | 'in_press'
   | 'unpublished'
   | 'staged_unpublished'
+  | 'unproduced'
   | 'manuscript'
   | 'digital'
   | 'unofficial'
@@ -208,6 +209,10 @@ export interface Edition {
   can_edit_play?: boolean;
   submitted_by?: string | null;
   flag_count: number;
+  script_sample_path?: string | null;
+  script_sample_page_count?: number | null;
+  script_sample_note?: string | null;
+  allow_contact_requests?: boolean;
   book_id?: string | null;
   book_title_fa?: string | null;
   book_total_page_count?: number | null;
@@ -650,6 +655,15 @@ export interface PersonContactStatus {
   contact_guidance: string | null;
   is_self: boolean;
   claimed_role?: PersonRole | null;
+}
+
+export interface EditionContactStatus {
+  can_contact: boolean;
+  source: 'claimed_person' | 'unproduced_owner' | null;
+  person_name: string | null;
+  person_role: PersonRole;
+  contact_guidance: string | null;
+  is_self: boolean;
 }
 
 export interface PersonContactRequest {

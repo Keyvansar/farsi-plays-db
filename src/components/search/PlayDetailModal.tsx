@@ -17,6 +17,8 @@ import { getEditionFull } from '../submit/submitActions';
 import EditHistorySection from './EditHistorySection';
 import ProductionsSection from './ProductionsSection';
 import OwnerStagedPlayEditModal from './OwnerStagedPlayEditModal';
+import OwnerUnproducedPlayEditModal from './OwnerUnproducedPlayEditModal';
+import PlayScriptAndContactSection from './PlayScriptAndContactSection';
 import { fetchWorkEditionsForComparison } from '../../utils/workEditions';
 import { recordEditionInteraction } from '../../utils/editionPopularity';
 import type { Edition, UserLibraryEntry, Work } from '../../types';
@@ -303,7 +305,8 @@ export default function PlayDetailModal({
         />
 
         {/* Publication */}
-        {(activeEdition.publication_status !== 'staged_unpublished' ||
+        {((activeEdition.publication_status !== 'staged_unpublished' &&
+          activeEdition.publication_status !== 'unproduced') ||
           activeEdition.publisher ||
           activeEdition.isbn ||
           activeEdition.publication_year_solar ||
@@ -444,6 +447,9 @@ export default function PlayDetailModal({
             <p className="text-sm text-ink max-w-[66ch]"><bdi>{activeEdition.synopsis}</bdi></p>
           </section>
         )}
+
+        {/* PDF Script Sample & Privacy-Preserving Contact Relay (Phase 3) */}
+        <PlayScriptAndContactSection edition={activeEdition} user={user} />
 
         {/* Tags */}
         {tags.length > 0 && (
@@ -680,17 +686,29 @@ export default function PlayDetailModal({
         </div>
       </div>
 
-      {showLocalOwnerEdit && (
-        <OwnerStagedPlayEditModal
-          edition={activeEdition}
-          onClose={() => setShowLocalOwnerEdit(false)}
-          onSaved={() => {
-            setShowLocalOwnerEdit(false);
-            refetchFullEdition();
-            onProductionAdded?.(activeEdition.id);
-          }}
-        />
-      )}
+      {showLocalOwnerEdit &&
+        (activeEdition.publication_status === 'unproduced' ? (
+          <OwnerUnproducedPlayEditModal
+            edition={activeEdition}
+            userId={user?.id}
+            onClose={() => setShowLocalOwnerEdit(false)}
+            onSaved={() => {
+              setShowLocalOwnerEdit(false);
+              refetchFullEdition();
+              onProductionAdded?.(activeEdition.id);
+            }}
+          />
+        ) : (
+          <OwnerStagedPlayEditModal
+            edition={activeEdition}
+            onClose={() => setShowLocalOwnerEdit(false)}
+            onSaved={() => {
+              setShowLocalOwnerEdit(false);
+              refetchFullEdition();
+              onProductionAdded?.(activeEdition.id);
+            }}
+          />
+        ))}
     </Modal>
   );
 }

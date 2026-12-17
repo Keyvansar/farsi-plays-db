@@ -380,7 +380,9 @@ export default function EditSuggestModal({
               />
             </div>
 
-            {!edition?.is_verified && edition?.publication_status === 'staged_unpublished' && (
+            {!edition?.is_verified &&
+              (edition?.publication_status === 'staged_unpublished' ||
+                edition?.publication_status === 'unproduced') && (
               <p className="text-xs text-ink-muted bg-subtle border border-border rounded-lg p-3 leading-relaxed">
                 {user?.id && user?.email_confirmed_at
                   ? 'در صورت دریافت ۳ گزارش از کاربران دارای ایمیل تأییدشده، این اثر تا بررسی ویراستاران به‌صورت خودکار مخفی می‌شود.'

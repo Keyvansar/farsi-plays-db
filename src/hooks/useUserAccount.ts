@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   fetchAccountOverview,
+  fetchEditionContactStatus,
   fetchMyContactRequests,
   fetchMyEditHistory,
   fetchMyLibrary,
@@ -108,6 +109,16 @@ export function usePersonContactStatus(
     queryKey: ['person_contact_status', role || 'unified', personName],
     queryFn: () => fetchPersonContactStatus(personName, role),
     enabled: Boolean(personName) && enabled,
+    staleTime: 60 * 1000,
+    retry: false,
+  });
+}
+
+export function useEditionContactStatus(editionId?: string | null, enabled = true) {
+  return useQuery({
+    queryKey: ['edition_contact_status', editionId],
+    queryFn: () => fetchEditionContactStatus(editionId || ''),
+    enabled: Boolean(editionId) && enabled,
     staleTime: 60 * 1000,
     retry: false,
   });

@@ -38,10 +38,12 @@ import {
 import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
 import EditHistorySection from './EditHistorySection';
 import ProductionsSection from './ProductionsSection';
+import PlayScriptAndContactSection from './PlayScriptAndContactSection';
 import type { Edition, Work } from '../../types';
 
 const EditModal = lazy(() => import('./EditModal'));
 const OwnerStagedPlayEditModal = lazy(() => import('./OwnerStagedPlayEditModal'));
+const OwnerUnproducedPlayEditModal = lazy(() => import('./OwnerUnproducedPlayEditModal'));
 const EditSuggestModal = lazy(() => import('./EditSuggestModal'));
 const DeleteConfirmModal = lazy(() => import('./DeleteConfirmModal'));
 const LibraryEntryModal = lazy(() => import('../account/LibraryEntryModal'));
@@ -444,7 +446,8 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
           />
 
           {/* Publication */}
-          {(edition.publication_status !== 'staged_unpublished' ||
+          {((edition.publication_status !== 'staged_unpublished' &&
+            edition.publication_status !== 'unproduced') ||
             edition.publisher ||
             edition.isbn ||
             edition.publication_year_solar ||
@@ -561,6 +564,9 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
               </p>
             </section>
           )}
+
+          {/* PDF Script Sample & Privacy-Preserving Contact Relay (Phase 3) */}
+          <PlayScriptAndContactSection edition={edition} user={user} />
 
           {/* Tags */}
           {tags.length > 0 && (
@@ -730,16 +736,27 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
           />
         )}
 
-        {showOwnerEditModal && (
-          <OwnerStagedPlayEditModal
-            edition={edition}
-            onClose={() => setShowOwnerEditModal(false)}
-            onSaved={() => {
-              setShowOwnerEditModal(false);
-              refreshData();
-            }}
-          />
-        )}
+        {showOwnerEditModal &&
+          (edition.publication_status === 'unproduced' ? (
+            <OwnerUnproducedPlayEditModal
+              edition={edition}
+              userId={user?.id}
+              onClose={() => setShowOwnerEditModal(false)}
+              onSaved={() => {
+                setShowOwnerEditModal(false);
+                refreshData();
+              }}
+            />
+          ) : (
+            <OwnerStagedPlayEditModal
+              edition={edition}
+              onClose={() => setShowOwnerEditModal(false)}
+              onSaved={() => {
+                setShowOwnerEditModal(false);
+                refreshData();
+              }}
+            />
+          ))}
 
         {suggestMode && (
           <EditSuggestModal

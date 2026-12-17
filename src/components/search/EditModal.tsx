@@ -1027,7 +1027,8 @@ export default function EditModal({
             </div>
 
             {/* 🆕 Convert Play -> Collection Book & Extract Plays (published/printed plays only) */}
-            {liveEdition.publication_status !== 'staged_unpublished' && (
+            {liveEdition.publication_status !== 'staged_unpublished' &&
+              liveEdition.publication_status !== 'unproduced' && (
             <div className="border-t border-border pt-4">
               <button
                 type="button"

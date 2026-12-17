@@ -1,0 +1,147 @@
+import { supabase } from '../lib/supabase';
+import { sanitizeUrl } from './textUtils';
+
+export const SCRIPT_SAMPLES_BUCKET = 'script-samples';
+export const MAX_SCRIPT_SAMPLE_BYTES = 5 * 1024 * 1024; // 5 MB
+export const SCRIPT_SAMPLE_PATH_REGEX = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.pdf$/i;
+
+const PDF_MAGIC_HEADER = [0x25, 0x50, 0x44, 0x46, 0x2d]; // "%PDF-"
+
+export interface ScriptSampleValidationResult {
+  valid: boolean;
+  error?: string;
+}
+
+/**
+ * Validate a candidate PDF script sample on the client before upload:
+ * - Non-empty file <= 5 MB
+ * - `.pdf` extension and `application/pdf` MIME type
+ * - Magic-byte `%PDF-` signature at offset 0 (blocks spoofed extensions/MIME)
+ */
+export async function validateScriptSampleFile(file: File): Promise<ScriptSampleValidationResult> {
+  if (!file) {
+    return { valid: false, error: 'فایلی انتخاب نشده است.' };
+  }
+
+  const lowerName = (file.name || '').trim().toLowerCase();
+  if (!lowerName.endsWith('.pdf')) {
+    return { valid: false, error: 'فقط فایل با پسوند PDF مجاز است.' };
+  }
+
+  if (file.type && file.type.toLowerCase() !== 'application/pdf') {
+    return { valid: false, error: 'فرمت فایل باید PDF معتبر (application/pdf) باشد.' };
+  }
+
+  if (file.size <= 0) {
+    return { valid: false, error: 'فایل انتخاب‌شده خالی است.' };
+  }
+
+  if (file.size > MAX_SCRIPT_SAMPLE_BYTES) {
+    return { valid: false, error: 'حجم فایل نمونهٔ متن نباید بیشتر از ۵ مگابایت باشد.' };
+  }
+
+  try {
+    const headerSlice = file.slice(0, 5);
+    const buffer =
+      typeof headerSlice.arrayBuffer === 'function'
+        ? await headerSlice.arrayBuffer()
+        : await new Response(headerSlice).arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    if (bytes.length < PDF_MAGIC_HEADER.length) {
+      return { valid: false, error: 'فایل انتخاب‌شده ساختار PDF معتبر ندارد.' };
+    }
+    for (let i = 0; i < PDF_MAGIC_HEADER.length; i += 1) {
+      if (bytes[i] !== PDF_MAGIC_HEADER[i]) {
+        return { valid: false, error: 'محتوای فایل با استاندارد PDF مطابقت ندارد.' };
+      }
+    }
+  } catch {
+    return { valid: false, error: 'خواندن و بررسی فایل PDF ممکن نشد.' };
+  }
+
+  return { valid: true };
+}
+
+function generateUuidV4(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID().toLowerCase();
+  }
+  const bytes = new Uint8Array(16);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < 16; i += 1) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+/**
+ * Upload a validated PDF script sample to owner-scoped Supabase Storage path:
+ * `{userId}/{uuid}.pdf`.
+ */
+export async function uploadScriptSamplePdf(file: File, userId: string): Promise<string> {
+  if (!supabase) {
+    throw new Error('اتصال به سرور برقرار نیست.');
+  }
+  if (!userId || !/^[0-9a-f-]{36}$/i.test(userId)) {
+    throw new Error('برای بارگذاری فایل نمونهٔ متن باید وارد حساب کاربری تاییدشده شوید.');
+  }
+
+  const validation = await validateScriptSampleFile(file);
+  if (!validation.valid) {
+    throw new Error(validation.error || 'فایل PDF نامعتبر است.');
+  }
+
+  const objectPath = `${userId.toLowerCase()}/${generateUuidV4()}.pdf`;
+  const { error } = await supabase.storage
+    .from(SCRIPT_SAMPLES_BUCKET)
+    .upload(objectPath, file, {
+      contentType: 'application/pdf',
+      cacheControl: '3600',
+      upsert: false,
+    });
+
+  if (error) {
+    throw new Error(error.message || 'بارگذاری فایل نمونهٔ متن با خطا مواجه شد.');
+  }
+
+  return objectPath;
+}
+
+/**
+ * Best-effort cleanup of an uploaded PDF sample from Supabase Storage.
+ */
+export async function deleteScriptSamplePdf(objectPath: string | null | undefined): Promise<void> {
+  if (!supabase || !objectPath || !SCRIPT_SAMPLE_PATH_REGEX.test(objectPath)) {
+    return;
+  }
+  try {
+    await supabase.storage.from(SCRIPT_SAMPLES_BUCKET).remove([objectPath]);
+  } catch {
+    // Best-effort cleanup only
+  }
+}
+
+/**
+ * Resolve a validated public HTTPS URL for a stored script sample path.
+ */
+export function getScriptSamplePublicUrl(objectPath: string | null | undefined): string | null {
+  if (!supabase || !objectPath || !SCRIPT_SAMPLE_PATH_REGEX.test(objectPath)) {
+    return null;
+  }
+  const { data } = supabase.storage.from(SCRIPT_SAMPLES_BUCKET).getPublicUrl(objectPath);
+  const safe = sanitizeUrl(data?.publicUrl);
+  return safe || null;
+}
+
+export function formatFileSizeKb(bytes: number): string {
+  if (bytes >= 1024 * 1024) {
+    return `${(bytes / (1024 * 1024)).toFixed(1)} مگابایت`;
+  }
+  return `${Math.max(1, Math.round(bytes / 1024))} کیلوبایت`;
+}

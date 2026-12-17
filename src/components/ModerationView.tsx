@@ -88,7 +88,7 @@ const TABS = [
   { key: 'new_submission', label: 'ثبت جدید' },
   { key: 'delete_suggestion', label: 'پیشنهاد حذف' },
   { key: 'flag', label: 'گزارش خطا' },
-  { key: 'flagged_editions', label: 'اجراهای گزارش‌شده / تأییدنشده' },
+  { key: 'flagged_editions', label: 'آثار و اجراهای گزارش‌شده / تأییدنشده' },
   { key: 'person_claims', label: 'اتصال پروفایل نویسنده/مترجم' },
 ];
 
@@ -610,6 +610,57 @@ export default function ModerationView() {
       );
     }
 
+    if (p.submission_kind === 'unproduced_play' && p.play) {
+      const unpPlay = p.play as Record<string, unknown>;
+      const ageGroups = Array.isArray(unpPlay.cast_age_groups)
+        ? (unpPlay.cast_age_groups as string[]).map((g) => getCastAgeGroupLabel(g)).filter(Boolean)
+        : [];
+      const tagsList = Array.isArray(unpPlay.tags) ? (unpPlay.tags as string[]).filter(Boolean) : [];
+      return (
+        <div className="mt-3 space-y-3">
+          <div className="bg-accent-soft/40 rounded-lg p-3 border border-accent/25">
+            <p className="text-xs font-bold text-accent mb-2">
+              نمایشنامهٔ اجرانشده (ویترین نمایشنامه‌نویسان)
+            </p>
+            <Field label="عنوان نمایشنامه" value={unpPlay.title_fa} />
+            <Field label="نویسنده" value={unpPlay.playwright_fa} />
+            {Boolean(unpPlay.source_language) && (
+              <Field label="زبان اصلی" value={getSourceLanguageLabel(String(unpPlay.source_language))} />
+            )}
+            {Array.isArray(unpPlay.translator_fa) && unpPlay.translator_fa.length > 0 && (
+              <Field label="مترجم" value={unpPlay.translator_fa} />
+            )}
+            {Array.isArray(unpPlay.translator_latin) && unpPlay.translator_latin.length > 0 && (
+              <Field label="نام لاتین مترجم" value={unpPlay.translator_latin} dir="ltr" />
+            )}
+            {Boolean(unpPlay.cast_total) && (
+              <Field label="تعداد بازیگران" value={formatPersianNumber(Number(unpPlay.cast_total))} />
+            )}
+            {Boolean(unpPlay.duration_minutes) && (
+              <Field
+                label="مدت زمان اجرا"
+                value={`${formatPersianNumber(Number(unpPlay.duration_minutes))} دقیقه`}
+              />
+            )}
+            {ageGroups.length > 0 && <Field label="ردهٔ سنی" value={ageGroups.join('، ')} />}
+            {tagsList.length > 0 && <Field label="برچسب‌ها" value={tagsList.join('، ')} />}
+            {Boolean(unpPlay.synopsis) && <Field label="خلاصه" value={unpPlay.synopsis} />}
+            <Field
+              label="درخواست تماس امن"
+              value={unpPlay.allow_contact_requests === false ? 'غیرفعال' : 'فعال'}
+            />
+          </div>
+          {(p.submitter_name || p.submitter_email) && (
+            <div className="bg-accent-soft rounded-lg p-3 border border-accent/25">
+              <p className="text-xs font-bold text-accent mb-2">ثبت‌کننده</p>
+              <Field label="نام" value={p.submitter_name} />
+              {p.submitter_email && <Field label="ایمیل" value={p.submitter_email} dir="ltr" />}
+            </div>
+          )}
+        </div>
+      );
+    }
+
     return (
       <div className="mt-3 space-y-3">
         <div className="bg-subtle rounded-lg p-3 border border-border">
@@ -850,6 +901,12 @@ export default function ModerationView() {
                             <span>تأییدنشده</span>
                           </span>
                         ) : null}
+
+                        {item.publication_status && (
+                          <span className="px-2 py-0.5 rounded-md bg-surface border border-border text-xs font-medium text-ink-muted">
+                            {getPublicationStatusLabel(item.publication_status)}
+                          </span>
+                        )}
 
                         {item.distinct_flagger_count > 0 && (
                           <span className="px-2 py-0.5 rounded-full bg-surface border border-border text-xs font-semibold text-danger tabular-nums">

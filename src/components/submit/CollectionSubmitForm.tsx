@@ -82,7 +82,9 @@ export default function CollectionSubmitForm({ user, canModerate }: CollectionSu
     typeof initialDraft?.publisher === 'string' ? initialDraft.publisher : ''
   );
   const [pubStatus, setPubStatus] = useState(() =>
-    typeof initialDraft?.pubStatus === 'string' && initialDraft.pubStatus !== 'staged_unpublished'
+    typeof initialDraft?.pubStatus === 'string' &&
+    initialDraft.pubStatus !== 'staged_unpublished' &&
+    initialDraft.pubStatus !== 'unproduced'
       ? initialDraft.pubStatus
       : 'published'
   );

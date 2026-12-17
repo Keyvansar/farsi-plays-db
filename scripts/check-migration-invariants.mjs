@@ -489,6 +489,35 @@ const RPC_INVARIANTS = [
       { label: 'strict auth.uid() scoping', pattern: /v_user_id\s*:=\s*auth\.uid\(\)/i },
     ],
   },
+  {
+    fn: 'create_unproduced_play',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'email confirmation check for non-moderators', pattern: /is_email_confirmed\(\)/i },
+      { label: 'per-user rate limiting', pattern: /INTERVAL\s+'10 minutes'/i },
+      { label: 'mandatory synopsis length check', pattern: /char_length\(v_synopsis\)\s*<\s*40/i },
+      { label: 'strict owner-folder PDF sample path validation', pattern: /script_sample_path[\s\S]*?v_user_id::text\s*\|\|\s*'\/'/i },
+    ],
+  },
+  {
+    fn: 'update_unproduced_play_by_owner',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'FOR UPDATE row lock', pattern: /\bFOR\s+UPDATE\b/i },
+      { label: 'email confirmation check', pattern: /is_email_confirmed\(\)/i },
+      { label: 'unproduced scope enforcement', pattern: /publication_status\s*<>\s*'unproduced'/i },
+      { label: 'ownership & unverified guard', pattern: /submitted_by\s+IS\s+DISTINCT\s+FROM[\s\S]*?is_verified\s*=\s*true/i },
+      { label: 'edit_history audit logging', pattern: /INSERT\s+INTO\s+public\.edit_history/i },
+    ],
+  },
+  {
+    fn: 'get_edition_contact_status',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'public edition visibility guard', pattern: /is_edition_publicly_visible/i },
+      { label: 'opt-in accept_contact_requests check', pattern: /accept_contact_requests/i },
+    ],
+  },
 ];
 
 const REQUIRED_INDEXES = [
@@ -500,6 +529,7 @@ const REQUIRED_INDEXES = [
   'idx_works_title_en_trgm',
   'idx_books_publisher_search_key_trgm',
   'idx_farsi_editions_staged_visible',
+  'idx_farsi_editions_unproduced_visible',
   'idx_productions_work_id',
   'idx_productions_edition_id',
   'idx_productions_cast_fa',
