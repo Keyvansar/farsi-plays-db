@@ -27,6 +27,7 @@ import type { SortOption } from '../../hooks/useSearch';
 const CompareEditionsModal = lazy(() => import('./CompareEditionsModal'));
 const EditModal = lazy(() => import('./EditModal'));
 const OwnerStagedPlayEditModal = lazy(() => import('./OwnerStagedPlayEditModal'));
+const OwnerUnproducedPlayEditModal = lazy(() => import('./OwnerUnproducedPlayEditModal'));
 const EditSuggestModal = lazy(() => import('./EditSuggestModal'));
 const DeleteConfirmModal = lazy(() => import('./DeleteConfirmModal'));
 const LibraryEntryModal = lazy(() => import('../account/LibraryEntryModal'));
@@ -806,13 +807,21 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
           />
         )}
 
-        {ownerEditTarget && (
-          <OwnerStagedPlayEditModal
-            edition={ownerEditTarget}
-            onClose={() => setOwnerEditTarget(null)}
-            onSaved={() => { setOwnerEditTarget(null); handleDataMutated(); }}
-          />
-        )}
+        {ownerEditTarget &&
+          (ownerEditTarget.publication_status === 'unproduced' ? (
+            <OwnerUnproducedPlayEditModal
+              edition={ownerEditTarget}
+              userId={user?.id}
+              onClose={() => setOwnerEditTarget(null)}
+              onSaved={() => { setOwnerEditTarget(null); handleDataMutated(); }}
+            />
+          ) : (
+            <OwnerStagedPlayEditModal
+              edition={ownerEditTarget}
+              onClose={() => setOwnerEditTarget(null)}
+              onSaved={() => { setOwnerEditTarget(null); handleDataMutated(); }}
+            />
+          ))}
 
         {editTarget && (
           <EditSuggestModal

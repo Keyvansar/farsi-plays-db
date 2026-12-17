@@ -3,6 +3,7 @@ import { canonicalizePublisher, isValidHttpUrl, normalizeFarsi, normalizeLatinTe
 import { parseFlexibleDigits } from '../../utils/bilingual';
 import type { EditionFormData, EditionFormInput } from '../../schemas/editionSchema';
 import type { ProductionItemFormData, StagedPlayFormData } from '../../schemas/stagedPlaySchema';
+import type { UnproducedPlayFormData } from '../../schemas/unproducedPlaySchema';
 import type {
   DuplicateMatch,
   Edition,
@@ -649,6 +650,10 @@ interface GetEditionFullRpcRow {
   is_auto_hidden?: boolean;
   can_edit_play?: boolean;
   flag_count: number;
+  script_sample_path?: string | null;
+  script_sample_page_count?: number | null;
+  script_sample_note?: string | null;
+  allow_contact_requests?: boolean;
   book_id?: string | null;
   book_title_fa?: string | null;
   book_total_page_count?: number | null;
@@ -712,6 +717,10 @@ export const getEditionFull = async (editionId: string): Promise<Edition | null>
     is_auto_hidden: row.is_auto_hidden ?? false,
     can_edit_play: Boolean(row.can_edit_play),
     flag_count: row.flag_count,
+    script_sample_path: row.script_sample_path ?? null,
+    script_sample_page_count: row.script_sample_page_count ?? null,
+    script_sample_note: row.script_sample_note ?? null,
+    allow_contact_requests: row.allow_contact_requests ?? true,
     book_id: row.book_id ?? null,
     book_title_fa: row.book_title_fa ?? null,
     book_total_page_count: row.book_total_page_count ?? null,
@@ -1036,4 +1045,187 @@ export const fetchMyContributions = async (): Promise<MyContributionsResponse> =
     submissions: Array.isArray(result.submissions) ? result.submissions : [],
     staged_editions: Array.isArray(result.staged_editions) ? result.staged_editions : [],
   };
+};
+
+// ===== PHASE 3: UNPRODUCED SCRIPTS SHOWCASE =====
+
+export const buildUnproducedPlayPayload = (
+  formData: UnproducedPlayFormData,
+  scriptSamplePath?: string | null
+) => {
+  const sourceLanguage = formData.source_language || 'fa';
+  const rawOriginalYear = parseNullableInt(formData.original_year);
+  const rawCalendar = formData.original_year_calendar;
+  const resolvedOriginalYear =
+    rawOriginalYear === null
+      ? null
+      : rawCalendar === 'bce' || rawOriginalYear < 0
+        ? -Math.abs(rawOriginalYear)
+        : Math.abs(rawOriginalYear);
+  const resolvedOriginalCalendar: 'solar' | 'gregorian' | null =
+    resolvedOriginalYear === null
+      ? null
+      : resolvedOriginalYear < 0
+        ? 'gregorian'
+        : rawCalendar === 'solar'
+          ? 'solar'
+          : rawCalendar === 'gregorian'
+            ? 'gregorian'
+            : sourceLanguage === 'fa' && resolvedOriginalYear >= 1000 && resolvedOriginalYear <= 1550
+              ? 'solar'
+              : 'gregorian';
+
+  const cleanSamplePath = scriptSamplePath?.trim() || null;
+
+  return {
+    title_fa: normalizeFarsi(formData.title_fa),
+    playwright_fa: splitAndNormalizeCommaList(formData.playwright_fa),
+    playwright_latin: splitAndNormalizeLatinList(formData.playwright_latin),
+    source_language: sourceLanguage,
+    translator_fa: sourceLanguage !== 'fa' ? splitAndNormalizeCommaList(formData.translator_fa) : [],
+    translator_latin:
+      sourceLanguage !== 'fa' ? splitAndNormalizeLatinList(formData.translator_latin) : [],
+    original_title: normalizeOptionalText(formData.original_title),
+    title_en: normalizeOptionalLatin(formData.title_en),
+    alternative_titles: splitAndNormalizeCommaList(formData.alternative_titles),
+    original_year: resolvedOriginalYear,
+    original_year_calendar: resolvedOriginalCalendar,
+    cast_men: parseNullableInt(formData.cast_men),
+    cast_women: parseNullableInt(formData.cast_women),
+    cast_nonspecific: parseNullableInt(formData.cast_nonspecific),
+    cast_total: formData.cast_unknown ? null : parseNullableInt(formData.cast_total),
+    duration_minutes: parseNullableInt(formData.duration_minutes),
+    cast_age_groups: (formData.cast_age_groups || []).filter(Boolean),
+    synopsis: normalizeOptionalText(formData.synopsis),
+    script_sample_path: cleanSamplePath,
+    script_sample_page_count: cleanSamplePath
+      ? parseNullableInt(formData.script_sample_page_count)
+      : null,
+    script_sample_note: cleanSamplePath ? normalizeOptionalText(formData.script_sample_note) : null,
+    allow_contact_requests: formData.allow_contact_requests ?? true,
+    tags: (formData.tags || []).map((t) => normalizeFarsi(t)).filter(Boolean),
+    submitter_name: normalizeOptionalText(formData.submitter_name),
+  };
+};
+
+export const createUnproducedPlayDirect = async (
+  formData: UnproducedPlayFormData,
+  scriptSamplePath?: string | null
+) => {
+  const client = requireSupabase();
+  const play = buildUnproducedPlayPayload(formData, scriptSamplePath);
+  const { data, error } = await client.rpc('create_unproduced_play', {
+    p_play: play,
+  });
+  if (error) throw error;
+  const result = data as {
+    success?: boolean;
+    edition_id?: string;
+    work_id?: string;
+    is_verified?: boolean;
+    error?: string;
+  } | null;
+  if (!result?.success || !result.edition_id) {
+    throw new Error(result?.error || 'خطا در ثبت نمایشنامهٔ اجرانشده');
+  }
+  return result;
+};
+
+export const queueUnproducedPlay = async (
+  formData: UnproducedPlayFormData,
+  user?: { id?: string } | null
+): Promise<void> => {
+  const client = requireSupabase();
+  const play = buildUnproducedPlayPayload(formData, null);
+  const { error } = await client.from('pending_submissions').insert({
+    action_type: 'new_submission',
+    submitted_by: user?.id || null,
+    payload: {
+      submission_kind: 'unproduced_play',
+      title_fa: play.title_fa,
+      playwright_fa: play.playwright_fa,
+      play,
+      submitter_name: play.submitter_name,
+      submitter_email: formData.submitter_email?.trim() || null,
+    },
+  });
+  if (error) throw error;
+};
+
+export interface OwnerUnproducedPlayUpdateInput extends OwnerStagedPlayUpdateInput {
+  cast_age_groups?: string[];
+  script_sample_path?: string | null;
+  script_sample_page_count?: string;
+  script_sample_note?: string;
+  allow_contact_requests?: boolean;
+}
+
+export const updateUnproducedPlayByOwner = async (
+  editionId: string,
+  formData: OwnerUnproducedPlayUpdateInput
+) => {
+  const client = requireSupabase();
+  const sourceLanguage = formData.source_language || 'fa';
+  const rawOriginalYear = parseNullableInt(formData.original_year);
+  const rawCalendar = formData.original_year_calendar;
+  const resolvedOriginalYear =
+    rawOriginalYear === null
+      ? null
+      : rawCalendar === 'bce' || rawOriginalYear < 0
+        ? -Math.abs(rawOriginalYear)
+        : Math.abs(rawOriginalYear);
+  const resolvedOriginalCalendar: 'solar' | 'gregorian' | null =
+    resolvedOriginalYear === null
+      ? null
+      : resolvedOriginalYear < 0
+        ? 'gregorian'
+        : rawCalendar === 'solar'
+          ? 'solar'
+          : rawCalendar === 'gregorian'
+            ? 'gregorian'
+            : sourceLanguage === 'fa' && resolvedOriginalYear >= 1000 && resolvedOriginalYear <= 1550
+              ? 'solar'
+              : 'gregorian';
+
+  const cleanSamplePath = formData.script_sample_path?.trim() || null;
+
+  const payload = {
+    title_fa: normalizeFarsi(formData.title_fa),
+    playwright_fa: splitAndNormalizeCommaList(formData.playwright_fa),
+    playwright_latin: splitAndNormalizeLatinList(formData.playwright_latin),
+    source_language: sourceLanguage,
+    translator_fa: sourceLanguage !== 'fa' ? splitAndNormalizeCommaList(formData.translator_fa) : [],
+    translator_latin:
+      sourceLanguage !== 'fa' ? splitAndNormalizeLatinList(formData.translator_latin) : [],
+    original_title: normalizeOptionalText(formData.original_title),
+    title_en: normalizeOptionalLatin(formData.title_en),
+    alternative_titles: splitAndNormalizeCommaList(formData.alternative_titles),
+    original_year: resolvedOriginalYear,
+    original_year_calendar: resolvedOriginalCalendar,
+    cast_men: parseNullableInt(formData.cast_men),
+    cast_women: parseNullableInt(formData.cast_women),
+    cast_nonspecific: parseNullableInt(formData.cast_nonspecific),
+    cast_total: formData.cast_unknown ? null : parseNullableInt(formData.cast_total),
+    duration_minutes: parseNullableInt(formData.duration_minutes),
+    cast_age_groups: (formData.cast_age_groups || []).filter(Boolean),
+    synopsis: normalizeOptionalText(formData.synopsis),
+    script_sample_path: cleanSamplePath,
+    script_sample_page_count: cleanSamplePath
+      ? parseNullableInt(formData.script_sample_page_count)
+      : null,
+    script_sample_note: cleanSamplePath ? normalizeOptionalText(formData.script_sample_note) : null,
+    allow_contact_requests: formData.allow_contact_requests ?? true,
+    tags: (formData.tags || []).map((t) => normalizeFarsi(t)).filter(Boolean),
+  };
+
+  const { data, error } = await client.rpc('update_unproduced_play_by_owner', {
+    p_edition_id: editionId,
+    p_play: payload,
+  });
+  if (error) throw error;
+  const result = data as { success?: boolean; edition_id?: string; error?: string } | null;
+  if (!result?.success) {
+    throw new Error(result?.error || 'خطا در ویرایش مشخصات نمایشنامهٔ اجرانشده');
+  }
+  return result;
 };

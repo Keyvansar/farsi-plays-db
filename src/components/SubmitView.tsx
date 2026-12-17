@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useForm, FormProvider, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
-import { BookOpen, ChevronDown, Library, Theater } from 'lucide-react';
+import { BookOpen, ChevronDown, Library, ScrollText, Theater } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { formatPersianNumber, mirrorHorizontalInRTL, parseFlexibleDigits } from '../utils/bilingual';
 import { editionSchema, type EditionFormData } from '../schemas/editionSchema';
@@ -24,6 +24,7 @@ import OptionalFields from './submit/OptionalFields';
 import DuplicateWarning from './submit/DuplicateWarning';
 import CollectionSubmitForm from './submit/CollectionSubmitForm';
 import StagedPlaySubmitForm from './submit/StagedPlaySubmitForm';
+import UnproducedPlaySubmitForm from './submit/UnproducedPlaySubmitForm';
 import FieldError from './ui/FieldError';
 import FormErrorSummary from './ui/FormErrorSummary';
 import { extractErrorMessage, extractFormErrorItems } from '../utils/formErrorUtils';
@@ -107,7 +108,12 @@ export default function SubmitView({ user }: SubmitViewProps) {
   const dup = useDuplicateDetection(watchedTitle);
 
   // ===== UI STATE =====
-  const [submitKind, setSubmitKind] = useState<'single' | 'collection' | 'staged'>('single');
+  const [submitKind, setSubmitKind] = useState<'single' | 'collection' | 'staged' | 'unproduced'>(() => {
+    if (typeof window === 'undefined') return 'single';
+    const kind = new URLSearchParams(window.location.search).get('kind');
+    if (kind === 'collection' || kind === 'staged' || kind === 'unproduced') return kind;
+    return 'single';
+  });
   const [showOptional, setShowOptional] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [lastSubmitTime, setLastSubmitTime] = useState(0);
@@ -115,6 +121,7 @@ export default function SubmitView({ user }: SubmitViewProps) {
   const singleTabRef = useRef<HTMLButtonElement>(null);
   const collectionTabRef = useRef<HTMLButtonElement>(null);
   const stagedTabRef = useRef<HTMLButtonElement>(null);
+  const unproducedTabRef = useRef<HTMLButtonElement>(null);
   const modeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -129,11 +136,21 @@ export default function SubmitView({ user }: SubmitViewProps) {
   };
 
   const handleSubmitKindKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
-    const kinds: Array<'single' | 'collection' | 'staged'> = ['single', 'collection', 'staged'];
-    const refs = { single: singleTabRef, collection: collectionTabRef, staged: stagedTabRef };
+    const kinds: Array<'single' | 'collection' | 'staged' | 'unproduced'> = [
+      'single',
+      'collection',
+      'staged',
+      'unproduced',
+    ];
+    const refs = {
+      single: singleTabRef,
+      collection: collectionTabRef,
+      staged: stagedTabRef,
+      unproduced: unproducedTabRef,
+    };
     const idx = kinds.indexOf(submitKind);
     const action = mirrorHorizontalInRTL(e.key, e.currentTarget);
-    let nextKind: 'single' | 'collection' | 'staged' | null = null;
+    let nextKind: 'single' | 'collection' | 'staged' | 'unproduced' | null = null;
     if (action === 'next') {
       nextKind = kinds[(idx + 1) % kinds.length];
     } else if (action === 'prev') {
@@ -141,7 +158,7 @@ export default function SubmitView({ user }: SubmitViewProps) {
     } else if (e.key === 'Home') {
       nextKind = 'single';
     } else if (e.key === 'End') {
-      nextKind = 'staged';
+      nextKind = 'unproduced';
     }
     if (!nextKind) return;
     e.preventDefault();
@@ -413,9 +430,9 @@ export default function SubmitView({ user }: SubmitViewProps) {
             : 'شما به عنوان مهمان ثبت می‌کنید؛ اثر پس از بررسی ویراستاران منتشر خواهد شد.'}
         </p>
 
-        {/* Segmented mode selector: Single Play vs Collection Book vs Staged Unpublished Play */}
+        {/* Segmented mode selector: Single Play vs Collection Book vs Staged vs Unproduced */}
         <div
-          className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-1 bg-subtle rounded-xl border border-border mb-6"
+          className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-1 bg-subtle rounded-xl border border-border mb-6"
           role="tablist"
           aria-label="نوع ثبت اثر"
         >
@@ -429,7 +446,7 @@ export default function SubmitView({ user }: SubmitViewProps) {
             tabIndex={submitKind === 'single' ? 0 : -1}
             onClick={() => setSubmitKind('single')}
             onKeyDown={handleSubmitKindKeyDown}
-            className={`min-h-[42px] inline-flex items-center justify-center gap-2 rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
+            className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
               submitKind === 'single'
                 ? 'bg-surface text-accent shadow-sm'
                 : 'text-ink-muted hover:text-ink'
@@ -448,7 +465,7 @@ export default function SubmitView({ user }: SubmitViewProps) {
             tabIndex={submitKind === 'collection' ? 0 : -1}
             onClick={() => setSubmitKind('collection')}
             onKeyDown={handleSubmitKindKeyDown}
-            className={`min-h-[42px] inline-flex items-center justify-center gap-2 rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
+            className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
               submitKind === 'collection'
                 ? 'bg-surface text-accent shadow-sm'
                 : 'text-ink-muted hover:text-ink'
@@ -467,7 +484,7 @@ export default function SubmitView({ user }: SubmitViewProps) {
             tabIndex={submitKind === 'staged' ? 0 : -1}
             onClick={() => setSubmitKind('staged')}
             onKeyDown={handleSubmitKindKeyDown}
-            className={`min-h-[42px] inline-flex items-center justify-center gap-2 rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
+            className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
               submitKind === 'staged'
                 ? 'bg-surface text-accent shadow-sm'
                 : 'text-ink-muted hover:text-ink'
@@ -475,6 +492,25 @@ export default function SubmitView({ user }: SubmitViewProps) {
           >
             <Theater className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span>اجراشدهٔ چاپ‌نشده</span>
+          </button>
+          <button
+            ref={unproducedTabRef}
+            id="submit-tab-unproduced"
+            type="button"
+            role="tab"
+            aria-selected={submitKind === 'unproduced'}
+            aria-controls="submit-panel-unproduced"
+            tabIndex={submitKind === 'unproduced' ? 0 : -1}
+            onClick={() => setSubmitKind('unproduced')}
+            onKeyDown={handleSubmitKindKeyDown}
+            className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+              submitKind === 'unproduced'
+                ? 'bg-surface text-accent shadow-sm'
+                : 'text-ink-muted hover:text-ink'
+            }`}
+          >
+            <ScrollText className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>اجرانشده (ویترین)</span>
           </button>
         </div>
 
@@ -485,6 +521,10 @@ export default function SubmitView({ user }: SubmitViewProps) {
         ) : submitKind === 'staged' ? (
           <div id="submit-panel-staged" role="tabpanel" aria-labelledby="submit-tab-staged">
             <StagedPlaySubmitForm user={user} canModerate={roleCanModerate} />
+          </div>
+        ) : submitKind === 'unproduced' ? (
+          <div id="submit-panel-unproduced" role="tabpanel" aria-labelledby="submit-tab-unproduced">
+            <UnproducedPlaySubmitForm user={user} canModerate={roleCanModerate} />
           </div>
         ) : (
           <div id="submit-panel-single" role="tabpanel" aria-labelledby="submit-tab-single">

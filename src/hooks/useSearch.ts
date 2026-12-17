@@ -138,6 +138,10 @@ interface SearchEditionRpcRow {
   edition_tags: EditionTag[] | null;
   external_references: ExternalReference[] | null;
   productions?: Production[] | null;
+  script_sample_path?: string | null;
+  script_sample_page_count?: number | null;
+  script_sample_note?: string | null;
+  allow_contact_requests?: boolean;
   total_count: number;
 }
 
@@ -275,6 +279,10 @@ export async function fetchSearchResults(params: SearchQueryParams): Promise<Sea
     edition_tags: row.edition_tags || [],
     external_references: row.external_references || [],
     productions: Array.isArray(row.productions) ? row.productions : [],
+    script_sample_path: row.script_sample_path ?? null,
+    script_sample_page_count: row.script_sample_page_count ?? null,
+    script_sample_note: row.script_sample_note ?? null,
+    allow_contact_requests: row.allow_contact_requests ?? true,
   }));
 
   return {

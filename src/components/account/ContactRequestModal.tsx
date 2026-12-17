@@ -15,6 +15,7 @@ interface ContactRequestModalProps {
   contactGuidance?: string | null;
   editionId?: string | null;
   editionTitle?: string | null;
+  defaultSubjectType?: ContactSubjectType;
   defaultRequesterName?: string;
   defaultRequesterEmail?: string;
   onClose: () => void;
@@ -27,13 +28,14 @@ export default function ContactRequestModal({
   contactGuidance = null,
   editionId = null,
   editionTitle = null,
+  defaultSubjectType = 'contact_info',
   defaultRequesterName = '',
   defaultRequesterEmail = '',
   onClose,
   onSubmitted,
 }: ContactRequestModalProps) {
   const queryClient = useQueryClient();
-  const [subjectType, setSubjectType] = useState<ContactSubjectType>('contact_info');
+  const [subjectType, setSubjectType] = useState<ContactSubjectType>(defaultSubjectType);
   const [requesterName, setRequesterName] = useState(defaultRequesterName);
   const [requesterGroup, setRequesterGroup] = useState('');
   const [requesterContact, setRequesterContact] = useState(defaultRequesterEmail);

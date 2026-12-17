@@ -189,7 +189,7 @@ export default function FilterSidebar({
       {!isBooksView && !isProductionsView && (
         <fieldset className="space-y-1.5">
           <legend className="block text-sm font-semibold text-ink mb-1.5">دستهٔ نمایشنامه</legend>
-          <div className="grid grid-cols-3 gap-1">
+          <div className="grid grid-cols-2 gap-1.5">
             {CATALOG_PHASE_OPTIONS.map((opt) => {
               const active = filters.status === opt.value;
               return (

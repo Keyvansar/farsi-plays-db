@@ -23,6 +23,7 @@ import { invalidateCatalogQueries, invalidateModerationQueries } from '../../uti
 import type { AccountOverviewResponse, Edition, MyContributionSubmission } from '../../types';
 
 const OwnerStagedPlayEditModal = lazy(() => import('../search/OwnerStagedPlayEditModal'));
+const OwnerUnproducedPlayEditModal = lazy(() => import('../search/OwnerUnproducedPlayEditModal'));
 
 const EDIT_FIELD_LABELS: Record<string, string> = {
   title_fa: 'عنوان فارسی',
@@ -59,6 +60,7 @@ function getSubmissionTypeLabel(item: MyContributionSubmission): string {
   if (item.action_type === 'new_submission') {
     if (kind === 'collection') return 'ثبت کتاب مجموعه';
     if (kind === 'staged_play') return 'ثبت نمایشنامهٔ اجراشده';
+    if (kind === 'unproduced_play') return 'ثبت نمایشنامهٔ اجرانشده';
     return 'ثبت اثر جدید';
   }
   if (item.action_type === 'edit_suggestion') {
@@ -205,7 +207,7 @@ export default function MyContributionsSection({
           </p>
         </div>
         <div className="p-3 rounded-xl bg-subtle/70 border border-border">
-          <p className="text-xs text-ink-muted">اجراشده‌های ثبت‌شده</p>
+          <p className="text-xs text-ink-muted">آثار ثبت‌شده (اجراشده / اجرانشده)</p>
           <p className="text-lg font-bold text-ink tabular-nums mt-0.5">
             {formatPersianNumber(stagedCount)}
           </p>
@@ -254,7 +256,7 @@ export default function MyContributionsSection({
           }`}
         >
           <Theater className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-          <span>نمایشنامه‌های اجراشده</span>
+          <span>آثار ثبت‌شده (اجراشده / اجرانشده)</span>
           {!isLoading && (
             <span className="text-xs opacity-80">({formatPersianNumber(stagedEditions.length)})</span>
           )}
@@ -490,6 +492,7 @@ export default function MyContributionsSection({
 
                     <p className="text-xs text-ink-muted tabular-nums">
                       {[
+                        ed.publication_status === 'unproduced' ? 'اجرانشده (ویترین)' : 'اجراشده (چاپ‌نشده)',
                         ed.playwright_fa?.length ? joinNamesFromArray(ed.playwright_fa) : null,
                         ed.production_count > 0
                           ? `${formatPersianNumber(ed.production_count)} اجرا`
@@ -537,18 +540,31 @@ export default function MyContributionsSection({
       )}
 
       <Suspense fallback={null}>
-        {ownerEditTarget && (
-          <OwnerStagedPlayEditModal
-            edition={ownerEditTarget}
-            onClose={() => setOwnerEditTarget(null)}
-            onSaved={() => {
-              setOwnerEditTarget(null);
-              invalidateCatalogQueries(queryClient);
-              invalidateModerationQueries(queryClient);
-              refetch();
-            }}
-          />
-        )}
+        {ownerEditTarget &&
+          (ownerEditTarget.publication_status === 'unproduced' ? (
+            <OwnerUnproducedPlayEditModal
+              edition={ownerEditTarget}
+              userId={user?.id}
+              onClose={() => setOwnerEditTarget(null)}
+              onSaved={() => {
+                setOwnerEditTarget(null);
+                invalidateCatalogQueries(queryClient);
+                invalidateModerationQueries(queryClient);
+                refetch();
+              }}
+            />
+          ) : (
+            <OwnerStagedPlayEditModal
+              edition={ownerEditTarget}
+              onClose={() => setOwnerEditTarget(null)}
+              onSaved={() => {
+                setOwnerEditTarget(null);
+                invalidateCatalogQueries(queryClient);
+                invalidateModerationQueries(queryClient);
+                refetch();
+              }}
+            />
+          ))}
       </Suspense>
     </section>
   );

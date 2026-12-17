@@ -10,8 +10,10 @@ import {
   Clock,
   Columns2,
   Feather,
+  FileText,
   Globe,
   Languages,
+  ScrollText,
   Tag,
   Theater,
   Users,
@@ -213,6 +215,8 @@ export default function PlayCard({
       : null;
 
   const isStagedUnpublished = edition.publication_status === 'staged_unpublished';
+  const isUnproduced = edition.publication_status === 'unproduced';
+  const hasScriptSample = Boolean(edition.script_sample_path);
   const productions = Array.isArray(edition.productions) ? edition.productions : [];
   const premiere = productions.find((p) => p.is_premiere) || productions[0] || null;
 
@@ -296,6 +300,22 @@ export default function PlayCard({
       ),
     });
   }
+  if (hasScriptSample) {
+    metaItems.push({
+      key: 'pdf-sample',
+      node: (
+        <span className="inline-flex items-center gap-1 font-medium text-accent">
+          <FileText className="w-3 h-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <span>
+            نمونهٔ متن PDF
+            {edition.script_sample_page_count
+              ? ` (${formatPersianNumber(edition.script_sample_page_count)} ص)`
+              : ''}
+          </span>
+        </span>
+      ),
+    });
+  }
   if (
     (edition.is_in_collection || edition.book_is_collection) &&
     (edition.book_title_fa || edition.collection_title)
@@ -375,6 +395,12 @@ export default function PlayCard({
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-subtle text-ink-muted border border-border shrink-0">
                 <Theater className="w-3 h-3 shrink-0 text-accent" strokeWidth={1.75} aria-hidden="true" />
                 <span>اجراشده (چاپ‌نشده)</span>
+              </span>
+            )}
+            {isUnproduced && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-subtle text-ink-muted border border-border shrink-0">
+                <ScrollText className="w-3 h-3 shrink-0 text-accent" strokeWidth={1.75} aria-hidden="true" />
+                <span>اجرانشده</span>
               </span>
             )}
           </div>

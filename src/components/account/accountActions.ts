@@ -5,6 +5,7 @@ import type {
   AccountOverviewResponse,
   ContactRequestStatus,
   ContactSubjectType,
+  EditionContactStatus,
   MyEditHistoryItem,
   MyLibraryResponse,
   PersonContactRequest,
@@ -680,6 +681,40 @@ export async function fetchPersonContactStatus(
   };
 }
 
+export async function fetchEditionContactStatus(
+  editionId: string
+): Promise<EditionContactStatus> {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('get_edition_contact_status', {
+    p_edition_id: editionId,
+  });
+  if (error) {
+    if (isAccountMigrationMissingError(error)) {
+      return {
+        can_contact: false,
+        source: null,
+        person_name: null,
+        person_role: 'playwright',
+        contact_guidance: null,
+        is_self: false,
+      };
+    }
+    throw error;
+  }
+  const res = data as EditionContactStatus | null;
+  return {
+    can_contact: Boolean(res?.can_contact),
+    source:
+      res?.source === 'claimed_person' || res?.source === 'unproduced_owner'
+        ? res.source
+        : null,
+    person_name: res?.person_name || null,
+    person_role: res?.person_role || 'playwright',
+    contact_guidance: res?.contact_guidance || null,
+    is_self: Boolean(res?.is_self),
+  };
+}
+
 export async function submitPersonContactRequest(input: {
   personName: string;
   personRole: PersonRole;
@@ -706,6 +741,18 @@ export async function submitPersonContactRequest(input: {
   if (!res?.success || !res.request_id) {
     throw new Error(res?.error || 'خطا در ارسال درخواست تماس');
   }
+
+  // Best-effort email notification relay via Supabase Edge Function (non-blocking)
+  if (typeof client.functions?.invoke === 'function') {
+    void client.functions
+      .invoke('notify-contact-request', {
+        body: { request_id: res.request_id },
+      })
+      .catch(() => {
+        // In-app contact request is already persisted; email notification is best-effort
+      });
+  }
+
   return res.request_id;
 }
 
