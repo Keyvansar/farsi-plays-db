@@ -159,21 +159,39 @@ function setupMockRpc() {
   });
 }
 
-function renderProfile(initialPath: string, initialRole: 'all' | 'playwright' | 'translator' | 'director') {
+function renderProfile(
+  initialPath: string,
+  initialRole: 'all' | 'playwright' | 'translator' | 'director',
+  options?: { user?: { id: string; email?: string } | null; canModerate?: boolean }
+) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
+  const testUser = (options?.user ?? null) as never;
+  const testCanModerate = options?.canModerate ?? false;
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[initialPath]}>
         <Routes>
           <Route
             path="/person/:name"
-            element={<PersonProfileView initialRole={initialRole} user={null} canModerate={false} />}
+            element={
+              <PersonProfileView
+                initialRole={initialRole}
+                user={testUser}
+                canModerate={testCanModerate}
+              />
+            }
           />
           <Route
             path="/translator/:name"
-            element={<PersonProfileView initialRole={initialRole} user={null} canModerate={false} />}
+            element={
+              <PersonProfileView
+                initialRole={initialRole}
+                user={testUser}
+                canModerate={testCanModerate}
+              />
+            }
           />
         </Routes>
       </MemoryRouter>
@@ -194,6 +212,10 @@ describe('PersonProfileView unified multi-role profile', () => {
     expect(await screen.findByText('نمایشنامه‌نویس · مترجم · کارگردان')).toBeInTheDocument();
     expect(screen.getByText('عضو تاییدشده در سامانه')).toBeInTheDocument();
     expect(screen.getByText('نمایشنامه‌نویس، مترجم و کارگردان تئاتر.')).toBeInTheDocument();
+
+    // Quick submit link includes prefilled person params
+    const submitLink = screen.getByRole('link', { name: /ثبت اثر جدید/ });
+    expect(submitLink).toHaveAttribute('href', expect.stringContaining('/submit?person='));
 
     // All three roles' works appear together on the default unified view
     expect(await screen.findByText('افسانهٔ ببر')).toBeInTheDocument();
@@ -230,5 +252,68 @@ describe('PersonProfileView unified multi-role profile', () => {
     expect(screen.getByText('خانهٔ عروسک (ترجمه)')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /نمایشنامه‌نویس/ })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /کارگردان/ })).toBeInTheDocument();
+  });
+
+  it('shows alias resolution notice, aliases, awards, and verified owner self-edit button', async () => {
+    mockRpc.mockImplementation((fnName: string, params?: Record<string, unknown>) => {
+      if (fnName === 'get_person_unified_profile') {
+        return Promise.resolve({
+          data: {
+            ...MOCK_UNIFIED_PROFILE,
+            canonical_person_name: 'کیوان سررشته',
+            resolved_from_alias: 'ک. سررشته',
+            can_self_edit: true,
+            bio_profile: {
+              ...MOCK_UNIFIED_PROFILE.bio_profile,
+              aliases: ['ک. سررشته'],
+              awards: 'برگزیدهٔ نمایشنامه‌نویسی جشنواره فجر',
+              social_links: [{ label: 'ایران‌تئاتر', url: 'https://theater.ir' }],
+            },
+            contact_status: {
+              ...MOCK_UNIFIED_PROFILE.contact_status,
+              is_self: true,
+            },
+          },
+          error: null,
+        });
+      }
+      if (fnName === 'search_editions') {
+        const playwrights = Array.isArray(params?.playwrights) ? params.playwrights : [];
+        if (playwrights.length > 0) return Promise.resolve({ data: [MOCK_WRITTEN_EDITION], error: null });
+        return Promise.resolve({ data: [], error: null });
+      }
+      return Promise.resolve({ data: null, error: null });
+    });
+
+    renderProfile(`/person/${encodeURIComponent('ک. سررشته')}`, 'all', {
+      user: { id: 'owner-1', email: 'owner@example.com' },
+      canModerate: false,
+    });
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'کیوان سررشته' })).toBeInTheDocument();
+    expect(screen.getByText(/ارجاع‌شده از نام جایگزین/)).toBeInTheDocument();
+    expect(screen.getByText(/نام‌های دیگر:/)).toBeInTheDocument();
+    expect(screen.getByText(/برگزیدهٔ نمایشنامه‌نویسی جشنواره فجر/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /ویرایش صفحهٔ من/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /تغییر نام \/ ادغام/ })).not.toBeInTheDocument();
+  });
+
+  it('shows moderator link/merge curation tools for moderators and suggestion CTA for signed-in non-owners', async () => {
+    const { unmount } = renderProfile(`/person/${encodeURIComponent('کیوان سررشته')}`, 'all', {
+      user: { id: 'mod-1', email: 'mod@example.com' },
+      canModerate: true,
+    });
+
+    expect(await screen.findByRole('button', { name: /ویرایش مشخصات/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /الحاق اثر موجود/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /تغییر نام \/ ادغام پدیدآورنده/ })).toBeInTheDocument();
+    unmount();
+
+    renderProfile(`/person/${encodeURIComponent('کیوان سررشته')}`, 'all', {
+      user: { id: 'member-1', email: 'member@example.com' },
+      canModerate: false,
+    });
+    expect(await screen.findByRole('button', { name: /پیشنهاد تکمیل مشخصات/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /الحاق اثر موجود/ })).not.toBeInTheDocument();
   });
 });

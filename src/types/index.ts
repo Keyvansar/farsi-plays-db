@@ -301,6 +301,11 @@ export interface ExternalReferenceInput {
 
 export type PersonRole = 'playwright' | 'translator' | 'director';
 
+export interface PersonSocialLink {
+  label: string;
+  url: string;
+}
+
 export interface PersonProfile {
   id: string;
   person_name: string;
@@ -313,6 +318,9 @@ export interface PersonProfile {
   latin_name: string | null;
   wikipedia_url: string | null;
   website_url: string | null;
+  aliases?: string[];
+  awards?: string | null;
+  social_links?: PersonSocialLink[];
   updated_at?: string;
 }
 
@@ -343,7 +351,10 @@ export interface DirectedProductionItem {
 export interface UnifiedPersonProfile {
   success: boolean;
   person_name: string;
+  canonical_person_name?: string;
+  resolved_from_alias?: string | null;
   person_name_norm: string;
+  can_self_edit?: boolean;
   roles: PersonRole[];
   counts: {
     playwright_works: number;

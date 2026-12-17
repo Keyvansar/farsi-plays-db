@@ -7,6 +7,7 @@ import { formatPersianNumber, formatPersianYear, formatWrittenYear, mirrorHorizo
 import {
   getCastAgeGroupLabel,
   getFlagTypeLabel,
+  getPersonProfilePath,
   getPublicationStatusLabel,
   getSourceLanguageLabel,
 } from '../constants/editionConstants';
@@ -437,6 +438,70 @@ export default function ModerationView() {
     }
 
     if (sub.action_type === 'direct_edit' || sub.action_type === 'edit_suggestion') {
+      if (p.submission_kind === 'person_profile_edit') {
+        const proposed = (p.proposed && typeof p.proposed === 'object' ? p.proposed : {}) as Record<string, unknown>;
+        const current = (p.current && typeof p.current === 'object' ? p.current : {}) as Record<string, unknown>;
+        const personFields: Array<{ key: string; label: string; dir?: 'ltr' }> = [
+          { key: 'latin_name', label: 'نام لاتین', dir: 'ltr' },
+          { key: 'nationality', label: 'ملیت' },
+          { key: 'birth_year', label: 'سال تولد' },
+          { key: 'death_year', label: 'سال درگذشت' },
+          { key: 'bio', label: 'زندگینامه' },
+          { key: 'awards', label: 'جوایز و افتخارات' },
+          { key: 'aliases', label: 'نام‌های جایگزین (Aliases)' },
+          { key: 'wikipedia_url', label: 'ویکی‌پدیا', dir: 'ltr' },
+          { key: 'website_url', label: 'وب‌سایت', dir: 'ltr' },
+          { key: 'social_links', label: 'پیوندهای تکمیلی' },
+        ];
+        const formatPersonVal = (val: unknown): string => {
+          if (val === null || val === undefined || val === '') return '(خالی)';
+          if (Array.isArray(val)) {
+            if (val.length === 0) return '(خالی)';
+            return val
+              .map((item) => {
+                if (item && typeof item === 'object') {
+                  const obj = item as { label?: string; url?: string };
+                  return obj.label ? `${obj.label} (${obj.url || ''})` : String(obj.url || '');
+                }
+                return String(item);
+              })
+              .join('، ');
+          }
+          return String(val);
+        };
+        const changedFields = personFields.filter(
+          (f) => formatPersonVal(current[f.key]) !== formatPersonVal(proposed[f.key])
+        );
+        const displayFields = changedFields.length > 0 ? changedFields : personFields.filter((f) => proposed[f.key]);
+
+        return (
+          <div className="mt-3 space-y-2.5">
+            <p className="text-xs font-bold text-accent">
+              پیشنهاد تکمیل / ویرایش مشخصات پدیدآورنده: <bdi>{String(p.person_name || '—')}</bdi>
+            </p>
+            <div className="space-y-2">
+              {displayFields.map((f) => (
+                <div key={f.key} className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                  <div className="p-2.5 bg-danger-soft rounded-lg border border-danger/25">
+                    <p className="text-danger font-medium mb-0.5">{f.label} (فعلی):</p>
+                    <p className="text-ink break-words" dir={f.dir}>
+                      {formatPersonVal(current[f.key])}
+                    </p>
+                  </div>
+                  <div className="p-2.5 bg-success-soft rounded-lg border border-success/25">
+                    <p className="text-success font-medium mb-0.5">{f.label} (پیشنهادی):</p>
+                    <p className="text-ink break-words" dir={f.dir}>
+                      {formatPersonVal(proposed[f.key])}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+            {p.note && <p className="text-xs text-ink-muted mt-1">{String(p.note)}</p>}
+          </div>
+        );
+      }
+
       const isBookEdit = p.submission_kind === 'book_edit';
       return (
         <div className="mt-3 space-y-2">
@@ -1303,8 +1368,12 @@ export default function ModerationView() {
           const bookEditId =
             typeof sub.payload?.book_id === 'string' ? sub.payload.book_id : undefined;
           const isBookEditSub = sub.payload?.submission_kind === 'book_edit';
+          const isPersonEditSub = sub.payload?.submission_kind === 'person_profile_edit';
+          const personEditName =
+            typeof sub.payload?.person_name === 'string' ? sub.payload.person_name : undefined;
           const rowTitle = String(
-            sub.payload?.title_fa ||
+            personEditName ||
+              sub.payload?.title_fa ||
               stagedPlayTitle ||
               bookTitle ||
               bookEditTitle ||
@@ -1313,12 +1382,20 @@ export default function ModerationView() {
               '—'
           );
 
-          const targetPageHref = isBookEditSub && bookEditId
-            ? `/book/${bookEditId}`
-            : sub.edition_id
-              ? `/play/${sub.edition_id}`
-              : null;
-          const targetPageLabel = isBookEditSub && bookEditId ? 'مشاهدهٔ صفحهٔ کتاب' : 'مشاهدهٔ صفحهٔ اثر';
+          const targetPageHref =
+            isPersonEditSub && personEditName
+              ? getPersonProfilePath(personEditName)
+              : isBookEditSub && bookEditId
+                ? `/book/${bookEditId}`
+                : sub.edition_id
+                  ? `/play/${sub.edition_id}`
+                  : null;
+          const targetPageLabel =
+            isPersonEditSub && personEditName
+              ? 'مشاهدهٔ صفحهٔ پدیدآورنده'
+              : isBookEditSub && bookEditId
+                ? 'مشاهدهٔ صفحهٔ کتاب'
+                : 'مشاهدهٔ صفحهٔ اثر';
 
           return (
             <div key={sub.id} className={`border rounded-xl overflow-hidden transition-colors duration-150 ${style.border} ${isSelected ? 'ring-2 ring-accent' : ''}`}>
@@ -1339,7 +1416,7 @@ export default function ModerationView() {
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span className={`text-xs font-bold px-2.5 py-1 rounded-full shrink-0 ${style.badge}`}>
-                      {isBookEditSub ? 'ویرایش کتاب' : style.label}
+                      {isPersonEditSub ? 'مشخصات پدیدآورنده' : isBookEditSub ? 'ویرایش کتاب' : style.label}
                     </span>
                     <span className="font-bold text-ink text-sm truncate">
                       <bdi>{rowTitle}</bdi>

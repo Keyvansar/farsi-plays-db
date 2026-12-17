@@ -112,4 +112,32 @@ describe('useUserRole', () => {
     expect(result.current.isAdmin).toBe(false);
     consoleSpy.mockRestore();
   });
+
+  it('retries transient PGRST303 JWT issued at future and resolves real role without console.error', async () => {
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockRpc
+      .mockResolvedValueOnce({
+        data: null,
+        error: { code: 'PGRST303', details: null, hint: null, message: 'JWT issued at future' },
+      } as never)
+      .mockResolvedValueOnce({ data: 'admin', error: null } as never);
+
+    const { result } = renderHook(() => useUserRole({ id: 'user-skew' } as User), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(
+      () => {
+        expect(result.current.isLoading).toBe(false);
+      },
+      { timeout: 4000 }
+    );
+
+    expect(mockRpc).toHaveBeenCalledTimes(2);
+    expect(result.current.role).toBe('admin');
+    expect(result.current.canModerate).toBe(true);
+    expect(result.current.isAdmin).toBe(true);
+    expect(consoleSpy).not.toHaveBeenCalled();
+    consoleSpy.mockRestore();
+  });
 });

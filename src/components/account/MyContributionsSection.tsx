@@ -65,6 +65,7 @@ function getSubmissionTypeLabel(item: MyContributionSubmission): string {
   }
   if (item.action_type === 'edit_suggestion') {
     if (kind === 'book_edit') return 'پیشنهاد ویرایش کتاب';
+    if (kind === 'person_profile_edit') return 'پیشنهاد ویرایش مشخصات پدیدآورنده';
     return 'پیشنهاد ویرایش';
   }
   if (item.action_type === 'flag') return 'گزارش خطا';
@@ -75,6 +76,7 @@ function getSubmissionTypeLabel(item: MyContributionSubmission): string {
 function getSubmissionTitle(item: MyContributionSubmission): string {
   if (item.edition_title) return item.edition_title;
   const payload = item.payload || {};
+  if (typeof payload.person_name === 'string' && payload.person_name) return payload.person_name;
   if (typeof payload.book_title === 'string' && payload.book_title) return payload.book_title;
   if (typeof payload.title_fa === 'string' && payload.title_fa) return payload.title_fa;
   const playObj = payload.play as Record<string, unknown> | undefined;
@@ -84,6 +86,9 @@ function getSubmissionTitle(item: MyContributionSubmission): string {
 
 function getSubmissionLink(item: MyContributionSubmission): string | null {
   const payload = item.payload || {};
+  if (payload.submission_kind === 'person_profile_edit' && typeof payload.person_name === 'string' && payload.person_name) {
+    return `/person/${encodeURIComponent(payload.person_name.trim())}`;
+  }
   if (payload.submission_kind === 'book_edit' && typeof payload.book_id === 'string' && payload.book_id) {
     return `/book/${payload.book_id}`;
   }
