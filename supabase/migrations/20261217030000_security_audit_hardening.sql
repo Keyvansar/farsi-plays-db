@@ -285,7 +285,7 @@ CREATE POLICY "Owners and moderators list script samples" ON storage.objects
 
 CREATE OR REPLACE FUNCTION public.reject_pending_submission (
   submission_id uuid,
-  reason text
+  reason text DEFAULT NULL::text
 )
 RETURNS json
 LANGUAGE plpgsql
