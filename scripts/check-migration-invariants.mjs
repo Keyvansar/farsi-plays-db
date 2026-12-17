@@ -545,6 +545,56 @@ const RPC_INVARIANTS = [
       { label: 'edit_history audit logging', pattern: /INSERT\s+INTO\s+public\.edit_history/i },
     ],
   },
+  {
+    fn: 'search_tags',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'LIKE wildcard escaping', pattern: /escape_like_pattern/i },
+      { label: 'approved tags filter', pattern: /is_approved\s*=\s*true/i },
+      { label: 'pagination upper bound (LEAST)', pattern: /LEAST\(/i },
+    ],
+  },
+  {
+    fn: 'list_approved_taxonomy_tags',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'approved tags filter', pattern: /is_approved\s*=\s*true/i },
+    ],
+  },
+  {
+    fn: 'list_taxonomy_for_moderation',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'moderator/admin role check', pattern: /v_role\s+NOT\s+IN\s*\(\s*'moderator'/i },
+      { label: 'LIKE wildcard escaping', pattern: /escape_like_pattern/i },
+    ],
+  },
+  {
+    fn: 'upsert_taxonomy_tag',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'moderator/admin role check', pattern: /v_role\s+NOT\s+IN\s*\(\s*'moderator'/i },
+      { label: 'FOR UPDATE row lock', pattern: /\bFOR\s+UPDATE\b/i },
+      { label: 'canonical category whitelist check', pattern: /'genre',\s*'form',\s*'theme',\s*'period',\s*'audience',\s*'user_tag'/i },
+    ],
+  },
+  {
+    fn: 'merge_taxonomy_tags',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'moderator/admin role check', pattern: /v_role\s+NOT\s+IN\s*\(\s*'moderator'/i },
+      { label: 'deterministic FOR UPDATE row lock', pattern: /ORDER\s+BY\s+id\s+ASC[\s\S]*?FOR\s+UPDATE/i },
+      { label: 'conflict-safe edition_tags reassignment', pattern: /INSERT\s+INTO\s+public\.edition_tags[\s\S]*?ON\s+CONFLICT\s+DO\s+NOTHING/i },
+    ],
+  },
+  {
+    fn: 'delete_taxonomy_tag',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'moderator/admin role check', pattern: /v_role\s+NOT\s+IN\s*\(\s*'moderator'/i },
+      { label: 'FOR UPDATE row lock', pattern: /\bFOR\s+UPDATE\b/i },
+    ],
+  },
 ];
 
 const REQUIRED_INDEXES = [
@@ -571,6 +621,8 @@ const REQUIRED_INDEXES = [
   'idx_user_book_library_entries_user_updated',
   'idx_user_personal_tags_user_name_norm',
   'idx_person_profiles_aliases_gin',
+  'idx_taxonomy_label_fa_norm_unique',
+  'idx_taxonomy_approved_category',
 ];
 
 export function verifyMigrationInvariants(migrationsDir = DEFAULT_MIGRATIONS_DIR) {

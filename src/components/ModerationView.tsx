@@ -20,6 +20,7 @@ import {
 } from './account/accountActions';
 import { extractErrorMessage } from '../utils/formErrorUtils';
 import { toast } from 'sonner';
+import TaxonomyModerationTab from './moderation/TaxonomyModerationTab';
 import type { FlaggedEditionItem, PendingSubmission, PersonProfileClaim } from '../types';
 
 interface MutationResultItem {
@@ -91,6 +92,7 @@ const TABS = [
   { key: 'flag', label: 'گزارش خطا' },
   { key: 'flagged_editions', label: 'آثار و اجراهای گزارش‌شده / تأییدنشده' },
   { key: 'person_claims', label: 'اتصال پروفایل نویسنده/مترجم' },
+  { key: 'taxonomy', label: 'استانداردسازی برچسب‌ها' },
 ];
 
 const TYPE_STYLES: Record<string, { badge: string; border: string; label: string }> = {
@@ -891,7 +893,9 @@ export default function ModerationView() {
                 ? flaggedEditions.length
                 : tab.key === 'person_claims'
                   ? personClaims.length
-                  : submissions.filter((s) => s.action_type === tab.key).length;
+                  : tab.key === 'taxonomy'
+                    ? 0
+                    : submissions.filter((s) => s.action_type === tab.key).length;
           const isSelected = activeTab === tab.key;
           return (
             <button
@@ -1277,6 +1281,8 @@ export default function ModerationView() {
             })
           )}
         </div>
+      ) : activeTab === 'taxonomy' ? (
+        <TaxonomyModerationTab />
       ) : (
       <>
       {filtered.length > 0 && (
