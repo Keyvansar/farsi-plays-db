@@ -9,6 +9,40 @@ import {
 } from '../../constants/editionConstants';
 import type { PendingSubmission } from '../../types';
 
+function asString(val: unknown): string | null {
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    return trimmed ? trimmed : null;
+  }
+  return null;
+}
+
+function asStringArray(val: unknown): string[] {
+  if (!Array.isArray(val)) return [];
+  return val.map((item) => String(item ?? '').trim()).filter(Boolean);
+}
+
+function asNumber(val: unknown): number | null {
+  if (typeof val === 'number' && !Number.isNaN(val)) return val;
+  if (typeof val === 'string' && val.trim() !== '') {
+    const n = Number(val);
+    return Number.isNaN(n) ? null : n;
+  }
+  return null;
+}
+
+function asRefArray(val: unknown): Array<{ url: string; title?: string }> {
+  if (!Array.isArray(val)) return [];
+  return val
+    .filter((item): item is { url: string; title?: string } => {
+      return Boolean(item && typeof item === 'object' && typeof (item as { url?: unknown }).url === 'string');
+    })
+    .map((item) => ({
+      url: item.url,
+      title: typeof item.title === 'string' ? item.title : undefined,
+    }));
+}
+
 function formatDiffValue(
   fieldName: string | null | undefined,
   val: unknown,
@@ -73,9 +107,14 @@ function PayloadField({ label, value, dir }: { label: string; value: unknown; di
 }
 
 export default function SubmissionPayloadDetails({ submission }: { submission: PendingSubmission }) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const p = submission.payload as Record<string, any> | null;
+  const p =
+    submission.payload && typeof submission.payload === 'object'
+      ? (submission.payload as Record<string, unknown>)
+      : null;
   if (!p) return null;
+
+  const submitterName = asString(p.submitter_name);
+  const submitterEmail = asString(p.submitter_email);
 
   if (submission.action_type === 'delete_suggestion') {
     const reasonLabels: Record<string, string> = {
@@ -84,14 +123,15 @@ export default function SubmissionPayloadDetails({ submission }: { submission: P
       fake: 'جعلی',
       other: 'دلایل دیگر',
     };
+    const deleteReasons = asStringArray(p.delete_reasons);
     return (
       <div className="mt-3 p-4 bg-warning-soft rounded-lg border border-warning/30">
         <p className="text-sm font-bold text-warning mb-2">پیشنهاد حذف</p>
         <PayloadField label="اثر" value={p.title_fa} />
-        {p.delete_reasons?.length > 0 && (
-          <PayloadField label="دلایل" value={(p.delete_reasons as string[]).map((r) => reasonLabels[r] || r)} />
+        {deleteReasons.length > 0 && (
+          <PayloadField label="دلایل" value={deleteReasons.map((r) => reasonLabels[r] || r)} />
         )}
-        {p.other_reason && <PayloadField label="توضیحات" value={p.other_reason} />}
+        {Boolean(p.other_reason) && <PayloadField label="توضیحات" value={p.other_reason} />}
       </div>
     );
   }
@@ -100,10 +140,10 @@ export default function SubmissionPayloadDetails({ submission }: { submission: P
     return (
       <div className="mt-3 p-4 bg-danger-soft rounded-lg border border-border">
         <p className="text-sm font-bold text-danger mb-2">گزارش خطا</p>
-        <PayloadField label="نوع خطا" value={getFlagTypeLabel(p.flag_type || 'other')} />
-        {p.description && <PayloadField label="توضیحات" value={p.description} />}
-        {p.field_name && <PayloadField label="فیلد مربوطه" value={p.field_name} />}
-        {p.current_value && <PayloadField label="مقدار فعلی" value={String(p.current_value)} />}
+        <PayloadField label="نوع خطا" value={getFlagTypeLabel(asString(p.flag_type) || 'other')} />
+        {Boolean(p.description) && <PayloadField label="توضیحات" value={p.description} />}
+        {Boolean(p.field_name) && <PayloadField label="فیلد مربوطه" value={p.field_name} />}
+        {Boolean(p.current_value) && <PayloadField label="مقدار فعلی" value={String(p.current_value)} />}
       </div>
     );
   }
@@ -148,7 +188,7 @@ export default function SubmissionPayloadDetails({ submission }: { submission: P
       return (
         <div className="mt-3 space-y-2.5">
           <p className="text-xs font-bold text-accent">
-            پیشنهاد تکمیل / ویرایش مشخصات پدیدآورنده: <bdi>{String(p.person_name || '—')}</bdi>
+            پیشنهاد تکمیل / ویرایش مشخصات پدیدآورنده: <bdi>{asString(p.person_name) || '—'}</bdi>
           </p>
           <div className="space-y-2">
             {displayFields.map((f) => (
@@ -168,21 +208,22 @@ export default function SubmissionPayloadDetails({ submission }: { submission: P
               </div>
             ))}
           </div>
-          {p.note && <p className="text-xs text-ink-muted mt-1">{String(p.note)}</p>}
+          {asString(p.note) && <p className="text-xs text-ink-muted mt-1">{asString(p.note)}</p>}
         </div>
       );
     }
 
     const isBookEdit = p.submission_kind === 'book_edit';
+    const noteText = asString(p.note);
     return (
       <div className="mt-3 space-y-2">
         {isBookEdit && (
           <p className="text-xs font-bold text-accent">
-            پیشنهاد ویرایش کتاب: <bdi>{String(p.book_title || '—')}</bdi>
+            پیشنهاد ویرایش کتاب: <bdi>{asString(p.book_title) || '—'}</bdi>
           </p>
         )}
         <p className="text-sm font-medium text-ink">
-          فیلد: <strong>{p.field_label || submission.field_name}</strong>
+          فیلد: <strong>{asString(p.field_label) || submission.field_name}</strong>
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 tabular-nums">
           <div className="p-3 bg-danger-soft rounded-lg border border-danger/25">
@@ -192,11 +233,13 @@ export default function SubmissionPayloadDetails({ submission }: { submission: P
           <div className="p-3 bg-success-soft rounded-lg border border-success/25">
             <p className="text-xs text-success font-medium mb-1">مقدار پیشنهادی:</p>
             <p className="text-sm text-ink break-words">
-              {formatDiffValue(submission.field_name, p.new_value, { calendar: p.original_year_calendar })}
+              {formatDiffValue(submission.field_name, p.new_value, {
+                calendar: asString(p.original_year_calendar),
+              })}
             </p>
           </div>
         </div>
-        {p.note && <p className="text-xs text-ink-muted mt-2">{p.note}</p>}
+        {noteText && <p className="text-xs text-ink-muted mt-2">{noteText}</p>}
       </div>
     );
   }
@@ -204,6 +247,8 @@ export default function SubmissionPayloadDetails({ submission }: { submission: P
   if (p.submission_kind === 'collection' && p.book && Array.isArray(p.plays)) {
     const colBook = p.book as Record<string, unknown>;
     const colPlays = p.plays as Array<Record<string, unknown>>;
+    const colPubYear = asNumber(colBook.publication_year_solar);
+    const colTotalPages = asNumber(colBook.total_page_count);
     return (
       <div className="mt-3 space-y-3">
         <div className="bg-accent-soft/40 rounded-lg p-3 border border-accent/25">
@@ -212,12 +257,10 @@ export default function SubmissionPayloadDetails({ submission }: { submission: P
           </p>
           <PayloadField label="عنوان کتاب" value={colBook.title_fa} />
           {Boolean(colBook.publisher) && <PayloadField label="ناشر" value={colBook.publisher} />}
-          {Boolean(colBook.publication_year_solar) && (
-            <PayloadField label="سال شمسی" value={formatPersianYear(colBook.publication_year_solar as number)} />
-          )}
+          {colPubYear !== null && <PayloadField label="سال شمسی" value={formatPersianYear(colPubYear)} />}
           {Boolean(colBook.isbn) && <PayloadField label="شابک" value={colBook.isbn} dir="ltr" />}
-          {Boolean(colBook.total_page_count) && (
-            <PayloadField label="کل صفحات" value={formatPersianNumber(colBook.total_page_count as number)} />
+          {colTotalPages !== null && (
+            <PayloadField label="کل صفحات" value={formatPersianNumber(colTotalPages)} />
           )}
         </div>
         <div className="bg-subtle rounded-lg p-3 border border-border space-y-2">
@@ -241,11 +284,11 @@ export default function SubmissionPayloadDetails({ submission }: { submission: P
             ))}
           </ol>
         </div>
-        {(p.submitter_name || p.submitter_email) && (
+        {(submitterName || submitterEmail) && (
           <div className="bg-accent-soft rounded-lg p-3 border border-accent/25">
             <p className="text-xs font-bold text-accent mb-2">ثبت‌کننده</p>
-            <PayloadField label="نام" value={p.submitter_name} />
-            {p.submitter_email && <PayloadField label="ایمیل" value={p.submitter_email} dir="ltr" />}
+            <PayloadField label="نام" value={submitterName} />
+            {submitterEmail && <PayloadField label="ایمیل" value={submitterEmail} dir="ltr" />}
           </div>
         )}
       </div>
@@ -278,11 +321,12 @@ export default function SubmissionPayloadDetails({ submission }: { submission: P
           <p className="text-xs font-bold text-accent">اجراهای ثبت‌شده:</p>
           <ol className="space-y-1.5 text-sm">
             {stagedProductions.map((prod, idx) => {
-              const castList = Array.isArray(prod.cast_fa) ? (prod.cast_fa as string[]).filter(Boolean) : [];
+              const castList = asStringArray(prod.cast_fa);
               const crewList = Array.isArray(prod.crew)
                 ? (prod.crew as Array<{ role?: string; name?: string }>).filter((c) => c?.role && c?.name)
                 : [];
               const safeSrcUrl = prod.source_url ? sanitizeUrl(String(prod.source_url)) : 'about:blank';
+              const prodYear = asNumber(prod.year_solar);
               return (
                 <li key={idx} className="p-2.5 rounded-lg bg-surface border border-border/70 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -301,7 +345,7 @@ export default function SubmissionPayloadDetails({ submission }: { submission: P
                   <div className="text-xs text-ink-muted flex flex-wrap gap-x-3 gap-y-0.5 tabular-nums">
                     {Boolean(prod.venue) && <span>سالن: {String(prod.venue)}</span>}
                     {Boolean(prod.city) && <span>شهر: {String(prod.city)}</span>}
-                    {Boolean(prod.year_solar) && <span>سال: {formatPersianYear(prod.year_solar as number)}</span>}
+                    {prodYear !== null && <span>سال: {formatPersianYear(prodYear)}</span>}
                     {Boolean(prod.festival) && <span>جشنواره: {String(prod.festival)}</span>}
                     {Boolean(prod.theater_group) && <span>گروه: {String(prod.theater_group)}</span>}
                   </div>
@@ -337,11 +381,11 @@ export default function SubmissionPayloadDetails({ submission }: { submission: P
             })}
           </ol>
         </div>
-        {(p.submitter_name || p.submitter_email) && (
+        {(submitterName || submitterEmail) && (
           <div className="bg-accent-soft rounded-lg p-3 border border-accent/25">
             <p className="text-xs font-bold text-accent mb-2">ثبت‌کننده</p>
-            <PayloadField label="نام" value={p.submitter_name} />
-            {p.submitter_email && <PayloadField label="ایمیل" value={p.submitter_email} dir="ltr" />}
+            <PayloadField label="نام" value={submitterName} />
+            {submitterEmail && <PayloadField label="ایمیل" value={submitterEmail} dir="ltr" />}
           </div>
         )}
       </div>
@@ -350,10 +394,12 @@ export default function SubmissionPayloadDetails({ submission }: { submission: P
 
   if (p.submission_kind === 'unproduced_play' && p.play) {
     const unpPlay = p.play as Record<string, unknown>;
-    const ageGroups = Array.isArray(unpPlay.cast_age_groups)
-      ? (unpPlay.cast_age_groups as string[]).map((g) => getCastAgeGroupLabel(g)).filter(Boolean)
-      : [];
-    const tagsList = Array.isArray(unpPlay.tags) ? (unpPlay.tags as string[]).filter(Boolean) : [];
+    const ageGroups = asStringArray(unpPlay.cast_age_groups)
+      .map((g) => getCastAgeGroupLabel(g))
+      .filter(Boolean);
+    const tagsList = asStringArray(unpPlay.tags);
+    const unpCastTotal = asNumber(unpPlay.cast_total);
+    const unpDuration = asNumber(unpPlay.duration_minutes);
     return (
       <div className="mt-3 space-y-3">
         <div className="bg-accent-soft/40 rounded-lg p-3 border border-accent/25">
@@ -371,13 +417,13 @@ export default function SubmissionPayloadDetails({ submission }: { submission: P
           {Array.isArray(unpPlay.translator_latin) && unpPlay.translator_latin.length > 0 && (
             <PayloadField label="نام لاتین مترجم" value={unpPlay.translator_latin} dir="ltr" />
           )}
-          {Boolean(unpPlay.cast_total) && (
-            <PayloadField label="تعداد بازیگران" value={formatPersianNumber(Number(unpPlay.cast_total))} />
+          {unpCastTotal !== null && (
+            <PayloadField label="تعداد بازیگران" value={formatPersianNumber(unpCastTotal)} />
           )}
-          {Boolean(unpPlay.duration_minutes) && (
+          {unpDuration !== null && (
             <PayloadField
               label="مدت زمان اجرا"
-              value={`${formatPersianNumber(Number(unpPlay.duration_minutes))} دقیقه`}
+              value={`${formatPersianNumber(unpDuration)} دقیقه`}
             />
           )}
           {ageGroups.length > 0 && <PayloadField label="ردهٔ سنی" value={ageGroups.join('، ')} />}
@@ -388,16 +434,37 @@ export default function SubmissionPayloadDetails({ submission }: { submission: P
             value={unpPlay.allow_contact_requests === false ? 'غیرفعال' : 'فعال'}
           />
         </div>
-        {(p.submitter_name || p.submitter_email) && (
+        {(submitterName || submitterEmail) && (
           <div className="bg-accent-soft rounded-lg p-3 border border-accent/25">
             <p className="text-xs font-bold text-accent mb-2">ثبت‌کننده</p>
-            <PayloadField label="نام" value={p.submitter_name} />
-            {p.submitter_email && <PayloadField label="ایمیل" value={p.submitter_email} dir="ltr" />}
+            <PayloadField label="نام" value={submitterName} />
+            {submitterEmail && <PayloadField label="ایمیل" value={submitterEmail} dir="ltr" />}
           </div>
         )}
       </div>
     );
   }
+
+  const playwrightLatin = asStringArray(p.playwright_latin);
+  const translatorFa = asStringArray(p.translator_fa);
+  const translatorLatin = asStringArray(p.translator_latin);
+  const sourceLanguage = asString(p.source_language);
+  const translatedFrom = asString(p.translated_from_language);
+  const pubStatus = asString(p.publication_status);
+  const pubYearSolar = asNumber(p.publication_year_solar);
+  const pubYearGregorian = asNumber(p.publication_year_gregorian);
+  const originalYear = asNumber(p.original_year);
+  const originalYearCalendar = asString(p.original_year_calendar);
+  const pageCount = asNumber(p.page_count);
+  const castMen = asNumber(p.cast_men);
+  const castWomen = asNumber(p.cast_women);
+  const castNonspecific = asNumber(p.cast_nonspecific);
+  const castTotal = asNumber(p.cast_total);
+  const durationMinutes = asNumber(p.duration_minutes);
+  const castAgeGroups = asStringArray(p.cast_age_groups);
+  const synopsis = asString(p.synopsis);
+  const tags = asStringArray(p.tags);
+  const externalRefs = asRefArray(p.external_references);
 
   return (
     <div className="mt-3 space-y-3">
@@ -405,88 +472,99 @@ export default function SubmissionPayloadDetails({ submission }: { submission: P
         <p className="text-xs font-bold text-accent mb-2">اطلاعات اصلی</p>
         <PayloadField label="عنوان" value={p.title_fa} />
         <PayloadField label="نویسنده" value={p.playwright_fa} />
-        {p.playwright_latin && p.playwright_latin.length > 0 && (
-          <PayloadField label="نام لاتین نویسنده" value={p.playwright_latin} dir="ltr" />
+        {playwrightLatin.length > 0 && (
+          <PayloadField label="نام لاتین نویسنده" value={playwrightLatin} dir="ltr" />
         )}
-        <PayloadField label="زبان اصلی" value={getSourceLanguageLabel(p.source_language)} />
-        {p.translated_from_language && (
+        {sourceLanguage && <PayloadField label="زبان اصلی" value={getSourceLanguageLabel(sourceLanguage)} />}
+        {translatedFrom && (
           <PayloadField
             label="ترجمه از زبان غیراصلی"
-            value={getSourceLanguageLabel(p.translated_from_language)}
+            value={getSourceLanguageLabel(translatedFrom)}
           />
         )}
-        {p.translator_fa && p.translator_fa.length > 0 && <PayloadField label="مترجم" value={p.translator_fa} />}
-        {p.translator_latin && p.translator_latin.length > 0 && (
-          <PayloadField label="نام لاتین مترجم" value={p.translator_latin} dir="ltr" />
+        {translatorFa.length > 0 && <PayloadField label="مترجم" value={translatorFa} />}
+        {translatorLatin.length > 0 && (
+          <PayloadField label="نام لاتین مترجم" value={translatorLatin} dir="ltr" />
         )}
-        {p.original_title && <PayloadField label="عنوان به زبان اصلی" value={p.original_title} dir="auto" />}
-        {p.title_en && <PayloadField label="نام انگلیسی / شناخته‌شده" value={p.title_en} dir="ltr" />}
+        {Boolean(p.original_title) && <PayloadField label="عنوان به زبان اصلی" value={p.original_title} dir="auto" />}
+        {Boolean(p.title_en) && <PayloadField label="نام انگلیسی / شناخته‌شده" value={p.title_en} dir="ltr" />}
       </div>
 
       <div className="bg-subtle rounded-lg p-3 border border-border">
         <p className="text-xs font-bold text-accent mb-2">نشر</p>
-        <PayloadField label="وضعیت انتشار" value={getPublicationStatusLabel(p.publication_status)} />
-        {p.publisher && <PayloadField label="ناشر" value={p.publisher} />}
-        {p.publication_year_solar && (
-          <PayloadField label="سال شمسی" value={formatPersianYear(p.publication_year_solar)} />
+        {pubStatus && <PayloadField label="وضعیت انتشار" value={getPublicationStatusLabel(pubStatus)} />}
+        {Boolean(p.publisher) && <PayloadField label="ناشر" value={p.publisher} />}
+        {pubYearSolar !== null && (
+          <PayloadField label="سال شمسی" value={formatPersianYear(pubYearSolar)} />
         )}
-        {p.publication_year_gregorian && (
-          <PayloadField label="سال میلادی" value={formatPersianYear(p.publication_year_gregorian)} />
+        {pubYearGregorian !== null && (
+          <PayloadField label="سال میلادی" value={formatPersianYear(pubYearGregorian)} />
         )}
-        {p.original_year && (
+        {originalYear !== null && (
           <PayloadField
             label="تاریخ نگارش"
-            value={formatWrittenYear(p.original_year, p.source_language, p.original_year_calendar)}
+            value={formatWrittenYear(
+              originalYear,
+              sourceLanguage || undefined,
+              originalYearCalendar === 'solar' || originalYearCalendar === 'gregorian'
+                ? originalYearCalendar
+                : null
+            )}
           />
         )}
-        {p.isbn && <PayloadField label="شابک" value={p.isbn} dir="ltr" />}
-        {p.page_count && <PayloadField label="صفحات" value={formatPersianNumber(p.page_count)} />}
-        {p.is_in_collection && <PayloadField label="مجموعه" value={p.collection_title || 'بله'} />}
+        {Boolean(p.isbn) && <PayloadField label="شابک" value={p.isbn} dir="ltr" />}
+        {pageCount !== null && <PayloadField label="صفحات" value={formatPersianNumber(pageCount)} />}
+        {Boolean(p.is_in_collection) && <PayloadField label="مجموعه" value={p.collection_title || 'بله'} />}
       </div>
 
-      {(p.cast_men || p.cast_women || p.cast_nonspecific || p.cast_total || p.duration_minutes || p.cast_age_groups?.length > 0) && (
+      {(castMen !== null ||
+        castWomen !== null ||
+        castNonspecific !== null ||
+        castTotal !== null ||
+        durationMinutes !== null ||
+        castAgeGroups.length > 0) && (
         <div className="bg-subtle rounded-lg p-3 border border-border">
           <p className="text-xs font-bold text-accent mb-2">بازیگران و اجرا</p>
           <div className="flex gap-4 text-sm flex-wrap tabular-nums">
-            {p.cast_men != null && <span>مرد: <strong>{formatPersianNumber(p.cast_men)}</strong></span>}
-            {p.cast_women != null && <span>زن: <strong>{formatPersianNumber(p.cast_women)}</strong></span>}
-            {p.cast_nonspecific != null && <span>نامشخص: <strong>{formatPersianNumber(p.cast_nonspecific)}</strong></span>}
-            {p.cast_total != null && <span>مجموع: <strong>{formatPersianNumber(p.cast_total)}</strong></span>}
-            {p.duration_minutes != null && (
-              <span>زمان اجرا: <strong>{formatPersianNumber(p.duration_minutes)} دقیقه</strong></span>
+            {castMen !== null && <span>مرد: <strong>{formatPersianNumber(castMen)}</strong></span>}
+            {castWomen !== null && <span>زن: <strong>{formatPersianNumber(castWomen)}</strong></span>}
+            {castNonspecific !== null && <span>نامشخص: <strong>{formatPersianNumber(castNonspecific)}</strong></span>}
+            {castTotal !== null && <span>مجموع: <strong>{formatPersianNumber(castTotal)}</strong></span>}
+            {durationMinutes !== null && (
+              <span>زمان اجرا: <strong>{formatPersianNumber(durationMinutes)} دقیقه</strong></span>
             )}
           </div>
-          {p.cast_age_groups?.length > 0 && (
+          {castAgeGroups.length > 0 && (
             <div className="mt-2">
-              <PayloadField label="رده‌های سنی" value={p.cast_age_groups.map(getCastAgeGroupLabel)} />
+              <PayloadField label="رده‌های سنی" value={castAgeGroups.map(getCastAgeGroupLabel)} />
             </div>
           )}
         </div>
       )}
 
-      {p.synopsis && (
+      {synopsis && (
         <div className="bg-subtle rounded-lg p-3 border border-border">
           <p className="text-xs font-bold text-accent mb-2">خلاصه</p>
-          <p className="text-sm text-ink leading-relaxed">{p.synopsis}</p>
+          <p className="text-sm text-ink leading-relaxed">{synopsis}</p>
         </div>
       )}
 
-      {p.tags?.length > 0 && (
+      {tags.length > 0 && (
         <div className="bg-subtle rounded-lg p-3 border border-border">
           <p className="text-xs font-bold text-accent mb-2">برچسب‌ها</p>
           <div className="flex flex-wrap gap-1.5">
-            {p.tags.map((tag: string, i: number) => (
+            {tags.map((tag, i) => (
               <span key={i} className="px-2 py-0.5 bg-accent-soft text-accent rounded-full text-xs">{tag}</span>
             ))}
           </div>
         </div>
       )}
 
-      {p.external_references?.length > 0 && (
+      {externalRefs.length > 0 && (
         <div className="bg-subtle rounded-lg p-3 border border-border">
           <p className="text-xs font-bold text-accent mb-2">لینک‌های خارجی</p>
           <div className="space-y-1.5">
-            {p.external_references.map((ref: { url: string; title?: string }, i: number) => {
+            {externalRefs.map((ref, i) => {
               const safeHref = sanitizeUrl(ref.url);
               if (safeHref === 'about:blank') {
                 return (
@@ -519,11 +597,11 @@ export default function SubmissionPayloadDetails({ submission }: { submission: P
         </div>
       )}
 
-      {(p.submitter_name || p.submitter_email) && (
+      {(submitterName || submitterEmail) && (
         <div className="bg-accent-soft rounded-lg p-3 border border-accent/25">
           <p className="text-xs font-bold text-accent mb-2">ثبت‌کننده</p>
-          <PayloadField label="نام" value={p.submitter_name} />
-          {p.submitter_email && <PayloadField label="ایمیل" value={p.submitter_email} dir="ltr" />}
+          <PayloadField label="نام" value={submitterName} />
+          {submitterEmail && <PayloadField label="ایمیل" value={submitterEmail} dir="ltr" />}
         </div>
       )}
     </div>

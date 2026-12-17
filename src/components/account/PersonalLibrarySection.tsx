@@ -3,37 +3,18 @@ import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   BarChart3,
-  Book as BookIcon,
-  Bookmark,
-  BookMarked,
-  BookOpen,
-  Calendar,
   CalendarClock,
-  CheckCircle2,
-  ExternalLink,
   FolderPlus,
-  Hash,
   Library,
   ListFilter,
-  Pencil,
   RotateCcw,
   Search,
-  StickyNote,
   Tag,
-  Trash2,
-  X,
-  XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useMyLibrary } from '../../hooks/useUserAccount';
 import {
-  createPersonalTag,
-  createReadingList,
-  deletePersonalTag,
-  deleteReadingList,
   isAccountMigrationMissingError,
-  updatePersonalTag,
-  updateReadingList,
   upsertBookLibraryEntry,
   upsertLibraryEntry,
   upsertUserProfile,
@@ -41,41 +22,25 @@ import {
 import LibraryEntryModal from './LibraryEntryModal';
 import BookLibraryEntryModal from './BookLibraryEntryModal';
 import LibraryStatsSection from './LibraryStatsSection';
-import { PERSONAL_TAG_COLORS, getPersonalTagColorMeta } from './personalTagColors';
-import {
-  READING_STATUS_OPTIONS,
-  getReadingStatusLabel,
-} from '../../constants/editionConstants';
-import {
-  formatPersianNumber,
-  formatPersianYear,
-  mirrorHorizontalInRTL,
-} from '../../utils/bilingual';
-import {
-  calculateReadingDays,
-  formatJalaliDate,
-  getTodayIsoDate,
-} from '../../utils/jalaliDate';
-import { joinNamesFromArray, normalizeFarsi } from '../../utils/textUtils';
+import LibraryCreateForms from './LibraryCreateForms';
+import LibraryTaxonomyFilters from './LibraryTaxonomyFilters';
+import LibraryItemRow, { type UnifiedLibraryItem } from './LibraryItemRow';
+import { formatPersianNumber, mirrorHorizontalInRTL } from '../../utils/bilingual';
+import { getTodayIsoDate } from '../../utils/jalaliDate';
+import { normalizeFarsi } from '../../utils/textUtils';
 import { invalidateAccountQueries } from '../../utils/cacheInvalidation';
 import { extractErrorMessage } from '../../utils/formErrorUtils';
 import type {
-  PersonalTagColor,
   ReadingStatus,
   UserBookLibraryEntry,
   UserLibraryEntry,
   UserPersonalTag,
-  UserReadingList,
 } from '../../types';
 
 type ShelfFilter = 'all' | 'owned' | ReadingStatus;
 type ItemTypeFilter = 'all' | 'plays' | 'books';
 type LibraryViewTab = 'list' | 'stats';
 type LibrarySortMode = 'updated' | 'read_date' | 'title';
-
-type UnifiedLibraryItem =
-  | { kind: 'play'; entry: UserLibraryEntry }
-  | { kind: 'book'; entry: UserBookLibraryEntry };
 
 interface PersonalLibrarySectionProps {
   userId: string;
@@ -92,6 +57,31 @@ const SHELF_TABS: Array<{ id: ShelfFilter; label: string }> = [
   { id: 'read', label: 'خوانده‌ام' },
   { id: 'dropped', label: 'رها شده' },
 ];
+
+function computeAutoFillDates(
+  autoFillEnabled: boolean,
+  nextStatus: ReadingStatus | null,
+  startedAt: string | null | undefined,
+  finishedAt: string | null | undefined
+): { startedAt: string | null; finishedAt: string | null; updateDates: true } | Record<string, never> {
+  if (!autoFillEnabled || !nextStatus) return {};
+  const today = getTodayIsoDate();
+  let nextStartedAt = startedAt ?? null;
+  let nextFinishedAt = finishedAt ?? null;
+  let changed = false;
+
+  if (nextStatus === 'reading' && !nextStartedAt) {
+    nextStartedAt = today;
+    changed = true;
+  } else if (nextStatus === 'read' && !nextFinishedAt) {
+    nextFinishedAt = today;
+    changed = true;
+  }
+
+  return changed
+    ? { startedAt: nextStartedAt, finishedAt: nextFinishedAt, updateDates: true }
+    : {};
+}
 
 export default function PersonalLibrarySection({
   userId,
@@ -113,22 +103,8 @@ export default function PersonalLibrarySection({
   const [updatingKey, setUpdatingKey] = useState<string | null>(null);
   const [savingAutoFill, setSavingAutoFill] = useState(false);
 
-  // Personal category (list) create / rename state
   const [showNewListForm, setShowNewListForm] = useState(false);
-  const [newListName, setNewListName] = useState('');
-  const [newListDesc, setNewListDesc] = useState('');
-  const [savingList, setSavingList] = useState(false);
-  const [editingList, setEditingList] = useState<UserReadingList | null>(null);
-  const [editListName, setEditListName] = useState('');
-
-  // Personal tag create / edit state
   const [showNewTagForm, setShowNewTagForm] = useState(false);
-  const [newTagName, setNewTagName] = useState('');
-  const [newTagColor, setNewTagColor] = useState<PersonalTagColor>('accent');
-  const [savingTag, setSavingTag] = useState(false);
-  const [editingTag, setEditingTag] = useState<UserPersonalTag | null>(null);
-  const [editTagName, setEditTagName] = useState('');
-  const [editTagColor, setEditTagColor] = useState<PersonalTagColor>('accent');
 
   const shelfRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const viewTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -275,21 +251,6 @@ export default function PersonalLibrarySection({
   ) => {
     setUpdatingKey(`play:${entry.edition_id}`);
     try {
-      let nextStartedAt = entry.started_at ?? null;
-      let nextFinishedAt = entry.finished_at ?? null;
-      let shouldUpdateDates = false;
-
-      if (preferences.auto_fill_reading_dates && nextStatus) {
-        const today = getTodayIsoDate();
-        if (nextStatus === 'reading' && !nextStartedAt) {
-          nextStartedAt = today;
-          shouldUpdateDates = true;
-        } else if (nextStatus === 'read' && !nextFinishedAt) {
-          nextFinishedAt = today;
-          shouldUpdateDates = true;
-        }
-      }
-
       await upsertLibraryEntry({
         editionId: entry.edition_id,
         readingStatus: nextStatus,
@@ -297,13 +258,12 @@ export default function PersonalLibrarySection({
         personalNote: entry.personal_note,
         listIds: entry.list_ids,
         tagIds: entry.tag_ids ?? [],
-        ...(shouldUpdateDates
-          ? {
-              startedAt: nextStartedAt,
-              finishedAt: nextFinishedAt,
-              updateDates: true,
-            }
-          : {}),
+        ...computeAutoFillDates(
+          preferences.auto_fill_reading_dates,
+          nextStatus,
+          entry.started_at,
+          entry.finished_at
+        ),
       });
       invalidateAccountQueries(queryClient);
     } catch (err) {
@@ -338,21 +298,6 @@ export default function PersonalLibrarySection({
   ) => {
     setUpdatingKey(`book:${entry.book_id}`);
     try {
-      let nextStartedAt = entry.started_at ?? null;
-      let nextFinishedAt = entry.finished_at ?? null;
-      let shouldUpdateDates = false;
-
-      if (preferences.auto_fill_reading_dates && nextStatus) {
-        const today = getTodayIsoDate();
-        if (nextStatus === 'reading' && !nextStartedAt) {
-          nextStartedAt = today;
-          shouldUpdateDates = true;
-        } else if (nextStatus === 'read' && !nextFinishedAt) {
-          nextFinishedAt = today;
-          shouldUpdateDates = true;
-        }
-      }
-
       await upsertBookLibraryEntry({
         bookId: entry.book_id,
         readingStatus: nextStatus,
@@ -360,13 +305,12 @@ export default function PersonalLibrarySection({
         personalNote: entry.personal_note,
         listIds: entry.list_ids,
         tagIds: entry.tag_ids,
-        ...(shouldUpdateDates
-          ? {
-              startedAt: nextStartedAt,
-              finishedAt: nextFinishedAt,
-              updateDates: true,
-            }
-          : {}),
+        ...computeAutoFillDates(
+          preferences.auto_fill_reading_dates,
+          nextStatus,
+          entry.started_at,
+          entry.finished_at
+        ),
       });
       invalidateAccountQueries(queryClient);
     } catch (err) {
@@ -414,99 +358,6 @@ export default function PersonalLibrarySection({
       toast.error(extractErrorMessage(err, 'خطا در ذخیرهٔ تنظیم ثبت خودکار تاریخ'));
     } finally {
       setSavingAutoFill(false);
-    }
-  };
-
-  const handleCreateList = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newListName.trim()) return;
-    setSavingList(true);
-    try {
-      const created = await createReadingList(userId, newListName, newListDesc);
-      setNewListName('');
-      setNewListDesc('');
-      setShowNewListForm(false);
-      invalidateAccountQueries(queryClient);
-      toast.success(`دسته‌بندی «${created.name}» ساخته شد.`);
-    } catch (err) {
-      toast.error(extractErrorMessage(err, 'خطا در ساخت دسته‌بندی'));
-    } finally {
-      setSavingList(false);
-    }
-  };
-
-  const handleRenameList = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingList || !editListName.trim()) return;
-    setSavingList(true);
-    try {
-      await updateReadingList(editingList.id, editListName, editingList.description || undefined);
-      setEditingList(null);
-      setEditListName('');
-      invalidateAccountQueries(queryClient);
-      toast.success('نام دسته‌بندی به‌روزرسانی شد.');
-    } catch (err) {
-      toast.error(extractErrorMessage(err, 'خطا در ویرایش دسته‌بندی'));
-    } finally {
-      setSavingList(false);
-    }
-  };
-
-  const handleDeleteList = async (list: UserReadingList) => {
-    try {
-      await deleteReadingList(list.id);
-      if (activeListId === list.id) setActiveListId(null);
-      invalidateAccountQueries(queryClient);
-      toast.success(`دسته‌بندی «${list.name}» حذف شد.`);
-    } catch (err) {
-      toast.error(extractErrorMessage(err, 'خطا در حذف دسته‌بندی'));
-    }
-  };
-
-  const handleCreateTag = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleaned = newTagName.replace(/^#+/, '').trim();
-    if (!cleaned) return;
-    setSavingTag(true);
-    try {
-      const created = await createPersonalTag(cleaned, newTagColor);
-      setNewTagName('');
-      setNewTagColor('accent');
-      setShowNewTagForm(false);
-      invalidateAccountQueries(queryClient);
-      toast.success(`برچسب «#${created.name}» ساخته شد.`);
-    } catch (err) {
-      toast.error(extractErrorMessage(err, 'خطا در ساخت برچسب شخصی'));
-    } finally {
-      setSavingTag(false);
-    }
-  };
-
-  const handleUpdateTag = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingTag || !editTagName.replace(/^#+/, '').trim()) return;
-    setSavingTag(true);
-    try {
-      await updatePersonalTag(editingTag.id, editTagName, editTagColor);
-      setEditingTag(null);
-      setEditTagName('');
-      invalidateAccountQueries(queryClient);
-      toast.success('برچسب شخصی به‌روزرسانی شد.');
-    } catch (err) {
-      toast.error(extractErrorMessage(err, 'خطا در ویرایش برچسب شخصی'));
-    } finally {
-      setSavingTag(false);
-    }
-  };
-
-  const handleDeleteTag = async (tag: UserPersonalTag) => {
-    try {
-      await deletePersonalTag(tag.id);
-      if (activeTagId === tag.id) setActiveTagId(null);
-      invalidateAccountQueries(queryClient);
-      toast.success(`برچسب «#${tag.name}» حذف شد.`);
-    } catch (err) {
-      toast.error(extractErrorMessage(err, 'خطا در حذف برچسب شخصی'));
     }
   };
 
@@ -623,141 +474,14 @@ export default function PersonalLibrarySection({
         </div>
       )}
 
-      {/* Create New Category Form */}
-      {showNewListForm && activeView === 'list' && (
-        <form
-          onSubmit={handleCreateList}
-          className="surface-card rounded-xl p-4 space-y-3 print:hidden"
-        >
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-ink">ساخت دسته‌بندی (فهرست) شخصی جدید</h3>
-            <button
-              type="button"
-              onClick={() => setShowNewListForm(false)}
-              className="p-1 text-ink-muted hover:text-ink cursor-pointer"
-              aria-label="بستن فرم دسته‌بندی"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <input
-              type="text"
-              value={newListName}
-              onChange={(e) => setNewListName(e.target.value)}
-              placeholder="نام دسته‌بندی (مثلاً: برای اجرا، مونولوگ‌های زن، قفسهٔ مدرن)..."
-              maxLength={100}
-              required
-              className="min-h-[40px] px-3 py-2 text-sm border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20"
-            />
-            <input
-              type="text"
-              value={newListDesc}
-              onChange={(e) => setNewListDesc(e.target.value)}
-              placeholder="توضیح کوتاه (اختیاری)..."
-              maxLength={400}
-              className="min-h-[40px] px-3 py-2 text-sm border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20"
-            />
-          </div>
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setShowNewListForm(false)}
-              className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-border text-xs font-semibold text-ink-muted hover:text-ink cursor-pointer"
-            >
-              انصراف
-            </button>
-            <button
-              type="submit"
-              disabled={savingList || !newListName.trim()}
-              className="min-h-[38px] px-4 py-1.5 rounded-xl bg-accent text-accent-fg text-xs font-bold hover:bg-accent-hover disabled:opacity-50 cursor-pointer"
-            >
-              {savingList ? 'در حال ساخت...' : 'ایجاد دسته‌بندی'}
-            </button>
-          </div>
-        </form>
-      )}
-
-      {/* Create New Personal Tag Form */}
-      {showNewTagForm && activeView === 'list' && (
-        <form
-          onSubmit={handleCreateTag}
-          className="surface-card rounded-xl p-4 space-y-3 print:hidden"
-        >
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-ink">ساخت برچسب شخصی جدید</h3>
-            <button
-              type="button"
-              onClick={() => setShowNewTagForm(false)}
-              className="p-1 text-ink-muted hover:text-ink cursor-pointer"
-              aria-label="بستن فرم برچسب"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="relative flex-1 min-w-[200px]">
-              <Hash
-                className="w-4 h-4 text-ink-muted absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-              <input
-                type="text"
-                value={newTagName}
-                onChange={(e) => setNewTagName(e.target.value)}
-                placeholder="نام برچسب (مثلاً: کمدی سیاه، تمرین، امانتی)..."
-                maxLength={50}
-                required
-                className="w-full min-h-[40px] ps-9 pe-3 py-2 text-sm border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20"
-              />
-            </div>
-
-            <div
-              className="inline-flex items-center gap-1.5 px-2.5 min-h-[40px] rounded-xl border border-border bg-subtle/40"
-              role="radiogroup"
-              aria-label="رنگ برچسب"
-            >
-              <span className="text-xs text-ink-muted me-1">رنگ:</span>
-              {PERSONAL_TAG_COLORS.map((c) => {
-                const active = newTagColor === c.value;
-                return (
-                  <button
-                    key={c.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    aria-label={`رنگ ${c.label}`}
-                    title={c.label}
-                    onClick={() => setNewTagColor(c.value)}
-                    className={`w-6 h-6 rounded-full inline-flex items-center justify-center cursor-pointer transition-transform ${
-                      active ? 'ring-2 ring-offset-1 ring-ink scale-105' : 'opacity-70 hover:opacity-100'
-                    }`}
-                  >
-                    <span className={`w-3.5 h-3.5 rounded-full ${c.dotClass}`} />
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setShowNewTagForm(false)}
-              className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-border text-xs font-semibold text-ink-muted hover:text-ink cursor-pointer"
-            >
-              انصراف
-            </button>
-            <button
-              type="submit"
-              disabled={savingTag || !newTagName.replace(/^#+/, '').trim()}
-              className="min-h-[38px] px-4 py-1.5 rounded-xl bg-accent text-accent-fg text-xs font-bold hover:bg-accent-hover disabled:opacity-50 cursor-pointer"
-            >
-              {savingTag ? 'در حال ساخت...' : 'ایجاد برچسب'}
-            </button>
-          </div>
-        </form>
+      {activeView === 'list' && (
+        <LibraryCreateForms
+          userId={userId}
+          showNewListForm={showNewListForm}
+          onCloseNewListForm={() => setShowNewListForm(false)}
+          showNewTagForm={showNewTagForm}
+          onCloseNewTagForm={() => setShowNewTagForm(false)}
+        />
       )}
 
       {/* Migration Pending / Error State */}
@@ -928,7 +652,7 @@ export default function PersonalLibrarySection({
                   type="checkbox"
                   checked={preferences.auto_fill_reading_dates}
                   disabled={savingAutoFill}
-                  onChange={handleToggleAutoFillDates}
+                  onChange={() => void handleToggleAutoFillDates()}
                   className="w-3.5 h-3.5 rounded accent-accent"
                 />
                 <CalendarClock className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -937,219 +661,14 @@ export default function PersonalLibrarySection({
             </div>
           </div>
 
-          {/* Personal Categories (Lists) Filter Bar */}
-          {lists.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-semibold text-ink-muted inline-flex items-center gap-1 me-1">
-                <Library className="w-3.5 h-3.5 text-accent" strokeWidth={1.75} aria-hidden="true" />
-                <span>دسته‌بندی‌ها:</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => setActiveListId(null)}
-                className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                  activeListId === null
-                    ? 'bg-accent text-accent-fg'
-                    : 'bg-subtle text-ink-muted hover:text-ink'
-                }`}
-              >
-                همهٔ فهرست‌ها
-              </button>
-              {lists.map((list) => {
-                const active = activeListId === list.id;
-                return (
-                  <div key={list.id} className="inline-flex items-center gap-0.5">
-                    <button
-                      type="button"
-                      onClick={() => setActiveListId(active ? null : list.id)}
-                      className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
-                        active
-                          ? 'bg-accent text-accent-fg'
-                          : 'bg-subtle text-ink hover:bg-accent-soft hover:text-accent'
-                      }`}
-                    >
-                      <bdi>{list.name}</bdi> ({formatPersianNumber(list.item_count)})
-                    </button>
-                    {active && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingList(list);
-                            setEditListName(list.name);
-                          }}
-                          title="تغییر نام دسته‌بندی"
-                          aria-label={`تغییر نام فهرست ${list.name}`}
-                          className="p-1.5 text-ink-muted hover:text-accent cursor-pointer"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteList(list)}
-                          title="حذف دسته‌بندی"
-                          aria-label={`حذف فهرست ${list.name}`}
-                          className="p-1.5 text-ink-muted hover:text-danger cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Inline Category Rename Bar */}
-          {editingList && (
-            <form
-              onSubmit={handleRenameList}
-              className="p-3 rounded-xl bg-subtle/60 border border-border flex flex-wrap items-center gap-2"
-            >
-              <span className="text-xs font-semibold text-ink-muted">تغییر نام دسته‌بندی:</span>
-              <input
-                type="text"
-                value={editListName}
-                onChange={(e) => setEditListName(e.target.value)}
-                maxLength={100}
-                className="flex-1 min-w-[160px] min-h-[36px] px-3 py-1 text-xs border border-border-strong rounded-lg bg-surface text-ink"
-              />
-              <button
-                type="submit"
-                disabled={savingList || !editListName.trim()}
-                className="min-h-[36px] px-3 py-1 rounded-lg bg-accent text-accent-fg text-xs font-bold cursor-pointer disabled:opacity-50"
-              >
-                ذخیره
-              </button>
-              <button
-                type="button"
-                onClick={() => setEditingList(null)}
-                className="min-h-[36px] px-3 py-1 rounded-lg text-xs text-ink-muted hover:text-ink cursor-pointer"
-              >
-                انصراف
-              </button>
-            </form>
-          )}
-
-          {/* Personal Tags Filter Bar */}
-          {tags.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-border/60">
-              <span className="text-[11px] font-semibold text-ink-muted inline-flex items-center gap-1 me-1">
-                <Tag className="w-3.5 h-3.5 text-accent" strokeWidth={1.75} aria-hidden="true" />
-                <span>برچسب‌های شخصی:</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => setActiveTagId(null)}
-                className={`min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                  activeTagId === null
-                    ? 'bg-accent text-accent-fg'
-                    : 'bg-subtle text-ink-muted hover:text-ink'
-                }`}
-              >
-                همهٔ برچسب‌ها
-              </button>
-              {tags.map((tag) => {
-                const active = activeTagId === tag.id;
-                const colorMeta = getPersonalTagColorMeta(tag.color);
-                return (
-                  <div key={tag.id} className="inline-flex items-center gap-0.5">
-                    <button
-                      type="button"
-                      onClick={() => setActiveTagId(active ? null : tag.id)}
-                      className={`min-h-[32px] px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 tabular-nums ${
-                        active
-                          ? colorMeta.activeClass
-                          : 'bg-surface border-border text-ink hover:border-border-strong'
-                      }`}
-                    >
-                      <span
-                        className={`w-2 h-2 rounded-full shrink-0 ${colorMeta.dotClass}`}
-                        aria-hidden="true"
-                      />
-                      <span>#<bdi>{tag.name}</bdi></span>{' '}
-                      <span className="opacity-70">({formatPersianNumber(tag.item_count)})</span>
-                    </button>
-                    {active && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingTag(tag);
-                            setEditTagName(tag.name);
-                            setEditTagColor(tag.color);
-                          }}
-                          title="ویرایش برچسب"
-                          aria-label={`ویرایش برچسب ${tag.name}`}
-                          className="p-1.5 text-ink-muted hover:text-accent cursor-pointer"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteTag(tag)}
-                          title="حذف برچسب"
-                          aria-label={`حذف برچسب ${tag.name}`}
-                          className="p-1.5 text-ink-muted hover:text-danger cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Inline Tag Edit Bar */}
-          {editingTag && (
-            <form
-              onSubmit={handleUpdateTag}
-              className="p-3 rounded-xl bg-subtle/60 border border-border flex flex-wrap items-center gap-2"
-            >
-              <span className="text-xs font-semibold text-ink-muted">ویرایش برچسب:</span>
-              <input
-                type="text"
-                value={editTagName}
-                onChange={(e) => setEditTagName(e.target.value)}
-                maxLength={50}
-                className="flex-1 min-w-[140px] min-h-[36px] px-3 py-1 text-xs border border-border-strong rounded-lg bg-surface text-ink"
-              />
-              <div className="inline-flex items-center gap-1" role="radiogroup" aria-label="تغییر رنگ برچسب">
-                {PERSONAL_TAG_COLORS.map((c) => (
-                  <button
-                    key={c.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={editTagColor === c.value}
-                    aria-label={`رنگ ${c.label}`}
-                    onClick={() => setEditTagColor(c.value)}
-                    className={`w-6 h-6 rounded-full inline-flex items-center justify-center cursor-pointer ${
-                      editTagColor === c.value ? 'ring-2 ring-offset-1 ring-ink' : 'opacity-70'
-                    }`}
-                  >
-                    <span className={`w-3.5 h-3.5 rounded-full ${c.dotClass}`} />
-                  </button>
-                ))}
-              </div>
-              <button
-                type="submit"
-                disabled={savingTag || !editTagName.replace(/^#+/, '').trim()}
-                className="min-h-[36px] px-3 py-1 rounded-lg bg-accent text-accent-fg text-xs font-bold cursor-pointer disabled:opacity-50"
-              >
-                ذخیره
-              </button>
-              <button
-                type="button"
-                onClick={() => setEditingTag(null)}
-                className="min-h-[36px] px-3 py-1 rounded-lg text-xs text-ink-muted hover:text-ink cursor-pointer"
-              >
-                انصراف
-              </button>
-            </form>
-          )}
+          <LibraryTaxonomyFilters
+            lists={lists}
+            tags={tags}
+            activeListId={activeListId}
+            onSelectListId={setActiveListId}
+            activeTagId={activeTagId}
+            onSelectTagId={setActiveTagId}
+          />
 
           {/* Unified Entries List (Plays & Books) */}
           {isLoading ? (
@@ -1196,245 +715,28 @@ export default function PersonalLibrarySection({
           ) : (
             <ul className="divide-y divide-border">
               {filteredItems.map((item) => {
-                const isPlay = item.kind === 'play';
-                const rowKey = isPlay ? `play:${item.entry.edition_id}` : `book:${item.entry.book_id}`;
-                const isBusy = updatingKey === rowKey;
-                const detailHref = isPlay
-                  ? `/play/${item.entry.edition_id}`
-                  : `/book/${item.entry.book_id}`;
-
-                const metaParts = isPlay
-                  ? [
-                      item.entry.playwright_fa?.length
-                        ? joinNamesFromArray(item.entry.playwright_fa)
-                        : null,
-                      item.entry.translator_fa?.length
-                        ? `ترجمه: ${joinNamesFromArray(item.entry.translator_fa)}`
-                        : null,
-                      item.entry.publisher || null,
-                      item.entry.publication_year_solar
-                        ? formatPersianYear(item.entry.publication_year_solar)
-                        : null,
-                    ].filter(Boolean)
-                  : [
-                      item.entry.playwrights_fa?.length
-                        ? joinNamesFromArray(item.entry.playwrights_fa)
-                        : null,
-                      item.entry.translators_fa?.length
-                        ? `ترجمه: ${joinNamesFromArray(item.entry.translators_fa)}`
-                        : null,
-                      item.entry.publisher || null,
-                      item.entry.publication_year_solar
-                        ? formatPersianYear(item.entry.publication_year_solar)
-                        : null,
-                      item.entry.total_page_count
-                        ? `${formatPersianNumber(item.entry.total_page_count)} صفحه`
-                        : null,
-                    ].filter(Boolean);
-
-                const days = calculateReadingDays(item.entry.started_at, item.entry.finished_at);
-                const readingDateParts = [
-                  item.entry.started_at
-                    ? `شروع: ${formatJalaliDate(item.entry.started_at, 'long')}`
-                    : null,
-                  item.entry.finished_at
-                    ? `پایان: ${formatJalaliDate(item.entry.finished_at, 'long')}`
-                    : null,
-                  days !== null ? `در ${formatPersianNumber(days)} روز` : null,
-                ].filter(Boolean);
-
-                const assignedLists = item.entry.list_ids
-                  .map((id) => {
-                    const name = listNameById.get(id);
-                    return name ? { id, name } : null;
-                  })
-                  .filter(Boolean) as Array<{ id: string; name: string }>;
-
-                const assignedTags = (item.entry.tag_ids || [])
-                  .map((id) => tagById.get(id))
-                  .filter(Boolean) as UserPersonalTag[];
-
+                const rowKey =
+                  item.kind === 'play'
+                    ? `play:${item.entry.edition_id}`
+                    : `book:${item.entry.book_id}`;
                 return (
-                  <li key={rowKey} className="py-4 first:pt-1 last:pb-1 space-y-2.5">
-                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                          {!isPlay && (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-ink-muted">
-                              <BookIcon className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={2} aria-hidden="true" />
-                              <span>
-                                {item.entry.is_collection && item.entry.play_count > 1
-                                  ? `کتاب مجموعه (${formatPersianNumber(item.entry.play_count)} نمایشنامه)`
-                                  : 'کتاب'}
-                              </span>
-                            </span>
-                          )}
-
-                          <Link
-                            to={detailHref}
-                            className="text-sm sm:text-base font-bold text-ink hover:text-accent transition-colors"
-                          >
-                            <bdi>{item.entry.title_fa}</bdi>
-                          </Link>
-
-                          {item.entry.is_owned && (
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-success">
-                              <BookMarked className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-                              <span>دارم</span>
-                            </span>
-                          )}
-
-                          {item.entry.reading_status && (
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-accent">
-                              {item.entry.reading_status === 'read' ? (
-                                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-                              ) : item.entry.reading_status === 'reading' ? (
-                                <BookOpen className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-                              ) : item.entry.reading_status === 'dropped' ? (
-                                <XCircle className="w-3.5 h-3.5 shrink-0 text-danger" strokeWidth={2} aria-hidden="true" />
-                              ) : (
-                                <Bookmark className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-                              )}
-                              <span>{getReadingStatusLabel(item.entry.reading_status)}</span>
-                            </span>
-                          )}
-                        </div>
-
-                        {metaParts.length > 0 && (
-                          <p className="text-xs text-ink-muted tabular-nums">
-                            {metaParts.join(' · ')}
-                          </p>
-                        )}
-
-                        {readingDateParts.length > 0 && (
-                          <p className="text-xs text-accent font-medium inline-flex items-center gap-1.5 tabular-nums">
-                            <Calendar className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                            <span>{readingDateParts.join(' · ')}</span>
-                          </p>
-                        )}
-
-                        {/* Categories & Personal Tags inline metadata (clean, zero-pill editorial style) */}
-                        {(assignedLists.length > 0 || assignedTags.length > 0) && (
-                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                            {assignedLists.length > 0 && (
-                              <div className="inline-flex flex-wrap items-center gap-1 text-ink-muted">
-                                <span className="font-medium text-ink">فهرست‌ها:</span>
-                                {assignedLists.map((lst, i) => (
-                                  <React.Fragment key={lst.id}>
-                                    {i > 0 && <span aria-hidden="true">·</span>}
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setActiveListId(activeListId === lst.id ? null : lst.id)
-                                      }
-                                      className="hover:text-accent hover:underline cursor-pointer"
-                                    >
-                                      <bdi>{lst.name}</bdi>
-                                    </button>
-                                  </React.Fragment>
-                                ))}
-                              </div>
-                            )}
-
-                            {assignedTags.length > 0 && (
-                              <div className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                                {assignedTags.map((tg) => {
-                                  const colorMeta = getPersonalTagColorMeta(tg.color);
-                                  return (
-                                    <button
-                                      key={tg.id}
-                                      type="button"
-                                      onClick={() =>
-                                        setActiveTagId(activeTagId === tg.id ? null : tg.id)
-                                      }
-                                      className={`inline-flex items-center gap-1 font-medium hover:underline cursor-pointer ${colorMeta.textClass}`}
-                                    >
-                                      <span
-                                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${colorMeta.dotClass}`}
-                                        aria-hidden="true"
-                                      />
-                                      <span>#<bdi>{tg.name}</bdi></span>
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Quick Row Controls */}
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        <select
-                          aria-label={`تغییر وضعیت خوانش ${item.entry.title_fa}`}
-                          value={item.entry.reading_status || ''}
-                          disabled={isBusy}
-                          onChange={(e) => {
-                            const nextVal = (e.target.value || null) as ReadingStatus | null;
-                            if (isPlay) {
-                              void handleQuickPlayStatusChange(item.entry, nextVal);
-                            } else {
-                              void handleQuickBookStatusChange(item.entry, nextVal);
-                            }
-                          }}
-                          className="min-h-[36px] px-2.5 py-1 text-xs font-medium border border-border-strong rounded-lg bg-surface text-ink focus:border-accent"
-                        >
-                          <option value="">بدون وضعیت</option>
-                          {READING_STATUS_OPTIONS.map((opt) => (
-                            <option key={opt.value} value={opt.value}>
-                              {opt.label}
-                            </option>
-                          ))}
-                        </select>
-
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() =>
-                            isPlay
-                              ? handleTogglePlayOwned(item.entry)
-                              : handleToggleBookOwned(item.entry)
-                          }
-                          aria-pressed={item.entry.is_owned}
-                          className={`min-h-[36px] px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
-                            item.entry.is_owned
-                              ? 'bg-success-soft text-success border-success/30'
-                              : 'bg-surface text-ink-muted border-border-strong hover:text-ink'
-                          }`}
-                        >
-                          {item.entry.is_owned ? 'دارم ✓' : 'دارم'}
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            isPlay
-                              ? setEditTarget(item.entry)
-                              : setEditBookTarget(item.entry)
-                          }
-                          className="min-h-[36px] px-2.5 py-1 rounded-lg border border-border-strong bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink inline-flex items-center gap-1 cursor-pointer"
-                        >
-                          <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-                          <span>دسته‌بندی، برچسب و تاریخ</span>
-                        </button>
-
-                        <Link
-                          to={detailHref}
-                          className="min-h-[36px] px-2.5 py-1 rounded-lg bg-subtle hover:bg-accent-soft text-xs font-semibold text-ink hover:text-accent inline-flex items-center gap-1 transition-colors"
-                          aria-label={`مشاهدهٔ صفحهٔ ${item.entry.title_fa}`}
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-                        </Link>
-                      </div>
-                    </div>
-
-                    {item.entry.personal_note && (
-                      <div className="flex items-start gap-2 p-2.5 rounded-lg bg-subtle/60 border border-border text-xs text-ink">
-                        <StickyNote className="w-3.5 h-3.5 text-accent shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
-                        <p className="leading-relaxed whitespace-pre-wrap"><bdi>{item.entry.personal_note}</bdi></p>
-                      </div>
-                    )}
-                  </li>
+                  <LibraryItemRow
+                    key={rowKey}
+                    item={item}
+                    isBusy={updatingKey === rowKey}
+                    activeListId={activeListId}
+                    activeTagId={activeTagId}
+                    listNameById={listNameById}
+                    tagById={tagById}
+                    onSelectListId={setActiveListId}
+                    onSelectTagId={setActiveTagId}
+                    onQuickPlayStatusChange={(e, s) => void handleQuickPlayStatusChange(e, s)}
+                    onQuickBookStatusChange={(e, s) => void handleQuickBookStatusChange(e, s)}
+                    onTogglePlayOwned={(e) => void handleTogglePlayOwned(e)}
+                    onToggleBookOwned={(e) => void handleToggleBookOwned(e)}
+                    onEditPlay={setEditTarget}
+                    onEditBook={setEditBookTarget}
+                  />
                 );
               })}
             </ul>
