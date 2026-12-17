@@ -72,6 +72,11 @@ export function createClockSkewRetryFetch(
   };
 }
 
+export const SUPABASE_AUTH_OPTIONS = {
+  flowType: 'pkce' as const,
+  detectSessionInUrl: true,
+};
+
 export let initializationError: string | null = null;
 export let supabase: SupabaseClient | null = null;
 
@@ -80,6 +85,7 @@ if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
 } else {
   try {
     supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: SUPABASE_AUTH_OPTIONS,
       global: {
         fetch: createClockSkewRetryFetch(),
       },

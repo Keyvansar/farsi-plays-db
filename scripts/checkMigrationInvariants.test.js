@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   checkFunctionSignatureCompatibility,
   checkRlsPolicyInvariants,
+  checkSecurityDefinerGrantInvariants,
+  checkTablePrivilegeInvariants,
   extractFunctionsFromSql,
   normalizePgType,
   verifyMigrationInvariants,
@@ -149,7 +151,36 @@ describe('SQL migration invariants', () => {
     expect(errors.some((e) => e.includes('ENABLE ROW LEVEL SECURITY'))).toBe(true);
   });
 
-  it('passes all RPC security, signature compatibility, RLS, and index invariants across supabase/migrations', () => {
+  it('catches tables missing explicit REVOKE ALL and missing ALTER DEFAULT PRIVILEGES', () => {
+    const badSql = `
+      CREATE TABLE IF NOT EXISTS public.unhardened_table (id uuid PRIMARY KEY);
+      ALTER TABLE public.unhardened_table ENABLE ROW LEVEL SECURITY;
+      GRANT SELECT ON TABLE public.unhardened_table TO authenticated;
+    `;
+    const errors = checkTablePrivilegeInvariants(badSql);
+    expect(errors.some((e) => e.includes('public.unhardened_table') && e.includes('REVOKE ALL'))).toBe(true);
+    expect(errors.some((e) => e.includes('ALTER DEFAULT PRIVILEGES'))).toBe(true);
+  });
+
+  it('catches SECURITY DEFINER functions missing search_path or explicit REVOKE/GRANT', () => {
+    const badSql = `
+      CREATE OR REPLACE FUNCTION public.unsafe_definer(p_id uuid)
+      RETURNS boolean
+      LANGUAGE sql
+      SECURITY DEFINER
+      AS $fn$
+        SELECT true;
+      $fn$;
+    `;
+    const extracted = extractFunctionsFromSql(badSql, 'bad.sql');
+    const latest = new Map(extracted.map((f) => [f.name, f]));
+    const errors = checkSecurityDefinerGrantInvariants(latest, badSql);
+    expect(errors.some((e) => e.includes('SET search_path'))).toBe(true);
+    expect(errors.some((e) => e.includes('REVOKE ALL ON FUNCTION'))).toBe(true);
+    expect(errors.some((e) => e.includes('GRANT EXECUTE ON FUNCTION'))).toBe(true);
+  });
+
+  it('passes all RPC security, signature compatibility, RLS, privilege, and index invariants across supabase/migrations', () => {
     const result = verifyMigrationInvariants();
     expect(result.errors).toEqual([]);
     expect(result.ok).toBe(true);

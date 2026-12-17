@@ -1,5 +1,18 @@
 import { describe, it, expect, vi } from 'vitest';
-import { createClockSkewRetryFetch, isJwtFutureSkewPayload } from './supabase';
+import {
+  createClockSkewRetryFetch,
+  isJwtFutureSkewPayload,
+  SUPABASE_AUTH_OPTIONS,
+} from './supabase';
+
+describe('supabase auth configuration', () => {
+  it('enforces PKCE auth flow with URL session detection', () => {
+    expect(SUPABASE_AUTH_OPTIONS).toEqual({
+      flowType: 'pkce',
+      detectSessionInUrl: true,
+    });
+  });
+});
 
 describe('supabase clock-skew retry fetch', () => {
   it('identifies PostgREST PGRST303 JWT issued at future payloads only', () => {

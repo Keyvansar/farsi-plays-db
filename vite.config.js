@@ -1,22 +1,42 @@
 // vite.config.js
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { buildNetlifyHeadersContent } from './scripts/netlifyHeaders.mjs';
 
 const disableHmr =
   process.env.DISABLE_HMR === 'true' || Boolean(process.env.CONTROL_PLANE_PORT);
 
+function netlifyDynamicCspPlugin(supabaseUrl) {
+  return {
+    name: 'netlify-dynamic-csp-headers',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: '_headers',
+        source: buildNetlifyHeadersContent(supabaseUrl),
+      });
+    },
+  };
+}
+
 // https://vitejs.dev/config/
-export default defineConfig({
-  plugins: [
-    react(),
-    tailwindcss(),
-  ],
-  server: {
-    port: Number(process.env.DEFAULT_APP_PORT || 3000),
-    host: true,
-    hmr: disableHmr ? false : undefined,
-  },
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), 'VITE_');
+  const supabaseUrl = env.VITE_SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
+
+  return {
+    plugins: [
+      react(),
+      tailwindcss(),
+      netlifyDynamicCspPlugin(supabaseUrl),
+    ],
+    server: {
+      port: Number(process.env.DEFAULT_APP_PORT || 3000),
+      host: true,
+      hmr: disableHmr ? false : undefined,
+    },
   build: {
     rollupOptions: {
       output: {
@@ -52,9 +72,10 @@ export default defineConfig({
       },
     },
   },
-  test: {
-    globals: true,
-    environment: 'jsdom',
-    setupFiles: './src/test/setup.ts',
-  },
+    test: {
+      globals: true,
+      environment: 'jsdom',
+      setupFiles: './src/test/setup.ts',
+    },
+  };
 });

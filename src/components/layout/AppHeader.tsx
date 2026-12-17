@@ -88,6 +88,13 @@ const navLinkClass = (active: boolean) =>
       : 'text-ink-muted hover:text-ink hover:bg-subtle'
   }`;
 
+const mobileDrawerLinkClass = (active: boolean) =>
+  `inline-flex items-center gap-2 min-h-[44px] ps-2.5 pe-3 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap shrink-0 w-full active:scale-[0.99] ${
+    active
+      ? 'bg-accent-soft text-accent font-semibold'
+      : 'text-ink-muted hover:text-ink hover:bg-subtle'
+  }`;
+
 export default function AppHeader({
   user,
   canModerate,
@@ -113,6 +120,9 @@ export default function AppHeader({
   useEffect(() => {
     if (!mobileMenuOpen) return;
 
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setMenuOpenPath(null);
@@ -131,6 +141,7 @@ export default function AppHeader({
     document.addEventListener('keydown', handleKeyDown);
     mediaQuery?.addEventListener?.('change', handleBreakpointChange);
     return () => {
+      document.body.style.overflow = previousOverflow;
       document.removeEventListener('keydown', handleKeyDown);
       mediaQuery?.removeEventListener?.('change', handleBreakpointChange);
     };
@@ -384,18 +395,18 @@ export default function AppHeader({
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav-drawer"
               aria-label={mobileMenuOpen ? 'بستن منو' : 'باز کردن منو'}
-              className="md:hidden w-10 h-10 inline-flex items-center justify-center rounded-lg border border-border bg-surface text-ink hover:border-border-strong transition-colors duration-150 cursor-pointer"
+              className="md:hidden w-10 h-10 inline-flex items-center justify-center rounded-lg border border-border bg-surface text-ink hover:border-border-strong active:scale-95 transition-[transform,color,border-color] duration-150 touch-manipulation cursor-pointer"
             >
               <span className="relative w-5 h-5 inline-flex items-center justify-center" aria-hidden="true">
                 <Menu
-                  className={`w-5 h-5 absolute transition-all duration-200 ${
-                    mobileMenuOpen ? 'opacity-0 scale-75 rotate-90' : 'opacity-100 scale-100 rotate-0'
+                  className={`w-5 h-5 absolute transition-[transform,opacity] duration-150 ${
+                    mobileMenuOpen ? 'opacity-0 scale-75 rotate-45' : 'opacity-100 scale-100 rotate-0'
                   }`}
                   strokeWidth={1.75}
                 />
                 <X
-                  className={`w-5 h-5 absolute transition-all duration-200 ${
-                    mobileMenuOpen ? 'opacity-100 scale-100 rotate-0' : 'opacity-0 scale-75 -rotate-90'
+                  className={`w-5 h-5 absolute transition-[transform,opacity] duration-150 ${
+                    mobileMenuOpen ? 'opacity-100 scale-100 rotate-0' : 'opacity-0 scale-75 -rotate-45'
                   }`}
                   strokeWidth={1.75}
                 />
@@ -404,18 +415,18 @@ export default function AppHeader({
           </div>
         </div>
 
-        {/* Collapsible Mobile Navigation Drawer (driven by same PRIMARY_NAV_ITEMS) */}
+        {/* GPU-Composited Overlay Mobile Navigation Drawer (zero page reflow) */}
         <div
           id="mobile-nav-drawer"
           data-open={mobileMenuOpen ? 'true' : 'false'}
           aria-hidden={!mobileMenuOpen}
           inert={!mobileMenuOpen}
-          className="md:hidden collapsible-panel bg-elevated"
+          className="md:hidden mobile-nav-drawer"
         >
-          <div className="collapsible-panel-inner">
+          <div className="mobile-nav-drawer-sheet bg-elevated border-b border-border shadow-lg">
             <nav
               aria-label="منوی موبایل"
-              className="collapsible-panel-body border-t border-border px-4 py-3 space-y-1 max-h-[calc(100dvh-60px)] overflow-y-auto"
+              className="px-4 py-3 space-y-1 max-h-[calc(100dvh-60px)] overflow-y-auto overscroll-contain"
             >
               {PRIMARY_NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
@@ -426,7 +437,7 @@ export default function AppHeader({
                     to={item.to}
                     onClick={closeMobileMenu}
                     aria-current={active ? 'page' : undefined}
-                    className={`${navLinkClass(active)} min-h-[44px] w-full mobile-drawer-item`}
+                    className={`${mobileDrawerLinkClass(active)} mobile-drawer-item`}
                   >
                     <Icon className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                     <span>{item.mobileLabel ?? item.label}</span>
@@ -439,7 +450,7 @@ export default function AppHeader({
                   to="/moderate"
                   onClick={closeMobileMenu}
                   aria-current={isActive('/moderate') ? 'page' : undefined}
-                  className={`flex items-center gap-1.5 min-h-[44px] ps-2.5 pe-3 py-1.5 rounded-lg text-sm font-medium w-full mobile-drawer-item transition-colors duration-150 ${
+                  className={`flex items-center gap-2 min-h-[44px] ps-2.5 pe-3 py-1.5 rounded-lg text-sm font-medium w-full active:scale-[0.99] mobile-drawer-item ${
                     isActive('/moderate') ? 'bg-success-soft text-success font-semibold' : 'text-success hover:bg-success-soft'
                   }`}
                 >
@@ -453,7 +464,7 @@ export default function AppHeader({
                   to="/library"
                   onClick={closeMobileMenu}
                   aria-current={isActive('/library') ? 'page' : undefined}
-                  className={`${navLinkClass(isActive('/library'))} min-h-[44px] w-full mobile-drawer-item`}
+                  className={`${mobileDrawerLinkClass(isActive('/library'))} mobile-drawer-item`}
                 >
                   <BookMarked className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <span>کتابخانهٔ من</span>
@@ -465,7 +476,7 @@ export default function AppHeader({
                   <Link
                     to="/login"
                     onClick={closeMobileMenu}
-                    className={`${navLinkClass(isActive('/login'))} min-h-[44px] w-full`}
+                    className={mobileDrawerLinkClass(isActive('/login'))}
                   >
                     <LogIn className="w-4 h-4 shrink-0 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
                     <span>ورود / ثبت‌نام</span>
@@ -475,7 +486,7 @@ export default function AppHeader({
                     <Link
                       to="/account"
                       onClick={closeMobileMenu}
-                      className={`${navLinkClass(isActive('/account'))} min-h-[44px] flex-1`}
+                      className={`${mobileDrawerLinkClass(isActive('/account'))} flex-1 w-auto`}
                     >
                       <User className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                       <span className="truncate"><bdi>{accountLabel}</bdi></span>
@@ -486,7 +497,7 @@ export default function AppHeader({
                         closeMobileMenu();
                         void onSignOut();
                       }}
-                      className="inline-flex items-center gap-1 min-h-[44px] px-3 py-1.5 rounded-lg text-sm font-medium bg-danger-soft text-danger cursor-pointer"
+                      className="inline-flex items-center gap-1 min-h-[44px] px-3 py-1.5 rounded-lg text-sm font-medium bg-danger-soft text-danger active:scale-95 transition-transform duration-150 cursor-pointer"
                     >
                       <LogOut className="w-4 h-4 shrink-0 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
                       <span>خروج</span>
@@ -505,7 +516,7 @@ export default function AppHeader({
         data-open={mobileMenuOpen ? 'true' : 'false'}
         aria-hidden="true"
         onClick={closeMobileMenu}
-        className="md:hidden fixed inset-x-0 top-[60px] bottom-0 z-30 bg-black/30 backdrop-blur-[1px] mobile-drawer-backdrop"
+        className="md:hidden fixed inset-x-0 top-[60px] bottom-0 z-30 bg-black/35 mobile-drawer-backdrop"
       />
     </>
   );

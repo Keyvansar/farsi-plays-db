@@ -84,20 +84,38 @@ Deno.serve(async (req: Request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  // Load contact request row and verify strict caller ownership
+  // Per-caller distributed rate limit to prevent spam retries on delivery failures
+  const { data: throttleAllowed, error: throttleErr } = await adminClient.rpc(
+    'check_contact_notify_throttle',
+    {
+      p_caller_id: caller.id,
+      p_max_hits: 10,
+      p_window_seconds: 600,
+    }
+  );
+
+  if (throttleErr) {
+    console.warn('Contact notify throttle check unavailable:', throttleErr.message);
+  } else if (throttleAllowed === false) {
+    return jsonResponse(
+      { ok: false, error: 'Too many notification attempts. Please try again later.' },
+      429,
+      { ...corsHeaders, 'Retry-After': '600' }
+    );
+  }
+
+  // Load contact request row scoped to caller ownership in a single query
+  // (avoids distinguishing 404 vs 403 for foreign/non-existent UUIDs)
   const { data: contactReq, error: reqError } = await adminClient
     .from('person_contact_requests')
     .select(
       'id, requester_user_id, target_user_id, person_name, subject_type, requester_name, requester_group, requester_contact, message, edition_id, status, email_notified_at'
     )
     .eq('id', requestId)
+    .eq('requester_user_id', caller.id)
     .maybeSingle();
 
   if (reqError || !contactReq) {
-    return jsonResponse({ ok: false, error: 'Contact request not found' }, 404, corsHeaders);
-  }
-
-  if (contactReq.requester_user_id !== caller.id) {
     return jsonResponse({ ok: false, error: 'Forbidden' }, 403, corsHeaders);
   }
 
