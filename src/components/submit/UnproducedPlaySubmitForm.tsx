@@ -24,6 +24,7 @@ import {
 import { useCastTotal } from '../../hooks/useCastTotal';
 import { useDuplicateDetection } from '../../hooks/useDuplicateDetection';
 import { usePersonSuggestions, useResolvedLatinNames } from '../../hooks/usePersonSuggestions';
+import { readStoredDraft, removeStoredDraft, useAutoSaveDraft } from '../../hooks/useSubmitDraft';
 import { createUnproducedPlayDirect, queueUnproducedPlay } from './submitActions';
 import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
 import { CAST_AGE_GROUP_OPTIONS, SOURCE_LANGUAGE_OPTIONS } from '../../constants/editionConstants';
@@ -91,31 +92,21 @@ const inputClass =
   'w-full min-h-[42px] px-3 py-2 border border-border-strong rounded-xl text-sm bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors';
 
 function readUnproducedDraft(): { values: UnproducedPlayFormData; restored: boolean } {
-  try {
-    const raw = localStorage.getItem(UNPRODUCED_DRAFT_KEY);
-    if (!raw) return { values: EMPTY_UNPRODUCED_VALUES, restored: false };
-    const parsed = JSON.parse(raw) as Partial<UnproducedPlayFormData>;
-    if (
-      parsed &&
-      typeof parsed === 'object' &&
-      (parsed.title_fa || parsed.playwright_fa || parsed.synopsis)
-    ) {
-      return {
-        restored: true,
-        values: {
-          ...EMPTY_UNPRODUCED_VALUES,
-          ...parsed,
-          cast_age_groups: Array.isArray(parsed.cast_age_groups) ? parsed.cast_age_groups : [],
-          tags: Array.isArray(parsed.tags) ? parsed.tags : [],
-          allow_contact_requests:
-            typeof parsed.allow_contact_requests === 'boolean' ? parsed.allow_contact_requests : true,
-          submitter_name: '',
-          submitter_email: '',
-        },
-      };
-    }
-  } catch {
-    // Ignore malformed draft
+  const parsed = readStoredDraft<UnproducedPlayFormData>(UNPRODUCED_DRAFT_KEY);
+  if (parsed && (parsed.title_fa || parsed.playwright_fa || parsed.synopsis)) {
+    return {
+      restored: true,
+      values: {
+        ...EMPTY_UNPRODUCED_VALUES,
+        ...parsed,
+        cast_age_groups: Array.isArray(parsed.cast_age_groups) ? parsed.cast_age_groups : [],
+        tags: Array.isArray(parsed.tags) ? parsed.tags : [],
+        allow_contact_requests:
+          typeof parsed.allow_contact_requests === 'boolean' ? parsed.allow_contact_requests : true,
+        submitter_name: '',
+        submitter_email: '',
+      },
+    };
   }
   return { values: EMPTY_UNPRODUCED_VALUES, restored: false };
 }
@@ -194,40 +185,19 @@ export default function UnproducedPlaySubmitForm({
   const lastAutoLatinRef = useRef('');
   const lastAutoTranslatorLatinRef = useRef('');
 
-  // Debounced auto-save to localStorage (excluding guest PII)
-  useEffect(() => {
-    if (skipNextSaveRef.current) {
-      skipNextSaveRef.current = false;
-      return;
-    }
-    const timer = setTimeout(() => {
-      try {
-        const hasAnyContent = Boolean(
-          allFormValues.title_fa?.trim() ||
-            allFormValues.playwright_fa?.trim() ||
-            allFormValues.synopsis?.trim()
-        );
-        if (hasAnyContent) {
-          const {
-            submitter_name: _sn,
-            submitter_email: _se,
-            ...safeDraft
-          } = allFormValues;
-          localStorage.setItem(UNPRODUCED_DRAFT_KEY, JSON.stringify(safeDraft));
-        }
-      } catch {
-        // Ignore storage quota errors
-      }
-    }, 500);
-    return () => clearTimeout(timer);
-  }, [allFormValues]);
+  useAutoSaveDraft({
+    storageKey: UNPRODUCED_DRAFT_KEY,
+    value: allFormValues,
+    hasContent: Boolean(
+      allFormValues.title_fa?.trim() ||
+        allFormValues.playwright_fa?.trim() ||
+        allFormValues.synopsis?.trim()
+    ),
+    skipNextSaveRef,
+  });
 
   const clearDraft = () => {
-    try {
-      localStorage.removeItem(UNPRODUCED_DRAFT_KEY);
-    } catch {
-      // Ignore storage errors
-    }
+    removeStoredDraft(UNPRODUCED_DRAFT_KEY);
     setDraftRestored(false);
   };
 

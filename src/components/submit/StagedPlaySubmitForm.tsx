@@ -9,6 +9,7 @@ import { stagedPlaySchema, type StagedPlayFormData } from '../../schemas/stagedP
 import { useCastTotal } from '../../hooks/useCastTotal';
 import { useDuplicateDetection } from '../../hooks/useDuplicateDetection';
 import { usePersonSuggestions, useResolvedLatinNames } from '../../hooks/usePersonSuggestions';
+import { readStoredDraft, removeStoredDraft, useAutoSaveDraft } from '../../hooks/useSubmitDraft';
 import { createStagedPlayDirect, queueStagedPlay } from './submitActions';
 import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
 import { SOURCE_LANGUAGE_OPTIONS } from '../../constants/editionConstants';
@@ -80,35 +81,25 @@ const inputClass =
   'w-full min-h-[42px] px-3 py-2 border border-border-strong rounded-xl text-sm bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors';
 
 function readStagedDraft(): { values: StagedPlayFormData; restored: boolean } {
-  try {
-    const raw = localStorage.getItem(STAGED_DRAFT_KEY);
-    if (!raw) return { values: EMPTY_STAGED_VALUES, restored: false };
-    const parsed = JSON.parse(raw) as Partial<StagedPlayFormData>;
-    if (
-      parsed &&
-      typeof parsed === 'object' &&
-      (parsed.title_fa || parsed.playwright_fa || parsed.productions?.[0]?.director_fa)
-    ) {
-      return {
-        restored: true,
-        values: {
-          ...EMPTY_STAGED_VALUES,
-          ...parsed,
-          submitter_name: '',
-          submitter_email: '',
-          productions:
-            Array.isArray(parsed.productions) && parsed.productions.length > 0
-              ? parsed.productions.map((p, idx) => ({
-                  ...EMPTY_PRODUCTION,
-                  ...p,
-                  is_premiere: idx === 0,
-                }))
-              : [{ ...EMPTY_PRODUCTION, is_premiere: true }],
-        },
-      };
-    }
-  } catch {
-    // Ignore malformed draft
+  const parsed = readStoredDraft<StagedPlayFormData>(STAGED_DRAFT_KEY);
+  if (parsed && (parsed.title_fa || parsed.playwright_fa || parsed.productions?.[0]?.director_fa)) {
+    return {
+      restored: true,
+      values: {
+        ...EMPTY_STAGED_VALUES,
+        ...parsed,
+        submitter_name: '',
+        submitter_email: '',
+        productions:
+          Array.isArray(parsed.productions) && parsed.productions.length > 0
+            ? parsed.productions.map((p, idx) => ({
+                ...EMPTY_PRODUCTION,
+                ...p,
+                is_premiere: idx === 0,
+              }))
+            : [{ ...EMPTY_PRODUCTION, is_premiere: true }],
+      },
+    };
   }
   return { values: EMPTY_STAGED_VALUES, restored: false };
 }
@@ -188,41 +179,22 @@ export default function StagedPlaySubmitForm({
 
   const allFormValues = useWatch({ control });
 
-  // Debounced auto-save to localStorage (excluding guest PII)
-  useEffect(() => {
-    if (skipNextSaveRef.current) {
-      skipNextSaveRef.current = false;
-      return;
-    }
-    const timer = setTimeout(() => {
-      try {
-        const hasAnyContent = Boolean(
-          allFormValues.title_fa?.trim() ||
-            allFormValues.playwright_fa?.trim() ||
-            allFormValues.synopsis?.trim() ||
-            allFormValues.productions?.some((p) => p?.director_fa?.trim() || p?.venue?.trim() || p?.city?.trim())
-        );
-        if (hasAnyContent) {
-          const {
-            submitter_name: _sn,
-            submitter_email: _se,
-            ...safeDraft
-          } = allFormValues;
-          localStorage.setItem(STAGED_DRAFT_KEY, JSON.stringify(safeDraft));
-        }
-      } catch {
-        // Ignore storage quota errors
-      }
-    }, 500);
-    return () => clearTimeout(timer);
-  }, [allFormValues]);
+  useAutoSaveDraft({
+    storageKey: STAGED_DRAFT_KEY,
+    value: allFormValues,
+    hasContent: Boolean(
+      allFormValues.title_fa?.trim() ||
+        allFormValues.playwright_fa?.trim() ||
+        allFormValues.synopsis?.trim() ||
+        allFormValues.productions?.some(
+          (p) => p?.director_fa?.trim() || p?.venue?.trim() || p?.city?.trim()
+        )
+    ),
+    skipNextSaveRef,
+  });
 
   const clearStagedDraft = () => {
-    try {
-      localStorage.removeItem(STAGED_DRAFT_KEY);
-    } catch {
-      // Ignore storage errors
-    }
+    removeStoredDraft(STAGED_DRAFT_KEY);
     setDraftRestored(false);
   };
 

@@ -12,6 +12,7 @@ import { formatPersianNumber, parseFlexibleDigits } from '../../utils/bilingual'
 import { canonicalizePublisher, isValidHttpUrl, normalizeFarsi } from '../../utils/textUtils';
 import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
 import { useDuplicateDetection } from '../../hooks/useDuplicateDetection';
+import { readStoredDraft, removeStoredDraft, useAutoSaveDraft } from '../../hooks/useSubmitDraft';
 import PlayItemsEditor from './PlayItemsEditor';
 import FormErrorSummary from '../ui/FormErrorSummary';
 import { extractErrorMessage, type FormErrorItem } from '../../utils/formErrorUtils';
@@ -41,19 +42,14 @@ interface StoredCollectionDraft {
 }
 
 function readCollectionDraft(): { draft: StoredCollectionDraft | null; restored: boolean } {
-  try {
-    const raw = localStorage.getItem(COLLECTION_DRAFT_KEY);
-    if (!raw) return { draft: null, restored: false };
-    const parsed = JSON.parse(raw) as StoredCollectionDraft;
-    const hasData = Boolean(
-      (typeof parsed.bookTitle === 'string' && parsed.bookTitle.trim()) ||
-        (typeof parsed.publisher === 'string' && parsed.publisher.trim()) ||
-        (Array.isArray(parsed.plays) && parsed.plays.some((p) => p?.title_fa?.trim()))
-    );
-    return hasData ? { draft: parsed, restored: true } : { draft: null, restored: false };
-  } catch {
-    return { draft: null, restored: false };
-  }
+  const parsed = readStoredDraft<StoredCollectionDraft & Record<string, unknown>>(COLLECTION_DRAFT_KEY);
+  if (!parsed) return { draft: null, restored: false };
+  const hasData = Boolean(
+    (typeof parsed.bookTitle === 'string' && parsed.bookTitle.trim()) ||
+      (typeof parsed.publisher === 'string' && parsed.publisher.trim()) ||
+      (Array.isArray(parsed.plays) && parsed.plays.some((p) => p?.title_fa?.trim()))
+  );
+  return hasData ? { draft: parsed as StoredCollectionDraft, restored: true } : { draft: null, restored: false };
 }
 
 interface CollectionSubmitFormProps {
@@ -130,62 +126,33 @@ export default function CollectionSubmitForm({ user, canModerate }: CollectionSu
 
   const dup = useDuplicateDetection(bookTitle);
 
-  // Auto-save draft to localStorage (excluding guest PII)
-  useEffect(() => {
-    const hasContent = Boolean(
+  useAutoSaveDraft({
+    storageKey: COLLECTION_DRAFT_KEY,
+    value: {
+      bookTitle,
+      publisher,
+      pubStatus,
+      isbn,
+      yearSolar,
+      yearGreg,
+      totalPages,
+      refUrl,
+      refTitle,
+      defaultPlaywright,
+      defaultTranslator,
+      defaultLang,
+      plays,
+    },
+    hasContent: Boolean(
       bookTitle.trim() ||
         publisher.trim() ||
         isbn.trim() ||
         plays.some((p) => p.title_fa?.trim() || p.playwright_fa?.trim())
-    );
-    if (!hasContent) return;
-    const timer = setTimeout(() => {
-      try {
-        localStorage.setItem(
-          COLLECTION_DRAFT_KEY,
-          JSON.stringify({
-            bookTitle,
-            publisher,
-            pubStatus,
-            isbn,
-            yearSolar,
-            yearGreg,
-            totalPages,
-            refUrl,
-            refTitle,
-            defaultPlaywright,
-            defaultTranslator,
-            defaultLang,
-            plays,
-          })
-        );
-      } catch {
-        // Ignore storage quota errors
-      }
-    }, 500);
-    return () => clearTimeout(timer);
-  }, [
-    bookTitle,
-    publisher,
-    pubStatus,
-    isbn,
-    yearSolar,
-    yearGreg,
-    totalPages,
-    refUrl,
-    refTitle,
-    defaultPlaywright,
-    defaultTranslator,
-    defaultLang,
-    plays,
-  ]);
+    ),
+  });
 
   const clearCollectionForm = () => {
-    try {
-      localStorage.removeItem(COLLECTION_DRAFT_KEY);
-    } catch {
-      // Ignore storage errors
-    }
+    removeStoredDraft(COLLECTION_DRAFT_KEY);
     setDraftRestored(false);
     setBookTitle('');
     setPublisher('');

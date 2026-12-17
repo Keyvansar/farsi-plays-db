@@ -3,17 +3,22 @@ import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useQueryClient } from '@tanstack/react-query';
-import { Plus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import Modal from '../ui/Modal';
-import FieldError from '../ui/FieldError';
-import { SOURCE_LANGUAGE_OPTIONS } from '../../constants/editionConstants';
-import { formatPersianNumber, parseFlexibleDigits } from '../../utils/bilingual';
-import { normalizeFarsi } from '../../utils/textUtils';
+import { parseFlexibleDigits } from '../../utils/bilingual';
 import { useCastTotal } from '../../hooks/useCastTotal';
 import { updateStagedPlayByOwner } from '../submit/submitActions';
 import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
 import { extractErrorMessage } from '../../utils/formErrorUtils';
+import {
+  OwnerPlayCastSection,
+  OwnerPlayIdentityFields,
+  OwnerPlayTagEditor,
+} from './OwnerPlayMetadataFields';
+import {
+  buildOwnerPlayDefaultValues,
+  computeCastWarning,
+} from './playDetailHelpers';
 import type { Edition } from '../../types';
 
 const optionalIntString = ({
@@ -103,37 +108,11 @@ export default function OwnerStagedPlayEditModal({
 }: OwnerStagedPlayEditModalProps) {
   const queryClient = useQueryClient();
   const [submitting, setSubmitting] = useState(false);
-  const [tagInput, setTagInput] = useState('');
 
-  const defaultValues = useMemo<OwnerStagedPlayFormData>(() => {
-    const work = edition.works;
-    const resolvedCal: 'solar' | 'gregorian' | 'bce' =
-      edition.original_year != null && edition.original_year < 0
-        ? 'bce'
-        : edition.original_year_calendar || (work?.source_language === 'fa' ? 'solar' : 'gregorian');
-
-    return {
-      title_fa: edition.title_fa || '',
-      playwright_fa: (work?.playwright_fa || []).join('، '),
-      playwright_latin: (work?.playwright_latin || []).join(', '),
-      source_language: work?.source_language || 'fa',
-      translator_fa: (edition.translator_fa || []).join('، '),
-      translator_latin: (edition.translator_latin || []).join(', '),
-      original_title: work?.original_title || '',
-      title_en: work?.title_en || '',
-      alternative_titles: (work?.alternative_titles || []).join('، '),
-      original_year: edition.original_year != null ? String(Math.abs(edition.original_year)) : '',
-      original_year_calendar: resolvedCal,
-      cast_men: edition.cast_men?.toString() || '',
-      cast_women: edition.cast_women?.toString() || '',
-      cast_nonspecific: edition.cast_nonspecific?.toString() || '',
-      cast_total: edition.cast_total?.toString() || '',
-      cast_unknown: !edition.cast_total && !edition.cast_men && !edition.cast_women && !edition.cast_nonspecific,
-      duration_minutes: edition.duration_minutes?.toString() || '',
-      synopsis: edition.synopsis || '',
-      tags: edition.edition_tags?.map((et) => et.taxonomy?.label_fa).filter((t): t is string => Boolean(t)) || [],
-    };
-  }, [edition]);
+  const defaultValues = useMemo<OwnerStagedPlayFormData>(
+    () => buildOwnerPlayDefaultValues(edition),
+    [edition]
+  );
 
   const {
     register,
@@ -156,36 +135,10 @@ export default function OwnerStagedPlayEditModal({
   const castUnknown = useWatch({ control, name: 'cast_unknown' });
   const watchedTags = useWatch({ control, name: 'tags' }) || [];
 
-  const castWarning = useMemo(() => {
-    if (castUnknown) return '';
-    const parseCount = (val: unknown) => {
-      const parsed = parseInt(parseFlexibleDigits(String(val ?? '')), 10);
-      return Number.isNaN(parsed) ? 0 : parsed;
-    };
-    const sum = parseCount(castMen) + parseCount(castWomen) + parseCount(castNonspecific);
-    const total = parseCount(castTotal);
-    if (castTotal && sum > 0 && total !== sum) {
-      return `مجموع بازیگران (${formatPersianNumber(total)}) با جمع جزئیات (${formatPersianNumber(sum)}) مطابقت ندارد.`;
-    }
-    return '';
-  }, [castMen, castWomen, castNonspecific, castTotal, castUnknown]);
-
-  const handleAddTag = () => {
-    const clean = normalizeFarsi(tagInput);
-    if (!clean) return;
-    if (!watchedTags.includes(clean)) {
-      setValue('tags', [...watchedTags, clean], { shouldDirty: true });
-    }
-    setTagInput('');
-  };
-
-  const handleRemoveTag = (tagToRemove: string) => {
-    setValue(
-      'tags',
-      watchedTags.filter((t) => t !== tagToRemove),
-      { shouldDirty: true }
-    );
-  };
+  const castWarning = useMemo(
+    () => computeCastWarning(castMen, castWomen, castNonspecific, castTotal, castUnknown),
+    [castMen, castWomen, castNonspecific, castTotal, castUnknown]
+  );
 
   const onSubmit = async (data: OwnerStagedPlayFormData) => {
     setSubmitting(true);
@@ -223,303 +176,28 @@ export default function OwnerStagedPlayEditModal({
           تا پیش از تأیید نهایی توسط ویراستاران، می‌توانید مشخصات نمایشنامهٔ اجراشده‌ای را که خودتان ثبت کرده‌اید ویرایش کنید.
         </p>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="sm:col-span-2">
-            <label htmlFor="owner-title-fa" className="block text-sm font-semibold text-ink mb-1">
-              عنوان نمایشنامه *
-            </label>
-            <input
-              id="owner-title-fa"
-              type="text"
-              {...register('title_fa')}
-              className="w-full min-h-[42px] px-3.5 py-2 border border-border-strong rounded-xl bg-surface text-ink text-sm focus:border-accent focus:ring-2 focus:ring-accent/20"
-            />
-            <FieldError id="owner-title-fa-error" message={errors.title_fa?.message} />
-          </div>
+        <OwnerPlayIdentityFields
+          register={register}
+          errors={errors}
+          sourceLanguage={sourceLanguage}
+          idPrefix="owner"
+          showExtendedTitles
+        />
 
-          <div>
-            <label htmlFor="owner-playwright-fa" className="block text-sm font-semibold text-ink mb-1">
-              نویسنده *
-            </label>
-            <input
-              id="owner-playwright-fa"
-              type="text"
-              {...register('playwright_fa')}
-              className="w-full min-h-[42px] px-3.5 py-2 border border-border-strong rounded-xl bg-surface text-ink text-sm focus:border-accent focus:ring-2 focus:ring-accent/20"
-            />
-            <FieldError id="owner-playwright-fa-error" message={errors.playwright_fa?.message} />
-          </div>
+        <OwnerPlayCastSection
+          register={register}
+          errors={errors}
+          idPrefix="owner"
+          castUnknown={Boolean(castUnknown)}
+          castWarning={castWarning}
+          showUnknownCheckbox
+        />
 
-          <div>
-            <label htmlFor="owner-playwright-latin" className="block text-sm font-semibold text-ink mb-1">
-              نام لاتین نویسنده
-            </label>
-            <input
-              id="owner-playwright-latin"
-              type="text"
-              dir="ltr"
-              {...register('playwright_latin')}
-              className="w-full min-h-[42px] px-3.5 py-2 border border-border-strong rounded-xl bg-surface text-ink text-sm focus:border-accent focus:ring-2 focus:ring-accent/20"
-              placeholder="e.g. Bahram Beyzaie"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="owner-source-lang" className="block text-sm font-semibold text-ink mb-1">
-              زبان اصلی
-            </label>
-            <select
-              id="owner-source-lang"
-              {...register('source_language')}
-              className="w-full min-h-[42px] px-3 py-2 border border-border-strong rounded-xl bg-surface text-ink text-sm focus:border-accent"
-            >
-              {SOURCE_LANGUAGE_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {sourceLanguage !== 'fa' && (
-            <>
-              <div>
-                <label htmlFor="owner-translator-fa" className="block text-sm font-semibold text-ink mb-1">
-                  مترجم *
-                </label>
-                <input
-                  id="owner-translator-fa"
-                  type="text"
-                  {...register('translator_fa')}
-                  className="w-full min-h-[42px] px-3.5 py-2 border border-border-strong rounded-xl bg-surface text-ink text-sm focus:border-accent focus:ring-2 focus:ring-accent/20"
-                />
-                <FieldError id="owner-translator-fa-error" message={errors.translator_fa?.message} />
-              </div>
-
-              <div>
-                <label htmlFor="owner-translator-latin" className="block text-sm font-semibold text-ink mb-1">
-                  نام لاتین مترجم
-                </label>
-                <input
-                  id="owner-translator-latin"
-                  type="text"
-                  dir="ltr"
-                  {...register('translator_latin')}
-                  className="w-full min-h-[42px] px-3.5 py-2 border border-border-strong rounded-xl bg-surface text-ink text-sm focus:border-accent focus:ring-2 focus:ring-accent/20"
-                  placeholder="e.g. Najaf Daryabandari"
-                />
-              </div>
-            </>
-          )}
-
-          <div>
-            <label htmlFor="owner-original-title" className="block text-sm font-semibold text-ink mb-1">
-              عنوان اصلی
-            </label>
-            <input
-              id="owner-original-title"
-              type="text"
-              dir="auto"
-              {...register('original_title')}
-              className="w-full min-h-[42px] px-3.5 py-2 border border-border-strong rounded-xl bg-surface text-ink text-sm focus:border-accent"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="owner-title-en" className="block text-sm font-semibold text-ink mb-1">
-              نام انگلیسی / شناخته‌شده
-            </label>
-            <input
-              id="owner-title-en"
-              type="text"
-              dir="ltr"
-              {...register('title_en')}
-              className="w-full min-h-[42px] px-3.5 py-2 border border-border-strong rounded-xl bg-surface text-ink text-sm focus:border-accent"
-            />
-          </div>
-
-          <div className="sm:col-span-2">
-            <label htmlFor="owner-alt-titles" className="block text-sm font-semibold text-ink mb-1">
-              نام‌های دیگر (با ویرگول جدا کنید)
-            </label>
-            <input
-              id="owner-alt-titles"
-              type="text"
-              {...register('alternative_titles')}
-              className="w-full min-h-[42px] px-3.5 py-2 border border-border-strong rounded-xl bg-surface text-ink text-sm focus:border-accent"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="owner-original-year" className="block text-sm font-semibold text-ink mb-1">
-              سال نگارش
-            </label>
-            <input
-              id="owner-original-year"
-              type="text"
-              inputMode="numeric"
-              {...register('original_year')}
-              className="w-full min-h-[42px] px-3.5 py-2 border border-border-strong rounded-xl bg-surface text-ink text-sm tabular-nums focus:border-accent"
-              placeholder="مثلاً ۱۴۰۰"
-            />
-            <FieldError id="owner-original-year-error" message={errors.original_year?.message} />
-          </div>
-
-          <div>
-            <label htmlFor="owner-original-calendar" className="block text-sm font-semibold text-ink mb-1">
-              تقویم سال نگارش
-            </label>
-            <select
-              id="owner-original-calendar"
-              {...register('original_year_calendar')}
-              className="w-full min-h-[42px] px-3 py-2 border border-border-strong rounded-xl bg-surface text-ink text-sm focus:border-accent"
-            >
-              <option value="solar">شمسی (ه‍.ش)</option>
-              <option value="gregorian">میلادی (م.)</option>
-              <option value="bce">پیش از میلاد (ق.م)</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Cast & Duration */}
-        <div className="pt-4 border-t border-border space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-ink">تعداد بازیگران و زمان اجرا</h3>
-            <label className="inline-flex items-center gap-2 text-xs text-ink-muted cursor-pointer">
-              <input type="checkbox" {...register('cast_unknown')} className="accent-accent w-4 h-4" />
-              <span>تعداد بازیگران نامشخص است</span>
-            </label>
-          </div>
-
-          {!castUnknown && (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div>
-                <label htmlFor="owner-cast-men" className="block text-xs font-semibold text-ink-muted mb-1">
-                  مرد
-                </label>
-                <input
-                  id="owner-cast-men"
-                  type="text"
-                  inputMode="numeric"
-                  {...register('cast_men')}
-                  className="w-full min-h-[40px] px-3 py-1.5 border border-border-strong rounded-xl bg-surface text-ink text-sm tabular-nums"
-                />
-                <FieldError id="owner-cast-men-error" message={errors.cast_men?.message} />
-              </div>
-              <div>
-                <label htmlFor="owner-cast-women" className="block text-xs font-semibold text-ink-muted mb-1">
-                  زن
-                </label>
-                <input
-                  id="owner-cast-women"
-                  type="text"
-                  inputMode="numeric"
-                  {...register('cast_women')}
-                  className="w-full min-h-[40px] px-3 py-1.5 border border-border-strong rounded-xl bg-surface text-ink text-sm tabular-nums"
-                />
-                <FieldError id="owner-cast-women-error" message={errors.cast_women?.message} />
-              </div>
-              <div>
-                <label htmlFor="owner-cast-nonspecific" className="block text-xs font-semibold text-ink-muted mb-1">
-                  نامشخص
-                </label>
-                <input
-                  id="owner-cast-nonspecific"
-                  type="text"
-                  inputMode="numeric"
-                  {...register('cast_nonspecific')}
-                  className="w-full min-h-[40px] px-3 py-1.5 border border-border-strong rounded-xl bg-surface text-ink text-sm tabular-nums"
-                />
-                <FieldError id="owner-cast-nonspecific-error" message={errors.cast_nonspecific?.message} />
-              </div>
-              <div>
-                <label htmlFor="owner-cast-total" className="block text-xs font-semibold text-ink-muted mb-1">
-                  مجموع
-                </label>
-                <input
-                  id="owner-cast-total"
-                  type="text"
-                  inputMode="numeric"
-                  {...register('cast_total')}
-                  className="w-full min-h-[40px] px-3 py-1.5 border border-border-strong rounded-xl bg-surface text-ink text-sm tabular-nums"
-                />
-                <FieldError id="owner-cast-total-error" message={errors.cast_total?.message} />
-              </div>
-            </div>
-          )}
-
-          {castWarning && (
-            <p role="alert" className="text-xs text-warning font-medium">
-              {castWarning}
-            </p>
-          )}
-
-          <div className="max-w-xs">
-            <label htmlFor="owner-duration" className="block text-xs font-semibold text-ink-muted mb-1">
-              زمان تقریبی اجرا (دقیقه)
-            </label>
-            <input
-              id="owner-duration"
-              type="text"
-              inputMode="numeric"
-              {...register('duration_minutes')}
-              className="w-full min-h-[40px] px-3 py-1.5 border border-border-strong rounded-xl bg-surface text-ink text-sm tabular-nums"
-              placeholder="مثلاً ۷۵"
-            />
-            <FieldError id="owner-duration-error" message={errors.duration_minutes?.message} />
-          </div>
-        </div>
-
-        {/* Tags */}
-        <div className="pt-4 border-t border-border space-y-2">
-          <label htmlFor="owner-tag-input" className="block text-sm font-semibold text-ink">
-            برچسب‌ها
-          </label>
-          <div className="flex gap-2">
-            <input
-              id="owner-tag-input"
-              type="text"
-              value={tagInput}
-              onChange={(e) => setTagInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  handleAddTag();
-                }
-              }}
-              placeholder="برچسب جدید را بنویسید و Enter بزنید..."
-              className="flex-1 min-h-[40px] px-3 py-1.5 border border-border-strong rounded-xl bg-surface text-ink text-sm"
-            />
-            <button
-              type="button"
-              onClick={handleAddTag}
-              className="inline-flex items-center gap-1 min-h-[40px] px-3.5 py-1.5 rounded-xl bg-subtle hover:bg-accent-soft border border-border text-xs font-semibold text-ink hover:text-accent cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
-              <span>افزودن</span>
-            </button>
-          </div>
-          {watchedTags.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 pt-1">
-              {watchedTags.map((tag) => (
-                <span
-                  key={tag}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-subtle border border-border text-xs text-ink"
-                >
-                  <bdi>{tag}</bdi>
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveTag(tag)}
-                    aria-label={`حذف برچسب ${tag}`}
-                    className="text-ink-muted hover:text-danger cursor-pointer"
-                  >
-                    <X className="w-3 h-3" strokeWidth={2} aria-hidden="true" />
-                  </button>
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
+        <OwnerPlayTagEditor
+          idPrefix="owner"
+          tags={watchedTags}
+          onChange={(nextTags) => setValue('tags', nextTags, { shouldDirty: true })}
+        />
 
         {/* Synopsis */}
         <div className="pt-4 border-t border-border">

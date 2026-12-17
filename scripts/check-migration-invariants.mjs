@@ -2,9 +2,9 @@
 /**
  * Static invariant verifier for supabase/migrations/*.sql.
  *
- * Prevents silent security or data-integrity regressions when a later
- * migration overwrites an RPC via CREATE OR REPLACE FUNCTION (as happened
- * historically between overlapping migrations).
+ * Prevents silent security, RLS, signature-drift (SQLSTATE 42P13), or
+ * data-integrity regressions when a later migration overwrites an RPC or
+ * policy (as happened historically between overlapping migrations).
  */
 
 import fs from 'node:fs';
@@ -14,6 +14,288 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DEFAULT_MIGRATIONS_DIR = path.resolve(__dirname, '../supabase/migrations');
+
+/**
+ * Strips SQL comments (-- ... and /* ... *\/) while preserving string literals
+ * and dollar-quoted blocks so header/signature parsing never trips on comments.
+ */
+function stripSqlCommentsOutsideBodies(sql) {
+  let out = '';
+  let i = 0;
+  const len = sql.length;
+
+  while (i < len) {
+    // Single-quoted string literal
+    if (sql[i] === "'") {
+      let j = i + 1;
+      while (j < len) {
+        if (sql[j] === "'" && sql[j + 1] === "'") {
+          j += 2;
+          continue;
+        }
+        if (sql[j] === "'") {
+          j++;
+          break;
+        }
+        j++;
+      }
+      out += sql.slice(i, j);
+      i = j;
+      continue;
+    }
+
+    // Dollar-quoted block ($tag$...$tag$)
+    if (sql[i] === '$') {
+      const tagMatch = /^\$[a-zA-Z0-9_]*\$/.exec(sql.slice(i));
+      if (tagMatch) {
+        const tag = tagMatch[0];
+        const endIdx = sql.indexOf(tag, i + tag.length);
+        if (endIdx !== -1) {
+          out += sql.slice(i, endIdx + tag.length);
+          i = endIdx + tag.length;
+          continue;
+        }
+      }
+    }
+
+    // Line comment
+    if (sql[i] === '-' && sql[i + 1] === '-') {
+      const nl = sql.indexOf('\n', i + 2);
+      if (nl === -1) break;
+      out += '\n';
+      i = nl + 1;
+      continue;
+    }
+
+    // Block comment
+    if (sql[i] === '/' && sql[i + 1] === '*') {
+      const end = sql.indexOf('*/', i + 2);
+      if (end === -1) break;
+      out += ' ';
+      i = end + 2;
+      continue;
+    }
+
+    out += sql[i];
+    i++;
+  }
+
+  return out;
+}
+
+/**
+ * Splits a comma-separated SQL list (parameters or RETURNS TABLE columns)
+ * at parenthesis depth 0 and outside single-quoted literals.
+ */
+function splitTopLevelCommas(str) {
+  const parts = [];
+  let depth = 0;
+  let inSingle = false;
+  let start = 0;
+
+  for (let i = 0; i < str.length; i++) {
+    const ch = str[i];
+    if (inSingle) {
+      if (ch === "'" && str[i + 1] === "'") {
+        i++;
+      } else if (ch === "'") {
+        inSingle = false;
+      }
+      continue;
+    }
+    if (ch === "'") {
+      inSingle = true;
+    } else if (ch === '(') {
+      depth++;
+    } else if (ch === ')') {
+      depth = Math.max(0, depth - 1);
+    } else if (ch === ',' && depth === 0) {
+      parts.push(str.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  const tail = str.slice(start).trim();
+  if (tail) parts.push(tail);
+  return parts;
+}
+
+/**
+ * Finds the matching closing ')' for the '(' at openIdx (respecting quotes).
+ */
+function findMatchingParen(str, openIdx) {
+  let depth = 0;
+  let inSingle = false;
+  for (let i = openIdx; i < str.length; i++) {
+    const ch = str[i];
+    if (inSingle) {
+      if (ch === "'" && str[i + 1] === "'") {
+        i++;
+      } else if (ch === "'") {
+        inSingle = false;
+      }
+      continue;
+    }
+    if (ch === "'") {
+      inSingle = true;
+    } else if (ch === '(') {
+      depth++;
+    } else if (ch === ')') {
+      depth--;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+}
+
+/**
+ * Normalizes PostgreSQL type aliases so equivalent signatures compare equal
+ * (e.g. `integer` vs `int`, `timestamp with time zone` vs `timestamptz`,
+ * `public.user_role_enum` vs `user_role_enum`).
+ */
+export function normalizePgType(rawType) {
+  let t = rawType
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(/"/g, '')
+    .replace(/\bpublic\./g, '')
+    .replace(/\s+\[\s*\]/g, '[]');
+
+  let arraySuffix = '';
+  while (t.endsWith('[]')) {
+    arraySuffix += '[]';
+    t = t.slice(0, -2).trim();
+  }
+
+  // Strip length modifiers on varchar/char only when normalizing alias name
+  const aliasMap = new Map([
+    ['int', 'integer'],
+    ['int4', 'integer'],
+    ['int8', 'bigint'],
+    ['int2', 'smallint'],
+    ['bool', 'boolean'],
+    ['timestamp with time zone', 'timestamptz'],
+    ['timestamp without time zone', 'timestamp'],
+    ['time with time zone', 'timetz'],
+    ['time without time zone', 'time'],
+    ['character varying', 'varchar'],
+    ['float8', 'double precision'],
+    ['float4', 'real'],
+  ]);
+
+  const normalized = aliasMap.get(t) || t;
+  return `${normalized}${arraySuffix}`;
+}
+
+const MULTIWORD_TYPE_STARTERS = new Set([
+  'timestamp',
+  'time',
+  'character',
+  'double',
+  'bit',
+  'national',
+]);
+
+/**
+ * Parses a single parameter declaration from CREATE FUNCTION or DROP FUNCTION.
+ */
+function parseParamSpec(rawParam) {
+  let str = rawParam.trim();
+  if (!str) return null;
+
+  // Detect and strip top-level DEFAULT or = expression
+  let hasDefault = false;
+  let depth = 0;
+  let inSingle = false;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str[i];
+    if (inSingle) {
+      if (ch === "'" && str[i + 1] === "'") {
+        i++;
+      } else if (ch === "'") {
+        inSingle = false;
+      }
+      continue;
+    }
+    if (ch === "'") {
+      inSingle = true;
+    } else if (ch === '(') {
+      depth++;
+    } else if (ch === ')') {
+      depth = Math.max(0, depth - 1);
+    } else if (depth === 0) {
+      if (ch === '=') {
+        hasDefault = true;
+        str = str.slice(0, i).trim();
+        break;
+      }
+      if (/^default\b/i.test(str.slice(i)) && (i === 0 || /\s/.test(str[i - 1]))) {
+        hasDefault = true;
+        str = str.slice(0, i).trim();
+        break;
+      }
+    }
+  }
+
+  let mode = 'in';
+  const modeMatch = /^(INOUT|IN|OUT|VARIADIC)\s+/i.exec(str);
+  if (modeMatch) {
+    mode = modeMatch[1].toLowerCase();
+    str = str.slice(modeMatch[0].length).trim();
+  }
+
+  // Separate optional parameter name from type
+  const tokens = str.match(/"[^"]+"|[^\s]+/g) || [];
+  let name = '';
+  let typeStr = str;
+  if (tokens.length >= 2) {
+    const firstLower = tokens[0].replace(/"/g, '').toLowerCase();
+    if (!MULTIWORD_TYPE_STARTERS.has(firstLower)) {
+      name = firstLower;
+      typeStr = tokens.slice(1).join(' ');
+    }
+  }
+
+  return {
+    name,
+    mode,
+    type: normalizePgType(typeStr),
+    hasDefault,
+  };
+}
+
+function parseReturnsSpec(headerAfterParams) {
+  const tableMatch = /\bRETURNS\s+TABLE\s*\(/i.exec(headerAfterParams);
+  if (tableMatch) {
+    const openIdx = tableMatch.index + tableMatch[0].length - 1;
+    const closeIdx = findMatchingParen(headerAfterParams, openIdx);
+    if (closeIdx !== -1) {
+      const inner = headerAfterParams.slice(openIdx + 1, closeIdx);
+      const cols = splitTopLevelCommas(inner).map((colRaw) => {
+        const tokens = colRaw.trim().match(/"[^"]+"|[^\s]+/g) || [];
+        const colName = (tokens[0] || '').replace(/"/g, '').toLowerCase();
+        const colType = normalizePgType(tokens.slice(1).join(' '));
+        return { name: colName, type: colType };
+      });
+      return { kind: 'table', columns: cols, returnType: 'table' };
+    }
+  }
+
+  const scalarMatch =
+    /\bRETURNS\s+(SETOF\s+)?((?:"?[a-zA-Z_][a-zA-Z0-9_]*"?\.)?"?[a-zA-Z_][a-zA-Z0-9_]*"?(?:\s+(?:with|without)\s+time\s+zone|\s+varying|\s+precision)?(?:\s*\[\s*\])*)/i.exec(
+      headerAfterParams
+    );
+  if (scalarMatch) {
+    const setofPrefix = scalarMatch[1] ? 'setof ' : '';
+    return {
+      kind: 'scalar',
+      columns: [],
+      returnType: `${setofPrefix}${normalizePgType(scalarMatch[2])}`,
+    };
+  }
+
+  return { kind: 'unknown', columns: [], returnType: 'unknown' };
+}
 
 /**
  * Extracts all CREATE [OR REPLACE] FUNCTION public.<name>(...) blocks from SQL
@@ -49,6 +331,167 @@ export function extractFunctionsFromSql(sql, filename = '<inline>') {
   return results;
 }
 
+/**
+ * Walks chronological migration entries (`[{ file, sql }]`) and detects
+ * PostgreSQL SQLSTATE 42P13 hazards before `supabase db push`:
+ *   1. Removing a DEFAULT value from a parameter in `CREATE OR REPLACE FUNCTION`
+ *      without an intervening `DROP FUNCTION`.
+ *   2. Changing a function's `RETURNS` type or `RETURNS TABLE(...)` OUT columns
+ *      (count, column names, or normalized column types) without an intervening
+ *      `DROP FUNCTION`.
+ */
+export function checkFunctionSignatureCompatibility(migrationEntries) {
+  const errors = [];
+  // Map<overloadKey, { file, name, params, returns }>
+  const activeSignatures = new Map();
+
+  for (const { file, sql } of migrationEntries) {
+    const clean = stripSqlCommentsOutsideBodies(sql);
+    const events = [];
+
+    // Collect DROP FUNCTION events
+    const dropRe =
+      /\bDROP\s+FUNCTION\s+(?:IF\s+EXISTS\s+)?(?:"?public"?\.)?"?([a-zA-Z_][a-zA-Z0-9_]*)"?\s*(\()?/gi;
+    let dm;
+    while ((dm = dropRe.exec(clean)) !== null) {
+      const fnName = dm[1].toLowerCase();
+      let argTypes = null;
+      if (dm[2] === '(') {
+        const openIdx = dm.index + dm[0].length - 1;
+        const closeIdx = findMatchingParen(clean, openIdx);
+        if (closeIdx !== -1) {
+          const inner = clean.slice(openIdx + 1, closeIdx).trim();
+          argTypes = inner
+            ? splitTopLevelCommas(inner)
+                .map((p) => parseParamSpec(p))
+                .filter((p) => p && p.mode !== 'out')
+                .map((p) => p.type)
+            : [];
+          dropRe.lastIndex = closeIdx + 1;
+        }
+      }
+      events.push({ kind: 'drop', index: dm.index, fnName, argTypes });
+    }
+
+    // Collect CREATE [OR REPLACE] FUNCTION events
+    const createRe =
+      /\bCREATE\s+(OR\s+REPLACE\s+)?FUNCTION\s+(?:"?public"?\.)?"?([a-zA-Z_][a-zA-Z0-9_]*)"?\s*\(/gi;
+    let cm;
+    while ((cm = createRe.exec(clean)) !== null) {
+      const isReplace = Boolean(cm[1]);
+      const fnName = cm[2].toLowerCase();
+      const openIdx = cm.index + cm[0].length - 1;
+      const closeIdx = findMatchingParen(clean, openIdx);
+      if (closeIdx === -1) continue;
+
+      const paramInner = clean.slice(openIdx + 1, closeIdx).trim();
+      const params = paramInner
+        ? splitTopLevelCommas(paramInner)
+            .map((p) => parseParamSpec(p))
+            .filter(Boolean)
+        : [];
+      const inputParams = params.filter((p) => p.mode !== 'out');
+
+      const afterClose = clean.slice(closeIdx + 1);
+      const asMatch = /\bAS\s+(\$[a-zA-Z0-9_]*\$)/i.exec(afterClose);
+      if (!asMatch) continue;
+
+      const headerAfterParams = afterClose.slice(0, asMatch.index);
+      const returns = parseReturnsSpec(headerAfterParams);
+
+      const delimiter = asMatch[1];
+      const bodyStart = closeIdx + 1 + asMatch.index + asMatch[0].length;
+      const bodyEnd = clean.indexOf(delimiter, bodyStart);
+      if (bodyEnd !== -1) {
+        createRe.lastIndex = bodyEnd + delimiter.length;
+      }
+
+      events.push({
+        kind: 'create',
+        index: cm.index,
+        isReplace,
+        fnName,
+        inputParams,
+        returns,
+      });
+    }
+
+    events.sort((a, b) => a.index - b.index);
+
+    for (const ev of events) {
+      if (ev.kind === 'drop') {
+        if (ev.argTypes === null) {
+          for (const key of [...activeSignatures.keys()]) {
+            if (key.startsWith(`${ev.fnName}(`)) {
+              activeSignatures.delete(key);
+            }
+          }
+        } else {
+          const dropKey = `${ev.fnName}(${ev.argTypes.join(',')})`;
+          activeSignatures.delete(dropKey);
+        }
+        continue;
+      }
+
+      const overloadKey = `${ev.fnName}(${ev.inputParams.map((p) => p.type).join(',')})`;
+      const prev = activeSignatures.get(overloadKey);
+
+      if (prev && ev.isReplace) {
+        // Check 1: Removing parameter defaults causes SQLSTATE 42P13
+        for (let i = 0; i < ev.inputParams.length; i++) {
+          const prevParam = prev.inputParams[i];
+          const currParam = ev.inputParams[i];
+          if (prevParam?.hasDefault && !currParam.hasDefault) {
+            errors.push(
+              `SQLSTATE 42P13 (parameter default removed): public.${ev.fnName} in ${file} removes DEFAULT from parameter #${i + 1} (${currParam.name || currParam.type}) previously defined in ${prev.file}`
+            );
+          }
+        }
+
+        // Check 2: Changing RETURNS type or RETURNS TABLE(...) OUT columns causes SQLSTATE 42P13
+        if (prev.returns.kind === 'table' && ev.returns.kind === 'table') {
+          const prevCols = prev.returns.columns;
+          const currCols = ev.returns.columns;
+          let tableMismatch = null;
+          if (prevCols.length !== currCols.length) {
+            tableMismatch = `column count changed from ${prevCols.length} to ${currCols.length}`;
+          } else {
+            for (let i = 0; i < prevCols.length; i++) {
+              if (prevCols[i].name !== currCols[i].name || prevCols[i].type !== currCols[i].type) {
+                tableMismatch = `column #${i + 1} changed from (${prevCols[i].name} ${prevCols[i].type}) to (${currCols[i].name} ${currCols[i].type})`;
+                break;
+              }
+            }
+          }
+          if (tableMismatch) {
+            errors.push(
+              `SQLSTATE 42P13 (RETURNS TABLE mismatch): public.${ev.fnName} in ${file} changes OUT columns from ${prev.file} without a preceding DROP FUNCTION (${tableMismatch})`
+            );
+          }
+        } else if (
+          prev.returns.kind !== 'unknown' &&
+          ev.returns.kind !== 'unknown' &&
+          (prev.returns.kind !== ev.returns.kind ||
+            prev.returns.returnType !== ev.returns.returnType)
+        ) {
+          errors.push(
+            `SQLSTATE 42P13 (return type changed): public.${ev.fnName} in ${file} changes return type from ${prev.returns.returnType} (${prev.file}) to ${ev.returns.returnType} without a preceding DROP FUNCTION`
+          );
+        }
+      }
+
+      activeSignatures.set(overloadKey, {
+        file,
+        fnName: ev.fnName,
+        inputParams: ev.inputParams,
+        returns: ev.returns,
+      });
+    }
+  }
+
+  return errors;
+}
+
 export function loadLatestFunctionDefinitions(migrationsDir = DEFAULT_MIGRATIONS_DIR) {
   const files = fs
     .readdirSync(migrationsDir)
@@ -56,17 +499,19 @@ export function loadLatestFunctionDefinitions(migrationsDir = DEFAULT_MIGRATIONS
     .sort();
 
   const latest = new Map();
+  const entries = [];
   let allSql = '';
 
   for (const file of files) {
     const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
+    entries.push({ file, sql });
     allSql += `\n-- FILE: ${file}\n${sql}\n`;
     for (const fn of extractFunctionsFromSql(sql, file)) {
       latest.set(fn.name, fn);
     }
   }
 
-  return { files, latest, allSql };
+  return { files, entries, latest, allSql };
 }
 
 const RPC_INVARIANTS = [
@@ -651,6 +1096,14 @@ const REQUIRED_INDEXES = [
   'idx_edition_interaction_throttle_window',
 ];
 
+const REQUIRED_RLS_TABLES = [
+  'public.user_library_entries',
+  'public.user_book_library_entries',
+  'public.user_personal_tags',
+  'public.person_contact_requests',
+  'public.productions',
+];
+
 function extractLatestPolicy(allSql, policyName, tableName) {
   const escapedPolicy = policyName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const escapedTable = tableName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -660,13 +1113,121 @@ function extractLatestPolicy(allSql, policyName, tableName) {
   );
   let lastMatch = null;
   for (const m of allSql.matchAll(re)) {
-    lastMatch = m[0];
+    lastMatch = { text: m[0], index: m.index ?? 0 };
   }
   return lastMatch;
 }
 
+function isPolicyDroppedAfterLastCreate(allSql, policyName, tableName) {
+  const escapedPolicy = policyName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const escapedTable = tableName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const latestCreate = extractLatestPolicy(allSql, policyName, tableName);
+  const dropRe = new RegExp(
+    `DROP\\s+POLICY\\s+(?:IF\\s+EXISTS\\s+)?"${escapedPolicy}"\\s+ON\\s+${escapedTable}\\s*;`,
+    'gi'
+  );
+  let lastDropIndex = -1;
+  for (const m of allSql.matchAll(dropRe)) {
+    lastDropIndex = m.index ?? -1;
+  }
+  if (lastDropIndex === -1) return false;
+  if (!latestCreate) return true;
+  return lastDropIndex > latestCreate.index;
+}
+
+/**
+ * Verifies RLS policies and table RLS enablement on concatenated migration SQL.
+ * Exported separately so unit tests can assert regressions directly on synthetic SQL.
+ */
+export function checkRlsPolicyInvariants(allSql) {
+  const errors = [];
+
+  const anyoneSubmitPolicy = extractLatestPolicy(allSql, 'Anyone submit', 'public.pending_submissions');
+  if (!anyoneSubmitPolicy) {
+    errors.push('Missing RLS policy "Anyone submit" on public.pending_submissions');
+  } else {
+    if (!/status\s*=\s*'pending'/i.test(anyoneSubmitPolicy.text)) {
+      errors.push('RLS policy "Anyone submit" on public.pending_submissions must enforce status = \'pending\'');
+    }
+    if (!/reviewed_by\s+IS\s+NULL/i.test(anyoneSubmitPolicy.text) || !/reviewed_at\s+IS\s+NULL/i.test(anyoneSubmitPolicy.text)) {
+      errors.push('RLS policy "Anyone submit" on public.pending_submissions must require reviewed_by IS NULL AND reviewed_at IS NULL');
+    }
+    if (!/submitted_by\s*=\s*auth\.uid\(\)/i.test(anyoneSubmitPolicy.text)) {
+      errors.push('RLS policy "Anyone submit" on public.pending_submissions must bind submitted_by to auth.uid()');
+    }
+  }
+
+  const anyoneFlagPolicy = extractLatestPolicy(allSql, 'Anyone flag', 'public.flags');
+  if (!anyoneFlagPolicy) {
+    errors.push('Missing RLS policy "Anyone flag" on public.flags');
+  } else {
+    if (!/status::text\s*=\s*'open'/i.test(anyoneFlagPolicy.text)) {
+      errors.push('RLS policy "Anyone flag" on public.flags must enforce status::text = \'open\'');
+    }
+    if (!/\bTO\s+authenticated\b/i.test(anyoneFlagPolicy.text)) {
+      errors.push('RLS policy "Anyone flag" on public.flags must be restricted TO authenticated');
+    }
+  }
+
+  const publicReadEditionsPolicy = extractLatestPolicy(allSql, 'Public read editions', 'public.farsi_editions');
+  if (!publicReadEditionsPolicy) {
+    errors.push('Missing RLS policy "Public read editions" on public.farsi_editions');
+  } else if (/\bis_verified\s*=\s*true\b/i.test(publicReadEditionsPolicy.text)) {
+    errors.push('RLS policy "Public read editions" must delegate to is_edition_publicly_visible(id) without bypassing is_auto_hidden');
+  }
+
+  const publicReadWorksPolicy = extractLatestPolicy(allSql, 'Public read works', 'public.works');
+  if (!publicReadWorksPolicy) {
+    errors.push('Missing RLS policy "Public read works" on public.works');
+  } else if (!/is_work_publicly_visible\(\s*id\s*\)/i.test(publicReadWorksPolicy.text)) {
+    errors.push('RLS policy "Public read works" on public.works must delegate to is_work_publicly_visible(id)');
+  }
+
+  const publicReadProductionsPolicy = extractLatestPolicy(allSql, 'Public read productions', 'public.productions');
+  if (!publicReadProductionsPolicy) {
+    errors.push('Missing RLS policy "Public read productions" on public.productions');
+  } else {
+    if (!/is_auto_hidden/i.test(publicReadProductionsPolicy.text)) {
+      errors.push('RLS policy "Public read productions" on public.productions must enforce is_auto_hidden gating');
+    }
+    if (!/is_edition_publicly_visible\(\s*farsi_edition_id\s*\)/i.test(publicReadProductionsPolicy.text)) {
+      errors.push('RLS policy "Public read productions" on public.productions must delegate to is_edition_publicly_visible(farsi_edition_id)');
+    }
+  }
+
+  if (!isPolicyDroppedAfterLastCreate(allSql, 'Public read script samples', 'storage.objects')) {
+    errors.push('RLS policy "Public read script samples" on storage.objects must remain dropped to prevent anonymous bucket enumeration');
+  }
+
+  const listScriptSamplesPolicy = extractLatestPolicy(
+    allSql,
+    'Owners and moderators list script samples',
+    'storage.objects'
+  );
+  if (!listScriptSamplesPolicy) {
+    errors.push('Missing RLS policy "Owners and moderators list script samples" on storage.objects');
+  } else {
+    if (!/\bTO\s+authenticated\b/i.test(listScriptSamplesPolicy.text)) {
+      errors.push('RLS policy "Owners and moderators list script samples" must be restricted TO authenticated');
+    }
+    if (!/bucket_id\s*=\s*'script-samples'/i.test(listScriptSamplesPolicy.text)) {
+      errors.push('RLS policy "Owners and moderators list script samples" must scope to bucket_id = \'script-samples\'');
+    }
+  }
+
+  for (const table of REQUIRED_RLS_TABLES) {
+    const escapedTable = table.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const enableRe = new RegExp(`ALTER\\s+TABLE\\s+(?:ONLY\\s+)?${escapedTable}\\s+ENABLE\\s+ROW\\s+LEVEL\\s+SECURITY\\s*;`, 'i');
+    if (!enableRe.test(allSql)) {
+      errors.push(`Missing ENABLE ROW LEVEL SECURITY for ${table}`);
+    }
+  }
+
+  return errors;
+}
+
 export function verifyMigrationInvariants(migrationsDir = DEFAULT_MIGRATIONS_DIR) {
-  const { files, latest, allSql } = loadLatestFunctionDefinitions(migrationsDir);
+  const { files, entries, latest, allSql } = loadLatestFunctionDefinitions(migrationsDir);
   const errors = [];
 
   if (files.length === 0) {
@@ -689,6 +1250,9 @@ export function verifyMigrationInvariants(migrationsDir = DEFAULT_MIGRATIONS_DIR
       seenPrefixes.set(prefix, file);
     }
   }
+
+  // Verify chronological function signature & parameter default compatibility (SQLSTATE 42P13)
+  errors.push(...checkFunctionSignatureCompatibility(entries));
 
   // Verify RPC invariants against the latest chronological definition of each function
   for (const check of RPC_INVARIANTS) {
@@ -722,25 +1286,8 @@ export function verifyMigrationInvariants(migrationsDir = DEFAULT_MIGRATIONS_DIR
     errors.push('Legacy unused RPC public.resolve_flag(uuid, text) must be dropped in migrations');
   }
 
-  // Guard against RLS regressions on critical policies
-  const anyoneFlagPolicy = extractLatestPolicy(allSql, 'Anyone flag', 'public.flags');
-  if (!anyoneFlagPolicy) {
-    errors.push('Missing RLS policy "Anyone flag" on public.flags');
-  } else {
-    if (!/status::text\s*=\s*'open'/i.test(anyoneFlagPolicy)) {
-      errors.push('RLS policy "Anyone flag" on public.flags must enforce status::text = \'open\'');
-    }
-    if (!/\bTO\s+authenticated\b/i.test(anyoneFlagPolicy)) {
-      errors.push('RLS policy "Anyone flag" on public.flags must be restricted TO authenticated');
-    }
-  }
-
-  const publicReadEditionsPolicy = extractLatestPolicy(allSql, 'Public read editions', 'public.farsi_editions');
-  if (!publicReadEditionsPolicy) {
-    errors.push('Missing RLS policy "Public read editions" on public.farsi_editions');
-  } else if (/\bis_verified\s*=\s*true\b/i.test(publicReadEditionsPolicy)) {
-    errors.push('RLS policy "Public read editions" must delegate to is_edition_publicly_visible(id) without bypassing is_auto_hidden');
-  }
+  // Guard against RLS regressions across critical policies and private user tables
+  errors.push(...checkRlsPolicyInvariants(allSql));
 
   // Ensure script-samples bucket has been hardened to private (signed URLs only)
   if (!/UPDATE\s+storage\.buckets[\s\S]*?SET\s+public\s*=\s*false[\s\S]*?id\s*=\s*'script-samples'/i.test(allSql)) {

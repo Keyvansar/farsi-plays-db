@@ -11,7 +11,6 @@ import {
   Feather,
   Flag,
   Languages,
-  Library,
   Link2,
   Pencil,
   Users,
@@ -19,10 +18,11 @@ import {
 import Modal from '../ui/Modal';
 import { getBookDetail } from '../../hooks/useSearchBooks';
 import { getEditionFull } from '../submit/submitActions';
-import { joinNamesFromArray, sanitizeUrl } from '../../utils/textUtils';
-import { formatPersianNumber, formatPersianYear } from '../../utils/bilingual';
-import { getPublicationStatusLabel, getReadingStatusLabel } from '../../constants/editionConstants';
+import { joinNamesFromArray } from '../../utils/textUtils';
+import { formatPersianNumber } from '../../utils/bilingual';
+import { getReadingStatusLabel } from '../../constants/editionConstants';
 import { toast } from 'sonner';
+import { BookBibliographicSection, ExternalReferencesSection } from './BookDetailSections';
 import type { Book, Edition, UserBookLibraryEntry } from '../../types';
 
 const BookEditModal = lazy(() => import('./BookEditModal'));
@@ -229,77 +229,22 @@ export default function BookDetailModal({
                 تلاش مجدد
               </button>
             </div>
-          ) : (
+          ) : book ? (
             <>
-              {/* Book Identity & Bibliographic Info */}
-              <section>
-                <h3 className="text-sm font-bold text-accent mb-3 flex items-center gap-1.5">
-                  <Library className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-                  <span>شناسنامهٔ کتاب</span>
-                </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm tabular-nums">
-                  <div>
-                    <span className="text-ink-muted">نوع کتاب:</span>{' '}
-                    <strong className="text-ink">
-                      {book?.is_collection
-                        ? `مجموعه (${formatPersianNumber(plays.length)} نمایشنامه)`
-                        : 'تک‌نمایشنامه'}
-                    </strong>
-                  </div>
-                  <div>
-                    <span className="text-ink-muted">ناشر:</span>{' '}
-                    {book?.publisher && inRouter ? (
-                      <Link
-                        to={`/publishers/${encodeURIComponent(book.publisher)}`}
-                        onClick={onClose}
-                        className="font-bold text-accent hover:underline"
-                      >
-                        <bdi>{book.publisher}</bdi>
-                      </Link>
-                    ) : (
-                      <strong className="text-ink">
-                        <bdi>{book?.publisher || '—'}</bdi>
-                      </strong>
-                    )}
-                  </div>
-                  <div>
-                    <span className="text-ink-muted">تعداد صفحات کل کتاب:</span>{' '}
-                    <strong className="text-ink">
-                      {book?.total_page_count
-                        ? `${formatPersianNumber(book.total_page_count)} صفحه`
-                        : '—'}
-                    </strong>
-                  </div>
-                  <div>
-                    <span className="text-ink-muted">شابک:</span>{' '}
-                    <strong className="text-ink" dir="ltr">
-                      {book?.isbn || '—'}
-                    </strong>
-                  </div>
-                  <div>
-                    <span className="text-ink-muted">سال انتشار شمسی:</span>{' '}
-                    <strong className="text-ink">
-                      {book?.publication_year_solar
-                        ? formatPersianYear(book.publication_year_solar)
-                        : '—'}
-                    </strong>
-                  </div>
-                  <div>
-                    <span className="text-ink-muted">وضعیت انتشار:</span>{' '}
-                    <strong className="text-ink">
-                      {getPublicationStatusLabel(book?.publication_status)}
-                    </strong>
-                  </div>
-                </div>
-              </section>
+              <BookBibliographicSection
+                book={book}
+                playCount={plays.length}
+                headingAs="h3"
+                inRouter={inRouter}
+                showBookType
+                onNavigate={onClose}
+              />
 
               {/* Ordered Table of Contents */}
               <section className="pt-4 border-t border-border">
                 <h3 className="text-sm font-bold text-accent mb-3 flex items-center gap-1.5">
                   <BookOpen className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-                  <span>
-                    نمایشنامه‌های این کتاب ({formatPersianNumber(plays.length)})
-                  </span>
+                  <span>نمایشنامه‌های این کتاب ({formatPersianNumber(plays.length)})</span>
                 </h3>
                 <div className="space-y-2">
                   {plays.map((play, idx) => {
@@ -364,9 +309,7 @@ export default function BookDetailModal({
                                   {formatPersianNumber(play.page_count)} صفحه
                                 </span>
                               ) : play.page_range ? (
-                                <span className="text-ink-muted">
-                                  ص {play.page_range}
-                                </span>
+                                <span className="text-ink-muted">ص {play.page_range}</span>
                               ) : null}
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-accent-soft text-accent font-medium">
                                 <Users className="w-3 h-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -413,45 +356,9 @@ export default function BookDetailModal({
                 </div>
               </section>
 
-              {/* Official Links */}
-              {refs.length > 0 && (
-                <section className="pt-4 border-t border-border">
-                  <h3 className="text-sm font-bold text-accent mb-3">لینک‌های رسمی کتاب</h3>
-                  <div className="space-y-2">
-                    {refs.map((ref, idx) => {
-                      const safeHref = sanitizeUrl(ref.url);
-                      if (safeHref === 'about:blank') return null;
-                      let host = '';
-                      try {
-                        host = new URL(safeHref).hostname.replace(/^www\./, '');
-                      } catch {
-                        host = ref.url;
-                      }
-                      return (
-                        <a
-                          key={`${ref.url}-${idx}`}
-                          href={safeHref}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl bg-subtle hover:bg-accent-soft border border-border hover:border-accent/30 transition-colors group"
-                        >
-                          <span className="inline-flex items-center gap-2 min-w-0">
-                            <ExternalLink className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                            <span className="text-sm font-medium text-ink group-hover:text-accent truncate">
-                              {ref.title ? <bdi>{ref.title}</bdi> : <bdi dir="ltr">{host}</bdi>}
-                            </span>
-                          </span>
-                          <span className="text-xs text-ink-muted shrink-0 truncate max-w-[160px]" dir="ltr">
-                            {host}
-                          </span>
-                        </a>
-                      );
-                    })}
-                  </div>
-                </section>
-              )}
+              <ExternalReferencesSection refs={refs} title="لینک‌های رسمی کتاب" headingAs="h3" />
             </>
-          )}
+          ) : null}
         </div>
       </Modal>
 
