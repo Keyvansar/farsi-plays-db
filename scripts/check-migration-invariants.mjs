@@ -518,6 +518,33 @@ const RPC_INVARIANTS = [
       { label: 'opt-in accept_contact_requests check', pattern: /accept_contact_requests/i },
     ],
   },
+  {
+    fn: 'submit_person_profile_suggestion',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'email confirmation check', pattern: /is_email_confirmed\(\)/i },
+      { label: 'http(s) URL validation', pattern: /\^https\?:\/\// },
+      { label: '24h rate limit', pattern: /INTERVAL\s+'24 hours'/i },
+    ],
+  },
+  {
+    fn: 'rename_or_merge_person',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'moderator/admin role check', pattern: /v_caller_role\s+NOT\s+IN\s*\(\s*'moderator'/i },
+      { label: 'FOR UPDATE row locks', pattern: /\bFOR\s+UPDATE\b/i },
+      { label: 'edit_history audit logging', pattern: /INSERT\s+INTO\s+public\.edit_history/i },
+    ],
+  },
+  {
+    fn: 'link_existing_edition_to_person',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'moderator/admin role check', pattern: /v_caller_role\s+NOT\s+IN\s*\(\s*'moderator'/i },
+      { label: 'FOR UPDATE row lock', pattern: /\bFOR\s+UPDATE\b/i },
+      { label: 'edit_history audit logging', pattern: /INSERT\s+INTO\s+public\.edit_history/i },
+    ],
+  },
 ];
 
 const REQUIRED_INDEXES = [
@@ -543,6 +570,7 @@ const REQUIRED_INDEXES = [
   'idx_user_library_entries_user_finished',
   'idx_user_book_library_entries_user_updated',
   'idx_user_personal_tags_user_name_norm',
+  'idx_person_profiles_aliases_gin',
 ];
 
 export function verifyMigrationInvariants(migrationsDir = DEFAULT_MIGRATIONS_DIR) {

@@ -56,6 +56,7 @@ const UNPRODUCED_ERROR_ID_MAP: Record<string, string> = {
 interface UnproducedPlaySubmitFormProps {
   user: { id?: string; email?: string; email_confirmed_at?: string | null } | null;
   canModerate: boolean;
+  prefillPerson?: { name: string; latin?: string; role: 'playwright' | 'translator' } | null;
 }
 
 const EMPTY_UNPRODUCED_VALUES: UnproducedPlayFormData = {
@@ -119,7 +120,11 @@ function readUnproducedDraft(): { values: UnproducedPlayFormData; restored: bool
   return { values: EMPTY_UNPRODUCED_VALUES, restored: false };
 }
 
-export default function UnproducedPlaySubmitForm({ user, canModerate }: UnproducedPlaySubmitFormProps) {
+export default function UnproducedPlaySubmitForm({
+  user,
+  canModerate,
+  prefillPerson = null,
+}: UnproducedPlaySubmitFormProps) {
   const queryClient = useQueryClient();
   const [initialDraft] = useState(readUnproducedDraft);
   const [submitting, setSubmitting] = useState(false);
@@ -134,9 +139,26 @@ export default function UnproducedPlaySubmitForm({ user, canModerate }: Unproduc
   const canPublishDirect = canModerate || (Boolean(user) && isEmailConfirmed);
   const canUploadPdf = Boolean(user?.id) && canPublishDirect;
 
+  const defaultValues = (() => {
+    if (initialDraft.restored || !prefillPerson) return initialDraft.values;
+    if (prefillPerson.role === 'translator') {
+      return {
+        ...initialDraft.values,
+        source_language: 'en',
+        translator_fa: prefillPerson.name,
+        translator_latin: prefillPerson.latin || '',
+      };
+    }
+    return {
+      ...initialDraft.values,
+      playwright_fa: prefillPerson.name,
+      playwright_latin: prefillPerson.latin || '',
+    };
+  })();
+
   const methods = useForm<UnproducedPlayFormData>({
     resolver: zodResolver(unproducedPlaySchema) as never,
-    defaultValues: initialDraft.values,
+    defaultValues,
   });
 
   const {

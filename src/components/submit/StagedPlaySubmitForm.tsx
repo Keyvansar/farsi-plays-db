@@ -33,6 +33,7 @@ const STAGED_ERROR_ID_MAP: Record<string, string> = {
 interface StagedPlaySubmitFormProps {
   user: { id?: string; email?: string; email_confirmed_at?: string | null } | null;
   canModerate: boolean;
+  prefillPerson?: { name: string; latin?: string; role: 'playwright' | 'translator' } | null;
 }
 
 const EMPTY_PRODUCTION = {
@@ -112,7 +113,11 @@ function readStagedDraft(): { values: StagedPlayFormData; restored: boolean } {
   return { values: EMPTY_STAGED_VALUES, restored: false };
 }
 
-export default function StagedPlaySubmitForm({ user, canModerate }: StagedPlaySubmitFormProps) {
+export default function StagedPlaySubmitForm({
+  user,
+  canModerate,
+  prefillPerson = null,
+}: StagedPlaySubmitFormProps) {
   const queryClient = useQueryClient();
   const [initialDraft] = useState(readStagedDraft);
   const [submitting, setSubmitting] = useState(false);
@@ -123,9 +128,26 @@ export default function StagedPlaySubmitForm({ user, canModerate }: StagedPlaySu
   const isEmailConfirmed = Boolean(user?.email_confirmed_at);
   const canPublishDirect = canModerate || (Boolean(user) && isEmailConfirmed);
 
+  const defaultValues = (() => {
+    if (initialDraft.restored || !prefillPerson) return initialDraft.values;
+    if (prefillPerson.role === 'translator') {
+      return {
+        ...initialDraft.values,
+        source_language: 'en',
+        translator_fa: prefillPerson.name,
+        translator_latin: prefillPerson.latin || '',
+      };
+    }
+    return {
+      ...initialDraft.values,
+      playwright_fa: prefillPerson.name,
+      playwright_latin: prefillPerson.latin || '',
+    };
+  })();
+
   const methods = useForm<StagedPlayFormData>({
     resolver: zodResolver(stagedPlaySchema) as never,
-    defaultValues: initialDraft.values,
+    defaultValues,
   });
 
   const {

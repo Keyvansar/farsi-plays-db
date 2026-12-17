@@ -92,17 +92,51 @@ export default function SubmitView({ user }: SubmitViewProps) {
   const queryClient = useQueryClient();
   const { canModerate: roleCanModerate, isLoading: roleLoading } = useUserRole(user);
 
+  const [prefillPerson] = useState<{
+    name: string;
+    latin: string;
+    role: 'playwright' | 'translator';
+  } | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const params = new URLSearchParams(window.location.search);
+    const name = params.get('person')?.trim() || '';
+    if (!name) return null;
+    const latin = params.get('personLatin')?.trim() || '';
+    const roleParam = params.get('personRole')?.trim();
+    const role: 'playwright' | 'translator' = roleParam === 'translator' ? 'translator' : 'playwright';
+    return { name, latin, role };
+  });
+
   const methods = useForm<EditionFormData>({
     resolver: zodResolver(editionSchema) as never,
     defaultValues: EMPTY_FORM_VALUES,
   });
 
-  const { handleSubmit, watch, reset, setValue, control } = methods;
+  const { handleSubmit, watch, reset, setValue, control, getValues } = methods;
 
   // ===== HOOKS =====
   useCastTotal(control, setValue);
 
   const draft = useSubmitDraft(watch, reset, EMPTY_FORM_VALUES);
+
+  const prefillAppliedRef = useRef(false);
+  useEffect(() => {
+    if (!prefillPerson || prefillAppliedRef.current) return;
+    const current = getValues();
+    if (current.title_fa?.trim() || current.playwright_fa?.trim() || current.translator_fa?.trim()) {
+      prefillAppliedRef.current = true;
+      return;
+    }
+    prefillAppliedRef.current = true;
+    if (prefillPerson.role === 'translator') {
+      setValue('source_language', 'en');
+      setValue('translator_fa', prefillPerson.name);
+      if (prefillPerson.latin) setValue('translator_latin', prefillPerson.latin);
+    } else {
+      setValue('playwright_fa', prefillPerson.name);
+      if (prefillPerson.latin) setValue('playwright_latin', prefillPerson.latin);
+    }
+  }, [prefillPerson, getValues, setValue]);
 
   const watchedTitle = useWatch({ control, name: 'title_fa' });
   const dup = useDuplicateDetection(watchedTitle);
@@ -520,11 +554,11 @@ export default function SubmitView({ user }: SubmitViewProps) {
           </div>
         ) : submitKind === 'staged' ? (
           <div id="submit-panel-staged" role="tabpanel" aria-labelledby="submit-tab-staged">
-            <StagedPlaySubmitForm user={user} canModerate={roleCanModerate} />
+            <StagedPlaySubmitForm user={user} canModerate={roleCanModerate} prefillPerson={prefillPerson} />
           </div>
         ) : submitKind === 'unproduced' ? (
           <div id="submit-panel-unproduced" role="tabpanel" aria-labelledby="submit-tab-unproduced">
-            <UnproducedPlaySubmitForm user={user} canModerate={roleCanModerate} />
+            <UnproducedPlaySubmitForm user={user} canModerate={roleCanModerate} prefillPerson={prefillPerson} />
           </div>
         ) : (
           <div id="submit-panel-single" role="tabpanel" aria-labelledby="submit-tab-single">
