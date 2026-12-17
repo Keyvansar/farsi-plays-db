@@ -4,6 +4,26 @@ import { KeyRound } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { toast } from 'sonner';
 
+function scrubRecoveryUrlParams() {
+  if (typeof window === 'undefined') return;
+  if (window.location.search || window.location.hash) {
+    window.history.replaceState(null, '', window.location.pathname);
+  }
+}
+
+function parseLegacyRecoveryHash(hash: string): { accessToken: string; refreshToken: string } | null {
+  const raw = hash.startsWith('#') ? hash.slice(1) : hash;
+  if (!raw) return null;
+  const params = new URLSearchParams(raw);
+  const accessToken = params.get('access_token');
+  const refreshToken = params.get('refresh_token');
+  const type = params.get('type');
+  if (accessToken && refreshToken && (!type || type === 'recovery')) {
+    return { accessToken, refreshToken };
+  }
+  return null;
+}
+
 export default function ResetPasswordView() {
   const navigate = useNavigate();
   const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -25,11 +45,21 @@ export default function ResetPasswordView() {
     if (!supabase) return;
 
     let settled = false;
+    let unmounted = false;
+
+    const finish = (valid: boolean) => {
+      if (settled || unmounted) return;
+      settled = true;
+      if (valid) {
+        scrubRecoveryUrlParams();
+      }
+      setIsValidSession(valid);
+      setIsChecking(false);
+    };
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if ((event === 'PASSWORD_RECOVERY' || event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && session) {
-        settled = true;
-        setIsValidSession(true);
-        setIsChecking(false);
+        finish(true);
       }
     });
 
@@ -38,42 +68,64 @@ export default function ResetPasswordView() {
       try {
         const { data: { session }, error } = await supabase.auth.getSession();
 
-        if (!settled) {
-          if (!error && session) {
-            settled = true;
-            setIsValidSession(true);
-            setIsChecking(false);
-          } else {
-            const hasAuthParams =
-              window.location.hash.includes('access_token') ||
-              window.location.hash.includes('type=recovery') ||
-              window.location.search.includes('code=');
-            if (!hasAuthParams) {
-              settled = true;
-              setIsValidSession(false);
-              setIsChecking(false);
-            }
-          }
+        if (settled || unmounted) return;
+
+        if (!error && session) {
+          finish(true);
+          return;
         }
+
+        const searchParams = new URLSearchParams(window.location.search);
+        const pkceCode = searchParams.get('code');
+        const tokenHash = searchParams.get('token_hash');
+        const queryType = searchParams.get('type');
+
+        // Support token_hash recovery links (e.g. custom GoTrue email templates)
+        if (tokenHash && queryType === 'recovery') {
+          const { data: otpData, error: otpErr } = await supabase.auth.verifyOtp({
+            token_hash: tokenHash,
+            type: 'recovery',
+          });
+          finish(!otpErr && Boolean(otpData.session));
+          return;
+        }
+
+        // Primary PKCE path: ?code= is exchanged automatically by detectSessionInUrl,
+        // triggering onAuthStateChange above; wait briefly for that exchange to settle.
+        if (pkceCode) {
+          return;
+        }
+
+        // Temporary legacy fallback for in-flight implicit-flow recovery emails
+        // sent before PKCE was enabled (scrubs fragment immediately after handoff).
+        const legacyTokens = parseLegacyRecoveryHash(window.location.hash);
+        if (legacyTokens) {
+          scrubRecoveryUrlParams();
+          const { data: legacyData, error: legacyErr } = await supabase.auth.setSession({
+            access_token: legacyTokens.accessToken,
+            refresh_token: legacyTokens.refreshToken,
+          });
+          finish(!legacyErr && Boolean(legacyData.session));
+          return;
+        }
+
+        finish(false);
       } catch (err) {
         console.error('Session check error:', err);
-        if (!settled) {
-          settled = true;
-          setIsValidSession(false);
-          setIsChecking(false);
-        }
+        finish(false);
       }
     };
 
     checkSession();
 
     const fallbackTimer = setTimeout(() => {
-      if (!settled) {
+      if (!settled && !unmounted) {
         setIsChecking(false);
       }
     }, 3000);
 
     return () => {
+      unmounted = true;
       clearTimeout(fallbackTimer);
       subscription?.unsubscribe?.();
     };

@@ -484,7 +484,7 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
                 )}
               </span>
               <ChevronDown
-                className={`w-4 h-4 text-ink-muted transition-transform duration-200 ${
+                className={`w-4 h-4 text-ink-muted transition-transform duration-150 ${
                   mobileFiltersOpen ? 'rotate-180' : ''
                 }`}
                 strokeWidth={1.75}

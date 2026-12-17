@@ -51,6 +51,7 @@ describe('App mobile navigation drawer', () => {
     expect(drawer).toHaveAttribute('data-open', 'true');
     expect(drawer).toHaveAttribute('aria-hidden', 'false');
     expect(backdrop).toHaveAttribute('data-open', 'true');
+    expect(document.body.style.overflow).toBe('hidden');
 
     // Close by clicking backdrop scrim
     fireEvent.click(backdrop);
@@ -59,6 +60,7 @@ describe('App mobile navigation drawer', () => {
     expect(drawer).toHaveAttribute('data-open', 'false');
     expect(drawer).toHaveAttribute('aria-hidden', 'true');
     expect(backdrop).toHaveAttribute('data-open', 'false');
+    expect(document.body.style.overflow).toBe('');
   });
 
   it('closes on Escape and restores focus to the mobile menu button', async () => {

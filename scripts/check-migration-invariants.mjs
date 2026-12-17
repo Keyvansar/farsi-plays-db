@@ -1065,6 +1065,21 @@ const RPC_INVARIANTS = [
       { label: 'FOR UPDATE row lock', pattern: /\bFOR\s+UPDATE\b/i },
     ],
   },
+  {
+    fn: 'get_user_role',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'SECURITY DEFINER', pattern: /\bSECURITY\s+DEFINER\b/i },
+    ],
+  },
+  {
+    fn: 'check_contact_notify_throttle',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'SECURITY DEFINER', pattern: /\bSECURITY\s+DEFINER\b/i },
+      { label: 'advisory-lock rate limiting', pattern: /pg_advisory_xact_lock\(/i },
+    ],
+  },
 ];
 
 const REQUIRED_INDEXES = [
@@ -1097,11 +1112,25 @@ const REQUIRED_INDEXES = [
 ];
 
 const REQUIRED_RLS_TABLES = [
+  'public.user_profiles',
   'public.user_library_entries',
   'public.user_book_library_entries',
+  'public.user_reading_lists',
+  'public.user_reading_list_items',
+  'public.user_reading_list_books',
+  'public.user_saved_searches',
+  'public.user_reading_goals',
   'public.user_personal_tags',
+  'public.user_library_entry_tags',
+  'public.user_book_library_tags',
+  'public.person_profile_claims',
   'public.person_contact_requests',
+  'public.edition_popularity_metrics',
+  'public.edition_interaction_throttle',
   'public.productions',
+  'public.books',
+  'public.person_profiles',
+  'public.publisher_profiles',
 ];
 
 function extractLatestPolicy(allSql, policyName, tableName) {
@@ -1226,6 +1255,138 @@ export function checkRlsPolicyInvariants(allSql) {
   return errors;
 }
 
+/**
+ * Verifies that every table created in public.* migrations has RLS enabled and
+ * an explicit REVOKE ALL ON TABLE ... FROM PUBLIC, anon, authenticated statement,
+ * and that ALTER DEFAULT PRIVILEGES prevents future tables from auto-exposing grants.
+ */
+export function checkTablePrivilegeInvariants(allSql) {
+  const errors = [];
+  const clean = stripSqlCommentsOutsideBodies(allSql);
+
+  const createdTables = new Set();
+  const createTableRe = /\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:"?public"?\.)"?([a-zA-Z_][a-zA-Z0-9_]*)"?/gi;
+  const createTableUnquotedRe = /\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?public\.([a-zA-Z_][a-zA-Z0-9_]*)\b/gi;
+  let m;
+  while ((m = createTableRe.exec(clean)) !== null) {
+    createdTables.add(`public.${m[1].toLowerCase()}`);
+  }
+  while ((m = createTableUnquotedRe.exec(clean)) !== null) {
+    createdTables.add(`public.${m[1].toLowerCase()}`);
+  }
+
+  // Collect tables covered by REVOKE ALL ON TABLE ... FROM ... PUBLIC ... anon ... authenticated
+  const revokedTables = new Set();
+  const revokeRe = /\bREVOKE\s+ALL\s+(?:PRIVILEGES\s+)?ON\s+(?:TABLE\s+)?([\s\S]*?)\s+FROM\s+([^;]+);/gi;
+  while ((m = revokeRe.exec(clean)) !== null) {
+    const targetsBlock = m[1];
+    const rolesBlock = m[2].toLowerCase();
+    if (
+      /\bpublic\b/.test(rolesBlock) &&
+      /\banon\b/.test(rolesBlock) &&
+      /\bauthenticated\b/.test(rolesBlock)
+    ) {
+      for (const rawTarget of targetsBlock.split(',')) {
+        const cleaned = rawTarget.trim().replace(/"/g, '').toLowerCase();
+        if (cleaned) {
+          revokedTables.add(cleaned.includes('.') ? cleaned : `public.${cleaned}`);
+        }
+      }
+    }
+  }
+
+  for (const table of createdTables) {
+    const [, bareName] = table.split('.');
+    const escapedBare = (bareName || table).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const enableRe = new RegExp(
+      `ALTER\\s+TABLE\\s+(?:ONLY\\s+)?(?:"?public"?\\.)?"?${escapedBare}"?\\s+ENABLE\\s+ROW\\s+LEVEL\\s+SECURITY\\s*;`,
+      'i'
+    );
+    if (!enableRe.test(clean)) {
+      errors.push(`Table ${table} created in migrations is missing ENABLE ROW LEVEL SECURITY`);
+    }
+    if (!revokedTables.has(table)) {
+      errors.push(
+        `Table ${table} is missing explicit REVOKE ALL ON TABLE ... FROM PUBLIC, anon, authenticated`
+      );
+    }
+  }
+
+  if (
+    !/ALTER\s+DEFAULT\s+PRIVILEGES[\s\S]*?IN\s+SCHEMA\s+public[\s\S]*?REVOKE\s+ALL\s+ON\s+TABLES\s+FROM\s+[^;]*PUBLIC[^;]*anon[^;]*authenticated/i.test(
+      clean
+    )
+  ) {
+    errors.push(
+      'Missing ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM PUBLIC, anon, authenticated'
+    );
+  }
+
+  return errors;
+}
+
+/**
+ * Verifies that every active (non-dropped) SECURITY DEFINER non-trigger function
+ * sets an explicit search_path and declares explicit REVOKE ALL FROM PUBLIC and
+ * GRANT EXECUTE statements.
+ */
+export function checkSecurityDefinerGrantInvariants(latest, allSql) {
+  const errors = [];
+  const clean = stripSqlCommentsOutsideBodies(allSql);
+
+  for (const [fnName, fn] of latest.entries()) {
+    if (!/\bSECURITY\s+DEFINER\b/i.test(fn.definition)) continue;
+    if (/\bRETURNS\s+trigger\b/i.test(fn.definition)) continue;
+
+    // Skip functions that were dropped after their latest CREATE FUNCTION
+    const createRe = new RegExp(
+      `\\bCREATE\\s+(?:OR\\s+REPLACE\\s+)?FUNCTION\\s+(?:"?public"?\\.)?"?${fnName}"?\\s*\\(`,
+      'gi'
+    );
+    const dropRe = new RegExp(
+      `\\bDROP\\s+FUNCTION\\s+(?:IF\\s+EXISTS\\s+)?(?:"?public"?\\.)?"?${fnName}"?\\s*\\(`,
+      'gi'
+    );
+    let lastCreateIdx = -1;
+    let lastDropIdx = -1;
+    for (const cm of clean.matchAll(createRe)) {
+      lastCreateIdx = cm.index ?? -1;
+    }
+    for (const dm of clean.matchAll(dropRe)) {
+      lastDropIdx = dm.index ?? -1;
+    }
+    if (lastDropIdx > lastCreateIdx) continue;
+
+    if (!/SET\s+search_path\s+(?:TO|=)\s+'?public'?/i.test(fn.definition)) {
+      errors.push(
+        `SECURITY DEFINER function public.${fnName} (latest in ${fn.file}) is missing explicit SET search_path TO 'public'`
+      );
+    }
+
+    const revokeRe = new RegExp(
+      `\\bREVOKE\\s+ALL\\s+ON\\s+FUNCTION\\s+(?:"?public"?\\.)?"?${fnName}"?\\s*\\([\\s\\S]*?\\)\\s*FROM\\s+[^;]*\\bPUBLIC\\b`,
+      'i'
+    );
+    if (!revokeRe.test(clean)) {
+      errors.push(
+        `SECURITY DEFINER function public.${fnName} (latest in ${fn.file}) is missing REVOKE ALL ON FUNCTION ... FROM PUBLIC`
+      );
+    }
+
+    const grantRe = new RegExp(
+      `\\bGRANT\\s+EXECUTE\\s+ON\\s+FUNCTION\\s+(?:"?public"?\\.)?"?${fnName}"?\\s*\\([\\s\\S]*?\\)\\s*TO\\s+`,
+      'i'
+    );
+    if (!grantRe.test(clean)) {
+      errors.push(
+        `SECURITY DEFINER function public.${fnName} (latest in ${fn.file}) is missing explicit GRANT EXECUTE ON FUNCTION`
+      );
+    }
+  }
+
+  return errors;
+}
+
 export function verifyMigrationInvariants(migrationsDir = DEFAULT_MIGRATIONS_DIR) {
   const { files, entries, latest, allSql } = loadLatestFunctionDefinitions(migrationsDir);
   const errors = [];
@@ -1288,6 +1449,12 @@ export function verifyMigrationInvariants(migrationsDir = DEFAULT_MIGRATIONS_DIR
 
   // Guard against RLS regressions across critical policies and private user tables
   errors.push(...checkRlsPolicyInvariants(allSql));
+
+  // Guard against implicit default table privileges on RLS-enabled tables
+  errors.push(...checkTablePrivilegeInvariants(allSql));
+
+  // Guard against SECURITY DEFINER functions missing search_path or explicit REVOKE/GRANT
+  errors.push(...checkSecurityDefinerGrantInvariants(latest, allSql));
 
   // Ensure script-samples bucket has been hardened to private (signed URLs only)
   if (!/UPDATE\s+storage\.buckets[\s\S]*?SET\s+public\s*=\s*false[\s\S]*?id\s*=\s*'script-samples'/i.test(allSql)) {

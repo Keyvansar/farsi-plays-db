@@ -10,8 +10,9 @@ export function getCorsHeaders(req: Request): Record<string, string> {
     .filter(Boolean);
 
   const normalizedOrigin = origin.replace(/\/+$/, '');
-  const allowLocalhost =
-    Deno.env.get('ALLOW_LOCALHOST_CORS') === 'true' || configured.length === 0;
+  // Fail closed in production: localhost/127.0.0.1 origins require explicit opt-in
+  // via ALLOW_LOCALHOST_CORS=true rather than defaulting open when ALLOWED_ORIGINS is unset.
+  const allowLocalhost = Deno.env.get('ALLOW_LOCALHOST_CORS') === 'true';
   const isLocalDev =
     allowLocalhost && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(normalizedOrigin);
 
