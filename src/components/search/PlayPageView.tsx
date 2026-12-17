@@ -4,13 +4,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   BookMarked,
-  BookOpen,
-  Building2,
   Check,
   CheckCircle2,
   ChevronLeft,
-  Clock,
-  ExternalLink,
   Flag,
   Link2,
   Pencil,
@@ -23,22 +19,12 @@ import { fetchWorkEditionsForComparison } from '../../utils/workEditions';
 import { recordEditionInteraction } from '../../utils/editionPopularity';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { useLibraryEntryMap } from '../../hooks/useUserAccount';
-import { joinNamesFromArray, sanitizeUrl } from '../../utils/textUtils';
-import {
-  formatPersianNumber,
-  formatPersianYear,
-  formatWrittenYear,
-} from '../../utils/bilingual';
-import {
-  getCastAgeGroupLabel,
-  getPublicationStatusLabel,
-  getReadingStatusLabel,
-  getSourceLanguageLabel,
-} from '../../constants/editionConstants';
+import { joinNamesFromArray } from '../../utils/textUtils';
+import { formatPersianNumber, formatPersianYear } from '../../utils/bilingual';
 import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
 import EditHistorySection from './EditHistorySection';
-import ProductionsSection from './ProductionsSection';
-import PlayScriptAndContactSection from './PlayScriptAndContactSection';
+import PlayDetailBody from './PlayDetailBody';
+import { formatPlayLibraryLabel } from './playDetailHelpers';
 import type { Edition, Work } from '../../types';
 
 const EditModal = lazy(() => import('./EditModal'));
@@ -216,13 +202,7 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
     );
   }
 
-  const tags = edition.edition_tags?.map((et) => et.taxonomy?.label_fa).filter(Boolean) || [];
-  const refs = edition.external_references || [];
-  const writtenYearLabel = formatWrittenYear(
-    edition.original_year,
-    work?.source_language,
-    edition.original_year_calendar
-  );
+  const libraryEntry = libraryEntryMap.get(edition.id) || null;
 
   return (
     <main className="max-w-4xl mx-auto space-y-6" dir="rtl">
@@ -241,7 +221,6 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
 
       {/* Main Play Sheet */}
       <article className="surface-card rounded-2xl overflow-hidden">
-        {/* Header */}
         <header className="p-6 border-b border-border flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div className="min-w-0 space-y-1.5">
             <div className="flex items-center gap-2 flex-wrap">
@@ -249,17 +228,11 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
                 <bdi>{edition.title_fa}</bdi>
               </h1>
               {edition.is_verified ? (
-                <span
-                  title="تأییدشده"
-                  aria-label="تأییدشده"
-                  className="text-success"
-                >
+                <span title="تأییدشده" aria-label="تأییدشده" className="text-success">
                   <CheckCircle2 className="w-5 h-5" strokeWidth={2} aria-hidden="true" />
                 </span>
               ) : (
-                <span
-                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-warning-soft border border-warning/30 text-warning text-xs font-semibold"
-                >
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-warning-soft border border-warning/30 text-warning text-xs font-semibold">
                   <AlertTriangle className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
                   <span>تأییدنشده</span>
                 </span>
@@ -281,31 +254,18 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             {user?.id ? (
-              (() => {
-                const entry = libraryEntryMap.get(edition.id) || null;
-                const label = entry
-                  ? [
-                      entry.is_owned ? 'دارم' : null,
-                      entry.reading_status ? getReadingStatusLabel(entry.reading_status) : null,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ') || 'در کتابخانه'
-                  : 'افزودن به کتابخانه';
-                return (
-                  <button
-                    type="button"
-                    onClick={() => setShowLibraryModal(true)}
-                    className={`inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
-                      entry
-                        ? 'border-accent/35 bg-accent-soft text-accent hover:border-accent'
-                        : 'border-border-strong bg-surface hover:border-accent hover:text-accent text-ink'
-                    }`}
-                  >
-                    <BookMarked className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                    <span>{label}</span>
-                  </button>
-                );
-              })()
+              <button
+                type="button"
+                onClick={() => setShowLibraryModal(true)}
+                className={`inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+                  libraryEntry
+                    ? 'border-accent/35 bg-accent-soft text-accent hover:border-accent'
+                    : 'border-border-strong bg-surface hover:border-accent hover:text-accent text-ink'
+                }`}
+              >
+                <BookMarked className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>{formatPlayLibraryLabel(libraryEntry)}</span>
+              </button>
             ) : (
               <Link
                 to="/login"
@@ -333,292 +293,15 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
 
         {/* Body */}
         <div className="p-6 space-y-6">
-          {!edition.is_verified && (
-            <div
-              role="status"
-              className="flex items-start gap-2.5 p-3.5 rounded-xl bg-warning-soft border border-warning/30 text-sm text-ink"
-            >
-              <AlertTriangle className="w-4 h-4 text-warning shrink-0 mt-0.5" strokeWidth={2} aria-hidden="true" />
-              <div>
-                <span className="font-bold text-warning">تأییدنشده:</span>{' '}
-                <span>این اثر توسط یکی از کاربران ثبت شده و هنوز به تأیید ویراستاران نرسیده است.</span>
-              </div>
-            </div>
-          )}
-
-          {/* Core Metadata */}
-          <section>
-            <h2 className="text-sm font-bold text-accent mb-3">اطلاعات اصلی</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-              <div>
-                <span className="text-ink-muted">نویسنده:</span>{' '}
-                {playwrightNames.length > 0 ? (
-                  playwrightNames.map((pw, idx) => (
-                    <React.Fragment key={pw}>
-                      {idx > 0 && <span className="text-ink-muted">، </span>}
-                      <Link
-                        to={`/person/${encodeURIComponent(pw)}`}
-                        className="font-bold text-accent hover:underline"
-                      >
-                        <bdi>{pw}</bdi>
-                      </Link>
-                    </React.Fragment>
-                  ))
-                ) : (
-                  <strong className="text-ink">نامشخص</strong>
-                )}
-              </div>
-
-              {translatorNames.length > 0 && (
-                <div>
-                  <span className="text-ink-muted">مترجم:</span>{' '}
-                  {translatorNames.map((tr, idx) => (
-                    <React.Fragment key={tr}>
-                      {idx > 0 && <span className="text-ink-muted">، </span>}
-                      <Link
-                        to={`/person/${encodeURIComponent(tr)}`}
-                        className="font-bold text-accent hover:underline"
-                      >
-                        <bdi>{tr}</bdi>
-                      </Link>
-                    </React.Fragment>
-                  ))}
-                </div>
-              )}
-
-              <div>
-                <span className="text-ink-muted">زبان اصلی اثر:</span>{' '}
-                <strong className="text-ink">
-                  {getSourceLanguageLabel(work?.source_language)}
-                </strong>
-              </div>
-
-              {edition.translated_from_language && (
-                <div>
-                  <span className="text-ink-muted">ترجمه از زبان غیراصلی:</span>{' '}
-                  <strong className="text-ink">
-                    {getSourceLanguageLabel(edition.translated_from_language)}
-                  </strong>
-                </div>
-              )}
-
-              <div>
-                <span className="text-ink-muted">وضعیت انتشار:</span>{' '}
-                <strong className="text-ink">
-                  {getPublicationStatusLabel(edition.publication_status)}
-                </strong>
-              </div>
-
-              {writtenYearLabel && (
-                <div>
-                  <span className="text-ink-muted">تاریخ نگارش:</span>{' '}
-                  <strong className="text-ink tabular-nums">{writtenYearLabel}</strong>
-                </div>
-              )}
-
-              {work?.playwright_latin && work.playwright_latin.length > 0 && (
-                <div>
-                  <span className="text-ink-muted">نویسنده (لاتین):</span>{' '}
-                  <strong className="text-ink" dir="ltr">
-                    {joinNamesFromArray(work.playwright_latin)}
-                  </strong>
-                </div>
-              )}
-
-              {edition.translator_latin && edition.translator_latin.length > 0 && (
-                <div>
-                  <span className="text-ink-muted">مترجم (لاتین):</span>{' '}
-                  <strong className="text-ink" dir="ltr">
-                    {joinNamesFromArray(edition.translator_latin)}
-                  </strong>
-                </div>
-              )}
-            </div>
-          </section>
-
-          {/* Stage Productions Timeline (Phase 2) */}
-          <ProductionsSection
+          <PlayDetailBody
             edition={edition}
             user={user}
             canModerate={canModerate}
+            variant="page"
+            inRouter
             onProductionAdded={() => refreshData()}
             onProductionChanged={() => refreshData()}
           />
-
-          {/* Publication */}
-          {((edition.publication_status !== 'staged_unpublished' &&
-            edition.publication_status !== 'unproduced') ||
-            edition.publisher ||
-            edition.isbn ||
-            edition.publication_year_solar ||
-            edition.publication_year_gregorian ||
-            edition.page_count ||
-            edition.book_id) && (
-          <section className="pt-4 border-t border-border">
-            <h2 className="text-sm font-bold text-accent mb-3">نشر</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm tabular-nums">
-              <div>
-                <span className="text-ink-muted">ناشر:</span>{' '}
-                {edition.publisher ? (
-                  <Link
-                    to={`/publishers/${encodeURIComponent(edition.publisher)}`}
-                    className="inline-flex items-center gap-1 font-bold text-accent hover:underline"
-                  >
-                    <Building2 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                    <bdi>{edition.publisher}</bdi>
-                  </Link>
-                ) : (
-                  <strong className="text-ink">—</strong>
-                )}
-              </div>
-              <div>
-                <span className="text-ink-muted">سال شمسی:</span>{' '}
-                <strong className="text-ink">
-                  {edition.publication_year_solar ? formatPersianYear(edition.publication_year_solar) : '—'}
-                </strong>
-              </div>
-              <div>
-                <span className="text-ink-muted">سال میلادی:</span>{' '}
-                <strong className="text-ink" dir="ltr">
-                  {edition.publication_year_gregorian ? formatPersianYear(edition.publication_year_gregorian) : '—'}
-                </strong>
-              </div>
-              <div>
-                <span className="text-ink-muted">شابک:</span>{' '}
-                <strong className="text-ink" dir="ltr">{edition.isbn || '—'}</strong>
-              </div>
-              {edition.page_count && (
-                <div>
-                  <span className="text-ink-muted">تعداد صفحات:</span>{' '}
-                  <strong className="text-ink">{formatPersianNumber(edition.page_count)} صفحه</strong>
-                </div>
-              )}
-              {edition.book_id && (
-                <div>
-                  <span className="text-ink-muted">کتاب مرجع:</span>{' '}
-                  <Link
-                    to={`/book/${edition.book_id}`}
-                    className="inline-flex items-center gap-1 font-bold text-accent hover:underline"
-                  >
-                    <BookOpen className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                    <bdi>{edition.book_title_fa || edition.collection_title || 'مشاهدهٔ کتاب'}</bdi>
-                  </Link>
-                </div>
-              )}
-            </div>
-          </section>
-          )}
-
-          {/* Cast & Duration */}
-          {(edition.cast_total != null || edition.duration_minutes != null || (edition.cast_age_groups?.length || 0) > 0) && (
-            <section className="pt-4 border-t border-border space-y-2">
-              <h2 className="text-sm font-bold text-accent mb-3">بازیگران و اجرا</h2>
-              <div className="flex flex-wrap items-center gap-4 text-sm tabular-nums">
-                {edition.cast_total != null && (
-                  <span>
-                    <span className="text-ink-muted">تعداد بازیگران:</span>{' '}
-                    <strong className="text-ink">
-                      {edition.cast_total === 1 ? 'مونولوگ (۱ نفر)' : `${formatPersianNumber(edition.cast_total)} نفر`}
-                    </strong>
-                    {(edition.cast_men || edition.cast_women || edition.cast_nonspecific) ? (
-                      <span className="text-ink-muted ms-1.5 text-xs">
-                        (
-                        {[
-                          edition.cast_men ? `${formatPersianNumber(edition.cast_men)} مرد` : null,
-                          edition.cast_women ? `${formatPersianNumber(edition.cast_women)} زن` : null,
-                          edition.cast_nonspecific ? `${formatPersianNumber(edition.cast_nonspecific)} نامشخص` : null,
-                        ]
-                          .filter(Boolean)
-                          .join(' • ')}
-                        )
-                      </span>
-                    ) : null}
-                  </span>
-                )}
-                {edition.duration_minutes != null && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <Clock className="w-4 h-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
-                    <strong className="text-ink">{formatPersianNumber(edition.duration_minutes)} دقیقه</strong>
-                  </span>
-                )}
-              </div>
-              {edition.cast_age_groups && edition.cast_age_groups.length > 0 && (
-                <div className="flex items-center gap-2 flex-wrap pt-1">
-                  <span className="text-xs text-ink-muted">رده‌های سنی:</span>
-                  {edition.cast_age_groups.map((g) => (
-                    <span key={g} className="px-2.5 py-0.5 rounded-full bg-accent-soft text-accent text-xs font-semibold">
-                      {getCastAgeGroupLabel(g)}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </section>
-          )}
-
-          {/* Synopsis */}
-          {edition.synopsis && (
-            <section className="pt-4 border-t border-border">
-              <h2 className="text-sm font-bold text-accent mb-3">خلاصه</h2>
-              <p className="text-sm text-ink leading-relaxed max-w-[70ch]">
-                <bdi>{edition.synopsis}</bdi>
-              </p>
-            </section>
-          )}
-
-          {/* PDF Script Sample & Privacy-Preserving Contact Relay (Phase 3) */}
-          <PlayScriptAndContactSection edition={edition} user={user} />
-
-          {/* Tags */}
-          {tags.length > 0 && (
-            <section className="pt-4 border-t border-border">
-              <h2 className="text-sm font-bold text-accent mb-3">برچسب‌ها</h2>
-              <div className="flex flex-wrap gap-2">
-                {tags.map((tag) => (
-                  <span key={tag} className="px-3 py-1 bg-subtle text-ink rounded-full text-xs font-medium">
-                    <bdi>{tag}</bdi>
-                  </span>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* External References */}
-          {refs.length > 0 && (
-            <section className="pt-4 border-t border-border">
-              <h2 className="text-sm font-bold text-accent mb-3">لینک‌های خارجی</h2>
-              <div className="space-y-2">
-                {refs.map((ref, idx) => {
-                  const safeHref = sanitizeUrl(ref.url);
-                  if (safeHref === 'about:blank') return null;
-                  let host = '';
-                  try {
-                    host = new URL(safeHref).hostname.replace(/^www\./, '');
-                  } catch {
-                    host = ref.url;
-                  }
-                  return (
-                    <a
-                      key={ref.id || `${ref.url}-${idx}`}
-                      href={safeHref}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl bg-subtle hover:bg-accent-soft border border-border hover:border-accent/30 transition-colors group"
-                    >
-                      <span className="inline-flex items-center gap-2 min-w-0">
-                        <ExternalLink className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                        <span className="text-sm font-medium text-ink group-hover:text-accent truncate">
-                          {ref.title ? <bdi>{ref.title}</bdi> : <bdi dir="ltr">{host}</bdi>}
-                        </span>
-                      </span>
-                      <span className="text-xs text-ink-muted shrink-0 truncate max-w-[160px]" dir="ltr">
-                        {host}
-                      </span>
-                    </a>
-                  );
-                })}
-              </div>
-            </section>
-          )}
 
           {/* Other Editions */}
           {otherEditions.length > 0 && (
@@ -664,7 +347,6 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
             </section>
           )}
 
-          {/* Edit History (lazy-loaded on expand, moderators only) */}
           <EditHistorySection editionId={edition.id} canModerate={canModerate} />
         </div>
 
@@ -788,7 +470,7 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
             userId={user.id}
             editionId={edition.id}
             editionTitle={edition.title_fa}
-            initialEntry={libraryEntryMap.get(edition.id) || null}
+            initialEntry={libraryEntry}
             lists={libraryLists}
             tags={libraryTags}
             autoFillDates={libraryPreferences.auto_fill_reading_dates}

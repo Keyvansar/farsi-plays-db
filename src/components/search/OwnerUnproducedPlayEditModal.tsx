@@ -2,14 +2,12 @@ import React, { useMemo, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
-import { ExternalLink, FileText, Mail, Plus, Trash2, Upload, X } from 'lucide-react';
+import { ExternalLink, FileText, Mail, Trash2, Upload, X } from 'lucide-react';
 import { toast } from 'sonner';
 import Modal from '../ui/Modal';
 import FieldError from '../ui/FieldError';
 import { supabase } from '../../lib/supabase';
-import { CAST_AGE_GROUP_OPTIONS, SOURCE_LANGUAGE_OPTIONS } from '../../constants/editionConstants';
-import { formatPersianNumber, parseFlexibleDigits } from '../../utils/bilingual';
-import { normalizeFarsi } from '../../utils/textUtils';
+import { formatPersianNumber } from '../../utils/bilingual';
 import { useCastTotal } from '../../hooks/useCastTotal';
 import { updateUnproducedPlayByOwner } from '../submit/submitActions';
 import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
@@ -27,6 +25,16 @@ import {
   validateScriptSampleFile,
 } from '../../utils/scriptSampleUpload';
 import { useSignedScriptSampleUrl } from '../../hooks/useSignedScriptSampleUrl';
+import {
+  OwnerPlayCastSection,
+  OwnerPlayIdentityFields,
+  OwnerPlayTagEditor,
+} from './OwnerPlayMetadataFields';
+import {
+  buildOwnerPlayDefaultValues,
+  computeCastWarning,
+  OWNER_FORM_INPUT_CLASS,
+} from './playDetailHelpers';
 import type { Edition } from '../../types';
 
 interface OwnerUnproducedPlayEditModalProps {
@@ -36,9 +44,6 @@ interface OwnerUnproducedPlayEditModalProps {
   onSaved?: () => void;
 }
 
-const inputClass =
-  'w-full min-h-[42px] px-3.5 py-2 border border-border-strong rounded-xl bg-surface text-ink text-sm focus:border-accent focus:ring-2 focus:ring-accent/20';
-
 export default function OwnerUnproducedPlayEditModal({
   edition,
   userId,
@@ -47,47 +52,18 @@ export default function OwnerUnproducedPlayEditModal({
 }: OwnerUnproducedPlayEditModalProps) {
   const queryClient = useQueryClient();
   const [submitting, setSubmitting] = useState(false);
-  const [tagInput, setTagInput] = useState('');
   const [newSampleFile, setNewSampleFile] = useState<File | null>(null);
   const [sampleFileError, setSampleFileError] = useState<string | null>(null);
   const [clearSample, setClearSample] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const defaultValues = useMemo<UnproducedPlayFormData>(() => {
-    const work = edition.works;
-    const resolvedCal: 'solar' | 'gregorian' | 'bce' =
-      edition.original_year != null && edition.original_year < 0
-        ? 'bce'
-        : edition.original_year_calendar || (work?.source_language === 'fa' ? 'solar' : 'gregorian');
-
     return {
-      title_fa: edition.title_fa || '',
-      playwright_fa: (work?.playwright_fa || []).join('، '),
-      playwright_latin: (work?.playwright_latin || []).join(', '),
-      source_language: work?.source_language || 'fa',
-      translator_fa: (edition.translator_fa || []).join('، '),
-      translator_latin: (edition.translator_latin || []).join(', '),
-      original_title: work?.original_title || '',
-      title_en: work?.title_en || '',
-      alternative_titles: (work?.alternative_titles || []).join('، '),
-      original_year: edition.original_year != null ? String(Math.abs(edition.original_year)) : '',
-      original_year_calendar: resolvedCal,
-      cast_men: edition.cast_men?.toString() || '',
-      cast_women: edition.cast_women?.toString() || '',
-      cast_nonspecific: edition.cast_nonspecific?.toString() || '',
-      cast_total: edition.cast_total?.toString() || '',
-      cast_unknown:
-        !edition.cast_total && !edition.cast_men && !edition.cast_women && !edition.cast_nonspecific,
-      duration_minutes: edition.duration_minutes?.toString() || '',
+      ...buildOwnerPlayDefaultValues(edition),
       cast_age_groups: Array.isArray(edition.cast_age_groups) ? edition.cast_age_groups : [],
-      synopsis: edition.synopsis || '',
       script_sample_page_count: edition.script_sample_page_count?.toString() || '',
       script_sample_note: edition.script_sample_note || '',
       allow_contact_requests: edition.allow_contact_requests ?? true,
-      tags:
-        edition.edition_tags
-          ?.map((et) => et.taxonomy?.label_fa)
-          .filter((t): t is string => Boolean(t)) || [],
       submitter_name: '',
       submitter_email: '',
     };
@@ -123,36 +99,10 @@ export default function OwnerUnproducedPlayEditModal({
     refetch: refetchExistingSampleUrl,
   } = useSignedScriptSampleUrl(edition.id, edition.script_sample_path, !clearSample);
 
-  const castWarning = useMemo(() => {
-    if (castUnknown) return '';
-    const parseCount = (val: unknown) => {
-      const parsed = parseInt(parseFlexibleDigits(String(val ?? '')), 10);
-      return Number.isNaN(parsed) ? 0 : parsed;
-    };
-    const sum = parseCount(castMen) + parseCount(castWomen) + parseCount(castNonspecific);
-    const total = parseCount(castTotal);
-    if (castTotal && sum > 0 && total !== sum) {
-      return `مجموع بازیگران (${formatPersianNumber(total)}) با جمع جزئیات (${formatPersianNumber(sum)}) مطابقت ندارد.`;
-    }
-    return '';
-  }, [castMen, castWomen, castNonspecific, castTotal, castUnknown]);
-
-  const handleAddTag = () => {
-    const clean = normalizeFarsi(tagInput);
-    if (!clean) return;
-    if (!watchedTags.includes(clean)) {
-      setValue('tags', [...watchedTags, clean], { shouldDirty: true });
-    }
-    setTagInput('');
-  };
-
-  const handleRemoveTag = (tagToRemove: string) => {
-    setValue(
-      'tags',
-      watchedTags.filter((t) => t !== tagToRemove),
-      { shouldDirty: true }
-    );
-  };
+  const castWarning = useMemo(
+    () => computeCastWarning(castMen, castWomen, castNonspecific, castTotal, castUnknown),
+    [castMen, castWomen, castNonspecific, castTotal, castUnknown]
+  );
 
   const toggleAgeGroup = (groupValue: string) => {
     const current = Array.isArray(castAgeGroups) ? castAgeGroups : [];
@@ -244,111 +194,12 @@ export default function OwnerUnproducedPlayEditModal({
           تا پیش از تأیید نهایی توسط ویراستاران، می‌توانید مشخصات، خلاصه، فایل نمونهٔ PDF و تنظیمات تماس این نمایشنامه را ویرایش کنید.
         </p>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="sm:col-span-2">
-            <label htmlFor="owner-unp-title" className="block text-sm font-semibold text-ink mb-1">
-              عنوان نمایشنامه *
-            </label>
-            <input id="owner-unp-title" type="text" {...register('title_fa')} className={inputClass} />
-            <FieldError id="owner-unp-title-err" message={errors.title_fa?.message} />
-          </div>
-
-          <div>
-            <label htmlFor="owner-unp-pw" className="block text-sm font-semibold text-ink mb-1">
-              نویسنده *
-            </label>
-            <input id="owner-unp-pw" type="text" {...register('playwright_fa')} className={inputClass} />
-            <FieldError id="owner-unp-pw-err" message={errors.playwright_fa?.message} />
-          </div>
-
-          <div>
-            <label htmlFor="owner-unp-pw-latin" className="block text-sm font-semibold text-ink mb-1">
-              نام لاتین نویسنده
-            </label>
-            <input
-              id="owner-unp-pw-latin"
-              type="text"
-              dir="ltr"
-              {...register('playwright_latin')}
-              className={`${inputClass} text-start`}
-            />
-          </div>
-
-          <div>
-            <label htmlFor="owner-unp-lang" className="block text-sm font-semibold text-ink mb-1">
-              زبان اصلی
-            </label>
-            <select id="owner-unp-lang" {...register('source_language')} className={inputClass}>
-              {SOURCE_LANGUAGE_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="owner-unp-year" className="block text-sm font-semibold text-ink mb-1">
-              سال نگارش
-            </label>
-            <div className="flex gap-2">
-              <input
-                id="owner-unp-year"
-                type="text"
-                inputMode="numeric"
-                dir="ltr"
-                {...register('original_year')}
-                className={`${inputClass} tabular-nums text-center`}
-              />
-              <select
-                aria-label="تقویم سال نگارش"
-                {...register('original_year_calendar')}
-                className="min-h-[42px] px-2.5 border border-border-strong rounded-xl text-xs font-semibold bg-surface text-ink"
-              >
-                <option value="solar">شمسی</option>
-                <option value="gregorian">میلادی</option>
-                <option value="bce">ق.م</option>
-              </select>
-            </div>
-            <FieldError id="owner-unp-year-err" message={errors.original_year?.message} />
-          </div>
-
-          {sourceLanguage !== 'fa' && (
-            <>
-              <div>
-                <label htmlFor="owner-unp-tr" className="block text-sm font-semibold text-ink mb-1">
-                  مترجم *
-                </label>
-                <input id="owner-unp-tr" type="text" {...register('translator_fa')} className={inputClass} />
-                <FieldError id="owner-unp-tr-err" message={errors.translator_fa?.message} />
-              </div>
-              <div>
-                <label htmlFor="owner-unp-tr-latin" className="block text-sm font-semibold text-ink mb-1">
-                  نام لاتین مترجم
-                </label>
-                <input
-                  id="owner-unp-tr-latin"
-                  type="text"
-                  dir="ltr"
-                  {...register('translator_latin')}
-                  className={`${inputClass} text-start`}
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <label htmlFor="owner-unp-orig-title" className="block text-sm font-semibold text-ink mb-1">
-                  عنوان اصلی
-                </label>
-                <input
-                  id="owner-unp-orig-title"
-                  type="text"
-                  dir="auto"
-                  {...register('original_title')}
-                  className={inputClass}
-                />
-              </div>
-            </>
-          )}
-        </div>
+        <OwnerPlayIdentityFields
+          register={register}
+          errors={errors}
+          sourceLanguage={sourceLanguage}
+          idPrefix="owner-unp"
+        />
 
         {/* Mandatory Synopsis */}
         <div>
@@ -497,7 +348,7 @@ export default function OwnerUnproducedPlayEditModal({
                 inputMode="numeric"
                 dir="ltr"
                 {...register('script_sample_page_count')}
-                className={`${inputClass} tabular-nums text-center`}
+                className={`${OWNER_FORM_INPUT_CLASS} tabular-nums text-center`}
               />
               <FieldError
                 id="owner-unp-sample-pages-err"
@@ -512,166 +363,29 @@ export default function OwnerUnproducedPlayEditModal({
                 id="owner-unp-sample-note"
                 type="text"
                 {...register('script_sample_note')}
-                className={inputClass}
+                className={OWNER_FORM_INPUT_CLASS}
               />
               <FieldError id="owner-unp-sample-note-err" message={errors.script_sample_note?.message} />
             </div>
           </div>
         </div>
 
-        {/* Cast, Duration & Age Groups */}
-        <div className="space-y-3">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div>
-              <label htmlFor="owner-unp-women" className="block text-xs font-semibold text-ink mb-1">
-                بازیگر زن
-              </label>
-              <input
-                id="owner-unp-women"
-                type="text"
-                inputMode="numeric"
-                dir="ltr"
-                disabled={castUnknown}
-                {...register('cast_women')}
-                className={`${inputClass} tabular-nums text-center`}
-              />
-            </div>
-            <div>
-              <label htmlFor="owner-unp-men" className="block text-xs font-semibold text-ink mb-1">
-                بازیگر مرد
-              </label>
-              <input
-                id="owner-unp-men"
-                type="text"
-                inputMode="numeric"
-                dir="ltr"
-                disabled={castUnknown}
-                {...register('cast_men')}
-                className={`${inputClass} tabular-nums text-center`}
-              />
-            </div>
-            <div>
-              <label htmlFor="owner-unp-nonsp" className="block text-xs font-semibold text-ink mb-1">
-                نامشخص
-              </label>
-              <input
-                id="owner-unp-nonsp"
-                type="text"
-                inputMode="numeric"
-                dir="ltr"
-                disabled={castUnknown}
-                {...register('cast_nonspecific')}
-                className={`${inputClass} tabular-nums text-center`}
-              />
-            </div>
-            <div>
-              <label htmlFor="owner-unp-total" className="block text-xs font-semibold text-ink mb-1">
-                جمع کل
-              </label>
-              <input
-                id="owner-unp-total"
-                type="text"
-                inputMode="numeric"
-                dir="ltr"
-                disabled={castUnknown}
-                {...register('cast_total')}
-                className={`${inputClass} tabular-nums text-center font-semibold`}
-              />
-            </div>
-          </div>
-          {castWarning && <p className="text-xs text-warning">{castWarning}</p>}
+        <OwnerPlayCastSection
+          register={register}
+          errors={errors}
+          idPrefix="owner-unp"
+          castUnknown={Boolean(castUnknown)}
+          castWarning={castWarning}
+          showUnknownCheckbox
+          castAgeGroups={castAgeGroups}
+          onToggleAgeGroup={toggleAgeGroup}
+        />
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
-            <div>
-              <label htmlFor="owner-unp-dur" className="block text-xs font-semibold text-ink mb-1">
-                مدت زمان تقریبی اجرا (دقیقه)
-              </label>
-              <input
-                id="owner-unp-dur"
-                type="text"
-                inputMode="numeric"
-                dir="ltr"
-                {...register('duration_minutes')}
-                className={`${inputClass} tabular-nums text-center`}
-              />
-              <FieldError id="owner-unp-dur-err" message={errors.duration_minutes?.message} />
-            </div>
-            <div>
-              <span className="block text-xs font-semibold text-ink mb-1">ردهٔ سنی</span>
-              <div className="flex flex-wrap gap-1.5">
-                {CAST_AGE_GROUP_OPTIONS.map((opt) => {
-                  const active = castAgeGroups.includes(opt.value);
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => toggleAgeGroup(opt.value)}
-                      className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold border cursor-pointer ${
-                        active
-                          ? 'bg-accent text-accent-fg border-accent'
-                          : 'bg-surface text-ink-muted border-border-strong hover:text-ink'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Tags */}
-        <div className="space-y-2">
-          <label htmlFor="owner-unp-tag-input" className="block text-xs font-semibold text-ink">
-            برچسب‌ها
-          </label>
-          <div className="flex gap-2">
-            <input
-              id="owner-unp-tag-input"
-              type="text"
-              value={tagInput}
-              onChange={(e) => setTagInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  handleAddTag();
-                }
-              }}
-              placeholder="برچسب جدید..."
-              className={inputClass}
-            />
-            <button
-              type="button"
-              onClick={handleAddTag}
-              className="min-h-[42px] px-3.5 rounded-xl border border-border-strong bg-subtle text-ink text-xs font-semibold inline-flex items-center gap-1 hover:border-accent cursor-pointer shrink-0"
-            >
-              <Plus className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
-              <span>افزودن</span>
-            </button>
-          </div>
-          {watchedTags.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 pt-1">
-              {watchedTags.map((tag) => (
-                <span
-                  key={tag}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-subtle border border-border text-xs text-ink"
-                >
-                  <bdi>{tag}</bdi>
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveTag(tag)}
-                    aria-label={`حذف برچسب ${tag}`}
-                    className="text-ink-muted hover:text-danger cursor-pointer"
-                  >
-                    <X className="w-3 h-3" strokeWidth={2} aria-hidden="true" />
-                  </button>
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
+        <OwnerPlayTagEditor
+          idPrefix="owner-unp"
+          tags={watchedTags}
+          onChange={(nextTags) => setValue('tags', nextTags, { shouldDirty: true })}
+        />
 
         {/* Contact Relay Toggle */}
         <div className="p-3.5 rounded-xl border border-border bg-subtle/40">

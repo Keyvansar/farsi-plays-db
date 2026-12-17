@@ -3,29 +3,14 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import type { User } from '@supabase/supabase-js';
 import {
-  Award,
-  BadgeCheck,
-  BarChart3,
-  Calendar,
-  ExternalLink,
   Feather,
-  GitMerge,
-  Globe,
   Languages,
   Layers,
-  Link2,
-  Mail,
-  MapPin,
-  Pencil,
-  Plus,
   RotateCcw,
   Search,
-  UserCheck,
-  Users,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { supabase } from '../../lib/supabase';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import {
   useLibraryEntryMap,
@@ -33,13 +18,19 @@ import {
   usePublicReadingProfile,
 } from '../../hooks/useUserAccount';
 import { computeLibraryAnalytics } from '../../utils/libraryAnalytics';
-import { isAccountMigrationMissingError } from '../account/accountActions';
 import { getEditionFull } from '../submit/submitActions';
 import SearchResults from '../search/SearchResults';
 import PlayDetailModal from '../search/PlayDetailModal';
 import BookDetailModal from '../search/BookDetailModal';
 import SortControl from '../ui/SortControl';
 import DirectorDeskIcon from '../ui/DirectorDeskIcon';
+import DirectedProductionCard from './DirectedProductionCard';
+import PersonProfileHeader from './PersonProfileHeader';
+import {
+  fetchLegacyPersonBioProfile,
+  fetchPersonEditions,
+  fetchUnifiedPersonProfile,
+} from './personProfileQueries';
 import {
   PUBLICATION_STATUS_OPTIONS,
   getPersonProfilePath,
@@ -47,23 +38,19 @@ import {
 } from '../../constants/editionConstants';
 import {
   formatPersianNumber,
-  formatPersianYear,
   mirrorHorizontalInRTL,
 } from '../../utils/bilingual';
 import {
-  joinNamesFromArray,
   normalizeFarsi,
   sanitizeUrl,
 } from '../../utils/textUtils';
 import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
 import type {
   Book,
-  DirectedProductionItem,
   Edition,
   PersonProfile,
   PersonRole,
   SortOption,
-  UnifiedPersonProfile,
   Work,
 } from '../../types';
 
@@ -79,198 +66,6 @@ const LinkWorkToPersonModal = lazy(() => import('./LinkWorkToPersonModal'));
 
 type ProfileRoleTab = 'all' | PersonRole;
 
-interface SearchEditionsRpcRow {
-  edition_id: string;
-  work_id: string;
-  title_fa: string;
-  publisher: string | null;
-  publication_status: string;
-  publication_year_solar: number | null;
-  publication_year_gregorian: number | null;
-  original_year: number | null;
-  original_year_calendar?: 'solar' | 'gregorian' | null;
-  page_count: number | null;
-  page_range?: string | null;
-  position_in_book?: number | null;
-  isbn: string | null;
-  synopsis: string | null;
-  cast_men: number | null;
-  cast_women: number | null;
-  cast_nonspecific: number | null;
-  cast_total: number | null;
-  duration_minutes?: number | null;
-  cast_age_groups?: string[] | null;
-  is_in_collection: boolean;
-  collection_title: string | null;
-  translator_fa?: string[] | null;
-  translator_latin?: string[] | null;
-  is_verified: boolean;
-  flag_count: number;
-  book_id?: string | null;
-  book_title_fa?: string | null;
-  book_total_page_count?: number | null;
-  book_is_collection?: boolean | null;
-  book_play_count?: number | null;
-  work_edition_count?: number;
-  work_playwright_fa?: string[] | null;
-  work_playwright_latin?: string[] | null;
-  work_original_title: string | null;
-  work_title_en?: string | null;
-  work_source_language: string;
-  work_alternative_titles?: string[] | null;
-  edition_tags?: Edition['edition_tags'];
-  external_references?: Edition['external_references'];
-  total_count?: number;
-}
-
-async function fetchPersonEditions(
-  role: 'playwright' | 'translator',
-  personName: string,
-  sortBy: SortOption = 'newest'
-): Promise<{ results: Edition[]; totalCount: number }> {
-  if (!supabase || !personName) return { results: [], totalCount: 0 };
-  const targetName = normalizeFarsi(personName) || personName.trim();
-  if (!targetName) return { results: [], totalCount: 0 };
-
-  const PAGE_SIZE = 100;
-  const MAX_PAGES = 100;
-  const seenIds = new Set<string>();
-  const allRows: SearchEditionsRpcRow[] = [];
-  let reportedTotalCount = 0;
-
-  for (let pageNumber = 1; pageNumber <= MAX_PAGES; pageNumber++) {
-    const { data, error } = await supabase.rpc('search_editions', {
-      search_term: '',
-      search_scope: 'all',
-      playwrights: role === 'playwright' ? [targetName] : [],
-      translators: role === 'translator' ? [targetName] : [],
-      page_number: pageNumber,
-      page_size: PAGE_SIZE,
-      sort_by: sortBy,
-    });
-
-    if (error) throw error;
-
-    const batch = (data as SearchEditionsRpcRow[] | null) || [];
-    if (pageNumber === 1 && batch[0]?.total_count) {
-      reportedTotalCount = Number(batch[0].total_count);
-    }
-
-    for (const row of batch) {
-      if (!seenIds.has(row.edition_id)) {
-        seenIds.add(row.edition_id);
-        allRows.push(row);
-      }
-    }
-
-    if (batch.length < PAGE_SIZE) break;
-    if (reportedTotalCount > 0 && allRows.length >= reportedTotalCount) break;
-  }
-
-  const results: Edition[] = allRows.map((row) => ({
-    id: row.edition_id,
-    work_id: row.work_id,
-    title_fa: row.title_fa,
-    publisher: row.publisher,
-    publication_status: row.publication_status,
-    publication_year_solar: row.publication_year_solar,
-    publication_year_gregorian: row.publication_year_gregorian,
-    original_year: row.original_year,
-    original_year_calendar: row.original_year_calendar ?? null,
-    page_count: row.page_count,
-    page_range: row.page_range ?? null,
-    position_in_book: row.position_in_book ?? null,
-    isbn: row.isbn,
-    synopsis: row.synopsis,
-    cast_men: row.cast_men,
-    cast_women: row.cast_women,
-    cast_nonspecific: row.cast_nonspecific,
-    cast_total: row.cast_total,
-    duration_minutes: row.duration_minutes ?? null,
-    cast_age_groups: row.cast_age_groups || [],
-    is_in_collection: row.is_in_collection,
-    collection_title: row.collection_title,
-    translator_fa: row.translator_fa || [],
-    translator_latin: row.translator_latin || [],
-    is_verified: row.is_verified,
-    flag_count: row.flag_count,
-    book_id: row.book_id ?? null,
-    book_title_fa: row.book_title_fa ?? null,
-    book_total_page_count: row.book_total_page_count ?? null,
-    book_is_collection: row.book_is_collection ?? row.is_in_collection,
-    book_play_count: row.book_play_count ?? 0,
-    work_edition_count: row.work_edition_count,
-    works: {
-      id: row.work_id,
-      playwright_fa: row.work_playwright_fa || [],
-      playwright_latin: row.work_playwright_latin || [],
-      original_title: row.work_original_title,
-      title_en: row.work_title_en ?? null,
-      source_language: row.work_source_language,
-      alternative_titles: row.work_alternative_titles || [],
-    },
-    edition_tags: row.edition_tags || [],
-    external_references: row.external_references || [],
-  }));
-
-  return {
-    results,
-    totalCount: Math.max(reportedTotalCount, results.length),
-  };
-}
-
-async function fetchUnifiedPersonProfile(personName: string): Promise<UnifiedPersonProfile | null> {
-  if (!supabase || !personName) return null;
-  const { data, error } = await supabase.rpc('get_person_unified_profile', {
-    p_person_name: personName,
-  });
-
-  if (error) {
-    if (isAccountMigrationMissingError(error)) {
-      return null;
-    }
-    throw error;
-  }
-
-  const res = data as UnifiedPersonProfile | null;
-  if (!res?.success) return null;
-  return {
-    ...res,
-    roles: Array.isArray(res.roles) ? res.roles : [],
-    latin_names: Array.isArray(res.latin_names) ? res.latin_names : [],
-    directed_productions: Array.isArray(res.directed_productions) ? res.directed_productions : [],
-  };
-}
-
-async function fetchLegacyPersonBioProfile(personName: string): Promise<PersonProfile | null> {
-  if (!supabase || !personName) return null;
-  const norm = normalizeFarsi(personName);
-  const { data, error } = await supabase
-    .from('person_profiles')
-    .select('*')
-    .eq('person_name_norm', norm);
-
-  if (error || !Array.isArray(data) || data.length === 0) {
-    return null;
-  }
-
-  const rows = data as PersonProfile[];
-  const priority: Record<string, number> = { unified: 1, playwright: 2, translator: 3, director: 4 };
-  rows.sort((a, b) => (priority[a.role] ?? 5) - (priority[b.role] ?? 5));
-
-  const primary = rows[0];
-  return {
-    ...primary,
-    bio: rows.find((r) => r.bio)?.bio ?? null,
-    birth_year: rows.find((r) => r.birth_year)?.birth_year ?? null,
-    death_year: rows.find((r) => r.death_year)?.death_year ?? null,
-    nationality: rows.find((r) => r.nationality)?.nationality ?? null,
-    latin_name: rows.find((r) => r.latin_name)?.latin_name ?? null,
-    wikipedia_url: rows.find((r) => r.wikipedia_url)?.wikipedia_url ?? null,
-    website_url: rows.find((r) => r.website_url)?.website_url ?? null,
-  };
-}
-
 export interface PersonProfileViewProps {
   /**
    * Optional initial role context (e.g. from legacy /playwright/:name, /translator/:name,
@@ -281,160 +76,6 @@ export interface PersonProfileViewProps {
   role?: ProfileRoleTab;
   user: User | null;
   canModerate?: boolean;
-}
-
-function DirectedProductionCard({
-  production,
-  onOpenPlay,
-}: {
-  production: DirectedProductionItem;
-  onOpenPlay: (editionId: string) => void;
-}) {
-  const safeSource = production.source_url ? sanitizeUrl(production.source_url) : 'about:blank';
-  const locationText = [production.venue, production.city].filter(Boolean).join('، ');
-  const yearText = [
-    production.year_solar ? formatPersianYear(production.year_solar) : null,
-    production.year_gregorian ? formatPersianYear(production.year_gregorian) : null,
-  ]
-    .filter(Boolean)
-    .join(' / ');
-
-  return (
-    <article className="surface-card rounded-xl p-5 space-y-2.5">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-base font-bold text-ink">
-              <button
-                type="button"
-                onClick={() => onOpenPlay(production.edition_id)}
-                className="text-start hover:text-accent transition-colors cursor-pointer"
-              >
-                <bdi>{production.title_fa}</bdi>
-              </button>
-            </h3>
-            {production.is_premiere && (
-              <span className="text-xs font-semibold text-accent">· نخستین اجرا</span>
-            )}
-          </div>
-
-          {production.playwright_fa?.length > 0 && (
-            <p className="text-xs text-ink-muted">
-              <span>نویسنده: </span>
-              {production.playwright_fa.map((pw, idx) => (
-                <React.Fragment key={pw}>
-                  {idx > 0 && <span>، </span>}
-                  <Link
-                    to={getPersonProfilePath(pw)}
-                    className="font-semibold text-ink hover:text-accent transition-colors"
-                  >
-                    <bdi>{pw}</bdi>
-                  </Link>
-                </React.Fragment>
-              ))}
-              {production.translator_fa?.length > 0 && (
-                <>
-                  <span> · ترجمه: </span>
-                  {production.translator_fa.map((tr, idx) => (
-                    <React.Fragment key={tr}>
-                      {idx > 0 && <span>، </span>}
-                      <Link
-                        to={getPersonProfilePath(tr)}
-                        className="font-semibold text-ink hover:text-accent transition-colors"
-                      >
-                        <bdi>{tr}</bdi>
-                      </Link>
-                    </React.Fragment>
-                  ))}
-                </>
-              )}
-            </p>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          {yearText && (
-            <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink-muted tabular-nums">
-              <Calendar className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              <span>{yearText}</span>
-            </span>
-          )}
-          <Link
-            to={`/play/${production.edition_id}`}
-            className="text-xs font-semibold text-accent hover:underline whitespace-nowrap"
-          >
-            صفحهٔ نمایشنامه
-          </Link>
-        </div>
-      </div>
-
-      {(locationText || production.theater_group || production.festival || production.director_fa.length > 1) && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-muted">
-          {production.director_fa.length > 1 && (
-            <span>
-              کارگردانان:{' '}
-              {production.director_fa.map((dir, idx) => (
-                <React.Fragment key={dir}>
-                  {idx > 0 && '، '}
-                  <Link
-                    to={getPersonProfilePath(dir)}
-                    className="font-medium text-ink hover:text-accent transition-colors"
-                  >
-                    <bdi>{dir}</bdi>
-                  </Link>
-                </React.Fragment>
-              ))}
-            </span>
-          )}
-          {locationText && (
-            <span className="inline-flex items-center gap-1">
-              <MapPin className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              <bdi>{locationText}</bdi>
-            </span>
-          )}
-          {production.theater_group && (
-            <span className="inline-flex items-center gap-1">
-              <Users className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              <span>
-                گروه <bdi>{production.theater_group}</bdi>
-              </span>
-            </span>
-          )}
-          {production.festival && (
-            <span className="inline-flex items-center gap-1">
-              <Award className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              <bdi>{production.festival}</bdi>
-            </span>
-          )}
-        </div>
-      )}
-
-      {Array.isArray(production.cast_fa) && production.cast_fa.length > 0 && (
-        <p className="text-xs text-ink leading-relaxed">
-          <span className="text-ink-muted font-medium">بازیگران: </span>
-          <bdi>{joinNamesFromArray(production.cast_fa)}</bdi>
-        </p>
-      )}
-
-      {production.notes && (
-        <p className="text-xs text-ink-muted leading-relaxed">
-          <bdi>{production.notes}</bdi>
-        </p>
-      )}
-
-      {safeSource !== 'about:blank' && (
-        <a
-          href={safeSource}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
-        >
-          <ExternalLink className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-          <span>منبع اجرا</span>
-        </a>
-      )}
-    </article>
-  );
 }
 
 export default function PersonProfileView({
@@ -984,289 +625,35 @@ export default function PersonProfileView({
         </ol>
       </nav>
 
-      {/* Alias Resolution Notice */}
-      {resolvedFromAlias && (
-        <div
-          role="status"
-          className="px-4 py-2.5 rounded-xl bg-subtle border border-border text-xs text-ink-muted flex flex-wrap items-center justify-between gap-2"
-        >
-          <span>
-            ارجاع‌شده از نام جایگزین «<bdi className="font-semibold text-ink">{resolvedFromAlias}</bdi>» به نام معیار «<bdi className="font-semibold text-ink">{canonicalPersonName}</bdi>».
-          </span>
-          <Link
-            to={getPersonProfilePath(canonicalPersonName)}
-            className="text-accent font-semibold hover:underline"
-          >
-            نشانی معیار صفحه
-          </Link>
-        </div>
-      )}
-
-      {/* Unified Profile Header + Biography */}
-      <section className="surface-card rounded-xl p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-          <div className="min-w-0 space-y-1.5">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="text-xs font-bold text-accent">
-                {activeRolesLabel}
-              </span>
-              {contactStatus?.is_claimed && (
-                <span className="inline-flex items-center gap-1 text-xs font-semibold text-success">
-                  <BadgeCheck className="w-4 h-4 shrink-0" strokeWidth={2} aria-hidden="true" />
-                  <span>عضو تاییدشده در سامانه</span>
-                </span>
-              )}
-            </div>
-
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
-              <bdi>{canonicalPersonName}</bdi>
-            </h1>
-
-            {displayLatinName && (
-              <p className="text-sm text-ink-muted" dir="ltr">
-                <bdi>{displayLatinName}</bdi>
-              </p>
-            )}
-
-            {personAliases.length > 0 && (
-              <p className="text-xs text-ink-muted leading-relaxed">
-                <span className="font-semibold">نام‌های دیگر:</span>{' '}
-                <bdi>{personAliases.join(' · ')}</bdi>
-              </p>
-            )}
-
-            {!isLoading && headerStats.length > 0 && (
-              <p className="text-sm font-medium text-ink-muted tabular-nums pt-1">
-                {headerStats.join(' · ')}
-              </p>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {contactStatus?.accepts_contact && !contactStatus.is_self && (
-              user?.id ? (
-                <button
-                  type="button"
-                  onClick={() => setShowContactModal(true)}
-                  className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl text-xs font-bold bg-accent text-accent-fg hover:bg-accent-hover transition-colors cursor-pointer"
-                >
-                  <Mail className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                  <span>درخواست تماس</span>
-                </button>
-              ) : (
-                <Link
-                  to="/login"
-                  className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl text-xs font-bold bg-accent text-accent-fg hover:bg-accent-hover transition-colors"
-                >
-                  <Mail className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                  <span>ورود برای درخواست تماس</span>
-                </Link>
-              )
-            )}
-            {canEditDirectly && (
-              <button
-                type="button"
-                onClick={() => setProfileEditMode('direct')}
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-surface border border-border-strong text-ink hover:bg-subtle transition-colors cursor-pointer"
-              >
-                <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-                <span>
-                  {isVerifiedSelfOwner
-                    ? 'ویرایش صفحهٔ من'
-                    : hasBioContent
-                      ? 'ویرایش مشخصات'
-                      : 'افزودن مشخصات'}
-                </span>
-              </button>
-            )}
-            {canSuggestProfileEdit && (
-              <button
-                type="button"
-                onClick={() => setProfileEditMode('suggest')}
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-surface border border-border-strong text-ink hover:bg-subtle transition-colors cursor-pointer"
-              >
-                <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-                <span>پیشنهاد تکمیل مشخصات</span>
-              </button>
-            )}
-            <Link
-              to={quickSubmitUrl}
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-surface border border-border-strong text-ink hover:bg-subtle transition-colors"
-            >
-              <Plus className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
-              <span>ثبت اثر جدید</span>
-            </Link>
-            <Link
-              to={advancedSearchUrl}
-              className="inline-flex items-center min-h-[40px] px-4 py-2 rounded-xl text-xs font-bold bg-accent-soft text-accent border border-accent/25 hover:opacity-85 transition-opacity"
-            >
-              فیلتر پیشرفته روی این آثار
-            </Link>
-          </div>
-        </div>
-
-        {/* Moderator Archival Curation Tools */}
-        {canModerate && (
-          <div className="pt-3 border-t border-border flex flex-wrap items-center gap-2 text-xs">
-            <span className="font-semibold text-ink-muted me-1">ابزارهای نظارت پدیدآورنده:</span>
-            <button
-              type="button"
-              onClick={() => setShowLinkWorkModal(true)}
-              className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg border border-border bg-subtle hover:bg-accent-soft text-ink font-semibold transition-colors cursor-pointer"
-            >
-              <Link2 className="w-3.5 h-3.5 text-accent" strokeWidth={1.75} aria-hidden="true" />
-              <span>الحاق اثر موجود</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowMergeModal(true)}
-              className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg border border-border bg-subtle hover:bg-accent-soft text-ink font-semibold transition-colors cursor-pointer"
-            >
-              <GitMerge className="w-3.5 h-3.5 text-accent" strokeWidth={1.75} aria-hidden="true" />
-              <span>تغییر نام / ادغام پدیدآورنده</span>
-            </button>
-          </div>
-        )}
-
-        {/* Biography & Public Info Block */}
-        <div className="pt-4 border-t border-border space-y-3">
-          {(lifespanText ||
-            bioProfile?.nationality ||
-            safeWikiUrl !== 'about:blank' ||
-            safeWebsiteUrl !== 'about:blank' ||
-            safeSocialLinks.length > 0) && (
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-ink-muted tabular-nums">
-              {lifespanText && (
-                <span className="inline-flex items-center gap-1.5 text-ink font-medium">
-                  <Calendar className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                  <span>{lifespanText}</span>
-                </span>
-              )}
-              {bioProfile?.nationality && (
-                <span className="inline-flex items-center gap-1.5 text-ink font-medium">
-                  <MapPin className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                  <span>
-                    <bdi>{bioProfile.nationality}</bdi>
-                  </span>
-                </span>
-              )}
-              {safeWikiUrl !== 'about:blank' && (
-                <a
-                  href={safeWikiUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-accent hover:underline font-medium"
-                >
-                  <ExternalLink className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                  <span>ویکی‌پدیا / منبع</span>
-                </a>
-              )}
-              {safeWebsiteUrl !== 'about:blank' && (
-                <a
-                  href={safeWebsiteUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-accent hover:underline font-medium"
-                >
-                  <Globe className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                  <span>وب‌سایت رسمی</span>
-                </a>
-              )}
-              {safeSocialLinks.map((item) => (
-                <a
-                  key={item.url}
-                  href={item.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-accent hover:underline font-medium"
-                >
-                  <ExternalLink className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                  <span><bdi>{item.label}</bdi></span>
-                </a>
-              ))}
-            </div>
-          )}
-
-          {bioProfile?.bio ? (
-            <p className="text-sm text-ink leading-relaxed max-w-[72ch]">
-              <bdi>{bioProfile.bio}</bdi>
-            </p>
-          ) : (
-            <p className="text-xs text-ink-muted">
-              زندگینامهٔ کوتاه و مشخصات عمومی برای{' '}
-              <bdi className="font-semibold text-ink">{canonicalPersonName}</bdi> هنوز تکمیل نشده است.
-            </p>
-          )}
-
-          {bioProfile?.awards && (
-            <div className="pt-1 text-xs text-ink-muted leading-relaxed flex items-start gap-2 max-w-[72ch]">
-              <Award className="w-4 h-4 text-accent shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
-              <span>
-                <strong className="text-ink font-semibold">جوایز و افتخارات:</strong>{' '}
-                <bdi>{bioProfile.awards}</bdi>
-              </span>
-            </div>
-          )}
-
-          {user?.id && contactStatus && !contactStatus.is_claimed && (
-            <div className="pt-1">
-              <Link
-                to={`/account?tab=profile&claimPerson=${encodeURIComponent(canonicalPersonName)}&claimRole=${primaryRoleForActions}`}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted hover:text-accent transition-colors"
-              >
-                <UserCheck className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                <span>این صفحه متعلق به شماست؟ درخواست اتصال حساب کاربری</span>
-              </Link>
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* Opt-In Public Member Reading Stats Summary (only when claimed & publicly enabled) */}
-      {publicReadingSummary && publicReadingSummary.allTime.totals.playsRead > 0 && (
-        <section
-          className="surface-card rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-          aria-label="آمار عمومی مطالعهٔ این عضو"
-        >
-          <div className="space-y-1 min-w-0">
-            <h2 className="text-sm font-bold text-ink flex items-center gap-2">
-              <BarChart3 className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              <span>کارنامهٔ مطالعهٔ عضو در سامانه</span>
-            </h2>
-            <p className="text-xs text-ink-muted tabular-nums">
-              <strong className="font-bold text-ink">
-                {formatPersianNumber(publicReadingSummary.allTime.totals.playsRead)} نمایشنامه
-              </strong>{' '}
-              خوانده‌شده
-              {publicReadingSummary.allTime.totals.pagesRead > 0 && (
-                <> · {formatPersianNumber(publicReadingSummary.allTime.totals.pagesRead)} صفحه</>
-              )}
-              {publicReadingSummary.thisYear.totals.playsRead > 0 && (
-                <>
-                  {' '}· امسال ({formatPersianYear(publicReadingSummary.allTime.currentSolarYear)}):{' '}
-                  {formatPersianNumber(publicReadingSummary.thisYear.totals.playsRead)} متن
-                </>
-              )}
-              {publicReadingSummary.allTime.topPlaywrights.length > 0 && (
-                <>
-                  {' '}· پربسامدترین نویسنده:{' '}
-                  <bdi className="text-ink font-medium">
-                    {publicReadingSummary.allTime.topPlaywrights[0].label}
-                  </bdi>
-                </>
-              )}
-            </p>
-          </div>
-
-          <Link
-            to={`/reader/${publicReadingSummary.userId}`}
-            className="self-start sm:self-center inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-xl bg-accent-soft text-accent hover:opacity-90 text-xs font-bold whitespace-nowrap shrink-0 transition-opacity"
-          >
-            <span>مشاهدهٔ گزارش کامل مطالعه</span>
-            <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-          </Link>
-        </section>
-      )}
+      <PersonProfileHeader
+        canonicalPersonName={canonicalPersonName}
+        resolvedFromAlias={resolvedFromAlias}
+        activeRolesLabel={activeRolesLabel}
+        displayLatinName={displayLatinName}
+        personAliases={personAliases}
+        isLoading={isLoading}
+        headerStats={headerStats}
+        bioProfile={bioProfile}
+        lifespanText={lifespanText}
+        safeWikiUrl={safeWikiUrl}
+        safeWebsiteUrl={safeWebsiteUrl}
+        safeSocialLinks={safeSocialLinks}
+        hasBioContent={hasBioContent}
+        contactStatus={contactStatus}
+        user={user}
+        canModerate={canModerate}
+        isVerifiedSelfOwner={isVerifiedSelfOwner}
+        canEditDirectly={canEditDirectly}
+        canSuggestProfileEdit={canSuggestProfileEdit}
+        primaryRoleForActions={primaryRoleForActions}
+        quickSubmitUrl={quickSubmitUrl}
+        advancedSearchUrl={advancedSearchUrl}
+        publicReadingSummary={publicReadingSummary}
+        onOpenContactModal={() => setShowContactModal(true)}
+        onOpenProfileEdit={(mode) => setProfileEditMode(mode)}
+        onOpenLinkWorkModal={() => setShowLinkWorkModal(true)}
+        onOpenMergeModal={() => setShowMergeModal(true)}
+      />
 
       {/* Multi-Role Switcher Tabs (only shown when person holds > 1 role) */}
       {roleTabs.length > 1 && (

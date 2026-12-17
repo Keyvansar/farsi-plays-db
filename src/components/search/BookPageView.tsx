@@ -5,10 +5,8 @@ import {
   Bookmark,
   BookMarked,
   BookOpen,
-  Building2,
   Check,
   ChevronLeft,
-  ExternalLink,
   Flag,
   Library,
   Link2,
@@ -20,9 +18,10 @@ import { getBookDetail } from '../../hooks/useSearchBooks';
 import { getEditionFull } from '../submit/submitActions';
 import { useLibraryEntryMap } from '../../hooks/useUserAccount';
 import { usePageMeta } from '../../hooks/usePageMeta';
-import { joinNamesFromArray, sanitizeUrl } from '../../utils/textUtils';
-import { formatPersianNumber, formatPersianYear } from '../../utils/bilingual';
-import { getPublicationStatusLabel, getReadingStatusLabel } from '../../constants/editionConstants';
+import { joinNamesFromArray } from '../../utils/textUtils';
+import { formatPersianNumber } from '../../utils/bilingual';
+import { getReadingStatusLabel } from '../../constants/editionConstants';
+import { BookBibliographicSection, ExternalReferencesSection } from './BookDetailSections';
 import type { Book, Edition } from '../../types';
 
 const BookEditModal = lazy(() => import('./BookEditModal'));
@@ -146,6 +145,7 @@ export default function BookPageView({ user = null, canModerate = false }: BookP
 
   const plays = book.plays || [];
   const refs = book.external_references || [];
+  const libraryEntry = bookEntryMap.get(book.id);
 
   return (
     <main className="max-w-4xl mx-auto space-y-6" dir="rtl">
@@ -180,23 +180,24 @@ export default function BookPageView({ user = null, canModerate = false }: BookP
                 type="button"
                 onClick={() => setShowLibraryModal(true)}
                 className={`inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
-                  bookEntryMap.get(book.id)
+                  libraryEntry
                     ? 'bg-accent-soft text-accent border-accent/35 hover:bg-accent hover:text-accent-fg'
                     : 'border-border-strong bg-surface hover:bg-subtle text-ink hover:text-accent'
                 }`}
               >
-                {bookEntryMap.get(book.id)?.is_owned ? (
+                {libraryEntry?.is_owned ? (
                   <BookMarked className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                 ) : (
                   <Bookmark className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                 )}
                 <span>
-                  {(() => {
-                    const entry = bookEntryMap.get(book.id);
-                    if (!entry) return 'افزودن به کتابخانه';
-                    if (entry.reading_status) return getReadingStatusLabel(entry.reading_status);
-                    return entry.is_owned ? 'در کتابخانه (دارم)' : 'در کتابخانهٔ من';
-                  })()}
+                  {!libraryEntry
+                    ? 'افزودن به کتابخانه'
+                    : libraryEntry.reading_status
+                      ? getReadingStatusLabel(libraryEntry.reading_status)
+                      : libraryEntry.is_owned
+                        ? 'در کتابخانه (دارم)'
+                        : 'در کتابخانهٔ من'}
                 </span>
               </button>
             )}
@@ -253,46 +254,13 @@ export default function BookPageView({ user = null, canModerate = false }: BookP
         </header>
 
         <div className="p-6 space-y-6">
-          {/* Bibliographic details */}
-          <section>
-            <h2 className="text-sm font-bold text-accent mb-3">شناسنامهٔ کتاب</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm tabular-nums">
-              <div>
-                <span className="text-ink-muted">ناشر:</span>{' '}
-                {book.publisher ? (
-                  <Link
-                    to={`/publishers/${encodeURIComponent(book.publisher)}`}
-                    className="inline-flex items-center gap-1 font-bold text-accent hover:underline"
-                  >
-                    <Building2 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                    <bdi>{book.publisher}</bdi>
-                  </Link>
-                ) : (
-                  <strong className="text-ink">—</strong>
-                )}
-              </div>
-              <div>
-                <span className="text-ink-muted">سال انتشار شمسی:</span>{' '}
-                <strong className="text-ink">
-                  {book.publication_year_solar ? formatPersianYear(book.publication_year_solar) : '—'}
-                </strong>
-              </div>
-              <div>
-                <span className="text-ink-muted">تعداد کل صفحات کتاب:</span>{' '}
-                <strong className="text-ink">
-                  {book.total_page_count ? `${formatPersianNumber(book.total_page_count)} صفحه` : '—'}
-                </strong>
-              </div>
-              <div>
-                <span className="text-ink-muted">شابک:</span>{' '}
-                <strong className="text-ink" dir="ltr">{book.isbn || '—'}</strong>
-              </div>
-              <div>
-                <span className="text-ink-muted">وضعیت انتشار:</span>{' '}
-                <strong className="text-ink">{getPublicationStatusLabel(book.publication_status)}</strong>
-              </div>
-            </div>
-          </section>
+          <BookBibliographicSection
+            book={book}
+            playCount={plays.length}
+            headingAs="h2"
+            inRouter
+            showPublisherIcon
+          />
 
           {/* Table of Contents */}
           <section className="pt-4 border-t border-border">
@@ -333,43 +301,7 @@ export default function BookPageView({ user = null, canModerate = false }: BookP
             </div>
           </section>
 
-          {/* Official Links */}
-          {refs.length > 0 && (
-            <section className="pt-4 border-t border-border">
-              <h2 className="text-sm font-bold text-accent mb-3">لینک‌های رسمی کتاب</h2>
-              <div className="space-y-2">
-                {refs.map((ref, idx) => {
-                  const safeHref = sanitizeUrl(ref.url);
-                  if (safeHref === 'about:blank') return null;
-                  let host = '';
-                  try {
-                    host = new URL(safeHref).hostname.replace(/^www\./, '');
-                  } catch {
-                    host = ref.url;
-                  }
-                  return (
-                    <a
-                      key={`${ref.url}-${idx}`}
-                      href={safeHref}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl bg-subtle hover:bg-accent-soft border border-border hover:border-accent/30 transition-colors group"
-                    >
-                      <span className="inline-flex items-center gap-2 min-w-0">
-                        <ExternalLink className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                        <span className="text-sm font-medium text-ink group-hover:text-accent truncate">
-                          {ref.title ? <bdi>{ref.title}</bdi> : <bdi dir="ltr">{host}</bdi>}
-                        </span>
-                      </span>
-                      <span className="text-xs text-ink-muted shrink-0 truncate max-w-[160px]" dir="ltr">
-                        {host}
-                      </span>
-                    </a>
-                  );
-                })}
-              </div>
-            </section>
-          )}
+          <ExternalReferencesSection refs={refs} title="لینک‌های رسمی کتاب" headingAs="h2" />
         </div>
       </article>
 
@@ -409,7 +341,7 @@ export default function BookPageView({ user = null, canModerate = false }: BookP
             userId={user.id}
             bookId={book.id}
             bookTitle={book.title_fa}
-            initialEntry={bookEntryMap.get(book.id) || null}
+            initialEntry={libraryEntry || null}
             lists={libraryLists}
             tags={libraryTags}
             autoFillDates={libraryPreferences.auto_fill_reading_dates}
