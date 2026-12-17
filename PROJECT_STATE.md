@@ -156,10 +156,10 @@ Write mutations use `src/utils/cacheInvalidation.ts` (`invalidateCatalogQueries`
 
 ## 6. Deployment & Operational Notes
 
-- **Migrations:** Managed solely via `supabase/migrations/` (67 migrations through `20261217030000_security_audit_hardening.sql`). Apply pending migrations to remote Supabase with `supabase db push`.
-- **Storage & Edge Functions:** Phase 3 PDF script samples use the `script-samples` Supabase Storage bucket with owner-folder RLS (and owner/moderator listing scope); contact relay email notifications use `supabase/functions/notify-contact-request` (requires `RESEND_API_KEY`, `CONTACT_RELAY_FROM_EMAIL`, and `APP_PUBLIC_URL` secrets in Supabase).
+- **Migrations:** Managed solely via `supabase/migrations/` (68 migrations through `20261217040000_phase1_security_infra_hardening.sql`). Apply pending migrations to remote Supabase with `supabase db push`.
+- **Storage & Edge Functions:** Phase 3 PDF script samples use the private `script-samples` Supabase Storage bucket (`public = false`) with owner-folder RLS; downloads use short-lived (5-minute) signed URLs minted by `supabase/functions/get-script-sample-url` (checks `is_edition_publicly_visible()` or owner/moderator access). Contact relay email notifications use `supabase/functions/notify-contact-request` (requires `RESEND_API_KEY`, `CONTACT_RELAY_FROM_EMAIL`, and `APP_PUBLIC_URL` secrets in Supabase).
 - **MARC Enrichment CLI:** `scripts/mrc-enrich.mjs` + `scripts/mrcParser.mjs` support author-surname disambiguation, numeric cast/duration extraction, and non-destructive SQL migration generation (`--out-sql`).
-- **Migration Invariants:** `pnpm run check:migrations` validates the latest chronological definition of 63 critical RPCs, RLS policy invariants, and 25 required indexes (runs in CI and Vitest).
+- **Migration Invariants:** `pnpm run check:migrations` validates the latest chronological definition of 63 critical RPCs, RLS/storage invariants, and 26 required indexes (runs in CI and Vitest).
 - **Auth config:** Supabase Site URL `https://farsiplays.netlify.app`, redirect includes `/reset-password` and `/submit`, Email provider **Confirm email** enabled; `src/lib/supabase.ts` includes clock-skew retry handling for `PGRST303` ("JWT issued at future"); first-login `ProfileSetupGate` in `App.tsx` requires `display_name` + password.
 
 ## 7. Quick Commands

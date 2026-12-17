@@ -1,13 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const mockGetPublicUrl = vi.fn();
+const mockInvoke = vi.fn();
 
 vi.mock('../lib/supabase', () => ({
   supabase: {
-    storage: {
-      from: () => ({
-        getPublicUrl: (...args: unknown[]) => mockGetPublicUrl(...args),
-      }),
+    functions: {
+      invoke: (...args: unknown[]) => mockInvoke(...args),
     },
   },
 }));
@@ -15,8 +13,9 @@ vi.mock('../lib/supabase', () => ({
 import {
   MAX_SCRIPT_SAMPLE_BYTES,
   SCRIPT_SAMPLE_PATH_REGEX,
+  fetchSignedScriptSampleUrl,
   formatFileSizeKb,
-  getScriptSamplePublicUrl,
+  hasValidScriptSamplePath,
   validateScriptSampleFile,
 } from './scriptSampleUpload';
 
@@ -63,31 +62,42 @@ describe('scriptSampleUpload', () => {
   });
 
   it('matches only canonical owner-folder UUID PDF storage paths', () => {
-    expect(
-      SCRIPT_SAMPLE_PATH_REGEX.test(
-        '11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222.pdf'
-      )
-    ).toBe(true);
-    expect(SCRIPT_SAMPLE_PATH_REGEX.test('../secret/file.pdf')).toBe(false);
-    expect(SCRIPT_SAMPLE_PATH_REGEX.test('user/file.html')).toBe(false);
-  });
-
-  it('returns null from getScriptSamplePublicUrl when storage URL is unsafe or invalid', () => {
     const validPath =
       '11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222.pdf';
+    expect(SCRIPT_SAMPLE_PATH_REGEX.test(validPath)).toBe(true);
+    expect(hasValidScriptSamplePath(validPath)).toBe(true);
+    expect(hasValidScriptSamplePath('../secret/file.pdf')).toBe(false);
+    expect(hasValidScriptSamplePath('user/file.html')).toBe(false);
+    expect(hasValidScriptSamplePath(null)).toBe(false);
+  });
 
-    mockGetPublicUrl.mockReturnValueOnce({ data: { publicUrl: 'javascript:alert(1)' } });
-    expect(getScriptSamplePublicUrl(validPath)).toBeNull();
+  it('fetches a validated short-lived signed URL via get-script-sample-url and rejects unsafe URLs', async () => {
+    const editionId = '11111111-1111-4111-8111-111111111111';
 
-    mockGetPublicUrl.mockReturnValueOnce({ data: { publicUrl: '' } });
-    expect(getScriptSamplePublicUrl(validPath)).toBeNull();
+    await expect(fetchSignedScriptSampleUrl('not-a-uuid')).rejects.toThrow();
 
-    mockGetPublicUrl.mockReturnValueOnce({
-      data: { publicUrl: 'https://example.supabase.co/storage/v1/object/public/script-samples/a.pdf' },
+    mockInvoke.mockResolvedValueOnce({
+      data: { ok: true, signed_url: 'javascript:alert(1)' },
+      error: null,
     });
-    expect(getScriptSamplePublicUrl(validPath)).toBe(
-      'https://example.supabase.co/storage/v1/object/public/script-samples/a.pdf'
-    );
+    await expect(fetchSignedScriptSampleUrl(editionId)).rejects.toThrow();
+
+    mockInvoke.mockResolvedValueOnce({
+      data: { ok: false, error: 'Script sample not available' },
+      error: null,
+    });
+    await expect(fetchSignedScriptSampleUrl(editionId)).rejects.toThrow('Script sample not available');
+
+    const signedHttps =
+      'https://fznjnpbomymaufuskeyt.supabase.co/storage/v1/object/sign/script-samples/a/b.pdf?token=abc';
+    mockInvoke.mockResolvedValueOnce({
+      data: { ok: true, signed_url: signedHttps, expires_in: 300 },
+      error: null,
+    });
+    await expect(fetchSignedScriptSampleUrl(editionId)).resolves.toBe(signedHttps);
+    expect(mockInvoke).toHaveBeenCalledWith('get-script-sample-url', {
+      body: { edition_id: editionId },
+    });
   });
 
   it('formats file sizes cleanly in KB and MB', () => {

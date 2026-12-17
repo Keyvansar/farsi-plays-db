@@ -134,7 +134,7 @@ The project uses a relational PostgreSQL schema managed via ordered migrations i
 3. In **Authentication → URL Configuration**, set the Site URL to your deployed app (e.g. `https://farsiplays.netlify.app`) and add `/reset-password` and `/submit` to the redirect URLs.
 4. In **Authentication → Email Templates**, point the reset link to `{{ .SiteURL }}/reset-password`.
 5. Invite moderators via **Authentication → Users → Invite user**.
-6. (Optional for Phase 3 email alerts) Deploy `supabase/functions/notify-contact-request` and configure `RESEND_API_KEY`, `CONTACT_RELAY_FROM_EMAIL`, and `APP_PUBLIC_URL` in Supabase Edge Function secrets.
+6. Deploy `supabase/functions/get-script-sample-url` (required for Phase 3 private PDF script sample signed URLs) and optionally `supabase/functions/notify-contact-request` (configure `RESEND_API_KEY`, `CONTACT_RELAY_FROM_EMAIL`, and `APP_PUBLIC_URL` in Supabase Edge Function secrets).
 7. Deploy the frontend with an SPA redirect rule so deep links work (already configured in `netlify.toml`):
 
 ```toml

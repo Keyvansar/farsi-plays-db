@@ -91,8 +91,9 @@ CREATE POLICY "Public read editions" ON public.farsi_editions
   );
 
 -- ────────────────────────────────────────────────────────────────────────────
--- 3. Harden public.search_duplicates(text): escape LIKE wildcards & align
---    Phase 2/3 public visibility
+-- 3. Harden public.search_duplicates(text): cap input length & align Phase 2/3
+--    public visibility via public.is_edition_publicly_visible(fe.id) while
+--    preserving the exact 20261213040000 signature and compact-key fuzzy logic
 -- ────────────────────────────────────────────────────────────────────────────
 
 CREATE OR REPLACE FUNCTION public.search_duplicates (
@@ -106,6 +107,7 @@ RETURNS TABLE (
   publication_year_solar integer,
   publication_year_gregorian integer,
   original_year integer,
+  original_year_calendar text,
   page_count integer,
   isbn text,
   synopsis text,
@@ -134,22 +136,32 @@ SECURITY DEFINER
 SET search_path TO 'public'
 AS $function$
 DECLARE
-  v_is_mod boolean;
-  v_trimmed text;
-  v_norm text;
-  v_escaped_trimmed text;
-  v_escaped_norm text;
+  v_is_mod          boolean;
+  v_capped          text;
+  v_trimmed         text;
+  v_norm            text;
+  v_key             text;
+  v_compact_key     text;
+  v_norm_pattern    text;
+  v_key_pattern     text;
+  v_compact_pattern text;
+  v_trimmed_pattern text;
 BEGIN
   v_is_mod := public.get_user_role() IN ('moderator'::public.user_role_enum, 'admin'::public.user_role_enum);
-  v_trimmed := left(btrim(COALESCE(title_query, '')), 200);
-  v_norm := public.normalize_farsi_text(v_trimmed);
+  v_capped := left(COALESCE(title_query, ''), 200);
+  v_norm := COALESCE(public.normalize_farsi_text(v_capped), '');
+  v_key := COALESCE(public.normalize_farsi_search_key(v_capped), '');
+  v_compact_key := COALESCE(public.normalize_farsi_compact_key(v_capped), '');
+  v_trimmed := btrim(v_capped);
 
-  IF v_trimmed = '' THEN
+  IF v_norm = '' THEN
     RETURN;
   END IF;
 
-  v_escaped_trimmed := public.escape_like_pattern(v_trimmed);
-  v_escaped_norm := public.escape_like_pattern(v_norm);
+  v_norm_pattern := '%' || public.escape_like_pattern(v_norm) || '%';
+  v_key_pattern := '%' || public.escape_like_pattern(v_key) || '%';
+  v_compact_pattern := '%' || public.escape_like_pattern(v_compact_key) || '%';
+  v_trimmed_pattern := '%' || public.escape_like_pattern(v_trimmed) || '%';
 
   RETURN QUERY
   SELECT
@@ -159,7 +171,8 @@ BEGIN
     fe.publication_status,
     fe.publication_year_solar,
     fe.publication_year_gregorian,
-    fe.original_year,
+    COALESCE(fe.original_year, w.written_year) AS original_year,
+    COALESCE(fe.original_year_calendar, w.written_year_calendar) AS original_year_calendar,
     fe.page_count,
     fe.isbn,
     fe.synopsis,
@@ -192,7 +205,8 @@ BEGIN
       SELECT json_agg(json_build_object(
         'id', er.id,
         'url', er.url,
-        'ref_type', er.ref_type
+        'ref_type', er.ref_type,
+        'title', er.title
       ))
       FROM public.external_references er
       WHERE er.farsi_edition_id = fe.id
@@ -202,16 +216,26 @@ BEGIN
   INNER JOIN public.works w ON w.id = fe.work_id
   WHERE (v_is_mod OR public.is_edition_publicly_visible(fe.id))
     AND (
-      public.normalize_farsi_text(fe.title_fa) ILIKE '%' || v_escaped_norm || '%' ESCAPE '\'
-      OR COALESCE(w.original_title, '') ILIKE '%' || v_escaped_trimmed || '%' ESCAPE '\'
-      OR COALESCE(w.title_en, '') ILIKE '%' || v_escaped_trimmed || '%' ESCAPE '\'
+      COALESCE(public.normalize_farsi_text(fe.title_fa), '') ILIKE v_norm_pattern ESCAPE '\'
+      OR (v_key <> '' AND COALESCE(public.normalize_farsi_search_key(fe.title_fa), '') ILIKE v_key_pattern ESCAPE '\')
+      OR (char_length(v_compact_key) >= 3 AND COALESCE(public.normalize_farsi_compact_key(fe.title_fa), '') ILIKE v_compact_pattern ESCAPE '\')
+      OR (char_length(v_compact_key) >= 4 AND public.similarity(COALESCE(public.normalize_farsi_compact_key(fe.title_fa), ''), v_compact_key) >= 0.55)
+      OR COALESCE(w.original_title, '') ILIKE v_norm_pattern ESCAPE '\'
+      OR (v_key <> '' AND COALESCE(public.normalize_farsi_search_key(w.original_title), '') ILIKE v_key_pattern ESCAPE '\')
+      OR (char_length(v_compact_key) >= 3 AND COALESCE(public.normalize_farsi_compact_key(w.original_title), '') ILIKE v_compact_pattern ESCAPE '\')
+      OR COALESCE(w.title_en, '') ILIKE v_trimmed_pattern ESCAPE '\'
       OR EXISTS (
         SELECT 1 FROM unnest(COALESCE(w.alternative_titles, '{}'::text[])) AS alt
-        WHERE public.normalize_farsi_text(alt) ILIKE '%' || v_escaped_norm || '%' ESCAPE '\'
-           OR alt ILIKE '%' || v_escaped_trimmed || '%' ESCAPE '\'
+        WHERE COALESCE(public.normalize_farsi_text(alt), '') ILIKE v_norm_pattern ESCAPE '\'
+           OR (v_key <> '' AND COALESCE(public.normalize_farsi_search_key(alt), '') ILIKE v_key_pattern ESCAPE '\')
+           OR (char_length(v_compact_key) >= 3 AND COALESCE(public.normalize_farsi_compact_key(alt), '') ILIKE v_compact_pattern ESCAPE '\')
+           OR alt ILIKE v_trimmed_pattern ESCAPE '\'
       )
     )
-  ORDER BY fe.created_at DESC
+  ORDER BY
+    (char_length(v_compact_key) >= 3 AND COALESCE(public.normalize_farsi_compact_key(fe.title_fa), '') = v_compact_key) DESC,
+    public.similarity(COALESCE(public.normalize_farsi_compact_key(fe.title_fa), ''), v_compact_key) DESC,
+    fe.created_at DESC
   LIMIT 3;
 END;
 $function$;

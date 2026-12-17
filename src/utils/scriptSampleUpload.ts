@@ -125,15 +125,41 @@ export async function deleteScriptSamplePdf(objectPath: string | null | undefine
 }
 
 /**
- * Resolve a validated public HTTPS URL for a stored script sample path.
+ * Check whether a stored script sample path matches the canonical owner-scoped PDF format.
  */
-export function getScriptSamplePublicUrl(objectPath: string | null | undefined): string | null {
-  if (!supabase || !objectPath || !SCRIPT_SAMPLE_PATH_REGEX.test(objectPath)) {
-    return null;
+export function hasValidScriptSamplePath(objectPath: string | null | undefined): boolean {
+  return Boolean(objectPath && SCRIPT_SAMPLE_PATH_REGEX.test(objectPath));
+}
+
+/**
+ * Request a short-lived signed HTTPS URL (5 min TTL) for a private PDF script
+ * sample via the `get-script-sample-url` Edge Function, which enforces
+ * `is_edition_publicly_visible()` (or owner/moderator access) server-side.
+ */
+export async function fetchSignedScriptSampleUrl(editionId: string): Promise<string> {
+  if (!supabase) {
+    throw new Error('اتصال به سرور برقرار نیست.');
   }
-  const { data } = supabase.storage.from(SCRIPT_SAMPLES_BUCKET).getPublicUrl(objectPath);
-  const safe = sanitizeUrl(data?.publicUrl);
-  return safe && safe !== 'about:blank' ? safe : null;
+  const cleanId = (editionId || '').trim();
+  if (!/^[0-9a-f-]{36}$/i.test(cleanId)) {
+    throw new Error('شناسهٔ اثر معتبر نیست.');
+  }
+
+  const { data, error } = await supabase.functions.invoke('get-script-sample-url', {
+    body: { edition_id: cleanId },
+  });
+
+  if (error) {
+    throw new Error(error.message || 'دریافت لینک امن فایل PDF ممکن نشد.');
+  }
+
+  const payload = data as { ok?: boolean; signed_url?: string; error?: string } | null;
+  const safe = sanitizeUrl(payload?.signed_url);
+  if (!payload?.ok || !safe || safe === 'about:blank') {
+    throw new Error(payload?.error || 'لینک امن فایل PDF در دسترس نیست.');
+  }
+
+  return safe;
 }
 
 export function formatFileSizeKb(bytes: number): string {

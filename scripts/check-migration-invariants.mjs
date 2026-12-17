@@ -432,7 +432,9 @@ const RPC_INVARIANTS = [
     rules: [
       { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
       { label: 'public edition visibility guard', pattern: /is_edition_publicly_visible/i },
-      { label: 'aggregate popularity counter upsert', pattern: /edition_popularity_metrics[\s\S]*?view_count\s*\+\s*1/i },
+      { label: 'advisory-lock rate limiting', pattern: /pg_advisory_xact_lock\(/i },
+      { label: 'authenticated higher weighting', pattern: /is_email_confirmed\(\)/i },
+      { label: 'aggregate popularity counter upsert', pattern: /edition_popularity_metrics[\s\S]*?view_count\s*\+\s*v_weight/i },
     ],
   },
   {
@@ -646,6 +648,7 @@ const REQUIRED_INDEXES = [
   'idx_person_profiles_aliases_gin',
   'idx_taxonomy_label_fa_norm_unique',
   'idx_taxonomy_approved_category',
+  'idx_edition_interaction_throttle_window',
 ];
 
 function extractLatestPolicy(allSql, policyName, tableName) {
@@ -737,6 +740,11 @@ export function verifyMigrationInvariants(migrationsDir = DEFAULT_MIGRATIONS_DIR
     errors.push('Missing RLS policy "Public read editions" on public.farsi_editions');
   } else if (/\bis_verified\s*=\s*true\b/i.test(publicReadEditionsPolicy)) {
     errors.push('RLS policy "Public read editions" must delegate to is_edition_publicly_visible(id) without bypassing is_auto_hidden');
+  }
+
+  // Ensure script-samples bucket has been hardened to private (signed URLs only)
+  if (!/UPDATE\s+storage\.buckets[\s\S]*?SET\s+public\s*=\s*false[\s\S]*?id\s*=\s*'script-samples'/i.test(allSql)) {
+    errors.push('Storage bucket script-samples must be set to public = false for signed URL revocation');
   }
 
   // Guard against schema-drift references to client-only form fields that do not exist in PostgreSQL

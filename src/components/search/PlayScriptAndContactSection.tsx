@@ -1,8 +1,8 @@
 import React, { Suspense, lazy, useState } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
-import { ExternalLink, FileText, Mail, ScrollText, ShieldCheck } from 'lucide-react';
+import { ExternalLink, FileText, Loader2, Mail, RefreshCw, ScrollText, ShieldCheck } from 'lucide-react';
 import { useEditionContactStatus } from '../../hooks/useUserAccount';
-import { getScriptSamplePublicUrl } from '../../utils/scriptSampleUpload';
+import { useSignedScriptSampleUrl } from '../../hooks/useSignedScriptSampleUrl';
 import { formatPersianNumber } from '../../utils/bilingual';
 import { joinNamesFromArray } from '../../utils/textUtils';
 import type { ContactSubjectType, Edition, PersonRole } from '../../types';
@@ -21,11 +21,17 @@ export default function PlayScriptAndContactSection({
   const inRouter = useInRouterContext();
   const [contactModalSubject, setContactModalSubject] = useState<ContactSubjectType | null>(null);
 
-  const sampleUrl = getScriptSamplePublicUrl(edition.script_sample_path);
+  const {
+    hasSample,
+    signedUrl: sampleUrl,
+    isLoading: isSampleLoading,
+    isError: isSampleError,
+    refetch: refetchSampleUrl,
+  } = useSignedScriptSampleUrl(edition.id, edition.script_sample_path);
   const { data: contactStatus } = useEditionContactStatus(edition.id, Boolean(edition.id));
 
   const showContactBox = Boolean(contactStatus?.can_contact);
-  if (!sampleUrl && !showContactBox) {
+  if (!hasSample && !showContactBox) {
     return null;
   }
 
@@ -39,7 +45,7 @@ export default function PlayScriptAndContactSection({
   return (
     <section className="pt-4 border-t border-border space-y-4">
       {/* PDF Script Sample Card */}
-      {sampleUrl && (
+      {hasSample && (
         <div className="p-4 rounded-xl border border-border bg-subtle/50 space-y-3">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 space-y-1">
@@ -59,15 +65,36 @@ export default function PlayScriptAndContactSection({
               )}
             </div>
 
-            <a
-              href={sampleUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl bg-accent text-accent-fg hover:bg-accent-hover text-xs font-bold transition-colors shrink-0"
-            >
-              <ExternalLink className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-              <span>مشاهده / دریافت نمونهٔ PDF</span>
-            </a>
+            {sampleUrl ? (
+              <a
+                href={sampleUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl bg-accent text-accent-fg hover:bg-accent-hover text-xs font-bold transition-colors shrink-0"
+              >
+                <ExternalLink className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                <span>مشاهده / دریافت نمونهٔ PDF</span>
+              </a>
+            ) : isSampleError ? (
+              <button
+                type="button"
+                onClick={() => {
+                  void refetchSampleUrl();
+                }}
+                className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl border border-border-strong bg-surface hover:border-accent hover:text-accent text-ink text-xs font-semibold transition-colors shrink-0 cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>تلاش مجدد برای دریافت لینک PDF</span>
+              </button>
+            ) : (
+              <span
+                role="status"
+                className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl bg-subtle text-ink-muted text-xs font-semibold shrink-0"
+              >
+                <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" strokeWidth={2} aria-hidden="true" />
+                <span>{isSampleLoading ? 'در حال آماده‌سازی لینک امن…' : 'نمونهٔ PDF'}</span>
+              </span>
+            )}
           </div>
         </div>
       )}

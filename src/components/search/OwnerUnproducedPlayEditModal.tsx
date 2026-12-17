@@ -23,10 +23,10 @@ import {
 import {
   deleteScriptSamplePdf,
   formatFileSizeKb,
-  getScriptSamplePublicUrl,
   uploadScriptSamplePdf,
   validateScriptSampleFile,
 } from '../../utils/scriptSampleUpload';
+import { useSignedScriptSampleUrl } from '../../hooks/useSignedScriptSampleUrl';
 import type { Edition } from '../../types';
 
 interface OwnerUnproducedPlayEditModalProps {
@@ -116,7 +116,12 @@ export default function OwnerUnproducedPlayEditModal({
   const watchedTags = useWatch({ control, name: 'tags' }) || [];
   const synopsisValue = useWatch({ control, name: 'synopsis' }) || '';
 
-  const existingSampleUrl = getScriptSamplePublicUrl(edition.script_sample_path);
+  const {
+    hasSample: hasExistingSample,
+    signedUrl: existingSampleUrl,
+    isLoading: isExistingSampleLoading,
+    refetch: refetchExistingSampleUrl,
+  } = useSignedScriptSampleUrl(edition.id, edition.script_sample_path, !clearSample);
 
   const castWarning = useMemo(() => {
     if (castUnknown) return '';
@@ -408,17 +413,31 @@ export default function OwnerUnproducedPlayEditModal({
                 <X className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
               </button>
             </div>
-          ) : existingSampleUrl && !clearSample ? (
+          ) : hasExistingSample && !clearSample ? (
             <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg border border-border bg-surface">
-              <a
-                href={existingSampleUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline"
-              >
-                <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-                <span>مشاهدهٔ فایل PDF فعلی</span>
-              </a>
+              {existingSampleUrl ? (
+                <a
+                  href={existingSampleUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  <span>مشاهدهٔ فایل PDF فعلی</span>
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void refetchExistingSampleUrl();
+                  }}
+                  disabled={isExistingSampleLoading}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-muted hover:text-accent cursor-pointer disabled:opacity-60"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  <span>{isExistingSampleLoading ? 'در حال آماده‌سازی لینک PDF…' : 'دریافت لینک فایل PDF فعلی'}</span>
+                </button>
+              )}
               <div className="flex items-center gap-2">
                 <label
                   htmlFor="owner-unp-sample-file"
@@ -439,7 +458,7 @@ export default function OwnerUnproducedPlayEditModal({
             </div>
           ) : (
             <div className="space-y-2">
-              {clearSample && existingSampleUrl && (
+              {clearSample && hasExistingSample && (
                 <div className="flex items-center justify-between gap-2 text-xs text-warning">
                   <span>فایل نمونهٔ فعلی با ذخیرهٔ فرم حذف خواهد شد.</span>
                   <button
