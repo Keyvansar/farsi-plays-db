@@ -239,3 +239,30 @@ export function getPersonProfilePath(personName: string): string {
   return `/person/${encodeURIComponent(personName)}`;
 }
 
+export type TaxonomyCategory = 'genre' | 'form' | 'theme' | 'period' | 'audience' | 'user_tag';
+
+export const TAXONOMY_CATEGORY_OPTIONS: SelectOption<TaxonomyCategory>[] = [
+  { value: 'genre', label: 'ژانر و گونه' },
+  { value: 'form', label: 'قالب و سبک اجرایی' },
+  { value: 'theme', label: 'موضوع و درون‌مایه' },
+  { value: 'period', label: 'دوره و مکتب' },
+  { value: 'audience', label: 'مخاطب' },
+  { value: 'user_tag', label: 'برچسب کاربری' },
+];
+
+export const TAXONOMY_CANONICAL_CATEGORIES: SelectOption<Exclude<TaxonomyCategory, 'user_tag'>>[] = [
+  { value: 'genre', label: 'ژانر و گونه' },
+  { value: 'form', label: 'قالب و سبک اجرایی' },
+  { value: 'theme', label: 'موضوع و درون‌مایه' },
+  { value: 'period', label: 'دوره و مکتب' },
+  { value: 'audience', label: 'مخاطب' },
+];
+
+export const TAXONOMY_CATEGORY_LABELS: Record<string, string> = Object.fromEntries(
+  TAXONOMY_CATEGORY_OPTIONS.map((opt) => [opt.value, opt.label])
+);
+
+export function getTaxonomyCategoryLabel(category: string | null | undefined): string {
+  if (!category) return 'برچسب کاربری';
+  return TAXONOMY_CATEGORY_LABELS[category] || category;
+}
