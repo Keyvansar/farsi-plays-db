@@ -1,34 +1,6 @@
-import React, { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import {
-  Bookmark,
-  BookMarked,
-  BookOpen,
-  CalendarClock,
-  Check,
-  CheckCircle2,
-  FolderPlus,
-  Library,
-  Plus,
-  Trash2,
-  XCircle,
-} from 'lucide-react';
-import { toast } from 'sonner';
-import Modal from '../ui/Modal';
-import JalaliDateInput from '../ui/JalaliDateInput';
-import PersonalTagPicker from './PersonalTagPicker';
-import { READING_STATUS_OPTIONS } from '../../constants/editionConstants';
-import { createReadingList, upsertBookLibraryEntry } from './accountActions';
-import { invalidateAccountQueries } from '../../utils/cacheInvalidation';
-import { extractErrorMessage } from '../../utils/formErrorUtils';
-import {
-  calculateReadingDays,
-  getTodayIsoDate,
-  isFinishBeforeStart,
-} from '../../utils/jalaliDate';
-import { formatPersianNumber } from '../../utils/bilingual';
+import BaseLibraryEntryModal from './BaseLibraryEntryModal';
+import { upsertBookLibraryEntry } from './accountActions';
 import type {
-  ReadingStatus,
   UserBookLibraryEntry,
   UserPersonalTag,
   UserReadingList,
@@ -46,13 +18,6 @@ export interface BookLibraryEntryModalProps {
   onSaved?: () => void;
 }
 
-const STATUS_ICONS: Record<ReadingStatus, React.FC<{ className?: string; strokeWidth?: number }>> = {
-  want_to_read: Bookmark,
-  reading: BookOpen,
-  read: CheckCircle2,
-  dropped: XCircle,
-};
-
 export default function BookLibraryEntryModal({
   userId,
   bookId,
@@ -64,359 +29,35 @@ export default function BookLibraryEntryModal({
   onClose,
   onSaved,
 }: BookLibraryEntryModalProps) {
-  const queryClient = useQueryClient();
-  const [readingStatus, setReadingStatus] = useState<ReadingStatus | null>(
-    initialEntry?.reading_status ?? null
-  );
-  const [isOwned, setIsOwned] = useState<boolean>(
-    initialEntry ? Boolean(initialEntry.is_owned) : true
-  );
-  const [startedAt, setStartedAt] = useState<string | null>(initialEntry?.started_at ?? null);
-  const [finishedAt, setFinishedAt] = useState<string | null>(initialEntry?.finished_at ?? null);
-  const [autoFillEnabled, setAutoFillEnabled] = useState<boolean>(autoFillDates);
-  const [personalNote, setPersonalNote] = useState<string>(initialEntry?.personal_note || '');
-  const [selectedListIds, setSelectedListIds] = useState<string[]>(
-    initialEntry?.list_ids ? [...initialEntry.list_ids] : []
-  );
-  const [selectedTagIds, setSelectedTagIds] = useState<string[]>(
-    initialEntry?.tag_ids ? [...initialEntry.tag_ids] : []
-  );
-  const [availableLists, setAvailableLists] = useState<UserReadingList[]>(lists);
-  const [availableTags, setAvailableTags] = useState<UserPersonalTag[]>(tags);
-
-  const [newListName, setNewListName] = useState('');
-  const [creatingList, setCreatingList] = useState(false);
-  const [saving, setSaving] = useState(false);
-
-  const dateOrderInvalid = isFinishBeforeStart(startedAt, finishedAt);
-  const readingDays = calculateReadingDays(startedAt, finishedAt);
-
-  const handleStatusSelect = (nextStatus: ReadingStatus | null) => {
-    setReadingStatus(nextStatus);
-    if (!autoFillEnabled || !nextStatus) return;
-
-    const today = getTodayIsoDate();
-    if (nextStatus === 'reading' && !startedAt) {
-      setStartedAt(today);
-    } else if (nextStatus === 'read' && !finishedAt) {
-      setFinishedAt(today);
-    }
-  };
-
-  const toggleList = (listId: string) => {
-    setSelectedListIds((prev) =>
-      prev.includes(listId) ? prev.filter((id) => id !== listId) : [...prev, listId]
-    );
-  };
-
-  const handleCreateList = async () => {
-    const trimmed = newListName.trim();
-    if (!trimmed) return;
-    setCreatingList(true);
-    try {
-      const created = await createReadingList(userId, trimmed);
-      setAvailableLists((prev) => [...prev, created]);
-      setSelectedListIds((prev) => [...prev, created.id]);
-      setNewListName('');
-      invalidateAccountQueries(queryClient);
-      toast.success(`دسته‌بندی «${created.name}» ساخته شد.`);
-    } catch (err) {
-      toast.error(extractErrorMessage(err, 'خطا در ساخت دسته‌بندی جدید'));
-    } finally {
-      setCreatingList(false);
-    }
-  };
-
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (dateOrderInvalid) {
-      toast.error('تاریخ پایان مطالعه نمی‌تواند پیش از تاریخ شروع باشد.');
-      return;
-    }
-
-    setSaving(true);
-    try {
-      const res = await upsertBookLibraryEntry({
-        bookId,
-        readingStatus,
-        isOwned,
-        personalNote: personalNote.trim() || null,
-        listIds: selectedListIds,
-        tagIds: selectedTagIds,
-        startedAt,
-        finishedAt,
-        updateDates: true,
-      });
-      invalidateAccountQueries(queryClient);
-      toast.success(
-        res.removed ? 'کتاب از کتابخانهٔ شخصی شما حذف شد.' : 'کتاب در کتابخانهٔ شخصی ذخیره شد.'
-      );
-      onSaved?.();
-      onClose();
-    } catch (err) {
-      toast.error(extractErrorMessage(err, 'خطا در ذخیرهٔ کتاب در کتابخانه'));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleRemove = async () => {
-    setSaving(true);
-    try {
-      await upsertBookLibraryEntry({
-        bookId,
-        readingStatus: null,
-        isOwned: false,
-        personalNote: null,
-        listIds: [],
-        tagIds: [],
-        startedAt: null,
-        finishedAt: null,
-        updateDates: true,
-      });
-      invalidateAccountQueries(queryClient);
-      toast.success('کتاب از کتابخانهٔ شخصی حذف شد.');
-      onSaved?.();
-      onClose();
-    } catch (err) {
-      toast.error(extractErrorMessage(err, 'خطا در حذف کتاب از کتابخانه'));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const isInLibrary = Boolean(initialEntry);
-
   return (
-    <Modal
+    <BaseLibraryEntryModal
+      userId={userId}
+      itemTitle={bookTitle}
+      initialEntry={initialEntry}
+      defaultIsOwned={true}
+      lists={lists}
+      tags={tags}
+      autoFillDates={autoFillDates}
+      idPrefix="book-library"
+      modalTitle="کتابخانهٔ شخصی (کتاب)"
+      statusHeading="وضعیت مطالعهٔ کتاب"
+      ownershipLabel="این کتاب را دارم"
+      ownershipHint="می‌توانید کتاب را در قفسهٔ فیزیکی یا دیجیتال خود ثبت کرده و هم‌زمان دسته‌بندی و برچسب بزنید."
+      newListPlaceholder="ساخت دسته‌بندی جدید (مثلاً: قفسهٔ مدرن، امانت‌داده‌شده)..."
+      notePlaceholder="یادداشت دربارهٔ چاپ کتاب، محل قفسه، امانت یا بخش‌های برگزیده..."
+      saveSuccessMessage="کتاب در کتابخانهٔ شخصی ذخیره شد."
+      removedSuccessMessage="کتاب از کتابخانهٔ شخصی شما حذف شد."
+      saveErrorFallback="خطا در ذخیرهٔ کتاب در کتابخانه"
+      removeErrorFallback="خطا در حذف کتاب از کتابخانه"
+      onPersist={(payload) =>
+        upsertBookLibraryEntry({
+          bookId,
+          ...payload,
+          updateDates: true,
+        })
+      }
       onClose={onClose}
-      title="کتابخانهٔ شخصی (کتاب)"
-      subtitle={bookTitle}
-      maxWidth="max-w-lg"
-    >
-      <form onSubmit={handleSave} className="p-6 space-y-5" dir="rtl">
-        {/* Reading Status Selection */}
-        <div>
-          <p className="text-sm font-semibold text-ink mb-2">وضعیت مطالعهٔ کتاب</p>
-          <div className="grid grid-cols-2 gap-2">
-            {READING_STATUS_OPTIONS.map((opt) => {
-              const Icon = STATUS_ICONS[opt.value];
-              const active = readingStatus === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => handleStatusSelect(active ? null : opt.value)}
-                  aria-pressed={active}
-                  className={`min-h-[42px] px-3 py-2 rounded-xl border text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-accent-soft text-accent border-accent/40'
-                      : 'bg-surface text-ink border-border hover:bg-subtle'
-                  }`}
-                >
-                  <Icon className="w-4 h-4 shrink-0" strokeWidth={1.75} />
-                  <span className="whitespace-nowrap">{opt.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Solar Reading Dates */}
-        <div className="rounded-xl border border-border bg-subtle/35 p-3.5 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-semibold text-ink inline-flex items-center gap-1.5">
-              <CalendarClock className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              <span>تاریخ مطالعه (شمسی، اختیاری)</span>
-            </p>
-            <label className="inline-flex items-center gap-1.5 text-xs text-ink-muted cursor-pointer">
-              <input
-                type="checkbox"
-                checked={autoFillEnabled}
-                onChange={(e) => setAutoFillEnabled(e.target.checked)}
-                className="w-3.5 h-3.5 rounded accent-accent"
-              />
-              <span>ثبت خودکار تاریخ امروز</span>
-            </label>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <JalaliDateInput
-              id="book-library-started-at"
-              label="تاریخ شروع"
-              value={startedAt}
-              onChange={setStartedAt}
-              hasError={dateOrderInvalid}
-              disabled={saving}
-            />
-            <JalaliDateInput
-              id="book-library-finished-at"
-              label="تاریخ پایان"
-              value={finishedAt}
-              onChange={setFinishedAt}
-              hasError={dateOrderInvalid}
-              disabled={saving}
-            />
-          </div>
-
-          {dateOrderInvalid ? (
-            <p role="alert" className="text-xs font-medium text-danger">
-              تاریخ پایان مطالعه نمی‌تواند پیش از تاریخ شروع باشد.
-            </p>
-          ) : readingDays !== null ? (
-            <p className="text-xs text-ink-muted tabular-nums">
-              مدت مطالعه:{' '}
-              <strong className="font-semibold text-ink">
-                {formatPersianNumber(readingDays)} روز
-              </strong>
-            </p>
-          ) : null}
-        </div>
-
-        {/* Ownership Mark */}
-        <label className="flex items-start gap-3 p-3.5 rounded-xl border border-border bg-subtle/40 hover:bg-subtle/70 transition-colors cursor-pointer">
-          <input
-            type="checkbox"
-            checked={isOwned}
-            onChange={(e) => setIsOwned(e.target.checked)}
-            className="mt-0.5 w-4 h-4 rounded accent-accent"
-          />
-          <div className="min-w-0">
-            <span className="text-sm font-semibold text-ink inline-flex items-center gap-1.5">
-              <BookMarked className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              <span>این کتاب را دارم</span>
-            </span>
-            <p className="text-xs text-ink-muted mt-0.5">
-              می‌توانید کتاب را در قفسهٔ فیزیکی یا دیجیتال خود ثبت کرده و هم‌زمان دسته‌بندی و برچسب بزنید.
-            </p>
-          </div>
-        </label>
-
-        {/* Personal Categories */}
-        <div className="space-y-2.5">
-          <p className="text-sm font-semibold text-ink">دسته‌بندی‌ها و فهرست‌های شخصی</p>
-
-          {availableLists.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {availableLists.map((list) => {
-                const selected = selectedListIds.includes(list.id);
-                return (
-                  <button
-                    key={list.id}
-                    type="button"
-                    onClick={() => toggleList(list.id)}
-                    aria-pressed={selected}
-                    className={`min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                      selected
-                        ? 'bg-accent text-accent-fg border-accent'
-                        : 'bg-surface text-ink border-border hover:border-accent/50'
-                    }`}
-                  >
-                    {selected ? (
-                      <Check className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-                    ) : (
-                      <Library className="w-3.5 h-3.5 shrink-0 opacity-70" strokeWidth={1.75} aria-hidden="true" />
-                    )}
-                    <span className="truncate max-w-[180px]"><bdi>{list.name}</bdi></span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={newListName}
-              onChange={(e) => setNewListName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  void handleCreateList();
-                }
-              }}
-              placeholder="ساخت دسته‌بندی جدید (مثلاً: قفسهٔ مدرن، امانت‌داده‌شده)..."
-              maxLength={100}
-              className="flex-1 min-h-[40px] px-3 py-2 text-xs sm:text-sm border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20"
-            />
-            <button
-              type="button"
-              onClick={handleCreateList}
-              disabled={creatingList || !newListName.trim()}
-              className="min-h-[40px] px-3.5 py-2 rounded-xl border border-border-strong bg-subtle hover:bg-accent-soft text-xs font-semibold text-ink hover:text-accent disabled:opacity-50 inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
-            >
-              {creatingList ? (
-                <span>…</span>
-              ) : (
-                <>
-                  <FolderPlus className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-                  <span>ساخت</span>
-                </>
-              )}
-            </button>
-          </div>
-        </div>
-
-        {/* Personal Tags */}
-        <PersonalTagPicker
-          availableTags={availableTags}
-          selectedTagIds={selectedTagIds}
-          onChangeSelected={setSelectedTagIds}
-          onTagCreated={(tag) => setAvailableTags((prev) => [...prev, tag])}
-          disabled={saving}
-        />
-
-        {/* Personal Note */}
-        <div>
-          <label htmlFor="book-library-personal-note" className="block text-sm font-semibold text-ink mb-1.5">
-            یادداشت شخصی (فقط برای شما قابل مشاهده است)
-          </label>
-          <textarea
-            id="book-library-personal-note"
-            value={personalNote}
-            onChange={(e) => setPersonalNote(e.target.value)}
-            rows={3}
-            maxLength={1000}
-            placeholder="یادداشت دربارهٔ چاپ کتاب، محل قفسه، امانت یا بخش‌های برگزیده..."
-            className="w-full px-3.5 py-2.5 text-sm border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors"
-          />
-        </div>
-
-        {/* Actions */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-border">
-          {isInLibrary ? (
-            <button
-              type="button"
-              onClick={handleRemove}
-              disabled={saving}
-              className="min-h-[40px] px-3 py-2 rounded-xl text-xs font-semibold text-danger bg-danger-soft/70 hover:bg-danger-soft border border-danger/20 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-            >
-              <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-              <span>حذف از کتابخانه</span>
-            </button>
-          ) : (
-            <span />
-          )}
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="min-h-[42px] px-4 py-2 rounded-xl border border-border-strong text-sm font-semibold text-ink-muted hover:text-ink hover:bg-subtle cursor-pointer"
-            >
-              انصراف
-            </button>
-            <button
-              type="submit"
-              disabled={saving || dateOrderInvalid}
-              className="min-h-[42px] px-5 py-2 rounded-xl bg-accent text-accent-fg text-sm font-bold hover:bg-accent-hover disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Plus className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
-              <span>{saving ? 'در حال ذخیره...' : 'ذخیره در کتابخانه'}</span>
-            </button>
-          </div>
-        </div>
-      </form>
-    </Modal>
+      onSaved={onSaved}
+    />
   );
 }

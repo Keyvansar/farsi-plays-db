@@ -1,28 +1,36 @@
 import React, { useState } from 'react';
-import type { FieldErrors, UseFormRegister } from 'react-hook-form';
+import type { FieldErrors, FieldValues, Path, UseFormRegister } from 'react-hook-form';
 import { Plus, X } from 'lucide-react';
 import FieldError from '../ui/FieldError';
 import { CAST_AGE_GROUP_OPTIONS, SOURCE_LANGUAGE_OPTIONS } from '../../constants/editionConstants';
 import { normalizeFarsi } from '../../utils/textUtils';
 import { OWNER_FORM_INPUT_CLASS } from './playDetailHelpers';
 
-interface OwnerPlayIdentityFieldsProps {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  register: UseFormRegister<any>;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  errors: FieldErrors<any>;
+function getFieldErrorMessage<T extends FieldValues>(
+  errors: FieldErrors<T>,
+  fieldName: string
+): string | undefined {
+  const entry = (errors as Record<string, { message?: unknown } | undefined>)[fieldName];
+  return typeof entry?.message === 'string' ? entry.message : undefined;
+}
+
+interface OwnerPlayIdentityFieldsProps<T extends FieldValues> {
+  register: UseFormRegister<T>;
+  errors: FieldErrors<T>;
   sourceLanguage: string | undefined;
   idPrefix: string;
   showExtendedTitles?: boolean;
 }
 
-export function OwnerPlayIdentityFields({
+export function OwnerPlayIdentityFields<T extends FieldValues>({
   register,
   errors,
   sourceLanguage,
   idPrefix,
   showExtendedTitles = false,
-}: OwnerPlayIdentityFieldsProps) {
+}: OwnerPlayIdentityFieldsProps<T>) {
+  const reg = (name: string) => register(name as Path<T>);
+
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <div className="sm:col-span-2">
@@ -32,10 +40,10 @@ export function OwnerPlayIdentityFields({
         <input
           id={`${idPrefix}-title-fa`}
           type="text"
-          {...register('title_fa')}
+          {...reg('title_fa')}
           className={OWNER_FORM_INPUT_CLASS}
         />
-        <FieldError id={`${idPrefix}-title-fa-error`} message={errors.title_fa?.message as string | undefined} />
+        <FieldError id={`${idPrefix}-title-fa-error`} message={getFieldErrorMessage(errors, 'title_fa')} />
       </div>
 
       <div>
@@ -45,12 +53,12 @@ export function OwnerPlayIdentityFields({
         <input
           id={`${idPrefix}-playwright-fa`}
           type="text"
-          {...register('playwright_fa')}
+          {...reg('playwright_fa')}
           className={OWNER_FORM_INPUT_CLASS}
         />
         <FieldError
           id={`${idPrefix}-playwright-fa-error`}
-          message={errors.playwright_fa?.message as string | undefined}
+          message={getFieldErrorMessage(errors, 'playwright_fa')}
         />
       </div>
 
@@ -62,7 +70,7 @@ export function OwnerPlayIdentityFields({
           id={`${idPrefix}-playwright-latin`}
           type="text"
           dir="ltr"
-          {...register('playwright_latin')}
+          {...reg('playwright_latin')}
           className={`${OWNER_FORM_INPUT_CLASS} text-start`}
           placeholder="e.g. Bahram Beyzaie"
         />
@@ -72,7 +80,7 @@ export function OwnerPlayIdentityFields({
         <label htmlFor={`${idPrefix}-source-lang`} className="block text-sm font-semibold text-ink mb-1">
           زبان اصلی
         </label>
-        <select id={`${idPrefix}-source-lang`} {...register('source_language')} className={OWNER_FORM_INPUT_CLASS}>
+        <select id={`${idPrefix}-source-lang`} {...reg('source_language')} className={OWNER_FORM_INPUT_CLASS}>
           {SOURCE_LANGUAGE_OPTIONS.map((opt) => (
             <option key={opt.value} value={opt.value}>
               {opt.label}
@@ -91,14 +99,14 @@ export function OwnerPlayIdentityFields({
             type="text"
             inputMode="numeric"
             dir="ltr"
-            {...register('original_year')}
+            {...reg('original_year')}
             className={`${OWNER_FORM_INPUT_CLASS} tabular-nums text-center`}
             placeholder="مثلاً ۱۴۰۰"
           />
           <select
             id={`${idPrefix}-original-calendar`}
             aria-label="تقویم سال نگارش"
-            {...register('original_year_calendar')}
+            {...reg('original_year_calendar')}
             className="min-h-[42px] px-2.5 border border-border-strong rounded-xl text-xs font-semibold bg-surface text-ink"
           >
             <option value="solar">شمسی</option>
@@ -108,7 +116,7 @@ export function OwnerPlayIdentityFields({
         </div>
         <FieldError
           id={`${idPrefix}-original-year-error`}
-          message={errors.original_year?.message as string | undefined}
+          message={getFieldErrorMessage(errors, 'original_year')}
         />
       </div>
 
@@ -121,12 +129,12 @@ export function OwnerPlayIdentityFields({
             <input
               id={`${idPrefix}-translator-fa`}
               type="text"
-              {...register('translator_fa')}
+              {...reg('translator_fa')}
               className={OWNER_FORM_INPUT_CLASS}
             />
             <FieldError
               id={`${idPrefix}-translator-fa-error`}
-              message={errors.translator_fa?.message as string | undefined}
+              message={getFieldErrorMessage(errors, 'translator_fa')}
             />
           </div>
 
@@ -138,7 +146,7 @@ export function OwnerPlayIdentityFields({
               id={`${idPrefix}-translator-latin`}
               type="text"
               dir="ltr"
-              {...register('translator_latin')}
+              {...reg('translator_latin')}
               className={`${OWNER_FORM_INPUT_CLASS} text-start`}
               placeholder="e.g. Najaf Daryabandari"
             />
@@ -155,7 +163,7 @@ export function OwnerPlayIdentityFields({
             id={`${idPrefix}-original-title`}
             type="text"
             dir="auto"
-            {...register('original_title')}
+            {...reg('original_title')}
             className={OWNER_FORM_INPUT_CLASS}
           />
         </div>
@@ -171,7 +179,7 @@ export function OwnerPlayIdentityFields({
               id={`${idPrefix}-title-en`}
               type="text"
               dir="ltr"
-              {...register('title_en')}
+              {...reg('title_en')}
               className={OWNER_FORM_INPUT_CLASS}
             />
           </div>
@@ -183,7 +191,7 @@ export function OwnerPlayIdentityFields({
             <input
               id={`${idPrefix}-alt-titles`}
               type="text"
-              {...register('alternative_titles')}
+              {...reg('alternative_titles')}
               className={OWNER_FORM_INPUT_CLASS}
             />
           </div>
@@ -193,11 +201,9 @@ export function OwnerPlayIdentityFields({
   );
 }
 
-interface OwnerPlayCastSectionProps {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  register: UseFormRegister<any>;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  errors: FieldErrors<any>;
+interface OwnerPlayCastSectionProps<T extends FieldValues> {
+  register: UseFormRegister<T>;
+  errors: FieldErrors<T>;
   idPrefix: string;
   castUnknown: boolean;
   castWarning: string;
@@ -206,7 +212,7 @@ interface OwnerPlayCastSectionProps {
   onToggleAgeGroup?: (groupValue: string) => void;
 }
 
-export function OwnerPlayCastSection({
+export function OwnerPlayCastSection<T extends FieldValues>({
   register,
   errors,
   idPrefix,
@@ -215,14 +221,16 @@ export function OwnerPlayCastSection({
   showUnknownCheckbox = true,
   castAgeGroups,
   onToggleAgeGroup,
-}: OwnerPlayCastSectionProps) {
+}: OwnerPlayCastSectionProps<T>) {
+  const reg = (name: string) => register(name as Path<T>);
+
   return (
     <div className="pt-4 border-t border-border space-y-3">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm font-bold text-ink">تعداد بازیگران و زمان اجرا</h3>
         {showUnknownCheckbox && (
           <label className="inline-flex items-center gap-2 text-xs text-ink-muted cursor-pointer">
-            <input type="checkbox" {...register('cast_unknown')} className="accent-accent w-4 h-4" />
+            <input type="checkbox" {...reg('cast_unknown')} className="accent-accent w-4 h-4" />
             <span>تعداد بازیگران نامشخص است</span>
           </label>
         )}
@@ -240,10 +248,10 @@ export function OwnerPlayCastSection({
               inputMode="numeric"
               dir="ltr"
               disabled={castUnknown}
-              {...register('cast_men')}
+              {...reg('cast_men')}
               className="w-full min-h-[40px] px-3 py-1.5 border border-border-strong rounded-xl bg-surface text-ink text-sm tabular-nums text-center"
             />
-            <FieldError id={`${idPrefix}-cast-men-error`} message={errors.cast_men?.message as string | undefined} />
+            <FieldError id={`${idPrefix}-cast-men-error`} message={getFieldErrorMessage(errors, 'cast_men')} />
           </div>
           <div>
             <label htmlFor={`${idPrefix}-cast-women`} className="block text-xs font-semibold text-ink-muted mb-1">
@@ -255,12 +263,12 @@ export function OwnerPlayCastSection({
               inputMode="numeric"
               dir="ltr"
               disabled={castUnknown}
-              {...register('cast_women')}
+              {...reg('cast_women')}
               className="w-full min-h-[40px] px-3 py-1.5 border border-border-strong rounded-xl bg-surface text-ink text-sm tabular-nums text-center"
             />
             <FieldError
               id={`${idPrefix}-cast-women-error`}
-              message={errors.cast_women?.message as string | undefined}
+              message={getFieldErrorMessage(errors, 'cast_women')}
             />
           </div>
           <div>
@@ -276,12 +284,12 @@ export function OwnerPlayCastSection({
               inputMode="numeric"
               dir="ltr"
               disabled={castUnknown}
-              {...register('cast_nonspecific')}
+              {...reg('cast_nonspecific')}
               className="w-full min-h-[40px] px-3 py-1.5 border border-border-strong rounded-xl bg-surface text-ink text-sm tabular-nums text-center"
             />
             <FieldError
               id={`${idPrefix}-cast-nonspecific-error`}
-              message={errors.cast_nonspecific?.message as string | undefined}
+              message={getFieldErrorMessage(errors, 'cast_nonspecific')}
             />
           </div>
           <div>
@@ -294,12 +302,12 @@ export function OwnerPlayCastSection({
               inputMode="numeric"
               dir="ltr"
               disabled={castUnknown}
-              {...register('cast_total')}
+              {...reg('cast_total')}
               className="w-full min-h-[40px] px-3 py-1.5 border border-border-strong rounded-xl bg-surface text-ink text-sm tabular-nums text-center font-semibold"
             />
             <FieldError
               id={`${idPrefix}-cast-total-error`}
-              message={errors.cast_total?.message as string | undefined}
+              message={getFieldErrorMessage(errors, 'cast_total')}
             />
           </div>
         </div>
@@ -321,13 +329,13 @@ export function OwnerPlayCastSection({
             type="text"
             inputMode="numeric"
             dir="ltr"
-            {...register('duration_minutes')}
+            {...reg('duration_minutes')}
             className="w-full min-h-[40px] px-3 py-1.5 border border-border-strong rounded-xl bg-surface text-ink text-sm tabular-nums text-center"
             placeholder="مثلاً ۷۵"
           />
           <FieldError
             id={`${idPrefix}-duration-error`}
-            message={errors.duration_minutes?.message as string | undefined}
+            message={getFieldErrorMessage(errors, 'duration_minutes')}
           />
         </div>
 

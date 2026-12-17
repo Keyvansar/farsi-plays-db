@@ -72,19 +72,16 @@ export interface PersonProfileViewProps {
    * or /director/:name routes). Defaults to 'all' on canonical /person/:name pages.
    */
   initialRole?: ProfileRoleTab;
-  /** @deprecated Alias for initialRole kept for backward compatibility */
-  role?: ProfileRoleTab;
   user: User | null;
   canModerate?: boolean;
 }
 
 export default function PersonProfileView({
-  initialRole,
-  role,
+  initialRole = 'all',
   user,
   canModerate = false,
 }: PersonProfileViewProps) {
-  const resolvedInitialRole: ProfileRoleTab = initialRole ?? role ?? 'all';
+  const resolvedInitialRole: ProfileRoleTab = initialRole;
   const { name } = useParams<{ name: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();

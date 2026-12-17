@@ -22,10 +22,10 @@
 | Data Fetching / Cache | TanStack React Query 5 (`staleTime: 30s`, `retry: 1`, centralized invalidation in `cacheInvalidation.ts`) |
 | Forms / Validation | React Hook Form 7 + Zod 4 (loaded lazily on Submit & Edit flows) |
 | Routing | React Router DOM 7 (lazy route bundles) |
-| Backend / DB | Supabase (PostgreSQL + Auth + RLS + Storage `script-samples` + Edge Function `notify-contact-request` + PL/pgSQL RPCs, governed by `supabase/migrations/`) |
+| Backend / DB | Supabase (PostgreSQL + Auth + RLS + private Storage `script-samples` + Edge Functions `get-script-sample-url` & `notify-contact-request` + PL/pgSQL RPCs, governed by `supabase/migrations/`) |
 | Types / Linting | TypeScript 7 (`strict: true`, `allowJs: false`, 100% `.ts`/`.tsx` under `src/`) + Oxlint (`0 warnings, 0 errors`) |
 | Testing | Vitest 4 + React Testing Library + jsdom + SQL migration invariant verifier |
-| Package Manager & Hosting | pnpm (`pnpm-lock.yaml`) + Netlify (`netlify.toml` with CSP & security headers) |
+| Package Manager & Hosting | Bun (`bun.lock`) / npm scripts + Netlify (`netlify.toml` with CSP, HSTS & security headers) |
 
 ## 3. Repository Structure
 
@@ -63,23 +63,28 @@ src/
 │   ├── usePersonSuggestions.ts     # Playwright/translator datalist autocomplete + resolve_person_latin_names lookup
 │   └── useUserRole.ts              # React Query get_user_role RPC hook ({ role, canModerate, isAdmin })
 └── components/
+    ├── layout/
+    │   ├── AppHeader.tsx / AppFooter.tsx / ProfileSetupGate.tsx # App shell header, footer, & first-login profile gate
     ├── LoginForm.tsx               # Login, password recovery, & open email-verified contributor signup
     ├── SubmitView.tsx              # Single play, collection book, staged play, & unproduced script submission (supports URL prefill)
     ├── ModerationView.tsx          # Pending queue (incl. person_profile_edit), flagged/unverified, person_claims, & taxonomy tabs
     ├── moderation/
+    │   ├── SubmissionPayloadDetails.tsx / FlaggedEditionsTab.tsx / PersonClaimsTab.tsx
     │   ├── taxonomyActions.ts      # Standardized taxonomy catalog & moderator curation/merge RPC wrappers
     │   └── TaxonomyModerationTab.tsx # Moderator/admin tag approval, recategorization, atomic merge, & deletion UI
     ├── AccountView.tsx             # Account Hub: Profile, Personal Library (plays & books), Analytics, Personal Tags, Contributions, Contact Inbox
     ├── account/
-    │   ├── accountActions.ts       # User profile, play/book library, Jalali reading dates, personal tags, person claims, & contact relay RPCs
-    │   ├── PersonalLibrarySection.tsx / LibraryReadingDatesFields.tsx / PersonalTagsManager.tsx / ReadingAnalyticsSection.tsx
+    │   ├── accountActions.ts       # Barrel over accountActionHelpers, profileAndActivityActions, libraryActions, & contactAndClaimsActions
+    │   ├── BaseLibraryEntryModal.tsx / LibraryEntryModal.tsx / BookLibraryEntryModal.tsx
+    │   ├── PersonalLibrarySection.tsx / LibraryCreateForms.tsx / LibraryTaxonomyFilters.tsx / LibraryItemRow.tsx
+    │   ├── LibraryReadingDatesFields.tsx / PersonalTagsManager.tsx / ReadingAnalyticsSection.tsx
     │   ├── PublicReaderProfileView.tsx   # Public reading profile (/reader/:userId)
     │   ├── MyContributionsSection.tsx # Contributor tracking of submitted plays/productions/unproduced scripts & pending suggestions
     │   └── ContactRequestsSection.tsx / ContactAuthorModal.tsx # Privacy-preserving read/stage request inbox & modal
     ├── ResetPasswordView.tsx       # /reset-password route (Supabase recovery token)
     ├── people/
     │   ├── PeopleDirectoryView.tsx # Unified people directory (/people) with role filtering
-    │   ├── PersonProfileView.tsx   # Unified multi-role creator profile (/person/:name) + aliases/awards/social links + management actions
+    │   ├── PersonProfileView.tsx / PersonProfileHeader.tsx / DirectedProductionCard.tsx / personProfileQueries.ts
     │   ├── personActions.ts        # Creator profile update, member bio suggestion, atomic rename/merge, & direct edition linking RPCs
     │   ├── PersonProfileEditModal.tsx / PersonMergeRenameModal.tsx / LinkWorkToPersonModal.tsx
     ├── publishers/                 # PublishersDirectoryView, PublisherProfileView (/publishers, /publisher/:name)
@@ -93,20 +98,21 @@ src/
     │   ├── ExportMenu.tsx          # Public CSV/JSON research export dropdown (1,000-row cap)
     │   ├── FilterSidebar.tsx       # RPC-backed autocomplete + 4-state phase/director/city/festival/tag & scalar filters
     │   ├── SearchResults.tsx / PlayCard.tsx / BookCard.tsx / ProductionCard.tsx / SearchSkeleton.tsx / Pagination.tsx
-    │   ├── PlayDetailModal.tsx / PlayPageView.tsx  # Play details, edition switcher, ProductionsSection, PDF sample preview, ContactAuthorModal, library save
+    │   ├── PlayDetailBody.tsx / playDetailHelpers.ts / PlayDetailModal.tsx / PlayPageView.tsx
     │   ├── ProductionsSection.tsx                  # Chronological stage production history & inline add-revival form
-    │   ├── BookDetailModal.tsx / BookPageView.tsx  # Book details, plays list, library save, moderator editing & extraction
+    │   ├── BookDetailBody.tsx / BookDetailModal.tsx / BookPageView.tsx
     │   ├── CompareEditionsModal.tsx                # Side-by-side edition comparison
-    │   ├── EditModal.tsx / OwnerStagedPlayEditModal.tsx / OwnerUnproducedPlayEditModal.tsx
+    │   ├── EditModal.tsx / editModalDiff.ts / EditModalDiffPreview.tsx / EditModalAdvancedSections.tsx
+    │   ├── OwnerPlayMetadataFields.tsx / OwnerStagedPlayEditModal.tsx / OwnerUnproducedPlayEditModal.tsx
     │   ├── BookEditModal.tsx / BookEditSuggestModal.tsx / EditSuggestModal.tsx / EditHistorySection.tsx / DeleteConfirmModal.tsx
     └── submit/
-        ├── submitActions.ts        # Payload builders, transactional direct writes, staged/unproduced plays, PDF upload, flags
+        ├── submitActions.ts        # Barrel over submitPayloads, directEditionActions, phasePlayActions, & moderationSubmitActions
         ├── StagedPlaySubmitForm.tsx / UnproducedPlaySubmitForm.tsx / ScriptSampleUploader.tsx
         ├── ProductionCrewEditor.tsx / CollectionSubmitForm.tsx / PlayItemsEditor.tsx / playDraftHelpers.ts
         ├── RequiredFields.tsx / OptionalFields.tsx / TagsSection.tsx / ExternalLinksSection.tsx / DuplicateWarning.tsx
 ```
 
-Root & DB files: `README.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `SECURITY.md`, `LICENSE` (MIT), `tokens.dtcg.json`, `docs/ui-spec.md`, `.env.example`, `.prettierrc`, `.oxlintrc.json`, `netlify.toml`, `tsconfig.json`, `vite.config.js`, `.github/workflows/ci.yml` (lint, typecheck, migration invariants, test, build), `scripts/check-migration-invariants.mjs`, `scripts/mrc-enrich.mjs`, `scripts/mrcParser.mjs`, `supabase/functions/notify-contact-request/`, and `supabase/migrations/` (single source of truth).
+Root & DB files: `README.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `SECURITY.md`, `LICENSE` (MIT), `tokens.dtcg.json`, `docs/ui-spec.md`, `.env.example`, `.prettierrc`, `.oxlintrc.json`, `netlify.toml`, `tsconfig.json`, `vite.config.js`, `.github/workflows/ci.yml` (lint, typecheck, migration invariants, test, build), `scripts/check-migration-invariants.mjs`, `scripts/mrc-enrich.mjs`, `scripts/mrcParser.mjs`, `supabase/functions/_shared/http.ts`, `supabase/functions/get-script-sample-url/`, `supabase/functions/notify-contact-request/`, and `supabase/migrations/` (single source of truth).
 
 ## 4. Database & Security Model (Supabase PostgreSQL)
 
@@ -133,12 +139,12 @@ Root & DB files: `README.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `SECURITY.md`, `L
 - **Taxonomy Standardization & Moderation:** `list_taxonomy_for_moderation`, `upsert_taxonomy_tag`, `merge_taxonomy_tags` (deterministic `FOR UPDATE` locks + conflict-safe `edition_tags` reassignment + delete), `delete_taxonomy_tag`.
 - **Phase 2 & Phase 3 Contributor Flows:** `create_staged_play`, `add_staged_production`, `update_staged_play_by_owner`, `update_production_direct`, `delete_production_direct`, `create_unproduced_play`, `update_unproduced_play_by_owner`, `report_edition_flag`, `get_my_contributions`.
 - **Account Hub, Personal Library & Privacy-Preserving Contact Relay:** `get_my_user_profile`, `upsert_my_user_profile`, `get_public_user_profile`, `get_my_reading_analytics`, `upsert_user_library_entry`, `remove_user_library_entry`, `upsert_user_book_library_entry`, `remove_user_book_library_entry`, `get_my_library_entries`, `get_my_personal_tags`, `upsert_personal_tag`, `delete_personal_tag`, `set_library_item_personal_tags`, `request_person_profile_claim`, `list_person_claims_for_moderation`, `review_person_profile_claim`, `get_edition_contact_status`, `create_contact_request`, `list_my_contact_requests`, `update_contact_request_status`.
-- **Moderation & Direct Writes:** `get_user_role`, `is_email_confirmed`, `get_flagged_editions`, `moderate_flagged_edition`, `create_edition_direct`, `update_edition_direct`, `create_collection_book`, `update_book_direct`, `extract_plays_from_book`, `approve_pending_submission`, `reject_pending_submission`, `resolve_flag`.
+- **Moderation & Direct Writes:** `get_user_role`, `is_email_confirmed`, `get_flagged_editions`, `moderate_flagged_edition`, `create_edition_direct`, `update_edition_direct`, `create_collection_book`, `update_book_direct`, `extract_plays_from_book`, `approve_pending_submission`, `reject_pending_submission`.
 
 ### Triggers & Indexes
 - `handle_new_user` — invited users (`invited_at IS NOT NULL`) auto-receive `moderator` role; open self-signups auto-receive `contributor` role.
 - Bidirectional written-year & calendar sync triggers (`works` <-> `farsi_editions`), Farsi/ZWNJ normalization (`trg_normalize_works`, `trg_normalize_taxonomy`, `normalize_production_fields`), automatic Latin-name linking & profile propagation, publisher canonicalization, and `updated_at` triggers.
-- 25 verified required indexes in `scripts/check-migration-invariants.mjs`, including functional publisher keys, partial visibility indexes (`staged_unpublished`, `unproduced`), `pg_trgm` GIN indexes on normalized & compact search keys, library/personal-tag indexes, `idx_person_profiles_aliases_gin`, `idx_taxonomy_label_fa_norm_unique`, and `idx_taxonomy_approved_category`.
+- 26 verified required indexes in `scripts/check-migration-invariants.mjs`, including functional publisher keys, partial visibility indexes (`staged_unpublished`, `unproduced`), `pg_trgm` GIN indexes on normalized & compact search keys, library/personal-tag indexes, `idx_person_profiles_aliases_gin`, `idx_taxonomy_label_fa_norm_unique`, and `idx_taxonomy_approved_category`.
 
 ## 5. React Query Cache Keys
 
@@ -159,17 +165,17 @@ Write mutations use `src/utils/cacheInvalidation.ts` (`invalidateCatalogQueries`
 - **Migrations:** Managed solely via `supabase/migrations/` (68 migrations through `20261217040000_phase1_security_infra_hardening.sql`). Apply pending migrations to remote Supabase with `supabase db push`.
 - **Storage & Edge Functions:** Phase 3 PDF script samples use the private `script-samples` Supabase Storage bucket (`public = false`) with owner-folder RLS; downloads use short-lived (5-minute) signed URLs minted by `supabase/functions/get-script-sample-url` (checks `is_edition_publicly_visible()` or owner/moderator access). Contact relay email notifications use `supabase/functions/notify-contact-request` (requires `RESEND_API_KEY`, `CONTACT_RELAY_FROM_EMAIL`, and `APP_PUBLIC_URL` secrets in Supabase).
 - **MARC Enrichment CLI:** `scripts/mrc-enrich.mjs` + `scripts/mrcParser.mjs` support author-surname disambiguation, numeric cast/duration extraction, and non-destructive SQL migration generation (`--out-sql`).
-- **Migration Invariants:** `pnpm run check:migrations` validates the latest chronological definition of 63 critical RPCs, RLS/storage invariants, and 26 required indexes (runs in CI and Vitest).
-- **Auth config:** Supabase Site URL `https://farsiplays.netlify.app`, redirect includes `/reset-password` and `/submit`, Email provider **Confirm email** enabled; `src/lib/supabase.ts` includes clock-skew retry handling for `PGRST303` ("JWT issued at future"); first-login `ProfileSetupGate` in `App.tsx` requires `display_name` + password.
+- **Migration Invariants:** `npm run check:migrations` validates the latest chronological definition of 63 critical RPCs, `SQLSTATE 42P13` function signature/default compatibility across migrations, RLS/storage invariants, and 26 required indexes (runs in CI and Vitest).
+- **Auth config:** Supabase Site URL `https://farsiplays.netlify.app`, redirect includes `/reset-password` and `/submit`, Email provider **Confirm email** enabled; `src/lib/supabase.ts` includes clock-skew retry handling for `PGRST303` ("JWT issued at future"); first-login `ProfileSetupGate` in `src/components/layout/ProfileSetupGate.tsx` requires `display_name` + password.
 
 ## 7. Quick Commands
 
 ```bash
-pnpm install              # install dependencies
-pnpm run dev              # local Vite dev server
-pnpm run lint             # oxlint (0 warnings, 0 errors)
-pnpm run typecheck        # tsc --noEmit
-pnpm run check:migrations # verify SQL RPC & index invariants
-pnpm run test             # vitest run
-pnpm run build            # production bundle
+bun install              # install dependencies (or npm install)
+npm run dev              # local Vite dev server
+npm run lint             # oxlint (0 warnings, 0 errors)
+npm run typecheck        # tsc --noEmit
+npm run check:migrations # verify SQL RPC, signature, RLS & index invariants
+npm run test             # vitest run
+npm run build            # production bundle
 ```
