@@ -92,6 +92,9 @@ export default defineConfig(({ mode }) => {
       netlifyDynamicCspPlugin(supabaseUrl),
       htmlPerformanceHintsPlugin(supabaseUrl),
     ],
+    resolve: {
+      dedupe: ['react', 'react-dom', 'react-router', 'react-router-dom'],
+    },
     server: {
       port: Number(process.env.DEFAULT_APP_PORT || 3000),
       host: true,
