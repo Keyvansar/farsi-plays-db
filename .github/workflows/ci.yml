@@ -39,6 +39,12 @@ jobs:
       - name: Build
         run: bun run build
 
+      - name: Install Playwright Chromium
+        run: bunx playwright install --with-deps chromium
+
+      - name: Production smoke tests (Playwright)
+        run: bun run test:e2e
+
   secret-scan:
     runs-on: ubuntu-latest
     steps:

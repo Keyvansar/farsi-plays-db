@@ -9,10 +9,37 @@
   <meta name="theme-color" content="#f5f7f9" />
   <title>بانک اطلاعات نمایشنامه‌های فارسی | Farsi Plays Database</title>
   <script src="/theme-init.js"></script>
+  <script src="/boot-guard.js"></script>
 </head>
 
 <body>
   <div id="root"></div>
+  <div
+    id="boot-fallback"
+    hidden
+    role="alert"
+    dir="rtl"
+    style="display: none; min-height: 100vh; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 2rem; font-family: system-ui, -apple-system, sans-serif; line-height: 1.7;"
+  >
+    <h1 style="font-size: 1.25rem; font-weight: 700; margin: 0 0 0.5rem;">
+      خطا در بارگذاری سامانه
+    </h1>
+    <p style="font-size: 0.9375rem; opacity: 0.8; max-width: 28rem; margin: 0 0 1.25rem;">
+      متأسفانه بارگذاری بانک اطلاعات نمایشنامه‌های فارسی با مشکل مواجه شد. لطفاً صفحه را دوباره بارگذاری کنید.
+    </p>
+    <button
+      id="boot-reload-btn"
+      type="button"
+      style="min-height: 40px; padding: 0.5rem 1.25rem; border-radius: 0.5rem; border: 1px solid currentColor; background: transparent; color: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer;"
+    >
+      تلاش مجدد
+    </button>
+  </div>
+  <noscript>
+    <div dir="rtl" style="padding: 2rem; text-align: center; font-family: system-ui, -apple-system, sans-serif;">
+      برای استفاده از بانک اطلاعات نمایشنامه‌های فارسی، جاوااسکریپت مرورگر باید فعال باشد.
+    </div>
+  </noscript>
   <script type="module" src="/src/main.tsx"></script>
 </body>
 

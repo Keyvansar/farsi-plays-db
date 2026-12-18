@@ -35,3 +35,7 @@ supabase/snippets/*.sql
 
 # AI Studio artifacts
 .aistudio/
+
+# Playwright artifacts
+playwright-report/
+test-results/
