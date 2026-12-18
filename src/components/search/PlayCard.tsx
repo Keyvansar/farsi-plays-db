@@ -508,127 +508,129 @@ function PlayCard({
 
       {/* Dedicated Footer Row */}
       {hasFooterRow && (
-        <div className="flex flex-wrap items-center justify-between gap-2 mt-3.5 pt-3 border-t border-border">
-          <div className="relative z-10 flex flex-wrap items-center gap-2 tabular-nums">
-            {castLabel &&
-              (hasCastBreakdown ? (
-                <button
-                  type="button"
-                  aria-expanded={castExpanded}
-                  title={castExpanded ? 'بستن جزئیات بازیگران' : 'مشاهدهٔ تفکیک بازیگران'}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setCastExpanded((prev) => !prev);
-                  }}
-                  className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-3 py-1 bg-accent-soft text-accent rounded-lg text-xs font-semibold hover:opacity-90 transition-opacity duration-150 cursor-pointer"
-                >
-                  <Users className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                  <span>{castLabel}</span>
-                  {castExpanded && (
-                    <span className="border-s border-accent/30 ps-1.5 font-normal">
-                      {castBreakdownParts.join('، ')}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 mt-3.5 pt-3 border-t border-border">
+          {(castLabel || workEditionCount > 1 || tags.length > 0) && (
+            <div className="relative z-10 flex flex-wrap items-center gap-2 min-w-0 tabular-nums">
+              {castLabel &&
+                (hasCastBreakdown ? (
+                  <button
+                    type="button"
+                    aria-expanded={castExpanded}
+                    title={castExpanded ? 'بستن جزئیات بازیگران' : 'مشاهدهٔ تفکیک بازیگران'}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setCastExpanded((prev) => !prev);
+                    }}
+                    className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-3 py-1 bg-accent-soft text-accent rounded-lg text-xs font-semibold hover:opacity-90 transition-opacity duration-150 cursor-pointer"
+                  >
+                    <Users className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <span>{castLabel}</span>
+                    {castExpanded && (
+                      <span className="border-s border-accent/30 ps-1.5 font-normal">
+                        {castBreakdownParts.join('، ')}
+                      </span>
+                    )}
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${castExpanded ? 'rotate-180' : ''}`}
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
+                  </button>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-2.5 py-1 bg-accent-soft text-accent rounded-lg text-xs font-semibold">
+                    <Users className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <span>{castLabel}</span>
+                  </span>
+                ))}
+
+              {workEditionCount > 1 &&
+                (groupByWork ? (
+                  <button
+                    type="button"
+                    aria-expanded={versionsExpanded}
+                    title={versionsExpanded ? 'بستن فهرست نسخه‌ها' : 'مشاهده و مقایسهٔ همهٔ نسخه‌های این اثر'}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setVersionsExpanded((prev) => !prev);
+                    }}
+                    className={`inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
+                      versionsExpanded
+                        ? 'bg-accent text-accent-fg border-accent'
+                        : 'bg-accent-soft text-accent border-accent/30 hover:border-accent'
+                    }`}
+                  >
+                    <BookCopy className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <span>
+                      {formatPersianNumber(workEditionCount)} نسخه
+                      {edition.matched_edition_count &&
+                      edition.matched_edition_count < workEditionCount ? (
+                        <> ({formatPersianNumber(edition.matched_edition_count)} مطابق فیلتر)</>
+                      ) : (
+                        <> (مشاهدهٔ همه)</>
+                      )}
+                    </span>
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${versionsExpanded ? 'rotate-180' : ''}`}
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    title={`مقایسهٔ این نسخه با ${formatPersianNumber(otherEditionCount)} نسخهٔ دیگر این اثر`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (onCompareWork && resolvedWorkForCompare) {
+                        onCompareWork(resolvedWorkForCompare, edition.id);
+                      } else {
+                        setVersionsExpanded((prev) => !prev);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-1.5 py-1 text-xs font-medium text-ink-muted hover:text-accent hover:underline underline-offset-4 transition-colors duration-150 cursor-pointer"
+                  >
+                    <Columns2 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <span>مقایسه با {formatPersianNumber(otherEditionCount)} نسخهٔ دیگر</span>
+                  </button>
+                ))}
+
+              {tags.length > 0 && (
+                <div className="inline-flex items-center gap-1.5 text-xs text-ink-muted max-w-full min-w-0">
+                  <Tag className="w-3.5 h-3.5 shrink-0 text-ink-muted" strokeWidth={1.75} aria-hidden="true" />
+                  <span className="truncate">
+                    <bdi>{tags.slice(0, 3).join('، ')}</bdi>
+                  </span>
+                  {tags.length > 3 && (
+                    <span className="shrink-0 tabular-nums">
+                      (+{formatPersianNumber(tags.length - 3)})
                     </span>
                   )}
-                  <ChevronDown
-                    className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${castExpanded ? 'rotate-180' : ''}`}
-                    strokeWidth={2}
-                    aria-hidden="true"
-                  />
-                </button>
-              ) : (
-                <span className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-2.5 py-1 bg-accent-soft text-accent rounded-lg text-xs font-semibold">
-                  <Users className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                  <span>{castLabel}</span>
-                </span>
-              ))}
-
-            {workEditionCount > 1 &&
-              (groupByWork ? (
-                <button
-                  type="button"
-                  aria-expanded={versionsExpanded}
-                  title={versionsExpanded ? 'بستن فهرست نسخه‌ها' : 'مشاهده و مقایسهٔ همهٔ نسخه‌های این اثر'}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setVersionsExpanded((prev) => !prev);
-                  }}
-                  className={`inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
-                    versionsExpanded
-                      ? 'bg-accent text-accent-fg border-accent'
-                      : 'bg-accent-soft text-accent border-accent/30 hover:border-accent'
-                  }`}
-                >
-                  <BookCopy className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                  <span>
-                    {formatPersianNumber(workEditionCount)} نسخه
-                    {edition.matched_edition_count &&
-                    edition.matched_edition_count < workEditionCount ? (
-                      <> ({formatPersianNumber(edition.matched_edition_count)} مطابق فیلتر)</>
-                    ) : (
-                      <> (مشاهدهٔ همه)</>
-                    )}
-                  </span>
-                  <ChevronDown
-                    className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${versionsExpanded ? 'rotate-180' : ''}`}
-                    strokeWidth={2}
-                    aria-hidden="true"
-                  />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  title={`مقایسهٔ این نسخه با ${formatPersianNumber(otherEditionCount)} نسخهٔ دیگر این اثر`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (onCompareWork && resolvedWorkForCompare) {
-                      onCompareWork(resolvedWorkForCompare, edition.id);
-                    } else {
-                      setVersionsExpanded((prev) => !prev);
-                    }
-                  }}
-                  className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-1.5 py-1 text-xs font-medium text-ink-muted hover:text-accent hover:underline underline-offset-4 transition-colors duration-150 cursor-pointer"
-                >
-                  <Columns2 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                  <span>مقایسه با {formatPersianNumber(otherEditionCount)} نسخهٔ دیگر</span>
-                </button>
-              ))}
-
-            {onOpenLibrary && (
-              <button
-                type="button"
-                title={libraryEntry ? `ویرایش وضعیت در کتابخانه (${libraryLabel})` : 'افزودن به کتابخانهٔ شخصی'}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onOpenLibrary(edition);
-                }}
-                className={`inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
-                  libraryEntry
-                    ? 'bg-accent-soft text-accent border-accent/30 hover:border-accent'
-                    : 'bg-surface text-ink-muted border-border hover:border-accent hover:text-accent'
-                }`}
-              >
-                {libraryEntry ? (
-                  <BookMarked className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                ) : (
-                  <BookAddIcon className="w-4 h-4 shrink-0" />
-                )}
-                <span>{libraryLabel}</span>
-              </button>
-            )}
-          </div>
-
-          {tags.length > 0 && (
-            <div className="w-full sm:w-auto sm:ms-auto inline-flex items-center gap-1.5 text-xs text-ink-muted max-w-full">
-              <Tag className="w-3.5 h-3.5 shrink-0 text-ink-muted" strokeWidth={1.75} aria-hidden="true" />
-              <span className="truncate">
-                <bdi>{tags.slice(0, 3).join('، ')}</bdi>
-              </span>
-              {tags.length > 3 && (
-                <span className="shrink-0 tabular-nums">
-                  (+{formatPersianNumber(tags.length - 3)})
-                </span>
+                </div>
               )}
             </div>
+          )}
+
+          {onOpenLibrary && (
+            <button
+              type="button"
+              title={libraryEntry ? `ویرایش وضعیت در کتابخانه (${libraryLabel})` : 'افزودن به کتابخانهٔ شخصی'}
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenLibrary(edition);
+              }}
+              className={`relative z-10 ms-auto shrink-0 inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
+                libraryEntry
+                  ? 'bg-accent-soft text-accent border-accent/30 hover:border-accent'
+                  : 'bg-surface text-ink-muted border-border hover:border-accent hover:text-accent'
+              }`}
+            >
+              {libraryEntry ? (
+                <BookMarked className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              ) : (
+                <BookAddIcon className="w-4 h-4 shrink-0" />
+              )}
+              <span className="whitespace-nowrap">{libraryLabel}</span>
+            </button>
           )}
         </div>
       )}

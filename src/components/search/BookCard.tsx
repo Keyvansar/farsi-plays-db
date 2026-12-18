@@ -129,41 +129,6 @@ function BookCard({
               <span>تک‌نمایشنامه</span>
             </span>
           )}
-
-          {onOpenLibrary && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onOpenLibrary(book);
-              }}
-              aria-label={
-                libraryEntry
-                  ? `ویرایش وضعیت «${book.title_fa}» در کتابخانهٔ شخصی`
-                  : `افزودن «${book.title_fa}» به کتابخانهٔ شخصی`
-              }
-              className={`relative z-10 min-h-[40px] sm:min-h-[34px] px-3 py-1.5 sm:py-1 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                libraryEntry
-                  ? 'bg-accent-soft text-accent border-accent/35 hover:bg-accent hover:text-accent-fg'
-                  : 'bg-surface text-ink-muted border-border hover:border-accent/50 hover:text-accent'
-              }`}
-            >
-              {libraryEntry ? (
-                <BookMarked className="w-3.5 h-3.5 shrink-0" strokeWidth={1.85} aria-hidden="true" />
-              ) : (
-                <BookAddIcon className="w-4 h-4 shrink-0" />
-              )}
-              <span className="whitespace-nowrap">
-                {libraryEntry
-                  ? libraryEntry.reading_status
-                    ? getReadingStatusLabel(libraryEntry.reading_status)
-                    : libraryEntry.is_owned
-                      ? 'دارم'
-                      : 'در کتابخانه'
-                  : 'افزودن به کتابخانه'}
-              </span>
-            </button>
-          )}
         </div>
       </div>
 
@@ -329,6 +294,44 @@ function BookCard({
               )}
             </div>
           )}
+        </div>
+      )}
+
+      {/* Dedicated Bottom-Left Library Action Row (matches PlayCard) */}
+      {onOpenLibrary && (
+        <div className="mt-3.5 pt-3 border-t border-border flex items-center justify-end">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenLibrary(book);
+            }}
+            aria-label={
+              libraryEntry
+                ? `ویرایش وضعیت «${book.title_fa}» در کتابخانهٔ شخصی`
+                : `افزودن «${book.title_fa}» به کتابخانهٔ شخصی`
+            }
+            className={`relative z-10 ms-auto shrink-0 min-h-[40px] sm:min-h-[36px] px-3 py-1 rounded-lg border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors duration-150 cursor-pointer ${
+              libraryEntry
+                ? 'bg-accent-soft text-accent border-accent/30 hover:border-accent'
+                : 'bg-surface text-ink-muted border-border hover:border-accent hover:text-accent'
+            }`}
+          >
+            {libraryEntry ? (
+              <BookMarked className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            ) : (
+              <BookAddIcon className="w-4 h-4 shrink-0" />
+            )}
+            <span className="whitespace-nowrap">
+              {libraryEntry
+                ? libraryEntry.reading_status
+                  ? getReadingStatusLabel(libraryEntry.reading_status)
+                  : libraryEntry.is_owned
+                    ? 'دارم'
+                    : 'در کتابخانه'
+                : 'افزودن به کتابخانه'}
+            </span>
+          </button>
         </div>
       )}
     </article>
