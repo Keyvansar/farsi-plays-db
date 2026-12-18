@@ -13,25 +13,29 @@
         "light-ink-primary": { "$value": "oklch(0.19 0.009 225)" },
         "light-ink-secondary": { "$value": "oklch(0.43 0.012 225)" },
         "dark-tier-0": {
-          "$value": "oklch(0.13 0.008 225)",
+          "$value": "oklch(0.135 0.010 228)",
           "$description": "4-tier dark elevation ladder Tier 0: app canvas"
         },
         "dark-tier-1": {
-          "$value": "oklch(0.17 0.006 225)",
+          "$value": "oklch(0.175 0.009 226)",
           "$description": "4-tier dark elevation ladder Tier 1: cards & filter sidebar"
         },
         "dark-tier-2": {
-          "$value": "oklch(0.21 0.005 225)",
+          "$value": "oklch(0.205 0.009 226)",
           "$description": "4-tier dark elevation ladder Tier 2: sticky top bar & elevated panels"
         },
+        "dark-tier-subtle": {
+          "$value": "oklch(0.215 0.008 225)",
+          "$description": "Dark subtle surface for tab rails and hover states"
+        },
         "dark-tier-3": {
-          "$value": "oklch(0.26 0.004 225)",
+          "$value": "oklch(0.225 0.009 226)",
           "$description": "4-tier dark elevation ladder Tier 3: native dialogs & popovers"
         },
-        "dark-border": { "$value": "oklch(0.32 0.008 225)" },
-        "dark-border-strong": { "$value": "oklch(0.46 0.010 225)" },
-        "dark-ink-primary": { "$value": "oklch(0.93 0.005 225)" },
-        "dark-ink-secondary": { "$value": "oklch(0.77 0.008 225)" }
+        "dark-border": { "$value": "oklch(0.285 0.010 225)" },
+        "dark-border-strong": { "$value": "oklch(0.39 0.012 225)" },
+        "dark-ink-primary": { "$value": "oklch(0.94 0.005 225)" },
+        "dark-ink-secondary": { "$value": "oklch(0.76 0.010 225)" }
       },
       "brand": {
         "600": {
@@ -47,15 +51,15 @@
           "$description": "Soft tint surface for active pills and badges in light mode"
         },
         "400": {
-          "$value": "oklch(0.73 0.070 220)",
-          "$description": "Lightened, chroma-tapered Deep Petrol accent for dark mode"
+          "$value": "oklch(0.74 0.085 218)",
+          "$description": "Lightened, chroma-calibrated Deep Petrol accent for dark mode"
         },
         "300": {
-          "$value": "oklch(0.79 0.065 220)",
+          "$value": "oklch(0.80 0.080 218)",
           "$description": "Hover/active accent for dark mode"
         },
         "900": {
-          "$value": "oklch(0.24 0.025 225)",
+          "$value": "oklch(0.24 0.032 222)",
           "$description": "Soft tint surface for active pills and badges in dark mode"
         },
         "on-600": { "$value": "oklch(0.99 0.002 225)" },
@@ -63,17 +67,17 @@
       },
       "status": {
         "danger-600": { "$value": "oklch(0.47 0.16 25)" },
-        "danger-400": { "$value": "oklch(0.75 0.13 25)" },
+        "danger-400": { "$value": "oklch(0.75 0.135 24)" },
         "danger-soft-light": { "$value": "oklch(0.95 0.025 25)" },
-        "danger-soft-dark": { "$value": "oklch(0.24 0.045 25)" },
+        "danger-soft-dark": { "$value": "oklch(0.235 0.042 24)" },
         "success-600": { "$value": "oklch(0.44 0.11 155)" },
-        "success-400": { "$value": "oklch(0.75 0.10 155)" },
+        "success-400": { "$value": "oklch(0.75 0.105 155)" },
         "success-soft-light": { "$value": "oklch(0.94 0.025 155)" },
-        "success-soft-dark": { "$value": "oklch(0.23 0.035 155)" },
+        "success-soft-dark": { "$value": "oklch(0.23 0.034 155)" },
         "warning-700": { "$value": "oklch(0.46 0.11 72)" },
-        "warning-400": { "$value": "oklch(0.78 0.11 78)" },
+        "warning-400": { "$value": "oklch(0.79 0.115 76)" },
         "warning-soft-light": { "$value": "oklch(0.95 0.03 78)" },
-        "warning-soft-dark": { "$value": "oklch(0.24 0.035 72)" }
+        "warning-soft-dark": { "$value": "oklch(0.24 0.036 74)" }
       }
     },
     "space": {
@@ -136,7 +140,7 @@
         },
         "subtle": {
           "$value": "{primitive.color.neutral.light-subtle}",
-          "$extensions": { "modes": { "dark": "{primitive.color.neutral.dark-tier-2}" } }
+          "$extensions": { "modes": { "dark": "{primitive.color.neutral.dark-tier-subtle}" } }
         },
         "elevated": {
           "$value": "{primitive.color.neutral.light-elevated}",

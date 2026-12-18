@@ -326,7 +326,7 @@ export default function SettingsAndSecuritySection({
                   </label>
                   <textarea
                     id="pref-contact-guidance"
-                    rows={2}
+                    rows={3}
                     maxLength={400}
                     value={contactGuidance}
                     onChange={(e) => setContactGuidance(e.target.value)}

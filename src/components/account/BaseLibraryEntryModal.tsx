@@ -131,8 +131,15 @@ export default function BaseLibraryEntryModal({
   const [creatingList, setCreatingList] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const dateOrderInvalid = isFinishBeforeStart(startedAt, finishedAt);
-  const readingDays = calculateReadingDays(startedAt, finishedAt);
+  const showReadingDates = readingStatus === 'reading' || readingStatus === 'read';
+  const showFinishDate = readingStatus === 'read';
+  const effectiveStartedAt = showReadingDates ? startedAt : null;
+  const effectiveFinishedAt = showFinishDate ? finishedAt : null;
+  const dateOrderInvalid =
+    showFinishDate && isFinishBeforeStart(effectiveStartedAt, effectiveFinishedAt);
+  const readingDays = showFinishDate
+    ? calculateReadingDays(effectiveStartedAt, effectiveFinishedAt)
+    : null;
 
   const handleStatusSelect = (nextStatus: ReadingStatus | null) => {
     setReadingStatus(nextStatus);
@@ -185,8 +192,8 @@ export default function BaseLibraryEntryModal({
         personalNote: personalNote.trim() || null,
         listIds: selectedListIds,
         tagIds: selectedTagIds,
-        startedAt,
-        finishedAt,
+        startedAt: effectiveStartedAt,
+        finishedAt: effectiveFinishedAt,
       });
       invalidateAccountQueries(queryClient);
       toast.success(res.removed ? removedSuccessMessage : saveSuccessMessage);
@@ -259,56 +266,64 @@ export default function BaseLibraryEntryModal({
           </div>
         </div>
 
-        {/* Solar Reading Dates (Start & Finish) */}
-        <div className="rounded-xl border border-border bg-subtle/35 p-3.5 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-semibold text-ink inline-flex items-center gap-1.5">
-              <CalendarClock className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              <span>تاریخ مطالعه (شمسی، اختیاری)</span>
-            </p>
-            <label className="inline-flex items-center gap-1.5 text-xs text-ink-muted cursor-pointer">
-              <input
-                type="checkbox"
-                checked={autoFillEnabled}
-                onChange={(e) => setAutoFillEnabled(e.target.checked)}
-                className="w-3.5 h-3.5 rounded accent-accent"
+        {/* Solar Reading Dates (Start only for 'reading'; Start & Finish for 'read') */}
+        {showReadingDates && (
+          <div className="rounded-xl border border-border bg-subtle/35 p-3.5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-semibold text-ink inline-flex items-center gap-1.5">
+                <CalendarClock className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>
+                  {showFinishDate
+                    ? 'تاریخ مطالعه (شمسی، اختیاری)'
+                    : 'تاریخ شروع مطالعه (شمسی، اختیاری)'}
+                </span>
+              </p>
+              <label className="inline-flex items-center gap-1.5 text-xs text-ink-muted cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={autoFillEnabled}
+                  onChange={(e) => setAutoFillEnabled(e.target.checked)}
+                  className="w-3.5 h-3.5 rounded accent-accent"
+                />
+                <span>ثبت خودکار تاریخ امروز</span>
+              </label>
+            </div>
+
+            <div className={showFinishDate ? 'grid grid-cols-1 sm:grid-cols-2 gap-3' : 'grid grid-cols-1 gap-3'}>
+              <JalaliDateInput
+                id={`${idPrefix}-started-at`}
+                label="تاریخ شروع"
+                value={startedAt}
+                onChange={setStartedAt}
+                hasError={dateOrderInvalid}
+                disabled={saving}
               />
-              <span>ثبت خودکار تاریخ امروز</span>
-            </label>
-          </div>
+              {showFinishDate && (
+                <JalaliDateInput
+                  id={`${idPrefix}-finished-at`}
+                  label="تاریخ پایان"
+                  value={finishedAt}
+                  onChange={setFinishedAt}
+                  hasError={dateOrderInvalid}
+                  disabled={saving}
+                />
+              )}
+            </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <JalaliDateInput
-              id={`${idPrefix}-started-at`}
-              label="تاریخ شروع"
-              value={startedAt}
-              onChange={setStartedAt}
-              hasError={dateOrderInvalid}
-              disabled={saving}
-            />
-            <JalaliDateInput
-              id={`${idPrefix}-finished-at`}
-              label="تاریخ پایان"
-              value={finishedAt}
-              onChange={setFinishedAt}
-              hasError={dateOrderInvalid}
-              disabled={saving}
-            />
+            {dateOrderInvalid ? (
+              <p role="alert" className="text-xs font-medium text-danger">
+                تاریخ پایان مطالعه نمی‌تواند پیش از تاریخ شروع باشد.
+              </p>
+            ) : readingDays !== null ? (
+              <p className="text-xs text-ink-muted tabular-nums">
+                مدت مطالعه:{' '}
+                <strong className="font-semibold text-ink">
+                  {formatPersianNumber(readingDays)} روز
+                </strong>
+              </p>
+            ) : null}
           </div>
-
-          {dateOrderInvalid ? (
-            <p role="alert" className="text-xs font-medium text-danger">
-              تاریخ پایان مطالعه نمی‌تواند پیش از تاریخ شروع باشد.
-            </p>
-          ) : readingDays !== null ? (
-            <p className="text-xs text-ink-muted tabular-nums">
-              مدت مطالعه:{' '}
-              <strong className="font-semibold text-ink">
-                {formatPersianNumber(readingDays)} روز
-              </strong>
-            </p>
-          ) : null}
-        </div>
+        )}
 
         {/* Independent Ownership Mark ("دارم") */}
         <label className="flex items-start gap-3 p-3.5 rounded-xl border border-border bg-subtle/40 hover:bg-subtle/70 transition-colors cursor-pointer">

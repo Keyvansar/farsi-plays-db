@@ -5,14 +5,17 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
 import type { User as SupabaseUser } from '@supabase/supabase-js';
 import { supabase, initializationError } from './lib/supabase';
-import { applyTheme, getPreferredTheme } from './utils/theme';
+import { applyTheme, getPreferredTheme, subscribeToSystemTheme, syncThemeColorMeta } from './utils/theme';
+import { installResponsivePlaceholders } from './utils/responsivePlaceholders';
 import { useUserRole } from './hooks/useUserRole';
 import ErrorBoundary from './components/ui/ErrorBoundary';
 import AppHeader from './components/layout/AppHeader';
 import ProfileSetupGate from './components/layout/ProfileSetupGate';
+import HomePage from './components/home/HomePage';
 
 // ===== LAZY IMPORTS (loaded on demand) =====
 const SearchView = lazy(() => import('./components/search/SearchView'));
+const AboutView = lazy(() => import('./components/about/AboutView'));
 const PeopleDirectoryView = lazy(() => import('./components/people/PeopleDirectoryView'));
 const PersonProfileView = lazy(() => import('./components/people/PersonProfileView'));
 const PublishersDirectoryView = lazy(() => import('./components/publishers/PublishersDirectoryView'));
@@ -99,6 +102,14 @@ function AppContent() {
     }
   }, [queryClient]);
 
+  useEffect(() => {
+    syncThemeColorMeta(theme);
+  }, [theme]);
+
+  useEffect(() => subscribeToSystemTheme(setTheme), []);
+
+  useEffect(() => installResponsivePlaceholders(), []);
+
   const handleToggleTheme = useCallback(() => {
     setTheme((prev) => {
       const next = prev === 'dark' ? 'light' : 'dark';
@@ -166,7 +177,9 @@ function AppContent() {
 
         <Suspense fallback={<RouteLoader />}>
           <Routes>
-            <Route path="/" element={<ErrorBoundary><SearchView user={user} canModerate={canModerate} /></ErrorBoundary>} />
+            <Route path="/" element={<ErrorBoundary><HomePage /></ErrorBoundary>} />
+            <Route path="/works" element={<ErrorBoundary><SearchView user={user} canModerate={canModerate} /></ErrorBoundary>} />
+            <Route path="/about" element={<ErrorBoundary><AboutView /></ErrorBoundary>} />
             <Route path="/people" element={<ErrorBoundary><PeopleDirectoryView /></ErrorBoundary>} />
             <Route path="/person/:name" element={<ErrorBoundary><PersonProfileView initialRole="all" user={user} canModerate={canModerate} /></ErrorBoundary>} />
             <Route path="/playwright/:name" element={<ErrorBoundary><PersonProfileView initialRole="playwright" user={user} canModerate={canModerate} /></ErrorBoundary>} />

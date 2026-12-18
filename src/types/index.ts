@@ -176,6 +176,7 @@ export interface Book {
   translators_fa: string[];
   plays: BookPlaySummary[];
   external_references?: ExternalReference[];
+  created_at?: string | null;
 }
 
 export interface Edition {

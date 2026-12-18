@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 /* 1. Metric-Harmonized Bilingual Typography
    - IBM Plex Sans is scoped to Latin & Latin-Extended (.woff2 only) so unused Cyrillic/Greek/Vietnamese subsets and legacy .woff files are never bundled.
@@ -145,37 +146,46 @@
   --dir: -1;
 }
 
-/* 4-Tier Dark Mode Elevation Ladder (L: 0.13 -> 0.17 -> 0.21 -> 0.26 with progressive chroma tapering) */
+/* 4-Tier Dark Mode Elevation Ladder (Deep Archival Petrol, L: 0.135 -> 0.175 -> 0.205 -> 0.225 with specular rim lighting) */
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --color-canvas: oklch(0.13 0.008 225);
-  --color-surface: oklch(0.17 0.006 225);
-  --color-subtle: oklch(0.21 0.005 225);
-  --color-elevated: oklch(0.21 0.005 225);
-  --color-overlay: oklch(0.26 0.004 225);
+  --color-canvas: oklch(0.135 0.010 228);
+  --color-surface: oklch(0.175 0.009 226);
+  --color-subtle: oklch(0.215 0.008 225);
+  --color-elevated: oklch(0.205 0.009 226);
+  --color-overlay: oklch(0.225 0.009 226);
 
-  --color-ink: oklch(0.93 0.005 225);
-  --color-ink-muted: oklch(0.77 0.008 225);
+  --color-ink: oklch(0.94 0.005 225);
+  --color-ink-muted: oklch(0.76 0.010 225);
 
-  --color-border: oklch(0.32 0.008 225);
-  --color-border-strong: oklch(0.46 0.010 225);
+  --color-border: oklch(0.285 0.010 225);
+  --color-border-strong: oklch(0.39 0.012 225);
 
-  --color-accent: oklch(0.73 0.070 220);
-  --color-accent-hover: oklch(0.79 0.065 220);
+  --color-accent: oklch(0.74 0.085 218);
+  --color-accent-hover: oklch(0.80 0.080 218);
   --color-accent-fg: oklch(0.14 0.012 225);
-  --color-accent-soft: oklch(0.24 0.025 225);
+  --color-accent-soft: oklch(0.24 0.032 222);
 
-  --color-danger: oklch(0.75 0.13 25);
-  --color-danger-soft: oklch(0.24 0.045 25);
-  --color-success: oklch(0.75 0.10 155);
-  --color-success-soft: oklch(0.23 0.035 155);
-  --color-warning: oklch(0.78 0.11 78);
-  --color-warning-soft: oklch(0.24 0.035 72);
+  --color-danger: oklch(0.75 0.135 24);
+  --color-danger-soft: oklch(0.235 0.042 24);
+  --color-success: oklch(0.75 0.105 155);
+  --color-success-soft: oklch(0.23 0.034 155);
+  --color-warning: oklch(0.79 0.115 76);
+  --color-warning-soft: oklch(0.24 0.036 74);
 
-  --shadow-card: 0 0 0 1px oklch(1 0 0 / 0.06);
-  --shadow-card-hover: 0 0 0 1px oklch(0.73 0.070 220 / 0.45);
-  --shadow-overlay: 0 0 0 1px oklch(1 0 0 / 0.1), 0 16px 40px oklch(0 0 0 / 0.55);
+  --shadow-card:
+    inset 0 1px 0 oklch(1 0 0 / 0.045),
+    0 1px 2px oklch(0 0 0 / 0.35),
+    0 4px 12px oklch(0 0 0 / 0.18);
+  --shadow-card-hover:
+    inset 0 1px 0 oklch(1 0 0 / 0.075),
+    0 0 0 1px oklch(0.74 0.085 218 / 0.38),
+    0 8px 24px oklch(0 0 0 / 0.42);
+  --shadow-overlay:
+    inset 0 1px 0 oklch(1 0 0 / 0.075),
+    0 0 0 1px oklch(1 0 0 / 0.08),
+    0 24px 56px oklch(0 0 0 / 0.68);
 }
 
 /* 3. Tailwind v4 Theme Bindings */
@@ -208,8 +218,10 @@
 html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
   background-color: var(--color-canvas);
   color: var(--color-ink);
+  scrollbar-color: var(--color-border-strong) transparent;
 }
 
 body {
@@ -217,6 +229,11 @@ body {
   background-color: var(--color-canvas);
   color: var(--color-ink);
   margin: 0;
+}
+
+::selection {
+  background-color: color-mix(in oklch, var(--color-accent) 26%, transparent);
+  color: var(--color-ink);
 }
 
 :lang(fa),
@@ -268,6 +285,11 @@ summary,
     box-shadow: var(--shadow-card);
   }
 
+  .catalog-card-item {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 220px;
+  }
+
   @media (hover: hover) and (pointer: fine) {
     .surface-card-interactive {
       transition: border-color 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
@@ -281,15 +303,63 @@ summary,
 
 /* Ensure RTL form controls & placeholders align cleanly to inline-start */
 @layer base {
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    min-width: 0;
+    max-width: 100%;
+  }
+
   input:not([type="checkbox"]):not([type="radio"]):not([dir="ltr"]),
   select:not([dir="ltr"]),
   textarea:not([dir="ltr"]) {
     text-align: start;
   }
 
+  input[list]::-webkit-calendar-picker-indicator,
+  input[list]::-webkit-list-button {
+    display: none !important;
+    opacity: 0;
+    pointer-events: none;
+  }
+
   input:not([dir="ltr"])::placeholder,
   textarea:not([dir="ltr"])::placeholder {
     text-align: start;
+  }
+
+  input::placeholder {
+    text-overflow: ellipsis;
+  }
+
+  input[data-placeholder-compact="true"]::placeholder {
+    font-size: 0.75rem;
+  }
+  select option,
+  select optgroup {
+    background-color: var(--color-overlay);
+    color: var(--color-ink);
+  }
+}
+
+/* Dark mode recessed form fields & elevated chrome */
+:root[data-theme="dark"] :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea).bg-surface {
+  background-color: oklch(0.145 0.009 227);
+  box-shadow: inset 0 1px 2px oklch(0 0 0 / 0.28);
+}
+
+:root[data-theme="dark"] :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea).bg-surface:focus {
+  background-color: oklch(0.155 0.010 227);
+}
+
+.app-header-bar {
+  background-color: var(--color-elevated);
+}
+
+@supports (backdrop-filter: blur(12px)) {
+  .app-header-bar {
+    background-color: color-mix(in oklch, var(--color-elevated) 88%, transparent);
+    backdrop-filter: blur(12px);
   }
 }
 
@@ -302,14 +372,24 @@ summary,
     box-shadow: var(--shadow-overlay);
     padding: 0;
     margin: auto;
-    max-height: 90dvh;
+    max-height: min(90dvh, calc(100dvh - 1.5rem));
     width: calc(100vw - 2rem);
+  }
+
+  dialog.app-dialog[open] {
+    display: flex;
+    flex-direction: column;
   }
 }
 
 dialog.app-dialog::backdrop {
   background-color: oklch(0.1 0.01 225 / 0.58);
   backdrop-filter: blur(2px);
+}
+
+:root[data-theme="dark"] dialog.app-dialog::backdrop {
+  background-color: oklch(0.05 0.008 228 / 0.76);
+  backdrop-filter: blur(4px);
 }
 
 /* Tabular figures helper */
@@ -395,6 +475,7 @@ dialog.app-dialog::backdrop {
   }
 
   .mobile-drawer-backdrop {
+    background-color: oklch(0 0 0 / 0.35);
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
@@ -402,6 +483,10 @@ dialog.app-dialog::backdrop {
     transition:
       opacity 120ms var(--ease-exit),
       visibility 0ms linear 120ms;
+  }
+
+  :root[data-theme="dark"] .mobile-drawer-backdrop {
+    background-color: oklch(0.05 0.008 228 / 0.65);
   }
 
   .mobile-drawer-backdrop[data-open="true"] {
@@ -452,6 +537,11 @@ dialog.app-dialog::backdrop {
       opacity 110ms var(--ease-exit),
       transform 115ms var(--ease-exit),
       visibility 0ms linear 115ms;
+  }
+
+  :root[data-theme="dark"] .dropdown-menu-panel {
+    background-color: var(--color-overlay);
+    box-shadow: var(--shadow-overlay);
   }
 
   :root:dir(ltr) .dropdown-menu-panel {

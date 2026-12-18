@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, History } from 'lucide-react';
+import { Calendar, ChevronDown, History } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { formatPersianNumber } from '../../utils/bilingual';
+import { formatJalaliDate } from '../../utils/jalaliDate';
 import { getCastAgeGroupLabel, getPublicationStatusLabel } from '../../constants/editionConstants';
 
 const FIELD_LABELS: Record<string, string> = {
@@ -56,6 +57,21 @@ interface EditHistoryRow {
   created_at?: string;
 }
 
+function formatHistoryDate(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  try {
+    return date.toLocaleDateString('fa-IR', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    });
+  } catch {
+    return formatJalaliDate(iso, 'long') || null;
+  }
+}
+
 function unwrapValue(fieldName: string, raw: unknown): string {
   if (raw === null || raw === undefined) return '(خالی)';
   let val: unknown = raw;
@@ -107,21 +123,42 @@ async function fetchEditHistory(editionId: string): Promise<EditHistoryRow[]> {
 
 export default function EditHistorySection({
   editionId,
+  createdAt,
   canModerate = false,
 }: {
   editionId?: string | null;
+  createdAt?: string | null;
   canModerate?: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
 
+  const showModeratorHistory = Boolean(editionId && canModerate);
+  const formattedCreatedAt = formatHistoryDate(createdAt);
+
   const { data: history = [], isLoading, isError, refetch } = useQuery<EditHistoryRow[]>({
     queryKey: ['edit_history', editionId],
     queryFn: () => fetchEditHistory(editionId!),
-    enabled: Boolean(canModerate && expanded && editionId),
+    enabled: Boolean(showModeratorHistory && expanded && editionId),
     staleTime: 60 * 1000,
   });
 
-  if (!editionId || !canModerate) return null;
+  if (!showModeratorHistory && !formattedCreatedAt) return null;
+
+  if (!showModeratorHistory) {
+    return (
+      <section className="pt-4 border-t border-border">
+        <div className="flex items-center justify-between gap-2 flex-wrap text-xs text-ink-muted">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-ink-muted">
+            <History className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>تاریخ ثبت اولیه</span>
+          </span>
+          <time dateTime={createdAt || undefined} className="font-medium text-ink tabular-nums">
+            {formattedCreatedAt}
+          </time>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="pt-4 border-t border-border">
@@ -129,10 +166,10 @@ export default function EditHistorySection({
         type="button"
         aria-expanded={expanded}
         onClick={() => setExpanded((prev) => !prev)}
-        className="w-full min-h-[38px] flex items-center justify-between gap-2 text-sm font-bold text-ink-muted hover:text-accent transition-colors cursor-pointer"
+        className="w-full min-h-[38px] flex items-center justify-between gap-2 flex-wrap text-sm font-bold text-ink-muted hover:text-accent transition-colors cursor-pointer"
       >
         <span className="inline-flex items-center gap-1.5">
-          <History className="w-4 h-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
+          <History className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
           <span>تاریخچهٔ تغییرات</span>
           {expanded && !isLoading && !isError && history.length > 0 && (
             <span className="text-xs font-normal text-ink-muted tabular-nums">
@@ -140,11 +177,21 @@ export default function EditHistorySection({
             </span>
           )}
         </span>
-        <ChevronDown
-          className={`w-4 h-4 transition-transform duration-150 ${expanded ? 'rotate-180 text-accent' : ''}`}
-          strokeWidth={1.75}
-          aria-hidden="true"
-        />
+        <span className="inline-flex items-center gap-2 shrink-0">
+          {formattedCreatedAt && (
+            <span className="text-xs font-normal text-ink-muted tabular-nums">
+              ثبت اولیه:{' '}
+              <time dateTime={createdAt || undefined} className="font-medium text-ink">
+                {formattedCreatedAt}
+              </time>
+            </span>
+          )}
+          <ChevronDown
+            className={`w-4 h-4 transition-transform duration-150 ${expanded ? 'rotate-180 text-accent' : ''}`}
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+        </span>
       </button>
 
       {expanded && (
@@ -164,43 +211,64 @@ export default function EditHistorySection({
                 تلاش مجدد
               </button>
             </div>
-          ) : history.length === 0 ? (
+          ) : history.length === 0 && !formattedCreatedAt ? (
             <p className="text-xs text-ink-muted py-2">
               هنوز تاریخچهٔ ویرایشی برای این نسخه ثبت نشده است.
             </p>
           ) : (
-            <ul className="space-y-2">
-              {history.map((item) => {
-                const ts = item.changed_at || item.created_at;
-                return (
-                  <li
-                    key={item.id}
-                    className="p-3 rounded-xl bg-subtle/60 border border-border text-xs space-y-1.5"
-                  >
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <span className="font-bold text-ink">
-                        {FIELD_LABELS[item.field_name] || item.field_name}
-                      </span>
-                      {ts && (
-                        <span className="text-ink-muted tabular-nums">
-                          {new Date(ts).toLocaleDateString('fa-IR')}
+            <>
+              {history.length === 0 && (
+                <p className="text-xs text-ink-muted pb-1">
+                  هنوز ویرایشی پس از ثبت اولیه ثبت نشده است.
+                </p>
+              )}
+              <ul className="space-y-2">
+                {history.map((item) => {
+                  const ts = item.changed_at || item.created_at;
+                  const formattedTs = formatHistoryDate(ts);
+                  return (
+                    <li
+                      key={item.id}
+                      className="p-3 rounded-xl bg-subtle/60 border border-border text-xs space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className="font-bold text-ink">
+                          {FIELD_LABELS[item.field_name] || item.field_name}
                         </span>
-                      )}
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <div className="px-2.5 py-1.5 rounded-lg bg-danger-soft/70 text-ink break-words">
-                        <span className="text-danger font-semibold me-1">قبلی:</span>
-                        <bdi>{unwrapValue(item.field_name, item.old_value)}</bdi>
+                        {formattedTs && (
+                          <time dateTime={ts || undefined} className="text-ink-muted tabular-nums">
+                            {formattedTs}
+                          </time>
+                        )}
                       </div>
-                      <div className="px-2.5 py-1.5 rounded-lg bg-success-soft/70 text-ink break-words">
-                        <span className="text-success font-semibold me-1">جدید:</span>
-                        <bdi>{unwrapValue(item.field_name, item.new_value)}</bdi>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <div className="px-2.5 py-1.5 rounded-lg bg-danger-soft/70 text-ink break-words">
+                          <span className="text-danger font-semibold me-1">قبلی:</span>
+                          <bdi>{unwrapValue(item.field_name, item.old_value)}</bdi>
+                        </div>
+                        <div className="px-2.5 py-1.5 rounded-lg bg-success-soft/70 text-ink break-words">
+                          <span className="text-success font-semibold me-1">جدید:</span>
+                          <bdi>{unwrapValue(item.field_name, item.new_value)}</bdi>
+                        </div>
                       </div>
+                    </li>
+                  );
+                })}
+                {formattedCreatedAt && (
+                  <li className="p-3 rounded-xl bg-subtle/40 border border-dashed border-border text-xs">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="inline-flex items-center gap-1.5 font-bold text-ink">
+                        <Calendar className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                        <span>ثبت اولیه در پایگاه</span>
+                      </span>
+                      <time dateTime={createdAt || undefined} className="text-ink-muted tabular-nums">
+                        {formattedCreatedAt}
+                      </time>
                     </div>
                   </li>
-                );
-              })}
-            </ul>
+                )}
+              </ul>
+            </>
           )}
         </div>
       )}

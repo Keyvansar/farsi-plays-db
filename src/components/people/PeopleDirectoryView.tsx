@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -164,31 +164,34 @@ export default function PeopleDirectoryView() {
   const [searchParams, setSearchParams] = useSearchParams();
   const role: DirectoryRoleTab = parseTabParam(searchParams.get('tab'));
   const page = parsePageParam(searchParams.get('page'));
-  const [searchTerm, setSearchTerm] = useState('');
+  const searchTerm = searchParams.get('q') ?? '';
   const debouncedSearch = useDebouncedValue(searchTerm, 250);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
-  const updateParams = (nextRole: DirectoryRoleTab, nextPage: number, replace = true) => {
+  const updateParams = (
+    nextRole: DirectoryRoleTab,
+    nextPage: number,
+    nextQuery: string,
+    replace = true
+  ) => {
     const next = new URLSearchParams();
     if (nextRole !== 'all') next.set('tab', nextRole);
+    if (nextQuery) next.set('q', nextQuery);
     if (nextPage > 1) next.set('page', String(nextPage));
     setSearchParams(next, { replace });
   };
 
   const handleTabChange = (nextRole: DirectoryRoleTab) => {
-    updateParams(nextRole, 1, true);
+    updateParams(nextRole, 1, searchTerm, true);
   };
 
   const handleSearchChange = (value: string) => {
-    setSearchTerm(value);
-    if (page !== 1) {
-      updateParams(role, 1, true);
-    }
+    updateParams(role, 1, value, true);
   };
 
   const handlePageChange = (nextPage: number) => {
     const clamped = Math.max(1, nextPage);
-    updateParams(role, clamped, false);
+    updateParams(role, clamped, searchTerm, false);
     if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }

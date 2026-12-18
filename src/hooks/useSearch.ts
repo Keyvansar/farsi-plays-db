@@ -142,6 +142,7 @@ interface SearchEditionRpcRow {
   script_sample_page_count?: number | null;
   script_sample_note?: string | null;
   allow_contact_requests?: boolean;
+  created_at?: string | null;
   total_count: number;
 }
 
@@ -283,6 +284,7 @@ export async function fetchSearchResults(params: SearchQueryParams): Promise<Sea
     script_sample_page_count: row.script_sample_page_count ?? null,
     script_sample_note: row.script_sample_note ?? null,
     allow_contact_requests: row.allow_contact_requests ?? true,
+    created_at: row.created_at ?? undefined,
   }));
 
   return {
@@ -507,7 +509,7 @@ export function useSearch(options?: { enabled?: boolean }) {
   const debouncedSearchTerm = useDebouncedValue(searchTerm, 300);
   const debouncedFilters = useDebouncedValue(filters, 300);
 
-  const { data, isFetching, isError } = useQuery({
+  const { data, isPending, isFetching, isPlaceholderData, isError } = useQuery({
     queryKey: ['search_editions', debouncedSearchTerm, searchScope, debouncedFilters, page, pageSize, sortBy, groupByWork],
     queryFn: () =>
       fetchSearchResults({
@@ -526,11 +528,55 @@ export function useSearch(options?: { enabled?: boolean }) {
 
   const results = data?.results || [];
   const totalCount = data?.totalCount || 0;
-  const loading = isFetching;
+  const loading = isPending && isFetching;
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
   const fetchResults = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: ['search_editions'] });
   }, [queryClient]);
+
+  const prefetchPage = useCallback(
+    (targetPage: number) => {
+      if (!queryEnabled || viewMode !== 'editions' || !supabase) return;
+      if (targetPage < 1 || targetPage > totalPages || targetPage === page) return;
+      void queryClient.prefetchQuery({
+        queryKey: [
+          'search_editions',
+          debouncedSearchTerm,
+          searchScope,
+          debouncedFilters,
+          targetPage,
+          pageSize,
+          sortBy,
+          groupByWork,
+        ],
+        queryFn: () =>
+          fetchSearchResults({
+            searchTerm: debouncedSearchTerm,
+            searchScope,
+            filters: debouncedFilters,
+            page: targetPage,
+            pageSize,
+            sortBy,
+            groupByWork,
+          }),
+        staleTime: 30 * 1000,
+      });
+    },
+    [
+      queryEnabled,
+      viewMode,
+      totalPages,
+      page,
+      queryClient,
+      debouncedSearchTerm,
+      searchScope,
+      debouncedFilters,
+      pageSize,
+      sortBy,
+      groupByWork,
+    ]
+  );
 
   const activeCount = Object.entries(filters).filter(([key, val]) => {
     if (key === 'writtenYearCalendar') return false;
@@ -540,8 +586,6 @@ export function useSearch(options?: { enabled?: boolean }) {
     if (typeof val === 'string') return val !== '' && val !== 'all';
     return false;
   }).length;
-
-  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
   return {
     viewMode,
@@ -557,6 +601,8 @@ export function useSearch(options?: { enabled?: boolean }) {
     results,
     totalCount,
     loading,
+    fetching: isFetching,
+    isPlaceholderData,
     error: isError,
     page,
     setPage,
@@ -567,6 +613,7 @@ export function useSearch(options?: { enabled?: boolean }) {
     totalPages,
     activeCount,
     fetchResults,
+    prefetchPage,
     defaultFilters,
   };
 }

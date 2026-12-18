@@ -1,4 +1,5 @@
-import { useQuery, keepPreviousData } from '@tanstack/react-query';
+import { useCallback } from 'react';
+import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 import { useDebouncedValue } from './useDebouncedValue';
 import { normalizeFarsi } from '../utils/textUtils';
@@ -161,10 +162,11 @@ export function useSearchProductions({
   sortBy,
   enabled,
 }: SearchProductionsParams) {
+  const queryClient = useQueryClient();
   const debouncedTerm = useDebouncedValue(searchTerm, 300);
   const debouncedFilters = useDebouncedValue(filters, 300);
 
-  const { data, isFetching, isError, refetch } = useQuery({
+  const { data, isPending, isFetching, isPlaceholderData, isError, refetch } = useQuery({
     queryKey: ['search_productions', debouncedTerm, debouncedFilters, page, pageSize, sortBy],
     queryFn: () =>
       fetchProductions({
@@ -183,12 +185,35 @@ export function useSearchProductions({
   const totalCount = data?.totalCount || 0;
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
+  const prefetchPage = useCallback(
+    (targetPage: number) => {
+      if (!enabled || !supabase) return;
+      if (targetPage < 1 || targetPage > totalPages || targetPage === page) return;
+      void queryClient.prefetchQuery({
+        queryKey: ['search_productions', debouncedTerm, debouncedFilters, targetPage, pageSize, sortBy],
+        queryFn: () =>
+          fetchProductions({
+            searchTerm: debouncedTerm,
+            filters: debouncedFilters,
+            page: targetPage,
+            pageSize,
+            sortBy,
+          }),
+        staleTime: 30 * 1000,
+      });
+    },
+    [enabled, totalPages, page, queryClient, debouncedTerm, debouncedFilters, pageSize, sortBy]
+  );
+
   return {
     productions: results,
     totalCount,
     totalPages,
-    loading: isFetching,
+    loading: isPending && isFetching,
+    fetching: isFetching,
+    isPlaceholderData,
     error: isError,
     refetch,
+    prefetchPage,
   };
 }

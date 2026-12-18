@@ -85,7 +85,7 @@ export default function SavedSearchesSection({ userId }: SavedSearchesSectionPro
         </div>
 
         <Link
-          to="/"
+          to="/works"
           className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg bg-accent-soft text-accent text-xs font-semibold hover:opacity-90 transition-opacity whitespace-nowrap shrink-0"
         >
           <Search className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -130,7 +130,7 @@ export default function SavedSearchesSection({ userId }: SavedSearchesSectionPro
       ) : (
         <ul className="divide-y divide-border">
           {searches.map((item) => {
-            const targetUrl = item.query_string ? `/?${item.query_string}` : '/';
+            const targetUrl = item.query_string ? `/works?${item.query_string}` : '/works';
             const summaryParts = summarizeSavedSearch(item);
             return (
               <li

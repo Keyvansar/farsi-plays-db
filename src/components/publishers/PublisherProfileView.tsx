@@ -17,8 +17,7 @@ import { supabase } from '../../lib/supabase';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { getEditionFull } from '../submit/submitActions';
 import SearchResults from '../search/SearchResults';
-import PlayDetailModal from '../search/PlayDetailModal';
-import BookDetailModal from '../search/BookDetailModal';
+import { LazyBookDetailModal, LazyPlayDetailModal } from '../search/detailModalLoaders';
 import Modal from '../ui/Modal';
 import SortControl from '../ui/SortControl';
 import { PUBLICATION_STATUS_OPTIONS } from '../../constants/editionConstants';
@@ -505,7 +504,7 @@ export default function PublisherProfileView({
     navigate(`/person/${encodeURIComponent(targetName)}`);
   };
 
-  const advancedSearchUrl = `/?q=${encodeURIComponent(displayPublisherName)}&scope=publisher`;
+  const advancedSearchUrl = `/works?q=${encodeURIComponent(displayPublisherName)}&scope=publisher`;
 
   return (
     <main className="space-y-6" dir="rtl">
@@ -801,61 +800,61 @@ export default function PublisherProfileView({
       )}
 
       {/* Modals */}
-      {selectedEdition && (
-        <PlayDetailModal
-          edition={selectedEdition}
-          user={user}
-          canModerate={canModerate}
-          onClose={() => setSelectedEdition(null)}
-          onEdit={async (ed) => {
-            try {
-              const full = await getEditionFull(ed.id);
-              setEditModalTarget(full || ed);
-            } catch {
-              setEditModalTarget(ed);
-            }
-          }}
-          onSuggest={(ed) => { setEditTarget(ed); setEditMode('suggest'); }}
-          onFlag={(ed) => { setEditTarget(ed); setEditMode('flag'); }}
-          onDelete={(ed) => setDeleteTarget(ed)}
-          onSwitchEdition={(ed) => setSelectedEdition(ed)}
-          onSelectPerson={handleSelectPerson}
-          onSelectBook={(bookId) => {
-            setSelectedEdition(null);
-            setSelectedBook({ id: bookId, initialBook: null });
-          }}
-          onProductionAdded={async () => {
-            refreshProfile();
-            if (selectedEdition?.id) {
-              const refreshed = await getEditionFull(selectedEdition.id);
-              if (refreshed) setSelectedEdition(refreshed);
-            }
-          }}
-          onProductionChanged={async () => {
-            refreshProfile();
-            if (selectedEdition?.id) {
-              const refreshed = await getEditionFull(selectedEdition.id);
-              if (refreshed) setSelectedEdition(refreshed);
-            }
-          }}
-        />
-      )}
-
-      {selectedBook && (
-        <BookDetailModal
-          bookId={selectedBook.id}
-          initialBook={selectedBook.initialBook}
-          user={user}
-          canModerate={canModerate}
-          onClose={() => setSelectedBook(null)}
-          onOpenPlay={(fullEdition) => {
-            setSelectedBook(null);
-            setSelectedEdition(fullEdition);
-          }}
-        />
-      )}
-
       <Suspense fallback={null}>
+        {selectedEdition && (
+          <LazyPlayDetailModal
+            edition={selectedEdition}
+            user={user}
+            canModerate={canModerate}
+            onClose={() => setSelectedEdition(null)}
+            onEdit={async (ed) => {
+              try {
+                const full = await getEditionFull(ed.id);
+                setEditModalTarget(full || ed);
+              } catch {
+                setEditModalTarget(ed);
+              }
+            }}
+            onSuggest={(ed) => { setEditTarget(ed); setEditMode('suggest'); }}
+            onFlag={(ed) => { setEditTarget(ed); setEditMode('flag'); }}
+            onDelete={(ed) => setDeleteTarget(ed)}
+            onSwitchEdition={(ed) => setSelectedEdition(ed)}
+            onSelectPerson={handleSelectPerson}
+            onSelectBook={(bookId) => {
+              setSelectedEdition(null);
+              setSelectedBook({ id: bookId, initialBook: null });
+            }}
+            onProductionAdded={async () => {
+              refreshProfile();
+              if (selectedEdition?.id) {
+                const refreshed = await getEditionFull(selectedEdition.id);
+                if (refreshed) setSelectedEdition(refreshed);
+              }
+            }}
+            onProductionChanged={async () => {
+              refreshProfile();
+              if (selectedEdition?.id) {
+                const refreshed = await getEditionFull(selectedEdition.id);
+                if (refreshed) setSelectedEdition(refreshed);
+              }
+            }}
+          />
+        )}
+
+        {selectedBook && (
+          <LazyBookDetailModal
+            bookId={selectedBook.id}
+            initialBook={selectedBook.initialBook}
+            user={user}
+            canModerate={canModerate}
+            onClose={() => setSelectedBook(null)}
+            onOpenPlay={(fullEdition) => {
+              setSelectedBook(null);
+              setSelectedEdition(fullEdition);
+            }}
+          />
+        )}
+
         {compareTarget && (
           <CompareEditionsModal
             work={compareTarget.work}

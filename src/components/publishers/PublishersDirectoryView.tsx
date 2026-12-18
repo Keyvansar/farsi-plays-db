@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Building2, ChevronRight, MapPin, RotateCcw, Search, SearchX, Sparkles, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
@@ -120,9 +120,17 @@ async function fetchPublishersDirectory(
 }
 
 export default function PublishersDirectoryView() {
-  const [searchTerm, setSearchTerm] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const searchTerm = searchParams.get('q') ?? '';
   const [sortBy, setSortBy] = useState<PublisherSortKey>('edition_count');
   const debouncedSearch = useDebouncedValue(searchTerm, 250);
+
+  const setSearchTerm = (value: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (value) next.set('q', value);
+    else next.delete('q');
+    setSearchParams(next, { replace: true });
+  };
 
   const { data: publishers = [], isLoading, error, refetch } = useQuery({
     queryKey: ['publishers_directory', debouncedSearch, sortBy],

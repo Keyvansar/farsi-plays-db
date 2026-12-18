@@ -15,6 +15,7 @@ import { supabase } from '../../lib/supabase';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { getPersonProfilePath, getPersonRoleLabel } from '../../constants/editionConstants';
 import { formatPersianNumber, formatPersianYear } from '../../utils/bilingual';
+import { encodePlaceholderTiers } from '../../utils/responsivePlaceholders';
 import { joinNamesFromArray, normalizeFarsi } from '../../utils/textUtils';
 import type { PersonRole } from '../../types';
 
@@ -247,7 +248,7 @@ export default function QuickSearchModal({ onClose }: QuickSearchModalProps) {
         kind: 'all_results',
         id: 'all-results',
         title: `مشاهدهٔ همهٔ نتایج «${trimmed}» در کاتالوگ`,
-        to: `/?q=${encodeURIComponent(trimmed)}`,
+        to: `/works?q=${encodeURIComponent(trimmed)}`,
         icon: 'search',
       });
     }
@@ -277,7 +278,7 @@ export default function QuickSearchModal({ onClose }: QuickSearchModalProps) {
         selectItem(target);
       } else if (query.trim()) {
         onClose();
-        navigate(`/?q=${encodeURIComponent(query.trim())}`);
+        navigate(`/works?q=${encodeURIComponent(query.trim())}`);
       }
     }
   };
@@ -395,6 +396,11 @@ export default function QuickSearchModal({ onClose }: QuickSearchModalProps) {
             }}
             onKeyDown={handleKeyDown}
             placeholder="جست‌وجوی نمایشنامه، نویسنده، مترجم، کارگردان یا ناشر…"
+            data-placeholder-tiers={encodePlaceholderTiers([
+              'جست‌وجوی نمایشنامه، نویسنده، مترجم…',
+              'جست‌وجوی نمایشنامه یا نویسنده…',
+              'جست‌وجوی سریع…',
+            ])}
             className="flex-1 min-w-0 bg-transparent text-sm text-ink placeholder:text-ink-muted focus:outline-none py-1"
           />
           {query && (

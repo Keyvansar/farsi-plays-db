@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { BookmarkPlus, BookOpen, ChevronDown, Layers, Library, Search, SlidersHorizontal, Theater, X } from 'lucide-react';
@@ -11,12 +11,12 @@ import { useAccountOverview, useLibraryEntryMap } from '../../hooks/useUserAccou
 import { createSavedSearch } from '../account/accountActions';
 import { getEditionFull } from '../submit/submitActions';
 import { formatPersianNumber, mirrorHorizontalInRTL } from '../../utils/bilingual';
+import { encodePlaceholderTiers } from '../../utils/responsivePlaceholders';
 import { invalidateAccountQueries, invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
 import { extractErrorMessage } from '../../utils/formErrorUtils';
 import FilterSidebar from './FilterSidebar';
 import SearchResults from './SearchResults';
-import PlayDetailModal from './PlayDetailModal';
-import BookDetailModal from './BookDetailModal';
+import { LazyBookDetailModal, LazyPlayDetailModal } from './detailModalLoaders';
 import Pagination from './Pagination';
 import SortControl from '../ui/SortControl';
 import ExportMenu from './ExportMenu';
@@ -51,10 +51,11 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
     searchTerm, setSearchTerm,
     searchScope, setSearchScope,
     filters, setFilters,
-    results, totalCount, loading, error,
+    results, totalCount, loading, fetching, error,
     page, setPage, pageSize, setPageSize, sortBy, setSortBy, totalPages,
     activeCount,
     fetchResults,
+    prefetchPage,
     defaultFilters,
   } = useSearch();
 
@@ -118,8 +119,8 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
     }
     params.delete('focus');
     const nextSearch = params.toString();
-    navigate(nextSearch ? `/?${nextSearch}` : '/', { replace: true });
-  }, [location.search, navigate]);
+    navigate(nextSearch ? `${location.pathname}?${nextSearch}` : location.pathname, { replace: true });
+  }, [location.pathname, location.search, navigate]);
 
   // Apply user's default catalog preferences once when landing on `/` with no query params
   const userProfilePrefs = accountOverviewQuery.data?.profile;
@@ -193,9 +194,11 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
     books,
     totalCount: booksTotalCount,
     loading: booksLoading,
+    fetching: booksFetching,
     error: booksError,
     totalPages: booksTotalPages,
     refetch: refetchBooks,
+    prefetchPage: prefetchBooksPage,
   } = useSearchBooks({
     searchTerm,
     searchScope,
@@ -210,9 +213,11 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
     productions,
     totalCount: productionsTotalCount,
     loading: productionsLoading,
+    fetching: productionsFetching,
     error: productionsError,
     totalPages: productionsTotalPages,
     refetch: refetchProductions,
+    prefetchPage: prefetchProductionsPage,
   } = useSearchProductions({
     searchTerm,
     filters,
@@ -222,7 +227,7 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
     enabled: viewMode === 'productions',
   });
 
-  const handleOpenPlayFromBook = async (editionId: string) => {
+  const handleOpenPlayFromBook = useCallback(async (editionId: string) => {
     try {
       const fullEdition = await getEditionFull(editionId);
       if (fullEdition) {
@@ -234,7 +239,7 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
       console.error('Error loading play from book card:', err);
       toast.error('خطا در بارگذاری نمایشنامه.');
     }
-  };
+  }, []);
 
   const isBooksView = viewMode === 'books';
   const isProductionsView = viewMode === 'productions';
@@ -243,6 +248,11 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
     : isProductionsView
       ? productionsLoading
       : loading;
+  const activeFetching = isBooksView
+    ? (booksFetching ?? booksLoading)
+    : isProductionsView
+      ? (productionsFetching ?? productionsLoading)
+      : (fetching ?? loading);
   const activeError = isBooksView
     ? booksError
     : isProductionsView
@@ -263,9 +273,15 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
     : isProductionsView
       ? refetchProductions
       : fetchResults;
+  const activePrefetchPage = isBooksView
+    ? prefetchBooksPage
+    : isProductionsView
+      ? prefetchProductionsPage
+      : prefetchPage;
 
   const isEmptyResults =
     !activeLoading &&
+    !activeFetching &&
     !activeError &&
     (isBooksView
       ? books.length === 0
@@ -348,33 +364,60 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
     viewTabRefs.current[nextIdx]?.focus();
   };
 
-  const handleResetAll = () => {
+  const handleResetAll = useCallback(() => {
     setSearchTerm('');
     setSearchScope('all');
     setFilters(defaultFilters);
-  };
+  }, [setSearchTerm, setSearchScope, setFilters, defaultFilters]);
 
-  const handleOpenEditModal = async (edition: Edition) => {
-    try {
-      const full = await getEditionFull(edition.id);
-      const resolved = full || edition;
-      if (canModerate) {
-        setEditModalTarget(resolved);
-      } else if (resolved.can_edit_play) {
-        setOwnerEditTarget(resolved);
-      } else {
-        setSelectedEdition(resolved);
+  const handleBookClick = useCallback((book: Book) => {
+    setSelectedBook({ id: book.id, initialBook: book });
+  }, []);
+
+  const handleCompareWork = useCallback((work: Work, currentEditionId: string) => {
+    setCompareTarget({ work, currentEditionId });
+  }, []);
+
+  const handleSelectSuggestion = useCallback(
+    (text: string) => {
+      setSearchTerm(text);
+      setPage(1);
+    },
+    [setSearchTerm, setPage]
+  );
+
+  const handleOpenLibrary = useCallback((ed: Edition) => {
+    setLibraryTarget(ed);
+  }, []);
+
+  const handleOpenBookLibrary = useCallback((b: Book) => {
+    setBookLibraryTarget(b);
+  }, []);
+
+  const handleOpenEditModal = useCallback(
+    async (edition: Edition) => {
+      try {
+        const full = await getEditionFull(edition.id);
+        const resolved = full || edition;
+        if (canModerate) {
+          setEditModalTarget(resolved);
+        } else if (resolved.can_edit_play) {
+          setOwnerEditTarget(resolved);
+        } else {
+          setSelectedEdition(resolved);
+        }
+      } catch {
+        if (canModerate) {
+          setEditModalTarget(edition);
+        } else if (edition.can_edit_play) {
+          setOwnerEditTarget(edition);
+        } else {
+          setSelectedEdition(edition);
+        }
       }
-    } catch {
-      if (canModerate) {
-        setEditModalTarget(edition);
-      } else if (edition.can_edit_play) {
-        setOwnerEditTarget(edition);
-      } else {
-        setSelectedEdition(edition);
-      }
-    }
-  };
+    },
+    [canModerate]
+  );
 
   return (
     <div className="flex gap-6 items-start">
@@ -429,7 +472,33 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
               placeholder={
                 isProductionsView
                   ? 'جست‌وجوی عنوان، نویسنده، کارگردان، سالن، شهر یا جشنواره…'
-                  : 'جست‌وجوی عنوان، نام اصلی، نویسنده، مترجم یا ناشر…'
+                  : searchScope === 'title'
+                    ? 'جست‌وجوی عنوان نمایشنامه…'
+                    : searchScope === 'author'
+                      ? 'جست‌وجوی نام نویسنده…'
+                      : searchScope === 'translator'
+                        ? 'جست‌وجوی نام مترجم…'
+                        : searchScope === 'publisher'
+                          ? 'جست‌وجوی نام ناشر…'
+                          : searchScope === 'synopsis'
+                            ? 'جست‌وجو در خلاصهٔ داستان…'
+                            : 'جست‌وجوی عنوان، نام اصلی، نویسنده، مترجم یا ناشر…'
+              }
+              data-placeholder-tiers={
+                isProductionsView
+                  ? encodePlaceholderTiers([
+                      'جست‌وجوی عنوان، نویسنده، کارگردان…',
+                      'جست‌وجوی عنوان یا کارگردان…',
+                      'جست‌وجو در اجراها…',
+                    ])
+                  : searchScope === 'all'
+                    ? encodePlaceholderTiers([
+                        'جست‌وجوی عنوان، نویسنده، مترجم یا ناشر…',
+                        'جست‌وجوی عنوان، نویسنده، مترجم…',
+                        'جست‌وجوی عنوان یا نویسنده…',
+                        'جست‌وجو در نمایشنامه‌ها…',
+                      ])
+                    : undefined
               }
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
@@ -676,6 +745,7 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
                   books={books}
                   productions={productions}
                   loading={activeLoading}
+                  isRefreshing={!activeLoading && activeFetching}
                   error={activeError}
                   onRetry={activeRefetch}
                   onResetFilters={handleResetAll}
@@ -685,18 +755,15 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
                   canModerate={canModerate}
                   onCardClick={setSelectedEdition}
                   onEditProduction={handleOpenEditModal}
-                  onBookClick={(book: Book) => setSelectedBook({ id: book.id, initialBook: book })}
+                  onBookClick={handleBookClick}
                   onOpenPlayFromBook={handleOpenPlayFromBook}
-                  onCompareWork={(work: Work, currentEditionId: string) => setCompareTarget({ work, currentEditionId })}
+                  onCompareWork={handleCompareWork}
                   suggestions={suggestions}
-                  onSelectSuggestion={(text: string) => {
-                    setSearchTerm(text);
-                    setPage(1);
-                  }}
+                  onSelectSuggestion={handleSelectSuggestion}
                   libraryEntryMap={user?.id ? libraryEntryMap : undefined}
-                  onOpenLibrary={user?.id ? (ed: Edition) => setLibraryTarget(ed) : undefined}
+                  onOpenLibrary={user?.id ? handleOpenLibrary : undefined}
                   bookLibraryEntryMap={user?.id ? bookLibraryEntryMap : undefined}
-                  onOpenBookLibrary={user?.id ? (b: Book) => setBookLibraryTarget(b) : undefined}
+                  onOpenBookLibrary={user?.id ? handleOpenBookLibrary : undefined}
                 />
 
                 {/* Bottom Footer: Page Size Selector + Pagination */}
@@ -728,6 +795,7 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
                         page={page}
                         totalPages={activeTotalPages}
                         onPageChange={setPage}
+                        onPrefetchPage={activePrefetchPage}
                         className="pt-0"
                       />
                     )}
@@ -740,51 +808,51 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
       </main>
 
       {/* ===== MODALS ===== */}
-      {selectedEdition && (
-        <PlayDetailModal
-          edition={selectedEdition}
-          user={user}
-          canModerate={canModerate}
-          onClose={() => setSelectedEdition(null)}
-          onEdit={handleOpenEditModal}
-          onOwnerEdit={(ed: Edition) => setOwnerEditTarget(ed)}
-          onSuggest={(ed: Edition) => { setEditTarget(ed); setEditMode('suggest'); }}
-          onFlag={(ed: Edition) => { setEditTarget(ed); setEditMode('flag'); }}
-          onDelete={(ed: Edition) => setDeleteTarget(ed)}
-          onSwitchEdition={(ed: Edition) => setSelectedEdition(ed)}
-          onProductionAdded={async (editionId?: string) => {
-            handleDataMutated();
-            if (!editionId) return;
-            const refreshed = await getEditionFull(editionId);
-            if (refreshed) setSelectedEdition(refreshed);
-          }}
-          onSelectPerson={handleSelectPerson}
-          onSelectBook={(bookId: string) => {
-            setSelectedEdition(null);
-            setSelectedBook({ id: bookId, initialBook: null });
-          }}
-          libraryEntry={user?.id ? libraryEntryMap.get(selectedEdition.id) || null : null}
-          onOpenLibrary={user?.id ? (ed: Edition) => setLibraryTarget(ed) : undefined}
-        />
-      )}
-
-      {selectedBook && (
-        <BookDetailModal
-          bookId={selectedBook.id}
-          initialBook={selectedBook.initialBook}
-          user={user}
-          canModerate={canModerate}
-          onClose={() => setSelectedBook(null)}
-          onOpenPlay={(fullEdition: Edition) => {
-            setSelectedBook(null);
-            setSelectedEdition(fullEdition);
-          }}
-          libraryEntry={user?.id ? bookLibraryEntryMap.get(selectedBook.id) || null : null}
-          onOpenLibrary={user?.id ? (b: Book) => setBookLibraryTarget(b) : undefined}
-        />
-      )}
-
       <Suspense fallback={null}>
+        {selectedEdition && (
+          <LazyPlayDetailModal
+            edition={selectedEdition}
+            user={user}
+            canModerate={canModerate}
+            onClose={() => setSelectedEdition(null)}
+            onEdit={handleOpenEditModal}
+            onOwnerEdit={(ed: Edition) => setOwnerEditTarget(ed)}
+            onSuggest={(ed: Edition) => { setEditTarget(ed); setEditMode('suggest'); }}
+            onFlag={(ed: Edition) => { setEditTarget(ed); setEditMode('flag'); }}
+            onDelete={(ed: Edition) => setDeleteTarget(ed)}
+            onSwitchEdition={(ed: Edition) => setSelectedEdition(ed)}
+            onProductionAdded={async (editionId?: string) => {
+              handleDataMutated();
+              if (!editionId) return;
+              const refreshed = await getEditionFull(editionId);
+              if (refreshed) setSelectedEdition(refreshed);
+            }}
+            onSelectPerson={handleSelectPerson}
+            onSelectBook={(bookId: string) => {
+              setSelectedEdition(null);
+              setSelectedBook({ id: bookId, initialBook: null });
+            }}
+            libraryEntry={user?.id ? libraryEntryMap.get(selectedEdition.id) || null : null}
+            onOpenLibrary={user?.id ? handleOpenLibrary : undefined}
+          />
+        )}
+
+        {selectedBook && (
+          <LazyBookDetailModal
+            bookId={selectedBook.id}
+            initialBook={selectedBook.initialBook}
+            user={user}
+            canModerate={canModerate}
+            onClose={() => setSelectedBook(null)}
+            onOpenPlay={(fullEdition: Edition) => {
+              setSelectedBook(null);
+              setSelectedEdition(fullEdition);
+            }}
+            libraryEntry={user?.id ? bookLibraryEntryMap.get(selectedBook.id) || null : null}
+            onOpenLibrary={user?.id ? handleOpenBookLibrary : undefined}
+          />
+        )}
+
         {compareTarget && (
           <CompareEditionsModal
             work={compareTarget.work}

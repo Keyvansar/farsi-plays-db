@@ -617,6 +617,7 @@ interface GetEditionFullRpcRow {
   edition_tags: EditionTag[] | null;
   external_references: ExternalReference[] | null;
   productions?: Production[] | null;
+  created_at?: string | null;
 }
 
 /**
@@ -625,15 +626,34 @@ interface GetEditionFullRpcRow {
  */
 export const getEditionFull = async (editionId: string): Promise<Edition | null> => {
   const client = requireSupabase();
-  const { data, error } = await client.rpc('get_edition_full', {
-    p_edition_id: editionId,
-  });
+
+  const createdAtPromise: Promise<string | null> =
+    typeof client.from === 'function'
+      ? Promise.resolve(
+          client
+            .from('farsi_editions')
+            .select('created_at')
+            .eq('id', editionId)
+            .maybeSingle()
+        )
+          .then((res) => (res?.data as { created_at?: string | null } | null)?.created_at ?? null)
+          .catch(() => null)
+      : Promise.resolve(null);
+
+  const [{ data, error }, createdAtFallback] = await Promise.all([
+    client.rpc('get_edition_full', {
+      p_edition_id: editionId,
+    }),
+    createdAtPromise,
+  ]);
 
   if (error) throw error;
   const rows = (data || []) as GetEditionFullRpcRow[];
   if (rows.length === 0) return null;
 
   const row = rows[0];
+  const createdAt = row.created_at ?? createdAtFallback ?? undefined;
+
   return {
     id: row.edition_id,
     work_id: row.work_id,
@@ -674,6 +694,7 @@ export const getEditionFull = async (editionId: string): Promise<Edition | null>
     book_is_collection: row.book_is_collection ?? row.is_in_collection,
     book_play_count: row.book_play_count ?? 0,
     work_edition_count: row.work_edition_count,
+    created_at: createdAt,
     works: {
       id: row.work_id,
       playwright_fa: row.work_playwright_fa || [],

@@ -21,6 +21,65 @@ function netlifyDynamicCspPlugin(supabaseUrl) {
   };
 }
 
+function htmlPerformanceHintsPlugin(supabaseUrl) {
+  let supabaseOrigin = null;
+  if (supabaseUrl) {
+    try {
+      const parsed = new URL(supabaseUrl);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        supabaseOrigin = parsed.origin;
+      }
+    } catch {
+      supabaseOrigin = null;
+    }
+  }
+
+  return {
+    name: 'html-performance-hints',
+    transformIndexHtml: {
+      order: 'post',
+      handler(_html, ctx) {
+        const tags = [];
+        if (supabaseOrigin) {
+          tags.push(
+            {
+              tag: 'link',
+              attrs: { rel: 'preconnect', href: supabaseOrigin, crossorigin: '' },
+              injectTo: 'head',
+            },
+            {
+              tag: 'link',
+              attrs: { rel: 'dns-prefetch', href: supabaseOrigin },
+              injectTo: 'head',
+            }
+          );
+        }
+
+        if (ctx.bundle) {
+          const primaryFont = Object.keys(ctx.bundle).find((fileName) =>
+            /vazirmatn-arabic-wght-normal.*\.woff2$/i.test(fileName)
+          );
+          if (primaryFont) {
+            tags.push({
+              tag: 'link',
+              attrs: {
+                rel: 'preload',
+                as: 'font',
+                type: 'font/woff2',
+                href: `/${primaryFont.replace(/^\/+/, '')}`,
+                crossorigin: '',
+              },
+              injectTo: 'head',
+            });
+          }
+        }
+
+        return tags;
+      },
+    },
+  };
+}
+
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
@@ -31,6 +90,7 @@ export default defineConfig(({ mode }) => {
       react(),
       tailwindcss(),
       netlifyDynamicCspPlugin(supabaseUrl),
+      htmlPerformanceHintsPlugin(supabaseUrl),
     ],
     server: {
       port: Number(process.env.DEFAULT_APP_PORT || 3000),

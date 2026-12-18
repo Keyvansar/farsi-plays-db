@@ -131,4 +131,54 @@ describe('PlayDetailModal', () => {
     expect(links[0]).toHaveAttribute('href', 'https://example.com/hamlet');
     expect(screen.getByText('صفحه در سایت ناشر')).toBeInTheDocument();
   });
+
+  it('displays initial registration date at the bottom for non-moderators', () => {
+    renderModal({
+      edition: { ...sampleEdition, created_at: '2026-03-21T10:00:00Z' },
+      canModerate: false,
+      onClose: vi.fn(),
+    });
+
+    expect(screen.getByText('تاریخ ثبت اولیه')).toBeInTheDocument();
+    expect(screen.getByText(/۱۴۰۵/)).toBeInTheDocument();
+  });
+
+  it('displays initial registration date in edit history header and timeline for moderators', async () => {
+    renderModal({
+      edition: { ...sampleEdition, created_at: '2026-03-21T10:00:00Z' },
+      canModerate: true,
+      onClose: vi.fn(),
+    });
+
+    const toggle = screen.getByRole('button', { name: /تاریخچهٔ تغییرات/ });
+    expect(toggle).toHaveTextContent('ثبت اولیه:');
+
+    await userEvent.click(toggle);
+    expect(await screen.findByText('ثبت اولیه در پایگاه')).toBeInTheDocument();
+  });
+
+  it('opens the mobile overflow menu with secondary actions and triggers report callback', async () => {
+    const onClose = vi.fn();
+    const onFlag = vi.fn();
+
+    renderModal({
+      edition: sampleEdition,
+      canModerate: false,
+      onClose,
+      onFlag,
+      onSuggest: vi.fn(),
+      onDelete: vi.fn(),
+    });
+
+    const moreBtn = screen.getByRole('button', { name: 'گزینه‌های بیشتر' });
+    await userEvent.click(moreBtn);
+
+    const reportItem = screen.getByRole('menuitem', { name: 'گزارش خطا' });
+    expect(reportItem).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'کپی لینک مستقیم' })).toBeInTheDocument();
+
+    await userEvent.click(reportItem);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onFlag).toHaveBeenCalledWith(sampleEdition);
+  });
 });

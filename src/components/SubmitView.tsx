@@ -626,6 +626,19 @@ export default function SubmitView({ user }: SubmitViewProps) {
 
             <RequiredFields isCheckingDuplicate={dup.isCheckingDuplicate} lockedFields={dup.lockedFields} />
 
+            <div>
+              <label htmlFor="submit-synopsis" className="block text-sm font-semibold text-ink mb-1.5">خلاصه اثر</label>
+              <textarea
+                id="submit-synopsis"
+                {...methods.register('synopsis')}
+                rows={4}
+                disabled={!!dup.lockedFields.synopsis}
+                className={`w-full px-3.5 py-2.5 border border-border-strong rounded-xl focus:border-accent focus:ring-2 focus:ring-accent/20 placeholder:text-ink-muted transition-colors ${dup.lockedFields.synopsis ? 'bg-subtle text-ink-muted cursor-not-allowed' : 'bg-surface text-ink'}`}
+                placeholder="خلاصه‌ای از داستان..."
+              />
+              <FieldError id="synopsis-error" message={methods.formState.errors.synopsis?.message} />
+            </div>
+
             <button
               type="button"
               aria-expanded={showOptional}
@@ -641,19 +654,6 @@ export default function SubmitView({ user }: SubmitViewProps) {
             </button>
 
             {showOptional && <OptionalFields castWarning={castWarning} lockedFields={dup.lockedFields} />}
-
-            <div>
-              <label htmlFor="submit-synopsis" className="block text-sm font-semibold text-ink mb-1.5">خلاصه اثر</label>
-              <textarea
-                id="submit-synopsis"
-                {...methods.register('synopsis')}
-                rows={4}
-                disabled={!!dup.lockedFields.synopsis}
-                className={`w-full px-3.5 py-2.5 border border-border-strong rounded-xl focus:border-accent focus:ring-2 focus:ring-accent/20 placeholder:text-ink-muted transition-colors ${dup.lockedFields.synopsis ? 'bg-subtle text-ink-muted cursor-not-allowed' : 'bg-surface text-ink'}`}
-                placeholder="خلاصه‌ای از داستان..."
-              />
-              <FieldError id="synopsis-error" message={methods.formState.errors.synopsis?.message} />
-            </div>
 
             {/* Guest attribution */}
             {!user && (

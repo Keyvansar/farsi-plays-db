@@ -12,6 +12,7 @@ export interface SearchResultsProps {
   books?: Book[];
   productions?: Edition[];
   loading: boolean;
+  isRefreshing?: boolean;
   error?: boolean;
   onRetry?: () => void;
   onResetFilters?: () => void;
@@ -38,6 +39,7 @@ export default function SearchResults({
   books = [],
   productions = [],
   loading,
+  isRefreshing = false,
   error = false,
   onRetry,
   onResetFilters,
@@ -150,14 +152,18 @@ export default function SearchResults({
     );
   }
 
+  const listClassName = isRefreshing
+    ? 'space-y-4 opacity-65 transition-opacity duration-150'
+    : 'space-y-4 transition-opacity duration-150';
+
   if (viewMode === 'books') {
     return (
-      <div className="space-y-4">
+      <div className={listClassName} aria-busy={isRefreshing ? 'true' : undefined}>
         {books.map((book) => (
           <BookCard
             key={book.id}
             book={book}
-            onClick={() => onBookClick?.(book)}
+            onClick={onBookClick}
             onOpenPlay={onOpenPlayFromBook}
             libraryEntry={bookLibraryEntryMap?.get(book.id) || null}
             onOpenLibrary={onOpenBookLibrary}
@@ -169,12 +175,12 @@ export default function SearchResults({
 
   if (viewMode === 'productions') {
     return (
-      <div className="space-y-4">
+      <div className={listClassName} aria-busy={isRefreshing ? 'true' : undefined}>
         {productions.map((edition) => (
           <ProductionCard
             key={edition.id}
             edition={edition}
-            onClick={() => onCardClick(edition)}
+            onClick={onCardClick}
             canEdit={canModerate}
             onEdit={onEditProduction}
           />
@@ -184,13 +190,13 @@ export default function SearchResults({
   }
 
   return (
-    <div className="space-y-4">
+    <div className={listClassName} aria-busy={isRefreshing ? 'true' : undefined}>
       {results.map((edition) => (
         <PlayCard
           key={edition.id}
           edition={edition}
           groupByWork={groupByWork}
-          onClick={() => onCardClick(edition)}
+          onClick={onCardClick}
           onOpenEditionId={onOpenPlayFromBook}
           onCompareWork={onCompareWork}
           libraryEntry={libraryEntryMap?.get(edition.id) || null}

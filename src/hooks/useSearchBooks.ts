@@ -1,4 +1,5 @@
-import { useQuery, keepPreviousData } from '@tanstack/react-query';
+import { useCallback } from 'react';
+import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 import { useDebouncedValue } from './useDebouncedValue';
 import { normalizeFarsi } from '../utils/textUtils';
@@ -20,6 +21,7 @@ interface SearchBooksRpcRow {
   playwrights_fa: string[] | null;
   translators_fa: string[] | null;
   plays: BookPlaySummary[] | null;
+  created_at?: string | null;
   total_count: number;
 }
 
@@ -35,6 +37,7 @@ interface GetBookDetailRpcRow {
   publication_status: string;
   plays: BookPlaySummary[] | null;
   external_references: ExternalReference[] | null;
+  created_at?: string | null;
 }
 
 const parseOptionalInt = (value: string): number | null => {
@@ -45,9 +48,26 @@ const parseOptionalInt = (value: string): number | null => {
 
 export async function getBookDetail(bookId: string): Promise<Book | null> {
   if (!supabase) throw new Error('Supabase client is not initialized');
-  const { data, error } = await supabase.rpc('get_book_detail', {
-    p_book_id: bookId,
-  });
+
+  const createdAtPromise: Promise<string | null> =
+    typeof supabase.from === 'function'
+      ? Promise.resolve(
+          supabase
+            .from('books')
+            .select('created_at')
+            .eq('id', bookId)
+            .maybeSingle()
+        )
+          .then((res) => (res?.data as { created_at?: string | null } | null)?.created_at ?? null)
+          .catch(() => null)
+      : Promise.resolve(null);
+
+  const [{ data, error }, createdAtFallback] = await Promise.all([
+    supabase.rpc('get_book_detail', {
+      p_book_id: bookId,
+    }),
+    createdAtPromise,
+  ]);
   if (error) throw error;
   const rows = (data || []) as GetBookDetailRpcRow[];
   if (rows.length === 0) return null;
@@ -70,6 +90,7 @@ export async function getBookDetail(bookId: string): Promise<Book | null> {
     translators_fa: translators,
     plays,
     external_references: row.external_references || [],
+    created_at: row.created_at ?? createdAtFallback ?? null,
   };
 }
 
@@ -150,6 +171,7 @@ export async function fetchBooksPage({
     playwrights_fa: row.playwrights_fa || [],
     translators_fa: row.translators_fa || [],
     plays: row.plays || [],
+    created_at: row.created_at ?? null,
   }));
   return {
     books,
@@ -166,11 +188,12 @@ export function useSearchBooks({
   sortBy = 'newest',
   enabled = true,
 }: SearchBooksParams & { enabled?: boolean }) {
+  const queryClient = useQueryClient();
   const debouncedSearchTerm = useDebouncedValue(searchTerm, 300);
   const debouncedFilters = useDebouncedValue(filters, 300);
 
-  const { data, isFetching, isError, refetch } = useQuery({
-    queryKey: [
+  const buildBooksQueryKey = useCallback(
+    (targetPage: number) => [
       'search_books',
       {
         searchTerm: normalizeFarsi(debouncedSearchTerm),
@@ -192,11 +215,16 @@ export function useSearchBooks({
         status: debouncedFilters.status,
         inCollection: debouncedFilters.inCollection,
         verifiedOnly: debouncedFilters.verifiedOnly,
-        page,
+        page: targetPage,
         pageSize,
         sortBy,
       },
     ],
+    [debouncedSearchTerm, searchScope, debouncedFilters, pageSize, sortBy]
+  );
+
+  const { data, isPending, isFetching, isPlaceholderData, isError, refetch } = useQuery({
+    queryKey: buildBooksQueryKey(page),
     queryFn: () =>
       fetchBooksPage({
         searchTerm: debouncedSearchTerm,
@@ -208,17 +236,53 @@ export function useSearchBooks({
       }),
     enabled,
     placeholderData: keepPreviousData,
+    staleTime: 30 * 1000,
   });
 
   const totalCount = data?.totalCount ?? 0;
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+
+  const prefetchPage = useCallback(
+    (targetPage: number) => {
+      if (!enabled || !supabase) return;
+      if (targetPage < 1 || targetPage > totalPages || targetPage === page) return;
+      void queryClient.prefetchQuery({
+        queryKey: buildBooksQueryKey(targetPage),
+        queryFn: () =>
+          fetchBooksPage({
+            searchTerm: debouncedSearchTerm,
+            searchScope,
+            filters: debouncedFilters,
+            page: targetPage,
+            pageSize,
+            sortBy,
+          }),
+        staleTime: 30 * 1000,
+      });
+    },
+    [
+      enabled,
+      totalPages,
+      page,
+      queryClient,
+      buildBooksQueryKey,
+      debouncedSearchTerm,
+      searchScope,
+      debouncedFilters,
+      pageSize,
+      sortBy,
+    ]
+  );
 
   return {
     books: data?.books ?? [],
     totalCount,
-    loading: isFetching,
+    loading: isPending && isFetching,
     fetching: isFetching,
+    isPlaceholderData,
     error: isError,
-    totalPages: Math.max(1, Math.ceil(totalCount / pageSize)),
+    totalPages,
     refetch,
+    prefetchPage,
   };
 }
