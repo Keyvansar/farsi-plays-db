@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ExternalLink, RefreshCw } from 'lucide-react';
+import { AlertTriangle, ExternalLink, Merge, RefreshCw } from 'lucide-react';
 import { formatPersianNumber } from '../../utils/bilingual';
 import {
   getSafeInternalHref,
   type AdminDataQualitySummary,
+  type AdminDuplicateGroup,
   type AdminSampleIssueItem,
 } from './adminActions';
 
@@ -13,6 +14,7 @@ interface AdminDataQualityTabProps {
   loading: boolean;
   isError: boolean;
   onRefetch: () => void;
+  onStartMerge?: (group: AdminDuplicateGroup) => void;
 }
 
 type IssueFilter = 'all' | AdminSampleIssueItem['issue_type'];
@@ -57,6 +59,7 @@ export default function AdminDataQualityTab({
   loading,
   isError,
   onRefetch,
+  onStartMerge,
 }: AdminDataQualityTabProps) {
   const [issueFilter, setIssueFilter] = useState<IssueFilter>('all');
 
@@ -432,9 +435,21 @@ export default function AdminDataQualityTab({
                       <bdi>{group.label}</bdi>
                     </span>
                   </div>
-                  <span className="text-xs text-ink-muted tabular-nums shrink-0">
-                    {formatPersianNumber(group.item_count)} رکورد
-                  </span>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <span className="text-xs text-ink-muted tabular-nums">
+                      {formatPersianNumber(group.item_count)} رکورد
+                    </span>
+                    {onStartMerge && group.items.length >= 2 && (
+                      <button
+                        type="button"
+                        onClick={() => onStartMerge(group)}
+                        className="text-xs font-semibold text-accent hover:underline inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                      >
+                        <Merge className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        <span>ادغام این گروه</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <ul className="space-y-1 ps-1">

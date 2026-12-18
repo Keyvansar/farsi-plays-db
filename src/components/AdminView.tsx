@@ -7,6 +7,8 @@ import {
   CalendarCheck,
   ClipboardCheck,
   History,
+  ListChecks,
+  Merge,
   RefreshCw,
   Users,
 } from 'lucide-react';
@@ -17,17 +19,20 @@ import {
   fetchAdminDataQualitySummary,
   fetchAdminUsers,
   isAdminMigrationMissingError,
+  type AdminDuplicateGroup,
   type AuditLogSource,
 } from './admin/adminActions';
 import AdminDataQualityTab from './admin/AdminDataQualityTab';
 import AdminUsersTab from './admin/AdminUsersTab';
 import AdminAuditLogTab from './admin/AdminAuditLogTab';
+import AdminMergeTab, { type MergeInitialDraft } from './admin/AdminMergeTab';
+import AdminCuratedListsTab from './admin/AdminCuratedListsTab';
 
 interface AdminViewProps {
   user: SupabaseUser;
 }
 
-type AdminTabKey = 'quality' | 'users' | 'audit';
+type AdminTabKey = 'quality' | 'merge' | 'lists' | 'users' | 'audit';
 
 interface AdminTabItem {
   key: AdminTabKey;
@@ -37,6 +42,8 @@ interface AdminTabItem {
 
 const ADMIN_TABS: AdminTabItem[] = [
   { key: 'quality', label: 'کیفیت داده و سلامت', icon: Activity },
+  { key: 'merge', label: 'ادغام تکراری‌ها', icon: Merge },
+  { key: 'lists', label: 'فهرست‌های برگزیده', icon: ListChecks },
   { key: 'users', label: 'کاربران و نقش‌ها', icon: Users },
   { key: 'audit', label: 'تاریخچهٔ تغییرات', icon: History },
 ];
@@ -69,10 +76,46 @@ export default function AdminView({ user }: AdminViewProps) {
   const queryClient = useQueryClient();
 
   const [activeTab, setActiveTab] = useState<AdminTabKey>('quality');
+  const [mergeDraft, setMergeDraft] = useState<{ key: number; draft: MergeInitialDraft } | null>(null);
   const [userSearch, setUserSearch] = useState('');
   const [userRoleFilter, setUserRoleFilter] = useState('all');
   const [auditSourceFilter, setAuditSourceFilter] = useState<AuditLogSource>('all');
   const [auditSearch, setAuditSearch] = useState('');
+
+  const handleStartMergeFromGroup = (group: AdminDuplicateGroup) => {
+    const kind = group.kind === 'book_isbn' ? 'book' : 'edition';
+    const first = group.items[0];
+    const second = group.items[1];
+    setMergeDraft({
+      key: Date.now(),
+      draft: {
+        kind,
+        source: second
+          ? {
+              id: second.id,
+              title: second.title,
+              subtitle: second.subtitle,
+              meta: '',
+              related_count: 0,
+              is_verified: false,
+              href: second.href,
+            }
+          : null,
+        target: first
+          ? {
+              id: first.id,
+              title: first.title,
+              subtitle: first.subtitle,
+              meta: '',
+              related_count: 0,
+              is_verified: false,
+              href: first.href,
+            }
+          : null,
+      },
+    });
+    setActiveTab('merge');
+  };
 
   const qualityQuery = useQuery({
     queryKey: ['admin', 'data_quality'],
@@ -304,7 +347,18 @@ export default function AdminView({ user }: AdminViewProps) {
                   loading={qualityQuery.isLoading}
                   isError={qualityQuery.isError}
                   onRefetch={() => void qualityQuery.refetch()}
+                  onStartMerge={handleStartMergeFromGroup}
                 />
+              ) : activeTab === 'merge' ? (
+                <AdminMergeTab
+                  key={mergeDraft?.key ?? 'default'}
+                  initialDraft={mergeDraft?.draft ?? null}
+                  onMerged={() => {
+                    void qualityQuery.refetch();
+                  }}
+                />
+              ) : activeTab === 'lists' ? (
+                <AdminCuratedListsTab userId={user.id} />
               ) : activeTab === 'users' ? (
                 <AdminUsersTab
                   currentUserId={user.id}

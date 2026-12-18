@@ -46,6 +46,18 @@ function describeAction(entry: AdminAuditLogEntry): string {
     const newRole = ROLE_LABELS_FA[String(details.new_role || '')] || String(details.new_role || '—');
     return `تغییر نقش از «${oldRole}» به «${newRole}»`;
   }
+  if (entry.source === 'admin' && entry.action_code === 'edition_merged') {
+    return `ادغام نسخه «${String(details.source_title || 'مبدأ')}» در «${String(details.target_title || 'مقصد')}»`;
+  }
+  if (entry.source === 'admin' && entry.action_code === 'book_merged') {
+    return `ادغام کتاب «${String(details.source_title || 'مبدأ')}» در «${String(details.target_title || 'مقصد')}»`;
+  }
+  if (entry.source === 'admin' && entry.action_code === 'person_merged') {
+    return `ادغام پدیدآورنده «${String(details.source_name || 'مبدأ')}» در «${String(details.target_name || 'مقصد')}»`;
+  }
+  if (entry.source === 'admin' && entry.action_code === 'publisher_merged') {
+    return `ادغام ناشر «${String(details.source_name || 'مبدأ')}» در «${String(details.target_name || 'مقصد')}»`;
+  }
   if (entry.source === 'submission') {
     const status = String(details.status || '');
     const statusLabel = status === 'approved' ? 'تأیید' : status === 'rejected' ? 'رد' : status;
