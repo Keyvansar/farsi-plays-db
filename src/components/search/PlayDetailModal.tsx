@@ -8,7 +8,6 @@ import {
   ExternalLink,
   Flag,
   Link2,
-  Pencil,
   Trash2,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
@@ -57,7 +56,7 @@ export interface PlayDetailModalProps {
   onClose: () => void;
   onEdit?: (edition: Edition) => void | Promise<void>;
   onOwnerEdit?: (edition: Edition) => void | Promise<void>;
-  onSuggest?: (edition: Edition) => void;
+  onSuggest?: (edition: Edition, initialField?: string) => void;
   onFlag?: (edition: Edition) => void;
   onDelete?: (edition: Edition) => void;
   onSwitchEdition?: (edition: Edition) => void;
@@ -155,19 +154,6 @@ export default function PlayDetailModal({
   };
 
   const mobileMenuItems: ModalOverflowMenuItem[] = [
-    ...(hasDirectEdit
-      ? [
-          {
-            key: 'suggest',
-            label: 'پیشنهاد ویرایش',
-            icon: <Pencil className="w-4 h-4 text-ink-muted" strokeWidth={1.75} aria-hidden="true" />,
-            onClick: () => {
-              onClose();
-              onSuggest?.(activeEdition);
-            },
-          },
-        ]
-      : []),
     {
       key: 'copy-link',
       label: 'کپی لینک مستقیم',
@@ -245,10 +231,12 @@ export default function PlayDetailModal({
           <button
             type="button"
             onClick={() => onOpenLibrary(activeEdition)}
-            className={`flex-1 sm:flex-initial min-w-0 inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3 sm:px-3.5 py-2 rounded-xl sm:rounded-lg font-semibold transition-colors duration-150 text-xs sm:text-sm cursor-pointer border ${
+            className={`flex-1 sm:flex-initial min-w-0 inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3.5 sm:px-4 py-2 rounded-xl sm:rounded-lg font-semibold transition-colors duration-150 text-xs sm:text-sm cursor-pointer border ${
               libraryEntry
                 ? 'bg-accent-soft text-accent border-accent/30 hover:border-accent'
-                : 'bg-surface text-ink border-border-strong hover:border-accent hover:text-accent'
+                : hasDirectEdit
+                  ? 'bg-surface text-ink border-border-strong hover:border-accent hover:text-accent'
+                  : 'bg-accent text-accent-fg border-transparent hover:bg-accent-hover'
             }`}
           >
             {libraryEntry ? (
@@ -259,26 +247,6 @@ export default function PlayDetailModal({
             <span className="truncate">{formatPlayLibraryLabel(libraryEntry)}</span>
           </button>
         )}
-        <button
-          type="button"
-          onClick={() => {
-            onClose();
-            onSuggest?.(activeEdition);
-          }}
-          className={`${
-            hasDirectEdit
-              ? 'hidden sm:inline-flex'
-              : onOpenLibrary
-                ? 'inline-flex shrink-0'
-                : 'inline-flex flex-1 sm:flex-initial'
-          } items-center justify-center min-h-[44px] sm:min-h-[40px] px-3.5 sm:px-4 py-2 rounded-xl sm:rounded-lg font-semibold transition-colors duration-150 text-xs sm:text-sm cursor-pointer whitespace-nowrap ${
-            hasDirectEdit
-              ? 'bg-subtle text-ink border border-border hover:bg-border/50'
-              : 'bg-accent text-accent-fg hover:bg-accent-hover'
-          }`}
-        >
-          پیشنهاد
-        </button>
       </div>
 
       <div className="hidden sm:flex items-center gap-1.5 shrink-0">
@@ -352,6 +320,39 @@ export default function PlayDetailModal({
           onSelectBook={onSelectBook}
           onProductionAdded={onProductionAdded}
           onProductionChanged={onProductionChanged}
+          onCompleteField={
+            onSuggest
+              ? (fieldKey) => {
+                  onClose();
+                  onSuggest(activeEdition, fieldKey);
+                }
+              : undefined
+          }
+          onCorrectExisting={
+            !hasDirectEdit && onSuggest
+              ? () => {
+                  onClose();
+                  onSuggest(activeEdition, '');
+                }
+              : undefined
+          }
+          onOpenDirectEdit={
+            canModerate && onEdit
+              ? () => {
+                  onClose();
+                  onEdit(activeEdition);
+                }
+              : !canModerate && activeEdition.can_edit_play
+                ? () => {
+                    if (onOwnerEdit) {
+                      onClose();
+                      onOwnerEdit(activeEdition);
+                    } else {
+                      setShowLocalOwnerEdit(true);
+                    }
+                  }
+                : undefined
+          }
         />
 
         {/* Other Editions Section */}

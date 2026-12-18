@@ -69,6 +69,7 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
   const [ownerEditTarget, setOwnerEditTarget] = useState<Edition | null>(null);
   const [editTarget, setEditTarget] = useState<Edition | null>(null);
   const [editMode, setEditMode] = useState<'suggest' | 'flag'>('suggest');
+  const [editInitialField, setEditInitialField] = useState<string>('');
   const [deleteTarget, setDeleteTarget] = useState<Edition | null>(null);
   const [libraryTarget, setLibraryTarget] = useState<Edition | null>(null);
   const [bookLibraryTarget, setBookLibraryTarget] = useState<Book | null>(null);
@@ -817,8 +818,16 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
             onClose={() => setSelectedEdition(null)}
             onEdit={handleOpenEditModal}
             onOwnerEdit={(ed: Edition) => setOwnerEditTarget(ed)}
-            onSuggest={(ed: Edition) => { setEditTarget(ed); setEditMode('suggest'); }}
-            onFlag={(ed: Edition) => { setEditTarget(ed); setEditMode('flag'); }}
+            onSuggest={(ed: Edition, fieldKey?: string) => {
+              setEditTarget(ed);
+              setEditInitialField(fieldKey || '');
+              setEditMode('suggest');
+            }}
+            onFlag={(ed: Edition) => {
+              setEditTarget(ed);
+              setEditInitialField('');
+              setEditMode('flag');
+            }}
             onDelete={(ed: Edition) => setDeleteTarget(ed)}
             onSwitchEdition={(ed: Edition) => setSelectedEdition(ed)}
             onProductionAdded={async (editionId?: string) => {
@@ -896,8 +905,16 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
             edition={editTarget}
             user={user}
             mode={editMode}
-            onClose={() => setEditTarget(null)}
-            onSubmitted={() => { setEditTarget(null); handleDataMutated(); }}
+            initialField={editMode === 'suggest' ? editInitialField : ''}
+            onClose={() => {
+              setEditTarget(null);
+              setEditInitialField('');
+            }}
+            onSubmitted={() => {
+              setEditTarget(null);
+              setEditInitialField('');
+              handleDataMutated();
+            }}
           />
         )}
 

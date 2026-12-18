@@ -40,34 +40,56 @@ const INT_SUGGEST_FIELDS = new Set([
   'duration_minutes',
 ]);
 
-const SUGGESTABLE_FIELDS = [
-  { key: 'title_fa', label: 'عنوان' },
-  { key: 'playwright_fa', label: 'نویسنده' },
-  { key: 'playwright_latin', label: 'نام لاتین نویسنده' },
-  { key: 'source_language', label: 'زبان اصلی' },
-  { key: 'translator_fa', label: 'مترجم' },
-  { key: 'translator_latin', label: 'نام لاتین مترجم' },
-  { key: 'original_title', label: 'عنوان به زبان اصلی' },
-  { key: 'title_en', label: 'نام انگلیسی / شناخته‌شده' },
-  { key: 'alternative_titles', label: 'نام‌های دیگر' },
-  { key: 'publication_status', label: 'وضعیت انتشار' },
-  { key: 'publisher', label: 'ناشر' },
-  { key: 'collection_title', label: 'عنوان مجموعه' },
-  { key: 'publication_year_solar', label: 'سال شمسی' },
-  { key: 'publication_year_gregorian', label: 'سال میلادی' },
-  { key: 'original_year', label: 'سال نگارش' },
-  { key: 'isbn', label: 'شابک' },
-  { key: 'page_count', label: 'تعداد صفحات' },
-  { key: 'cast_men', label: 'بازیگر مرد' },
-  { key: 'cast_women', label: 'بازیگر زن' },
-  { key: 'cast_nonspecific', label: 'بازیگر نامشخص' },
-  { key: 'cast_total', label: 'مجموع بازیگران' },
-  { key: 'duration_minutes', label: 'زمان اجرا (دقیقه)' },
-  { key: 'cast_age_groups', label: 'رده‌های سنی شخصیت‌ها' },
-  { key: 'tags', label: 'برچسب‌ها' },
-  { key: 'external_references', label: 'لینک‌های خارجی' },
-  { key: 'synopsis', label: 'خلاصه' },
+const SUGGESTABLE_FIELD_GROUPS = [
+  {
+    label: 'شناسنامهٔ اثر',
+    fields: [
+      { key: 'title_fa', label: 'عنوان' },
+      { key: 'playwright_fa', label: 'نویسنده' },
+      { key: 'playwright_latin', label: 'نام لاتین نویسنده' },
+      { key: 'source_language', label: 'زبان اصلی' },
+      { key: 'original_title', label: 'عنوان به زبان اصلی' },
+      { key: 'title_en', label: 'نام انگلیسی / شناخته‌شده' },
+      { key: 'alternative_titles', label: 'نام‌های دیگر' },
+      { key: 'original_year', label: 'سال نگارش' },
+    ],
+  },
+  {
+    label: 'نشر و ترجمه',
+    fields: [
+      { key: 'publication_status', label: 'وضعیت انتشار' },
+      { key: 'publisher', label: 'ناشر' },
+      { key: 'collection_title', label: 'عنوان مجموعه' },
+      { key: 'translator_fa', label: 'مترجم' },
+      { key: 'translator_latin', label: 'نام لاتین مترجم' },
+      { key: 'publication_year_solar', label: 'سال چاپ (شمسی)' },
+      { key: 'publication_year_gregorian', label: 'سال چاپ (میلادی)' },
+      { key: 'page_count', label: 'تعداد صفحات' },
+      { key: 'isbn', label: 'شابک' },
+    ],
+  },
+  {
+    label: 'بازیگران و اجرا',
+    fields: [
+      { key: 'cast_total', label: 'تعداد بازیگران' },
+      { key: 'cast_men', label: 'بازیگر مرد' },
+      { key: 'cast_women', label: 'بازیگر زن' },
+      { key: 'cast_nonspecific', label: 'بازیگر نامشخص' },
+      { key: 'duration_minutes', label: 'مدت زمان اجرا (دقیقه)' },
+      { key: 'cast_age_groups', label: 'رده‌های سنی شخصیت‌ها' },
+    ],
+  },
+  {
+    label: 'توضیحات و منابع',
+    fields: [
+      { key: 'synopsis', label: 'خلاصهٔ داستان' },
+      { key: 'tags', label: 'برچسب‌ها' },
+      { key: 'external_references', label: 'منبع یا لینک خارجی' },
+    ],
+  },
 ] as const;
+
+const SUGGESTABLE_FIELDS = SUGGESTABLE_FIELD_GROUPS.flatMap((g) => [...g.fields]);
 
 type YearCalendarSelection = 'solar' | 'gregorian' | 'bce';
 
@@ -83,6 +105,7 @@ export interface EditSuggestModalProps {
   user?: { id?: string; email_confirmed_at?: string | null } | null;
   mode?: 'edit' | 'suggest' | 'flag';
   initialFlagType?: string;
+  initialField?: string;
   onClose: () => void;
   onSubmitted?: () => void;
 }
@@ -92,22 +115,45 @@ export default function EditSuggestModal({
   user,
   mode = 'suggest',
   initialFlagType = 'wrong_info',
+  initialField = '',
   onClose,
   onSubmitted,
 }: EditSuggestModalProps) {
   const queryClient = useQueryClient();
   const baseId = useId();
-  const [selectedField, setSelectedField] = useState('');
+  const resolvedInitialField = SUGGESTABLE_FIELDS.some((f) => f.key === initialField)
+    ? initialField
+    : '';
+  const [selectedField, setSelectedField] = useState(resolvedInitialField);
+  const [showFieldPicker, setShowFieldPicker] = useState(!resolvedInitialField);
   const [newValue, setNewValue] = useState('');
   const [yearCalendar, setYearCalendar] = useState<YearCalendarSelection>(() =>
     getDefaultYearCalendar(edition)
   );
-  const [selectedAgeGroups, setSelectedAgeGroups] = useState<string[]>([]);
-  const [suggestedTags, setSuggestedTags] = useState<string[]>([]);
+  const [selectedAgeGroups, setSelectedAgeGroups] = useState<string[]>(() =>
+    resolvedInitialField === 'cast_age_groups' && Array.isArray(edition?.cast_age_groups)
+      ? [...edition.cast_age_groups]
+      : []
+  );
+  const [suggestedTags, setSuggestedTags] = useState<string[]>(() =>
+    resolvedInitialField === 'tags' && Array.isArray(edition?.edition_tags)
+      ? edition.edition_tags
+          .map((et) => et.taxonomy?.label_fa)
+          .filter((label): label is string => Boolean(label))
+      : []
+  );
   const [tagDraft, setTagDraft] = useState('');
-  const [suggestedRefs, setSuggestedRefs] = useState<Array<{ url: string; ref_type: string; title: string }>>([
-    { url: '', ref_type: 'other', title: '' },
-  ]);
+  const [suggestedRefs, setSuggestedRefs] = useState<Array<{ url: string; ref_type: string; title: string }>>(() =>
+    resolvedInitialField === 'external_references' &&
+      Array.isArray(edition?.external_references) &&
+      edition.external_references.length > 0
+      ? edition.external_references.map((r) => ({
+          url: r.url || '',
+          ref_type: r.ref_type || 'other',
+          title: r.title || '',
+        }))
+      : [{ url: '', ref_type: 'other', title: '' }]
+  );
   const [note, setNote] = useState('');
   const [flagType, setFlagType] = useState(initialFlagType);
   const [description, setDescription] = useState('');
@@ -340,10 +386,22 @@ export default function EditSuggestModal({
     }
   };
 
+  const selectedFieldMeta = SUGGESTABLE_FIELDS.find((f) => f.key === selectedField);
+  const currentFieldValue = selectedField ? getCurrentValue(selectedField) : '';
+  const isCompletingEmptyField = Boolean(selectedField && !currentFieldValue);
+
+  const modalTitle = isFlag
+    ? 'گزارش خطا'
+    : selectedFieldMeta
+      ? isCompletingEmptyField
+        ? `تکمیل ${selectedFieldMeta.label}`
+        : `اصلاح ${selectedFieldMeta.label}`
+      : 'اصلاح اطلاعات اثر';
+
   return (
     <Modal
       onClose={onClose}
-      title={isFlag ? 'گزارش خطا' : 'پیشنهاد ویرایش'}
+      title={modalTitle}
       subtitle={edition?.title_fa}
       maxWidth={selectedField === 'external_references' ? 'max-w-lg' : 'max-w-md'}
     >
@@ -392,76 +450,102 @@ export default function EditSuggestModal({
           </>
         ) : (
           <>
-            <div>
-              <label htmlFor={`${baseId}-field`} className="block text-sm font-semibold text-ink mb-1.5">
-                فیلد مورد نظر <span className="text-danger">*</span>
-              </label>
-              <select
-                id={`${baseId}-field`}
-                value={selectedField}
-                onChange={(e) => {
-                  const nextField = e.target.value;
-                  setSelectedField(nextField);
-                  setNewValue('');
-                  setYearCalendar(getDefaultYearCalendar(edition));
-                  setSelectedAgeGroups(
-                    nextField === 'cast_age_groups' && Array.isArray(edition?.cast_age_groups)
-                      ? [...edition.cast_age_groups]
-                      : []
-                  );
-                  setSuggestedTags(
-                    nextField === 'tags' && Array.isArray(edition?.edition_tags)
-                      ? edition.edition_tags
-                          .map((et) => et.taxonomy?.label_fa)
-                          .filter((label): label is string => Boolean(label))
-                      : []
-                  );
-                  setTagDraft('');
-                  setSuggestedRefs(
-                    nextField === 'external_references' &&
-                      Array.isArray(edition?.external_references) &&
-                      edition.external_references.length > 0
-                      ? edition.external_references.map((r) => ({
-                          url: r.url || '',
-                          ref_type: r.ref_type || 'other',
-                          title: r.title || '',
-                        }))
-                      : [{ url: '', ref_type: 'other', title: '' }]
-                  );
-                }}
-                className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl focus:border-accent focus:ring-2 focus:ring-accent/20 bg-surface text-ink transition-colors"
-              >
-                <option value="">انتخاب کنید...</option>
-                {SUGGESTABLE_FIELDS.filter(
-                  (f) => !(edition?.publication_status === 'staged_unpublished' && f.key === 'cast_age_groups')
-                ).map((f) => (
-                  <option key={f.key} value={f.key}>{f.label}</option>
-                ))}
-              </select>
-            </div>
+            {!showFieldPicker && selectedFieldMeta ? (
+              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-subtle/60 border border-border text-xs">
+                <span className="text-ink-muted">
+                  فیلد انتخاب‌شده: <strong className="text-ink font-semibold">{selectedFieldMeta.label}</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowFieldPicker(true)}
+                  className="text-accent font-semibold hover:underline cursor-pointer shrink-0"
+                >
+                  تغییر فیلد
+                </button>
+              </div>
+            ) : (
+              <div>
+                <label htmlFor={`${baseId}-field`} className="block text-sm font-semibold text-ink mb-1.5">
+                  کدام بخش نیاز به اصلاح دارد؟ <span className="text-danger">*</span>
+                </label>
+                <select
+                  id={`${baseId}-field`}
+                  value={selectedField}
+                  onChange={(e) => {
+                    const nextField = e.target.value;
+                    setSelectedField(nextField);
+                    setNewValue('');
+                    setYearCalendar(getDefaultYearCalendar(edition));
+                    setSelectedAgeGroups(
+                      nextField === 'cast_age_groups' && Array.isArray(edition?.cast_age_groups)
+                        ? [...edition.cast_age_groups]
+                        : []
+                    );
+                    setSuggestedTags(
+                      nextField === 'tags' && Array.isArray(edition?.edition_tags)
+                        ? edition.edition_tags
+                            .map((et) => et.taxonomy?.label_fa)
+                            .filter((label): label is string => Boolean(label))
+                        : []
+                    );
+                    setTagDraft('');
+                    setSuggestedRefs(
+                      nextField === 'external_references' &&
+                        Array.isArray(edition?.external_references) &&
+                        edition.external_references.length > 0
+                        ? edition.external_references.map((r) => ({
+                            url: r.url || '',
+                            ref_type: r.ref_type || 'other',
+                            title: r.title || '',
+                          }))
+                        : [{ url: '', ref_type: 'other', title: '' }]
+                    );
+                  }}
+                  className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl focus:border-accent focus:ring-2 focus:ring-accent/20 bg-surface text-ink transition-colors"
+                >
+                  <option value="">انتخاب کنید…</option>
+                  {SUGGESTABLE_FIELD_GROUPS.map((group) => (
+                    <optgroup key={group.label} label={group.label}>
+                      {group.fields
+                        .filter(
+                          (f) => !(edition?.publication_status === 'staged_unpublished' && f.key === 'cast_age_groups')
+                        )
+                        .map((f) => (
+                          <option key={f.key} value={f.key}>
+                            {f.label}
+                          </option>
+                        ))}
+                    </optgroup>
+                  ))}
+                </select>
+              </div>
+            )}
 
-            {selectedField && (
+            {selectedField && currentFieldValue && (
               <div className="p-3 bg-subtle rounded-lg border border-border">
-                <p className="text-xs text-ink-muted mb-1">مقدار فعلی:</p>
+                <p className="text-xs text-ink-muted mb-1">مقدار ثبت‌شدهٔ فعلی:</p>
                 <p className="text-sm text-ink break-words tabular-nums" dir="auto">
-                  <bdi>{getCurrentValue(selectedField) || '(خالی)'}</bdi>
+                  <bdi>{currentFieldValue}</bdi>
                 </p>
               </div>
             )}
 
-            <div>
-              <label
-                htmlFor={
-                  selectedField !== 'cast_age_groups' &&
-                  selectedField !== 'tags' &&
-                  selectedField !== 'external_references'
-                    ? `${baseId}-new-value`
-                    : undefined
-                }
-                className="block text-sm font-semibold text-ink mb-1.5"
-              >
-                مقدار پیشنهادی <span className="text-danger">*</span>
-              </label>
+            {selectedField && (
+              <>
+                <div>
+                  <label
+                    htmlFor={
+                      selectedField !== 'cast_age_groups' &&
+                      selectedField !== 'tags' &&
+                      selectedField !== 'external_references'
+                        ? `${baseId}-new-value`
+                        : undefined
+                    }
+                    className="block text-sm font-semibold text-ink mb-1.5"
+                  >
+                    {isCompletingEmptyField ? selectedFieldMeta?.label || 'مقدار جدید' : 'مقدار درست / جایگزین'}{' '}
+                    <span className="text-danger">*</span>
+                  </label>
               {selectedField === 'synopsis' ? (
                 <textarea
                   id={`${baseId}-new-value`}
@@ -701,15 +785,17 @@ export default function EditSuggestModal({
               <label htmlFor={`${baseId}-note`} className="block text-sm font-semibold text-ink mb-1.5">
                 یادداشت (اختیاری)
               </label>
-              <input
-                id={`${baseId}-note`}
-                type="text"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl focus:border-accent focus:ring-2 focus:ring-accent/20 bg-surface text-ink placeholder:text-ink-muted transition-colors"
-                placeholder="توضیح یا منبع برای این پیشنهاد..."
-              />
-            </div>
+                  <input
+                    id={`${baseId}-note`}
+                    type="text"
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl focus:border-accent focus:ring-2 focus:ring-accent/20 bg-surface text-ink placeholder:text-ink-muted transition-colors"
+                    placeholder="منبع یا توضیح کوتاه (مثلاً صفحهٔ شناسنامهٔ کتاب)…"
+                  />
+                </div>
+              </>
+            )}
           </>
         )}
 
@@ -730,7 +816,7 @@ export default function EditSuggestModal({
               isFlag ? 'bg-danger hover:opacity-90' : 'bg-accent hover:bg-accent-hover'
             }`}
           >
-            {submitting ? 'در حال ثبت...' : (isFlag ? 'ثبت گزارش' : 'ثبت پیشنهاد')}
+            {submitting ? 'در حال ثبت...' : isFlag ? 'ثبت گزارش' : 'ثبت برای بررسی'}
           </button>
         </div>
       </div>

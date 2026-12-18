@@ -97,41 +97,6 @@ export default defineConfig(({ mode }) => {
       host: true,
       hmr: disableHmr ? false : undefined,
     },
-  build: {
-    rollupOptions: {
-      output: {
-        // 🚀 Rolldown requires manualChunks as a function, not an object
-        manualChunks(id) {
-          if (!id.includes('node_modules')) return;
-
-          // React ecosystem
-          if (
-            id.includes('/react/') ||
-            id.includes('/react-dom/') ||
-            id.includes('/react-router') ||
-            id.includes('/scheduler/')
-          ) {
-            return 'vendor-react';
-          }
-
-          // React Query
-          if (id.includes('/@tanstack/')) {
-            return 'vendor-query';
-          }
-
-          // UI utilities
-          if (id.includes('/sonner/')) {
-            return 'vendor-ui';
-          }
-
-          // Supabase
-          if (id.includes('/@supabase/')) {
-            return 'vendor-supabase';
-          }
-        },
-      },
-    },
-  },
     test: {
       globals: true,
       environment: 'jsdom',

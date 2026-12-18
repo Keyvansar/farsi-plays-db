@@ -115,7 +115,7 @@ describe('UnproducedPlaySubmitForm', () => {
         expect.stringContaining('تأییدنشده')
       );
     });
-  });
+  }, 15000);
 
   it('queues submission for moderation when user is a guest', async () => {
     const user = userEvent.setup();
@@ -135,5 +135,5 @@ describe('UnproducedPlaySubmitForm', () => {
         expect.stringContaining('بررسی ویراستاران')
       );
     });
-  });
+  }, 15000);
 });

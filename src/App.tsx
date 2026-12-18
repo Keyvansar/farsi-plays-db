@@ -15,6 +15,8 @@ import HomePage from './components/home/HomePage';
 
 // ===== LAZY IMPORTS (loaded on demand) =====
 const SearchView = lazy(() => import('./components/search/SearchView'));
+const CuratedListsView = lazy(() => import('./components/lists/CuratedListsView'));
+const CuratedListDetailView = lazy(() => import('./components/lists/CuratedListDetailView'));
 const AboutView = lazy(() => import('./components/about/AboutView'));
 const PeopleDirectoryView = lazy(() => import('./components/people/PeopleDirectoryView'));
 const PersonProfileView = lazy(() => import('./components/people/PersonProfileView'));
@@ -179,6 +181,8 @@ function AppContent() {
           <Routes>
             <Route path="/" element={<ErrorBoundary><HomePage /></ErrorBoundary>} />
             <Route path="/works" element={<ErrorBoundary><SearchView user={user} canModerate={canModerate} /></ErrorBoundary>} />
+            <Route path="/lists" element={<ErrorBoundary><CuratedListsView user={user} canModerate={canModerate} /></ErrorBoundary>} />
+            <Route path="/lists/:slug" element={<ErrorBoundary><CuratedListDetailView user={user} canModerate={canModerate} /></ErrorBoundary>} />
             <Route path="/about" element={<ErrorBoundary><AboutView /></ErrorBoundary>} />
             <Route path="/people" element={<ErrorBoundary><PeopleDirectoryView /></ErrorBoundary>} />
             <Route path="/person/:name" element={<ErrorBoundary><PersonProfileView initialRole="all" user={user} canModerate={canModerate} /></ErrorBoundary>} />
