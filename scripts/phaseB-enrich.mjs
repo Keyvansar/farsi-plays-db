@@ -1,0 +1,254 @@
+#!/usr/bin/env node
+/**
+ * Phase B CLI: International Theatrical Metadata Backfill
+ * Queries Open Library + Wikipedia EN for works with English/Latin titles
+ * to generate fill-empty-only idempotent SQL for:
+ *   - works.written_year
+ *   - farsi_editions.page_count (when NULL)
+ *   - external_references (Open Library + Wikipedia EN article links)
+ *
+ * Usage:
+ *   node scripts/phaseB-enrich.mjs run [--limit 20] [--out backups/phaseb.json] [--sql backups/phaseb.sql]
+ *   node scripts/phaseB-enrich.mjs apply [--in backups/phaseb.json] [--sql backups/phaseb.sql]
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  buildPhaseBSql,
+  extractOpenLibraryEnrichment,
+  extractWikipediaEnEnrichment,
+} from './phaseBEnricher.mjs';
+
+const USER_AGENT = 'FarsiPlaysDB/1.0 (https://farsiplays.netlify.app; metadata-enrichment)';
+const REQUEST_DELAY_MS = 150;
+
+function loadEnv() {
+  for (const file of ['.env.local', '.env']) {
+    const full = path.resolve(process.cwd(), file);
+    if (!fs.existsSync(full)) continue;
+    for (const line of fs.readFileSync(full, 'utf8').split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#')) continue;
+      const eq = trimmed.indexOf('=');
+      if (eq === -1) continue;
+      const key = trimmed.slice(0, eq).trim();
+      let val = trimmed.slice(eq + 1).trim();
+      if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+        val = val.slice(1, -1);
+      }
+      if (!process.env[key]) process.env[key] = val;
+    }
+  }
+}
+
+function parseArgs(argv) {
+  const args = { cmd: argv[0] || 'run', limit: 0, out: 'backups/phaseb.json', sql: 'backups/phaseb.sql', in: 'backups/phaseb.json' };
+  for (let i = 1; i < argv.length; i++) {
+    const flag = argv[i];
+    if (flag === '--limit') args.limit = Number(argv[++i] || 0);
+    else if (flag === '--out') args.out = argv[++i];
+    else if (flag === '--sql') args.sql = argv[++i];
+    else if (flag === '--in') args.in = argv[++i];
+  }
+  return args;
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function fetchJsonWithRetry(url, retries = 2) {
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const res = await fetch(url, {
+        headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
+        signal: AbortSignal.timeout(12000),
+      });
+      if (res.status === 404) return null;
+      if (res.status === 429 || res.status === 503) {
+        await sleep(1000 * (attempt + 1));
+        continue;
+      }
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      if (attempt === retries) return null;
+      await sleep(800 * (attempt + 1));
+    }
+  }
+  return null;
+}
+
+async function fetchTargetWorks(supabaseUrl, anonKey) {
+  const headers = { apikey: anonKey, Authorization: `Bearer ${anonKey}` };
+  const works = [];
+  const pageSize = 1000;
+  for (let offset = 0; ; offset += pageSize) {
+    const url = `${supabaseUrl}/rest/v1/works?select=id,title_en,original_title,playwright_latin,written_year&limit=${pageSize}&offset=${offset}`;
+    const res = await fetch(url, { headers });
+    if (!res.ok) throw new Error(`Failed to fetch works: ${res.status} ${await res.text()}`);
+    const batch = await res.json();
+    works.push(...batch);
+    if (batch.length < pageSize) break;
+  }
+
+  const editionsByWork = new Map();
+  for (let offset = 0; ; offset += pageSize) {
+    const url = `${supabaseUrl}/rest/v1/farsi_editions?select=id,work_id,title_fa,page_count,cast_total,duration_minutes&limit=${pageSize}&offset=${offset}`;
+    const res = await fetch(url, { headers });
+    if (!res.ok) throw new Error(`Failed to fetch editions: ${res.status} ${await res.text()}`);
+    const batch = await res.json();
+    for (const ed of batch) {
+      if (!ed.work_id) continue;
+      if (!editionsByWork.has(ed.work_id)) editionsByWork.set(ed.work_id, []);
+      editionsByWork.get(ed.work_id).push(ed);
+    }
+    if (batch.length < pageSize) break;
+  }
+
+  return works
+    .filter((w) => w.title_en || w.original_title)
+    .map((w) => ({
+      ...w,
+      editions: editionsByWork.get(w.id) || [],
+    }))
+    .filter((w) => w.editions.length > 0);
+}
+
+async function enrichWork(work) {
+  const targetTitle = (work.title_en || work.original_title || '').trim();
+  const targetAuthors = Array.isArray(work.playwright_latin)
+    ? work.playwright_latin.filter(Boolean)
+    : work.playwright_latin
+      ? [work.playwright_latin]
+      : [];
+
+  const references = [];
+  let written_year = null;
+  let page_count = null;
+
+  // 1. Open Library Search
+  const olParams = new URLSearchParams({ title: targetTitle, limit: '3' });
+  if (targetAuthors[0]) olParams.set('author', targetAuthors[0]);
+  const olData = await fetchJsonWithRetry(`https://openlibrary.org/search.json?${olParams.toString()}`);
+  await sleep(REQUEST_DELAY_MS);
+
+  if (olData?.docs?.length) {
+    for (const doc of olData.docs) {
+      const match = extractOpenLibraryEnrichment(doc, { targetTitle, targetAuthors });
+      if (match) {
+        if (!work.written_year && match.first_publish_year) written_year = match.first_publish_year;
+        if (work.editions.some((e) => e.page_count === null) && match.page_count) page_count = match.page_count;
+        if (match.url) {
+          references.push({
+            ref_type: 'article',
+            title: `${targetTitle} (Open Library)`,
+            url: match.url,
+          });
+        }
+        break;
+      }
+    }
+  }
+
+  // 2. Wikipedia EN REST summary
+  const slug = encodeURIComponent(targetTitle.replace(/\s+/g, '_'));
+  const wikiData = await fetchJsonWithRetry(`https://en.wikipedia.org/api/rest_v1/page/summary/${slug}`);
+  await sleep(REQUEST_DELAY_MS);
+
+  if (wikiData) {
+    const wikiMatch = extractWikipediaEnEnrichment(wikiData, { targetTitle });
+    if (wikiMatch?.url) {
+      references.push({
+        ref_type: 'article',
+        title: `${wikiMatch.title} (Wikipedia EN)`,
+        url: wikiMatch.url,
+      });
+    }
+  }
+
+  const approved = Boolean(written_year || page_count || references.length > 0);
+  return {
+    approved,
+    work_id: work.id,
+    edition_ids: work.editions.map((e) => e.id),
+    title_fa: work.editions[0]?.title_fa || null,
+    title_en: targetTitle,
+    playwright_latin: targetAuthors,
+    written_year,
+    cast_total: null,
+    duration_minutes: null,
+    page_count,
+    references,
+  };
+}
+
+async function main() {
+  loadEnv();
+  const args = parseArgs(process.argv.slice(2));
+
+  if (args.cmd === 'apply') {
+    const data = JSON.parse(fs.readFileSync(args.in, 'utf8'));
+    const items = Array.isArray(data.items) ? data.items : [];
+    const result = buildPhaseBSql(items);
+    fs.mkdirSync(path.dirname(args.sql), { recursive: true });
+    fs.writeFileSync(args.sql, result.sql, 'utf8');
+    console.log(
+      `Generated ${args.sql}: ${result.statementCount} statements (${result.worksUpdates} works, ${result.editionsUpdates} editions, ${result.externalRefsInserts} refs)`
+    );
+    return;
+  }
+
+  const supabaseUrl = process.env.VITE_SUPABASE_URL;
+  const anonKey = process.env.VITE_SUPABASE_ANON_KEY;
+  if (!supabaseUrl || !anonKey) {
+    throw new Error('Missing VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY in environment');
+  }
+
+  console.log('Fetching target works with Latin/English titles...');
+  const allTargets = await fetchTargetWorks(supabaseUrl, anonKey);
+  const targets = args.limit > 0 ? allTargets.slice(0, args.limit) : allTargets;
+  console.log(`Found ${allTargets.length} candidate works; processing ${targets.length}...`);
+
+  const items = [];
+  let approvedCount = 0;
+
+  for (let i = 0; i < targets.length; i++) {
+    const rec = await enrichWork(targets[i]);
+    items.push(rec);
+    if (rec.approved) approvedCount += 1;
+    if ((i + 1) % 25 === 0 || i + 1 === targets.length) {
+      console.log(`Progress: ${i + 1}/${targets.length} (approved: ${approvedCount})`);
+    }
+  }
+
+  fs.mkdirSync(path.dirname(args.out), { recursive: true });
+  fs.writeFileSync(
+    args.out,
+    JSON.stringify(
+      {
+        generated_at: new Date().toISOString(),
+        total_candidates: allTargets.length,
+        processed_count: targets.length,
+        approved_count: approvedCount,
+        items,
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
+
+  const sqlRes = buildPhaseBSql(items);
+  fs.mkdirSync(path.dirname(args.sql), { recursive: true });
+  fs.writeFileSync(args.sql, sqlRes.sql, 'utf8');
+
+  console.log(`Done. JSON: ${args.out}`);
+  console.log(
+    `SQL: ${args.sql} (${sqlRes.statementCount} statements: ${sqlRes.worksUpdates} works, ${sqlRes.editionsUpdates} editions, ${sqlRes.externalRefsInserts} refs)`
+  );
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

@@ -15,7 +15,12 @@
     "mrc:scan": "node scripts/mrc-enrich.mjs scan",
     "mrc:match": "node scripts/mrc-enrich.mjs match",
     "mrc:translate": "node scripts/mrc-enrich.mjs translate",
-    "mrc:apply": "node scripts/mrc-enrich.mjs apply"
+    "mrc:apply": "node scripts/mrc-enrich.mjs apply",
+    "enrich:wikidata:people": "node scripts/wikidata-enrich.mjs people",
+    "enrich:wikidata:works": "node scripts/wikidata-enrich.mjs works",
+    "enrich:wikidata:apply": "node scripts/wikidata-enrich.mjs apply",
+    "enrich:phaseb:run": "node scripts/phaseB-enrich.mjs run",
+    "enrich:phaseb:apply": "node scripts/phaseB-enrich.mjs apply"
   },
   "dependencies": {
     "@fontsource-variable/vazirmatn": "^5.3.0",
