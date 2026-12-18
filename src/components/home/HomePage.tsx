@@ -382,17 +382,19 @@ export default function HomePage() {
         </div>
 
         {/* Quiet Metadata Footer Below Hairline Divider */}
-        <footer className="mt-12 sm:mt-16 pt-7 border-t border-border/70 text-center space-y-2">
+        <footer className="mt-12 sm:mt-16 pt-7 border-t border-border/70 text-center space-y-2.5">
           {formattedLatestDate && (
-            <p className="text-xs text-ink-muted tabular-nums leading-relaxed">
-              <span>آخرین به‌روزرسانی: </span>
-              <time dateTime={latestUpdate?.latestCreatedAt || undefined} className="text-ink/85 font-medium">
-                {formattedLatestDate}
-              </time>
+            <p className="text-xs text-ink-muted tabular-nums leading-relaxed flex flex-col sm:flex-row items-center justify-center gap-y-1 sm:gap-x-1.5">
+              <span className="whitespace-nowrap">
+                <span>آخرین به‌روزرسانی: </span>
+                <time dateTime={latestUpdate?.latestCreatedAt || undefined} className="text-ink/85 font-medium">
+                  {formattedLatestDate}
+                </time>
+              </span>
               {recentCount30d > 0 && (
                 <>
-                  <span aria-hidden="true" className="mx-1.5 text-border-strong">·</span>
-                  <span>
+                  <span aria-hidden="true" className="hidden sm:inline text-border-strong">·</span>
+                  <span className="whitespace-nowrap text-ink-muted/90">
                     افزودن {formatPersianNumber(recentCount30d)} نمایشنامه در ۳۰ روز گذشته
                   </span>
                 </>
@@ -408,19 +410,26 @@ export default function HomePage() {
               />
             ) : totals ? (
               <p className="text-xs text-ink-muted/85 tabular-nums flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
-                <span>{formatPersianNumber(totals.editions)} نمایشنامه</span>
+                <span className="whitespace-nowrap">{formatPersianNumber(totals.editions)} نمایشنامه</span>
                 <span aria-hidden="true" className="text-border-strong">·</span>
-                <span>{formatPersianNumber(creatorsCount)} پدیدآورنده</span>
+                <span className="whitespace-nowrap">{formatPersianNumber(creatorsCount)} پدیدآورنده</span>
                 <span aria-hidden="true" className="text-border-strong">·</span>
-                <span>{formatPersianNumber(totals.publishers)} ناشر</span>
+                <span className="whitespace-nowrap">{formatPersianNumber(totals.publishers)} ناشر</span>
               </p>
             ) : null}
           </div>
 
-          <div className="pt-2">
+          <div className="pt-1.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-xs text-ink-muted/80">
+            <Link
+              to="/stats"
+              className="hover:text-accent transition-colors whitespace-nowrap"
+            >
+              آمار کاتالوگ
+            </Link>
+            <span aria-hidden="true" className="text-border-strong">·</span>
             <Link
               to="/about"
-              className="text-xs text-ink-muted/80 hover:text-accent transition-colors whitespace-nowrap"
+              className="hover:text-accent transition-colors whitespace-nowrap"
             >
               دربارهٔ پایگاه و راهنمای مشارکت
             </Link>
