@@ -73,6 +73,25 @@ describe('phaseBEnricher', () => {
       content_urls: { desktop: { page: 'https://en.wikipedia.org/wiki/Godot_(game_engine)' } },
     };
     expect(extractWikipediaEnEnrichment(nonPlay, { targetTitle: 'Godot' })).toBeNull();
+
+    const wrongAuthorPlay = {
+      type: 'standard',
+      title: 'Antigone (Anouilh play)',
+      extract: 'Antigone is a tragedy by Jean Anouilh inspired by Greek myth.',
+      content_urls: { desktop: { page: 'https://en.wikipedia.org/wiki/Antigone_(Anouilh_play)' } },
+    };
+    expect(
+      extractWikipediaEnEnrichment(wrongAuthorPlay, {
+        targetTitle: 'Antigone',
+        targetAuthors: ['Sophocles'],
+      })
+    ).toBeNull();
+    expect(
+      extractWikipediaEnEnrichment(wrongAuthorPlay, {
+        targetTitle: 'Antigone',
+        targetAuthors: ['Jean Anouilh'],
+      })
+    ).toMatchObject({ source: 'wikipedia_en' });
   });
 
   it('parses cast counts and duration from theatrical text', () => {
@@ -90,7 +109,7 @@ describe('phaseBEnricher', () => {
     });
   });
 
-  it('builds idempotent fill-empty-only SQL', () => {
+  it('builds idempotent fill-empty-only SQL with year bounds, calendar support, and EXISTS guard', () => {
     const { sql, statementCount, worksUpdates, editionsUpdates, externalRefsInserts } = buildPhaseBSql([
       {
         approved: true,
@@ -98,6 +117,7 @@ describe('phaseBEnricher', () => {
         edition_ids: ['22222222-2222-4222-8222-222222222222'],
         title_en: 'Waiting for Godot',
         written_year: 1953,
+        written_year_calendar: 'gregorian',
         cast_total: 5,
         duration_minutes: 120,
         page_count: 109,
@@ -110,6 +130,19 @@ describe('phaseBEnricher', () => {
         ],
       },
       {
+        approved: true,
+        work_id: '55555555-5555-4555-8555-555555555555',
+        edition_ids: ['66666666-6666-4666-8666-666666666666'],
+        written_year: 1380,
+        written_year_calendar: 'solar',
+      },
+      {
+        approved: true,
+        work_id: '77777777-7777-4777-8777-777777777777',
+        edition_ids: ['88888888-8888-4888-8888-888888888888'],
+        written_year: -1500, // out of DB CHECK range (-1000..2200)
+      },
+      {
         approved: false,
         work_id: '33333333-3333-4333-8333-333333333333',
         edition_ids: ['44444444-4444-4444-8444-444444444444'],
@@ -117,15 +150,18 @@ describe('phaseBEnricher', () => {
       },
     ]);
 
-    expect(worksUpdates).toBe(1);
+    expect(worksUpdates).toBe(2);
     expect(editionsUpdates).toBe(1);
     expect(externalRefsInserts).toBe(1);
-    expect(statementCount).toBe(3);
+    expect(statementCount).toBe(4);
     expect(sql).toContain('BEGIN;');
+    expect(sql).toContain("'solar'");
+    expect(sql).not.toContain('-1500');
     expect(sql).toContain('COALESCE(cast_total, 5)');
     expect(sql).toContain('COALESCE(duration_minutes, 120)');
     expect(sql).toContain('COALESCE(page_count, 109)');
-    expect(sql).toContain('WHERE NOT EXISTS');
+    expect(sql).toContain('WHERE EXISTS (SELECT 1 FROM public.farsi_editions WHERE id =');
+    expect(sql).toContain('AND NOT EXISTS');
     expect(sql).toContain('COMMIT;');
   });
 });

@@ -104,6 +104,11 @@ describe('isValidHumanDramaPerson & parseWikidataPerson', () => {
     expect(personEntityMatchesTarget(politician, 'محمد حامد', null)).toBe(false);
     expect(personEntityMatchesTarget(beyzaie, 'بهرام بیضایی', null)).toBe(true);
     expect(personEntityMatchesTarget(euripides, 'اوریپید', 'Euripides')).toBe(true);
+    // Reject substring-only overlap (e.g. 'علی' inside 'علیرضا' or 'ann' inside 'hannah')
+    const subStringTrap = {
+      labels: { fa: { value: 'علیرضا رضایی' }, en: { value: 'Hannah Smith' } },
+    };
+    expect(personEntityMatchesTarget(subStringTrap, 'علی رضا', 'Ann Smith')).toBe(false);
   });
 
   it('parses Iranian person with Solar Hijri years, Persian bio, and fawiki URL', () => {
@@ -211,6 +216,20 @@ describe('isValidPlayWork & parseWikidataWork', () => {
     });
     expect(checkWrongAuthor).toEqual({ valid: true, author_verified: false });
 
+    // Reject multi-word surname-only collision when first initial differs
+    const checkSameSurnameOnly = isValidPlayWork(
+      {
+        id: 'Q999',
+        claims: { P31: [{ mainsnak: { datavalue: { value: { id: 'Q25379' } } } }] },
+      },
+      {
+        playwrightLatin: ['John Smith'],
+        playwrightFa: ['جان اسمیت'],
+        authorLabels: [{ en: 'Arthur Smith', fa: 'آرتور اسمیت' }],
+      }
+    );
+    expect(checkSameSurnameOnly).toEqual({ valid: true, author_verified: false });
+
     expect(isValidPlayWork(filmOnly)).toEqual({ valid: false, author_verified: false });
 
     const parsedWork = parseWikidataWork(antigone, {
@@ -244,6 +263,12 @@ describe('SQL generators', () => {
         },
       },
       {
+        approved: true,
+        person_name: 'حمید سمندریان',
+        role: 'director',
+        enrichment: { bio: 'کارگردان تئاتر ایرانی.' },
+      },
+      {
         approved: false,
         person_name: 'Skipped Person',
         role: 'playwright',
@@ -251,9 +276,10 @@ describe('SQL generators', () => {
       },
     ]);
 
-    expect(statementCount).toBe(1);
+    expect(statementCount).toBe(2);
     expect(sql).toContain("public.normalize_farsi_text('یوجین او''نیل')");
     expect(sql).toContain("'Eugene O''Neill'");
+    expect(sql).toContain("'director'");
     expect(sql).toContain('ON CONFLICT (person_name_norm, role) DO UPDATE SET');
     expect(sql).toContain("bio = COALESCE(NULLIF(BTRIM(person_profiles.bio), ''), EXCLUDED.bio)");
     expect(sql).not.toContain('Skipped Person');

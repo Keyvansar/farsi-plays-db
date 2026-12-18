@@ -241,10 +241,11 @@ export function personEntityMatchesTarget(entity, personName, latinName) {
   for (const cand of faCandidates) {
     if (!cand) continue;
     if (cand === targetFaNorm) return true;
+    const candTokens = new Set(cand.split(/\s+/).filter(Boolean));
     if (faTokens.length >= 2) {
-      if (cand.includes(firstFaToken) && cand.includes(lastFaToken)) return true;
+      if (candTokens.has(firstFaToken) && candTokens.has(lastFaToken)) return true;
     } else if (faTokens.length === 1) {
-      if (cand.split(/\s+/).includes(firstFaToken)) return true;
+      if (candTokens.has(firstFaToken)) return true;
     }
   }
 
@@ -265,11 +266,12 @@ export function personEntityMatchesTarget(entity, personName, latinName) {
     const matchLatCandidate = (val) => {
       if (!val) return false;
       if (val === targetLat) return true;
+      const candTokens = new Set(val.split(/[\s-]+/).filter(Boolean));
       if (latTokens.length >= 2) {
-        return val.includes(firstLatToken) && val.includes(lastLatToken);
+        return candTokens.has(firstLatToken) && candTokens.has(lastLatToken);
       }
       if (latTokens.length === 1) {
-        return val.split(/[\s-]+/).includes(firstLatToken);
+        return candTokens.has(firstLatToken);
       }
       return false;
     };
@@ -416,24 +418,57 @@ export function isValidPlayWork(entity, { playwrightLatin = [], playwrightFa = [
     return { valid: false, author_verified: false };
   }
 
-  // Verify author surname against P50 author labels whenever available
-  const workLatinSurnames = new Set(
-    (playwrightLatin || []).flatMap((name) => extractNameSurnames(name, true))
-  );
-  const workFaSurnames = new Set(
-    (playwrightFa || []).flatMap((name) => extractNameSurnames(name, false))
-  );
+  const normalizeLatName = (raw) =>
+    String(raw || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z\s'-]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  const authorMatches = (candidate, target, isLatin) => {
+    const cClean = isLatin ? normalizeLatName(candidate) : normalizeFarsiKey(candidate);
+    const tClean = isLatin ? normalizeLatName(target) : normalizeFarsiKey(target);
+    if (!cClean || !tClean) return false;
+    if (cClean === tClean) return true;
+
+    const splitPattern = isLatin ? /[\s-]+/ : /\s+/;
+    const cTokens = cClean.split(splitPattern).filter((t) => t.length >= 1);
+    const tTokens = tClean.split(splitPattern).filter((t) => t.length >= 1);
+    if (cTokens.length === 0 || tTokens.length === 0) return false;
+
+    if (tTokens.length === 1 && cTokens.length === 1) {
+      return cTokens[0] === tTokens[0];
+    }
+
+    const cLast = cTokens[cTokens.length - 1];
+    const tLast = tTokens[tTokens.length - 1];
+    if (cLast.length >= 2 && cLast === tLast) {
+      // Multi-word names require first-name match or matching first initial to prevent common-surname collisions
+      if (tTokens.length >= 2 && cTokens.length >= 2) {
+        return cTokens[0] === tTokens[0] || cTokens[0][0] === tTokens[0][0];
+      }
+      return true;
+    }
+
+    // Also allow hyphenated/two-token surname extraction fallback only when first initial matches
+    const cSurnames = extractNameSurnames(candidate, isLatin);
+    const tSurnames = extractNameSurnames(target, isLatin);
+    if (tTokens.length >= 2 && cTokens.length >= 2 && cTokens[0][0] === tTokens[0][0]) {
+      return cSurnames.some((s) => tSurnames.includes(s));
+    }
+    return false;
+  };
 
   let authorVerified = false;
   if (Array.isArray(authorLabels) && authorLabels.length > 0) {
     for (const labelObj of authorLabels) {
       const enVal = typeof labelObj === 'string' ? labelObj : labelObj?.en || '';
       const faVal = typeof labelObj === 'string' ? '' : labelObj?.fa || '';
-      const enSurnames = extractNameSurnames(enVal, true);
-      const faSurnames = extractNameSurnames(faVal, false);
       if (
-        enSurnames.some((s) => workLatinSurnames.has(s)) ||
-        faSurnames.some((s) => workFaSurnames.has(s))
+        (enVal && (playwrightLatin || []).some((t) => authorMatches(enVal, t, true))) ||
+        (faVal && (playwrightFa || []).some((t) => authorMatches(faVal, t, false)))
       ) {
         authorVerified = true;
         break;
@@ -508,7 +543,7 @@ export function buildPeopleEnrichmentSql(approvedPeople) {
   for (const item of approvedPeople || []) {
     if (!item || item.approved !== true) continue;
     const role = item.role;
-    if (role !== 'playwright' && role !== 'translator') continue;
+    if (role !== 'playwright' && role !== 'translator' && role !== 'director') continue;
     if (typeof item.person_name !== 'string' || !item.person_name.trim()) continue;
 
     const e = item.enrichment || {};
