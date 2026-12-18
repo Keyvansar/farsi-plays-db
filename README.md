@@ -61,8 +61,8 @@ Farsi Plays Database is an open-source, research-oriented platform cataloging **
 
 ### پیش‌نیازها | Prerequisites
 
-- [Node.js](https://nodejs.org/) v22+
-- [pnpm](https://pnpm.io/) v10+
+- [Bun](https://bun.sh/) v1.2+ (canonical package manager and lockfile `bun.lock`)
+- [Node.js](https://nodejs.org/) v22+ (optional runtime for migration helper scripts)
 - A [Supabase](https://supabase.com/) project (free tier)
 
 ### مراحل نصب | Installation
@@ -73,14 +73,14 @@ git clone https://github.com/Keyvansar/farsi-plays-db.git
 cd farsi-plays-db
 
 # 2. Install dependencies
-pnpm install
+bun install --frozen-lockfile
 
 # 3. Set up environment variables
 cp .env.example .env.local
 # Then fill in your Supabase credentials
 
 # 4. Run the development server
-pnpm run dev
+bun run dev
 ```
 
 ### متغیرهای محیطی | Environment Variables
@@ -132,7 +132,7 @@ The project uses a relational PostgreSQL schema managed via ordered migrations i
 1. Create a new Supabase project and link it with the Supabase CLI (`supabase link --project-ref <your-ref>`).
 2. Apply the ordered schema migrations in `supabase/migrations/` with `supabase db push` (or `supabase db reset` locally) — these are the single source of truth for all tables, indexes, RLS policies, storage bucket policies, PL/pgSQL RPC functions, and triggers.
 3. In **Authentication → URL Configuration**, set the Site URL to your deployed app (e.g. `https://farsiplays.netlify.app`) and add `/reset-password` and `/submit` to the redirect URLs.
-4. In **Authentication → Email Templates**, point the reset link to `{{ .SiteURL }}/reset-password`.
+4. In **Authentication → Email Templates** (Reset Password), keep the default `{{ .ConfirmationURL }}` (PKCE flow with `redirectTo: <origin>/reset-password`), or if using a custom template, point the reset link to `{{ .SiteURL }}/reset-password?token_hash={{ .TokenHash }}&type=recovery` (never a bare `/reset-password` URL without token parameters).
 5. Invite moderators via **Authentication → Users → Invite user**.
 6. Deploy `supabase/functions/get-script-sample-url` (required for Phase 3 private PDF script sample signed URLs) and optionally `supabase/functions/notify-contact-request` (configure `RESEND_API_KEY`, `CONTACT_RELAY_FROM_EMAIL`, and `APP_PUBLIC_URL` in Supabase Edge Function secrets).
 7. Deploy the frontend with an SPA redirect rule so deep links work (already configured in `netlify.toml`):
@@ -167,7 +167,7 @@ We welcome contributions! You can help by:
 ### راهنمای ارسال Pull Request | PR Guidelines
 
 1. Fork the repository and create a feature branch: `git checkout -b feature/my-feature`
-2. Ensure checks pass: `pnpm run lint && pnpm run typecheck && pnpm run check:migrations && pnpm run test && pnpm run build`
+2. Ensure checks pass: `bun run lint && bun run typecheck && bun run check:migrations && bun run test && bun run build`
 3. Keep components small and focused
 4. Write clear commit messages in English
 5. Link related issues in your PR description
