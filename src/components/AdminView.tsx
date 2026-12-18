@@ -1,0 +1,339 @@
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  Activity,
+  BarChart3,
+  CalendarCheck,
+  ClipboardCheck,
+  History,
+  RefreshCw,
+  Users,
+} from 'lucide-react';
+import type { User as SupabaseUser } from '@supabase/supabase-js';
+import { formatPersianNumber, mirrorHorizontalInRTL } from '../utils/bilingual';
+import {
+  fetchAdminAuditLog,
+  fetchAdminDataQualitySummary,
+  fetchAdminUsers,
+  isAdminMigrationMissingError,
+  type AuditLogSource,
+} from './admin/adminActions';
+import AdminDataQualityTab from './admin/AdminDataQualityTab';
+import AdminUsersTab from './admin/AdminUsersTab';
+import AdminAuditLogTab from './admin/AdminAuditLogTab';
+
+interface AdminViewProps {
+  user: SupabaseUser;
+}
+
+type AdminTabKey = 'quality' | 'users' | 'audit';
+
+interface AdminTabItem {
+  key: AdminTabKey;
+  label: string;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number; 'aria-hidden'?: boolean | 'true' }>;
+}
+
+const ADMIN_TABS: AdminTabItem[] = [
+  { key: 'quality', label: 'کیفیت داده و سلامت', icon: Activity },
+  { key: 'users', label: 'کاربران و نقش‌ها', icon: Users },
+  { key: 'audit', label: 'تاریخچهٔ تغییرات', icon: History },
+];
+
+const DESKTOP_MEDIA_QUERY = '(min-width: 1024px)';
+
+function useIsDesktop(): boolean {
+  const [isDesktop, setIsDesktop] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return true;
+    }
+    return window.matchMedia(DESKTOP_MEDIA_QUERY).matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return undefined;
+    }
+    const mql = window.matchMedia(DESKTOP_MEDIA_QUERY);
+    const handleChange = (event: MediaQueryListEvent) => setIsDesktop(event.matches);
+    mql.addEventListener?.('change', handleChange);
+    return () => mql.removeEventListener?.('change', handleChange);
+  }, []);
+
+  return isDesktop;
+}
+
+export default function AdminView({ user }: AdminViewProps) {
+  const isDesktop = useIsDesktop();
+  const queryClient = useQueryClient();
+
+  const [activeTab, setActiveTab] = useState<AdminTabKey>('quality');
+  const [userSearch, setUserSearch] = useState('');
+  const [userRoleFilter, setUserRoleFilter] = useState('all');
+  const [auditSourceFilter, setAuditSourceFilter] = useState<AuditLogSource>('all');
+  const [auditSearch, setAuditSearch] = useState('');
+
+  const qualityQuery = useQuery({
+    queryKey: ['admin', 'data_quality'],
+    queryFn: fetchAdminDataQualitySummary,
+    retry: (count, err) => !isAdminMigrationMissingError(err) && count < 1,
+  });
+
+  const usersQuery = useQuery({
+    queryKey: ['admin', 'users', userSearch, userRoleFilter],
+    queryFn: () => fetchAdminUsers({ search: userSearch, role: userRoleFilter }),
+    enabled: activeTab === 'users',
+    retry: (count, err) => !isAdminMigrationMissingError(err) && count < 1,
+  });
+
+  const auditQuery = useQuery({
+    queryKey: ['admin', 'audit_log', auditSourceFilter, auditSearch],
+    queryFn: () => fetchAdminAuditLog({ source: auditSourceFilter, search: auditSearch }),
+    enabled: activeTab === 'audit',
+    retry: (count, err) => !isAdminMigrationMissingError(err) && count < 1,
+  });
+
+  const migrationMissing =
+    isAdminMigrationMissingError(qualityQuery.error) ||
+    isAdminMigrationMissingError(usersQuery.error) ||
+    isAdminMigrationMissingError(auditQuery.error);
+
+  const isRefreshing =
+    qualityQuery.isFetching || usersQuery.isFetching || auditQuery.isFetching;
+
+  const handleRefreshAll = () => {
+    void Promise.all([
+      qualityQuery.refetch(),
+      activeTab === 'users' ? usersQuery.refetch() : Promise.resolve(),
+      activeTab === 'audit' ? auditQuery.refetch() : Promise.resolve(),
+    ]);
+  };
+
+  const handleRoleUpdated = () => {
+    void queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+    void queryClient.invalidateQueries({ queryKey: ['admin', 'audit_log'] });
+    void queryClient.invalidateQueries({ queryKey: ['admin', 'data_quality'] });
+  };
+
+  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, key: AdminTabKey) => {
+    const idx = ADMIN_TABS.findIndex((t) => t.key === key);
+    if (idx === -1) return;
+    const dir = mirrorHorizontalInRTL(e.key, e.currentTarget);
+    if (dir === 'next' || dir === 'prev') {
+      e.preventDefault();
+      const nextIdx =
+        dir === 'next' ? (idx + 1) % ADMIN_TABS.length : (idx - 1 + ADMIN_TABS.length) % ADMIN_TABS.length;
+      setActiveTab(ADMIN_TABS[nextIdx].key);
+    }
+  };
+
+  const activeTabMeta = ADMIN_TABS.find((t) => t.key === activeTab) || ADMIN_TABS[0];
+  const totals = qualityQuery.data?.totals;
+  const queue = qualityQuery.data?.queue;
+  const gaps = qualityQuery.data?.gaps;
+
+  const renderTabButton = (tab: AdminTabItem, layout: 'sidebar' | 'mobile') => {
+    const isSelected = activeTab === tab.key;
+    const Icon = tab.icon;
+
+    if (layout === 'mobile') {
+      return (
+        <button
+          key={tab.key}
+          type="button"
+          role="tab"
+          aria-selected={isSelected}
+          onClick={() => setActiveTab(tab.key)}
+          onKeyDown={(e) => handleTabKeyDown(e, tab.key)}
+          className={`min-h-[40px] px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+            isSelected
+              ? 'bg-accent text-accent-fg'
+              : 'bg-subtle text-ink-muted hover:text-ink'
+          }`}
+        >
+          <Icon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <span>{tab.label}</span>
+        </button>
+      );
+    }
+
+    return (
+      <button
+        key={tab.key}
+        type="button"
+        role="tab"
+        aria-selected={isSelected}
+        onClick={() => setActiveTab(tab.key)}
+        onKeyDown={(e) => handleTabKeyDown(e, tab.key)}
+        className={`w-full min-h-[40px] px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-2 text-start transition-colors cursor-pointer whitespace-nowrap ${
+          isSelected
+            ? 'bg-accent-soft text-accent font-semibold'
+            : 'text-ink-muted hover:text-ink hover:bg-subtle'
+        }`}
+      >
+        <Icon className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+        <span className="truncate">{tab.label}</span>
+      </button>
+    );
+  };
+
+  return (
+    <main className="surface-card rounded-xl p-5 sm:p-6 space-y-6" dir="rtl">
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-border pb-5">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-bold text-ink text-balance">مدیریت سیستم</h1>
+          <p className="text-sm text-ink-muted">
+            پایش کیفیت داده، مدیریت نقش کاربران و پیگیری تاریخچهٔ تغییرات
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-4 text-xs text-ink-muted tabular-nums">
+          {totals && queue && gaps && (
+            <div className="flex items-center gap-x-3 gap-y-1 flex-wrap">
+              <span>
+                کاربران: <strong className="text-ink font-semibold">{formatPersianNumber(totals.users)}</strong>
+              </span>
+              <span aria-hidden="true" className="text-border-strong">·</span>
+              <span>
+                صف باز: <strong className="text-ink font-semibold">{formatPersianNumber(queue.pending_submissions)}</strong>
+              </span>
+              <span aria-hidden="true" className="text-border-strong">·</span>
+              <span>
+                شابک مشکوک:{' '}
+                <strong className={gaps.books_suspicious_isbn > 0 ? 'text-danger font-semibold' : 'text-ink font-semibold'}>
+                  {formatPersianNumber(gaps.books_suspicious_isbn)}
+                </strong>
+              </span>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={handleRefreshAll}
+            disabled={isRefreshing}
+            className="min-h-[38px] px-3.5 py-1.5 rounded-lg border border-border-strong bg-surface text-ink text-xs font-semibold hover:border-accent hover:text-accent disabled:opacity-60 inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <RefreshCw
+              className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`}
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <span>به‌روزرسانی</span>
+          </button>
+        </div>
+      </header>
+
+      {migrationMissing ? (
+        <section
+          role="alert"
+          className="border border-warning/40 bg-warning-soft/30 rounded-xl p-6 space-y-3"
+        >
+          <h2 className="text-base font-bold text-ink">
+            مهاجرت دیتابیس صفحهٔ مدیریت هنوز اجرا نشده است
+          </h2>
+          <p className="text-sm text-ink-muted leading-relaxed">
+            برای فعال‌شدن مدیریت کاربران، گزارش کیفیت داده و تاریخچهٔ تغییرات، فایل SQL زیر را روی Supabase اجرا کنید و سپس صفحه را دوباره بارگذاری نمایید:
+          </p>
+          <code
+            dir="ltr"
+            className="block w-fit px-3 py-1.5 rounded-lg bg-surface border border-border text-xs text-ink font-mono"
+          >
+            supabase/migrations/20261218030000_admin_console_rpcs.sql
+          </code>
+        </section>
+      ) : (
+        <>
+          {!isDesktop && (
+            <div
+              role="tablist"
+              aria-label="بخش‌های مدیریت سیستم"
+              className="flex gap-2 overflow-x-auto pb-2 -mx-1 px-1"
+            >
+              {ADMIN_TABS.map((tab) => renderTabButton(tab, 'mobile'))}
+            </div>
+          )}
+
+          <div
+            className={`grid gap-6 items-start ${
+              isDesktop ? 'grid-cols-1 lg:grid-cols-[232px_minmax(0,1fr)]' : 'grid-cols-1'
+            }`}
+          >
+            {isDesktop && (
+              <aside className="sticky top-20 space-y-5" aria-label="ناوبری مدیریت سیستم">
+                <div role="tablist" aria-orientation="vertical" aria-label="بخش‌های مدیریت" className="space-y-1">
+                  <p className="px-3 pb-1 text-xs font-semibold text-ink-muted">مدیریت اصلی</p>
+                  {ADMIN_TABS.map((tab) => renderTabButton(tab, 'sidebar'))}
+                </div>
+
+                <div className="border-t border-border pt-4 space-y-1">
+                  <p className="px-3 pb-1 text-xs font-semibold text-ink-muted">دسترسی سریع</p>
+                  <Link
+                    to="/moderate"
+                    className="w-full min-h-[40px] px-3 py-2 rounded-lg text-sm font-medium text-ink-muted hover:text-ink hover:bg-subtle flex items-center gap-2 whitespace-nowrap"
+                  >
+                    <ClipboardCheck className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <span>کارتابل بررسی</span>
+                  </Link>
+                  <Link
+                    to="/first-print-review"
+                    className="w-full min-h-[40px] px-3 py-2 rounded-lg text-sm font-medium text-ink-muted hover:text-ink hover:bg-subtle flex items-center gap-2 whitespace-nowrap"
+                  >
+                    <CalendarCheck className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <span>بررسی سال چاپ اول</span>
+                  </Link>
+                  <Link
+                    to="/stats"
+                    className="w-full min-h-[40px] px-3 py-2 rounded-lg text-sm font-medium text-ink-muted hover:text-ink hover:bg-subtle flex items-center gap-2 whitespace-nowrap"
+                  >
+                    <BarChart3 className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <span>آمار عمومی کاتالوگ</span>
+                  </Link>
+                </div>
+              </aside>
+            )}
+
+            <section className="min-w-0 space-y-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="text-lg font-bold text-ink">{activeTabMeta.label}</h2>
+              </div>
+
+              {activeTab === 'quality' ? (
+                <AdminDataQualityTab
+                  data={qualityQuery.data}
+                  loading={qualityQuery.isLoading}
+                  isError={qualityQuery.isError}
+                  onRefetch={() => void qualityQuery.refetch()}
+                />
+              ) : activeTab === 'users' ? (
+                <AdminUsersTab
+                  currentUserId={user.id}
+                  data={usersQuery.data}
+                  loading={usersQuery.isLoading}
+                  isError={usersQuery.isError}
+                  searchQuery={userSearch}
+                  roleFilter={userRoleFilter}
+                  onSearchChange={setUserSearch}
+                  onRoleFilterChange={setUserRoleFilter}
+                  onRefetch={() => void usersQuery.refetch()}
+                  onRoleUpdated={handleRoleUpdated}
+                />
+              ) : (
+                <AdminAuditLogTab
+                  data={auditQuery.data}
+                  loading={auditQuery.isLoading}
+                  isError={auditQuery.isError}
+                  sourceFilter={auditSourceFilter}
+                  searchQuery={auditSearch}
+                  onSourceFilterChange={setAuditSourceFilter}
+                  onSearchChange={setAuditSearch}
+                  onRefetch={() => void auditQuery.refetch()}
+                />
+              )}
+            </section>
+          </div>
+        </>
+      )}
+    </main>
+  );
+}

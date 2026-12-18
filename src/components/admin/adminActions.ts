@@ -1,0 +1,237 @@
+import { supabase } from '../../lib/supabase';
+import type { UserRole } from '../../types';
+
+export type AssignableRole = Exclude<UserRole, 'guest'>;
+
+export const ROLE_LABELS_FA: Record<string, string> = {
+  admin: 'مدیر',
+  moderator: 'ناظر',
+  contributor: 'مشارکت‌کننده',
+  guest: 'مهمان',
+};
+
+export const ROLE_TEXT_CLASSES: Record<string, string> = {
+  admin: 'text-danger font-semibold',
+  moderator: 'text-success font-semibold',
+  contributor: 'text-ink-muted font-medium',
+  guest: 'text-ink-subtle font-medium',
+};
+
+export const ASSIGNABLE_ROLES: AssignableRole[] = ['contributor', 'moderator', 'admin'];
+
+export interface AdminUserRow {
+  user_id: string;
+  email: string;
+  display_name: string;
+  role: AssignableRole;
+  role_granted_at: string | null;
+  created_at: string;
+  last_sign_in_at: string | null;
+  city: string;
+  submissions_total: number;
+  submissions_pending: number;
+  edits_total: number;
+  approved_claims: number;
+}
+
+export interface AdminUsersResponse {
+  success: boolean;
+  total: number;
+  counts: {
+    total: number;
+    admin: number;
+    moderator: number;
+    contributor: number;
+  };
+  users: AdminUserRow[];
+}
+
+export interface AdminDuplicateItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  href: string;
+}
+
+export interface AdminDuplicateGroup {
+  kind: 'book_isbn' | 'edition_title';
+  match_key: string;
+  label: string;
+  item_count: number;
+  items: AdminDuplicateItem[];
+}
+
+export interface AdminSampleIssueItem {
+  issue_type:
+    | 'suspicious_isbn'
+    | 'missing_pub_year'
+    | 'missing_original_title'
+    | 'missing_book_publisher';
+  record_id: string;
+  title: string;
+  detail: string;
+  href: string;
+}
+
+export interface AdminDataQualitySummary {
+  success: boolean;
+  totals: {
+    works: number;
+    editions: number;
+    books: number;
+    productions: number;
+    users: number;
+    moderators: number;
+    admins: number;
+  };
+  queue: {
+    pending_submissions: number;
+    oldest_pending_at: string | null;
+    pending_older_than_7d: number;
+    open_flags: number;
+    auto_hidden_editions: number;
+    pending_claims: number;
+  };
+  gaps: {
+    editions_missing_pub_year: number;
+    editions_missing_publisher: number;
+    editions_missing_page_count: number;
+    editions_missing_synopsis: number;
+    editions_unverified: number;
+    works_missing_original_title: number;
+    books_missing_isbn: number;
+    books_suspicious_isbn: number;
+    books_missing_publisher: number;
+  };
+  duplicates: AdminDuplicateGroup[];
+  sample_issues: AdminSampleIssueItem[];
+}
+
+export type AuditLogSource = 'all' | 'admin' | 'submission' | 'claim' | 'flag' | 'edit';
+
+export interface AdminAuditLogEntry {
+  event_id: string;
+  source: Exclude<AuditLogSource, 'all'>;
+  action_code: string;
+  actor_id: string | null;
+  actor_name: string;
+  actor_email: string;
+  target_type: string;
+  target_id: string | null;
+  target_label: string;
+  target_href: string | null;
+  notes: string | null;
+  details: Record<string, unknown>;
+  event_at: string;
+}
+
+export interface AdminAuditLogResponse {
+  success: boolean;
+  total: number;
+  entries: AdminAuditLogEntry[];
+}
+
+export function isAdminMigrationMissingError(error: unknown): boolean {
+  if (!error) return false;
+  const raw =
+    typeof error === 'string'
+      ? error
+      : typeof (error as { message?: unknown }).message === 'string'
+        ? (error as { message: string }).message
+        : '';
+  const code =
+    typeof (error as { code?: unknown }).code === 'string'
+      ? (error as { code: string }).code
+      : '';
+  if (code === 'PGRST202' || code === '42883') return true;
+  return /admin_list_users|admin_set_user_role|admin_get_data_quality_summary|admin_list_audit_log|admin_audit_log|schema cache/i.test(
+    raw
+  );
+}
+
+/** Restrict dynamic internal hrefs to safe single-slash app routes. */
+export function getSafeInternalHref(href?: string | null): string | null {
+  if (!href || typeof href !== 'string') return null;
+  const trimmed = href.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return null;
+  return trimmed;
+}
+
+export async function fetchAdminDataQualitySummary(): Promise<AdminDataQualitySummary> {
+  if (!supabase) {
+    throw new Error('اتصال به سرور برقرار نیست.');
+  }
+  const { data, error } = await supabase.rpc('admin_get_data_quality_summary');
+  if (error) throw error;
+  return data as AdminDataQualitySummary;
+}
+
+export async function fetchAdminUsers(params: {
+  search?: string;
+  role?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<AdminUsersResponse> {
+  if (!supabase) {
+    throw new Error('اتصال به سرور برقرار نیست.');
+  }
+  const { data, error } = await supabase.rpc('admin_list_users', {
+    p_search: params.search?.trim() || null,
+    p_role: params.role && params.role !== 'all' ? params.role : null,
+    p_limit: params.limit ?? 100,
+    p_offset: params.offset ?? 0,
+  });
+  if (error) throw error;
+  return data as AdminUsersResponse;
+}
+
+export async function setAdminUserRole(params: {
+  targetUserId: string;
+  newRole: AssignableRole;
+  reason?: string;
+}): Promise<{ success: boolean; changed?: boolean; old_role?: string; new_role?: string; error?: string }> {
+  if (!supabase) {
+    throw new Error('اتصال به سرور برقرار نیست.');
+  }
+  const { data, error } = await supabase.rpc('admin_set_user_role', {
+    p_target_user_id: params.targetUserId,
+    p_new_role: params.newRole,
+    p_reason: params.reason?.trim() || null,
+  });
+  if (error) throw error;
+  const result = (data || {}) as {
+    success?: boolean;
+    changed?: boolean;
+    old_role?: string;
+    new_role?: string;
+    error?: string;
+  };
+  if (!result.success) {
+    throw new Error(result.error || 'تغییر نقش انجام نشد.');
+  }
+  return {
+    success: true,
+    changed: result.changed,
+    old_role: result.old_role,
+    new_role: result.new_role,
+  };
+}
+
+export async function fetchAdminAuditLog(params: {
+  source?: AuditLogSource;
+  search?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<AdminAuditLogResponse> {
+  if (!supabase) {
+    throw new Error('اتصال به سرور برقرار نیست.');
+  }
+  const { data, error } = await supabase.rpc('admin_list_audit_log', {
+    p_source: params.source && params.source !== 'all' ? params.source : 'all',
+    p_search: params.search?.trim() || null,
+    p_limit: params.limit ?? 80,
+    p_offset: params.offset ?? 0,
+  });
+  if (error) throw error;
+  return data as AdminAuditLogResponse;
+}

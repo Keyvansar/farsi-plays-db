@@ -28,6 +28,7 @@ const BookPageView = lazy(() => import('./components/search/BookPageView'));
 const StatsView = lazy(() => import('./components/stats/StatsView'));
 const SubmitView = lazy(() => import('./components/SubmitView'));
 const ModerationView = lazy(() => import('./components/ModerationView'));
+const AdminView = lazy(() => import('./components/AdminView'));
 const AccountView = lazy(() => import('./components/AccountView'));
 const LibraryPageView = lazy(() => import('./components/account/LibraryPageView'));
 const PublicReaderProfileView = lazy(() => import('./components/account/PublicReaderProfileView'));
@@ -53,7 +54,7 @@ function AppContent() {
   const [user, setUser] = useState<SupabaseUser | null>(null);
   const [authLoading, setAuthLoading] = useState(Boolean(supabase));
   const [theme, setTheme] = useState<'light' | 'dark'>(() => getPreferredTheme());
-  const { canModerate, isLoading: roleLoading } = useUserRole(user);
+  const { canModerate, isAdmin, isLoading: roleLoading } = useUserRole(user);
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -85,6 +86,7 @@ function AppContent() {
       if (
         !session?.user &&
         (window.location.pathname === '/moderate' ||
+          window.location.pathname === '/admin' ||
           window.location.pathname === '/account' ||
           window.location.pathname === '/library')
       ) {
@@ -161,6 +163,7 @@ function AppContent() {
       <AppHeader
         user={user}
         canModerate={canModerate}
+        isAdmin={isAdmin}
         displayName={displayName}
         theme={theme}
         onToggleTheme={handleToggleTheme}
@@ -204,6 +207,18 @@ function AppContent() {
                   <RouteLoader />
                 ) : user && canModerate ? (
                   <ErrorBoundary><ModerationView /></ErrorBoundary>
+                ) : (
+                  <Navigate to="/" replace />
+                )
+              }
+            />
+            <Route
+              path="/admin"
+              element={
+                authLoading || (user && roleLoading) ? (
+                  <RouteLoader />
+                ) : user && isAdmin ? (
+                  <ErrorBoundary><AdminView user={user} /></ErrorBoundary>
                 ) : (
                   <Navigate to="/" replace />
                 )
