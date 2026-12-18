@@ -4,10 +4,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { User } from '@supabase/supabase-js';
 import {
   AlertCircle,
-  BookMarked,
   BookmarkCheck,
   FileText,
   LayoutDashboard,
+  Library,
   Mail,
   Settings,
   UserCheck,
@@ -112,7 +112,7 @@ export default function AccountView({ user, onThemeApplied }: AccountViewProps) 
     {
       id: 'library',
       label: 'کتابخانهٔ من',
-      icon: BookMarked,
+      icon: Library,
       count: overview?.library?.total,
     },
     {
@@ -159,7 +159,7 @@ export default function AccountView({ user, onThemeApplied }: AccountViewProps) 
           to="/library"
           className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-lg border border-border-strong bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors whitespace-nowrap shrink-0"
         >
-          <BookMarked className="w-4 h-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
+          <Library className="w-4 h-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
           <span>صفحهٔ اختصاصی کتابخانه</span>
         </Link>
       </div>

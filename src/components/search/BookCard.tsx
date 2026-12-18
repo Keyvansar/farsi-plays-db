@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  BookMarked,
   BookOpen,
   ChevronLeft,
   Feather,
@@ -318,7 +317,7 @@ function BookCard({
             }`}
           >
             {libraryEntry ? (
-              <BookMarked className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <Library className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             ) : (
               <BookAddIcon className="w-4 h-4 shrink-0" />
             )}

@@ -1,19 +1,14 @@
 #!/usr/bin/env node
 /**
  * Local CLI to look up and verify Iranian first-print solar years (`publication_year_solar`)
- * from the National Library of Iran OPAC (opac.nlai.ir) and ketab.ir.
+ * from ketab.ir (POST /advanced-search with ArvanCloud + ASP.NET Core cookie/CSRF handling)
+ * and the National Library of Iran OPAC (opac.nlai.ir).
  *
  * Subcommands:
- *   run   [--limit N] [--offset N] [--missing-only] [--source nlai|ketab|both]
+ *   run   [--limit N] [--offset N] [--missing-only] [--source ketab|nlai|both]
  *         [--delay MS] [--isbn-only] [--in-json <path>] [--out backups/first-print.json]
  *   apply [--in backups/first-print.json] [--out-sql backups/first-print.sql]
  *         [--fill-only] [--execute]
- *
- * Safety:
- *   - Default mode is read-only audit + JSON report (no DB writes).
- *   - Never treats a reprint ("چاپ دوم/سوم/...") as a first print.
- *   - `apply` generates a transactional SQL file with exact previous-value WHERE guards.
- *   - `--execute` requires SUPABASE_SECRET_KEY / SUPABASE_SERVICE_ROLE_KEY in .env / .env.local.
  */
 
 import fs from 'node:fs';
@@ -22,9 +17,10 @@ import {
   buildFirstPrintSql,
   buildManualSearchUrls,
   evaluateFirstPrintCandidate,
+  matchConfidence,
   normalizeIsbn,
-  parseKetabBookDetail,
-  parseKetabSearchResults,
+  normalizePersianText,
+  parseKetabAdvancedSearchCards,
   parseNlaiFullView,
   parseNlaiSearchResults,
 } from './firstPrintFinder.mjs';
@@ -32,8 +28,9 @@ import {
 const DEFAULT_OUT_JSON = 'backups/first-print.json';
 const DEFAULT_OUT_SQL = 'backups/first-print.sql';
 const USER_AGENT =
-  'Mozilla/5.0 (compatible; farsi-plays-db/0.1; bibliographic first-print lookup)';
-const FETCH_TIMEOUT_MS = 12_000;
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+const FETCH_TIMEOUT_MS = 20_000;
+const KETAB_ADV_URL = 'https://ketab.ir/advanced-search';
 
 function loadEnvFiles() {
   for (const filename of ['.env', '.env.local']) {
@@ -79,24 +76,24 @@ function sleep(ms) {
 
 function printHelp() {
   console.log(`
-First-Print Solar Year Lookup CLI (NLAI OPAC + ketab.ir)
+First-Print Solar Year Lookup CLI (ketab.ir + NLAI OPAC)
 
 Usage:
   node scripts/first-print-enrich.mjs run [options]
-    --limit N            Max editions to process
-    --offset N           Start offset (default: 0)
-    --missing-only       Only check editions where publication_year_solar IS NULL
-    --source both|nlai|ketab  Which source(s) to query (default: both)
-    --delay MS           Delay between HTTP requests in ms (default: 800)
-    --isbn-only          Skip editions without an ISBN
-    --in-json <path>     Read edition rows from a local JSON file instead of Supabase
-    --out <path>         Output report JSON (default: ${DEFAULT_OUT_JSON})
+    --limit N                 Max editions to process
+    --offset N                Start offset (default: 0)
+    --missing-only            Only check editions where publication_year_solar IS NULL
+    --source ketab|nlai|both  Which source(s) to query (default: ketab; use both inside Iran)
+    --delay MS                Delay between HTTP requests in ms (default: 900)
+    --isbn-only               Skip editions without an ISBN
+    --in-json <path>          Read edition rows from a local JSON file instead of Supabase
+    --out <path>              Output report JSON (default: ${DEFAULT_OUT_JSON})
 
   node scripts/first-print-enrich.mjs apply [options]
-    --in <path>          Input report JSON (default: ${DEFAULT_OUT_JSON})
-    --out-sql <path>     Write guarded transactional SQL file (default: ${DEFAULT_OUT_SQL})
-    --fill-only          Only fill NULL publication_year_solar (do not replace later years)
-    --execute            Apply approved updates directly via Supabase service key
+    --in <path>               Input report JSON (default: ${DEFAULT_OUT_JSON})
+    --out-sql <path>          Write guarded transactional SQL file (default: ${DEFAULT_OUT_SQL})
+    --fill-only               Only fill NULL publication_year_solar (do not replace later years)
+    --execute                 Apply approved updates directly via Supabase service key
 `);
 }
 
@@ -132,7 +129,7 @@ async function fetchSupabaseEditions({ missingOnly, isbnOnly }) {
   for (let from = 0; ; from += pageSize) {
     const query = new URLSearchParams({
       select:
-        'id,work_id,book_id,title_fa,publisher,isbn,publication_year_solar,works(playwright_fa)',
+        'id,work_id,book_id,title_fa,publisher,isbn,publication_year_solar,translator_fa,works(playwright_fa)',
       order: 'created_at.asc',
     });
     if (missingOnly) query.set('publication_year_solar', 'is.null');
@@ -159,6 +156,7 @@ async function fetchSupabaseEditions({ missingOnly, isbnOnly }) {
         publisher: r.publisher || '',
         isbn: r.isbn || '',
         publication_year_solar: r.publication_year_solar ?? null,
+        translator_fa: Array.isArray(r.translator_fa) ? r.translator_fa : [],
         playwright_fa: Array.isArray(r.works?.playwright_fa) ? r.works.playwright_fa : [],
       }))
     );
@@ -168,76 +166,239 @@ async function fetchSupabaseEditions({ missingOnly, isbnOnly }) {
   return rows;
 }
 
-async function fetchHtml(url) {
-  const res = await fetch(url, {
-    headers: {
-      'User-Agent': USER_AGENT,
-      Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8',
-      'Accept-Language': 'fa,en;q=0.8',
-    },
-    redirect: 'follow',
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-  });
-  if (!res.ok) {
-    throw new Error(`HTTP ${res.status} for ${url}`);
-  }
-  return await res.text();
-}
+/**
+ * Minimal in-memory cookie jar that survives ArvanCloud 307 cookie redirects
+ * and ASP.NET Core antiforgery cookies without external dependencies.
+ */
+function createCookieJar() {
+  const jar = new Map();
 
-async function lookupNlai(target, delayMs) {
-  const { nlai_search_url } = buildManualSearchUrls(target);
-  const candidates = [];
-  const errors = [];
-  try {
-    const html = await fetchHtml(nlai_search_url);
-    const hits = parseNlaiSearchResults(html, 3);
-    for (const hit of hits) {
-      await sleep(delayMs);
-      try {
-        const detailHtml = await fetchHtml(hit.url);
-        const parsed = parseNlaiFullView(detailHtml, hit.url);
-        if (parsed) candidates.push(parsed);
-      } catch (err) {
-        errors.push(`nlai_detail: ${err.message}`);
-      }
+  function absorb(res) {
+    const setCookies =
+      typeof res.headers.getSetCookie === 'function'
+        ? res.headers.getSetCookie()
+        : res.headers.get('set-cookie')
+        ? [res.headers.get('set-cookie')]
+        : [];
+    for (const raw of setCookies) {
+      const first = String(raw).split(';')[0];
+      const eq = first.indexOf('=');
+      if (eq <= 0) continue;
+      const name = first.slice(0, eq).trim();
+      const value = first.slice(eq + 1).trim();
+      jar.set(name, value);
     }
-  } catch (err) {
-    errors.push(`nlai_search: ${err.message}`);
-  }
-  return { candidates, errors };
-}
-
-async function lookupKetab(target, delayMs) {
-  const cleanIsbn = normalizeIsbn(target.isbn);
-  const searchUrls = [
-    `https://ketab.ir/search?q=${encodeURIComponent(cleanIsbn || target.title_fa || '')}`,
-  ];
-  if (cleanIsbn) {
-    searchUrls.push(`https://db.ketab.ir/modules/Search/Default.aspx?q=${encodeURIComponent(cleanIsbn)}`);
   }
 
-  const candidates = [];
-  const errors = [];
-  for (const sUrl of searchUrls) {
-    try {
-      const html = await fetchHtml(sUrl);
-      const hits = parseKetabSearchResults(html, 3);
-      for (const hit of hits) {
-        await sleep(delayMs);
-        try {
-          const detailHtml = await fetchHtml(hit.url);
-          const parsed = parseKetabBookDetail(detailHtml, hit.url);
-          if (parsed) candidates.push(parsed);
-        } catch (err) {
-          errors.push(`ketab_detail: ${err.message}`);
+  function header() {
+    if (jar.size === 0) return '';
+    return [...jar.entries()].map(([k, v]) => `${k}=${v}`).join('; ');
+  }
+
+  async function fetchWithCookies(url, options = {}, maxRedirects = 5) {
+    let currentUrl = url;
+    let currentOpts = { ...options };
+
+    for (let hop = 0; hop <= maxRedirects; hop++) {
+      const headers = new Headers(currentOpts.headers || {});
+      if (!headers.has('User-Agent')) headers.set('User-Agent', USER_AGENT);
+      if (!headers.has('Accept-Language')) headers.set('Accept-Language', 'fa,en;q=0.8');
+      const cookieVal = header();
+      if (cookieVal) headers.set('Cookie', cookieVal);
+
+      const res = await fetch(currentUrl, {
+        ...currentOpts,
+        headers,
+        redirect: 'manual',
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      });
+      absorb(res);
+
+      if ([301, 302, 303, 307, 308].includes(res.status)) {
+        const loc = res.headers.get('location');
+        if (!loc) return res;
+        currentUrl = new URL(loc, currentUrl).toString();
+        if (res.status === 303) {
+          currentOpts = { method: 'GET', headers: currentOpts.headers };
         }
+        continue;
       }
-      if (candidates.length > 0) break;
-    } catch (err) {
-      errors.push(`ketab_search(${sUrl}): ${err.message}`);
+      return res;
     }
+    throw new Error(`Too many redirects for ${url}`);
   }
-  return { candidates, errors };
+
+  return { fetchWithCookies };
+}
+
+/**
+ * Reusable ketab.ir session manager holding ArvanCloud cookies + ASP.NET Core CSRF token.
+ */
+function createKetabClient(delayMs) {
+  const { fetchWithCookies } = createCookieJar();
+  let csrfToken = '';
+  let defaultDateTo = '1405/12/29';
+  let initialized = false;
+
+  async function initSession() {
+    const res = await fetchWithCookies(KETAB_ADV_URL, {
+      headers: { Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8' },
+    });
+    if (!res.ok) throw new Error(`ketab.ir session init failed (HTTP ${res.status})`);
+    const html = await res.text();
+    const match = html.match(/name="__RequestVerificationToken"[^>]*value="([^"]+)"/i);
+    if (!match) throw new Error('ketab.ir __RequestVerificationToken not found on /advanced-search');
+    csrfToken = match[1];
+    const dateToMatch = html.match(/id="dateTo"[^>]*value="([^"]+)"/i);
+    if (dateToMatch && /^\d{4}\/\d{2}\/\d{2}$/.test(dateToMatch[1])) {
+      defaultDateTo = dateToMatch[1];
+    }
+    initialized = true;
+  }
+
+  async function postSearch({ title = '', publisher = '', authorLastName = '', firstPrintOnly = true }) {
+    if (!initialized) await initSession();
+    const body = new URLSearchParams({
+      CurrentPage: '1',
+      'Filter.SkipCount': '0',
+      dateFrom: '1300/01/01',
+      dateTo: defaultDateTo,
+      'Filter.BookTitle': title,
+      'Filter.PublisherTitle': publisher,
+      MaxResultCount: '10',
+      __RequestVerificationToken: csrfToken,
+    });
+    if (authorLastName) body.set('Filter.AuthorLastName', authorLastName);
+    if (firstPrintOnly) body.set('Filter.MaxVersionNumber', '1');
+
+    const res = await fetchWithCookies(KETAB_ADV_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Referer: KETAB_ADV_URL,
+        Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8',
+      },
+      body: body.toString(),
+    });
+
+    if (res.status === 400) {
+      // Refresh expired antiforgery token once and retry
+      initialized = false;
+      await sleep(delayMs);
+      await initSession();
+      body.set('__RequestVerificationToken', csrfToken);
+      const retry = await fetchWithCookies(KETAB_ADV_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          Referer: KETAB_ADV_URL,
+          Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8',
+        },
+        body: body.toString(),
+      });
+      if (!retry.ok) throw new Error(`HTTP ${retry.status} on ketab.ir retry`);
+      return parseKetabAdvancedSearchCards(await retry.text());
+    }
+
+    if (!res.ok) throw new Error(`HTTP ${res.status} on ketab.ir/advanced-search`);
+    return parseKetabAdvancedSearchCards(await res.text());
+  }
+
+  return {
+    async lookup(target) {
+      const candidates = [];
+      const errors = [];
+      const title = String(target.title_fa || '').trim();
+      const pubClean = normalizePersianText(target.publisher || '');
+      const primaryAuthor = Array.isArray(target.playwright_fa) ? target.playwright_fa[0] || '' : '';
+      const authorTokens = normalizePersianText(primaryAuthor).split(' ').filter((t) => t.length >= 2);
+      const authorLastName = authorTokens.length > 0 ? authorTokens[authorTokens.length - 1] : '';
+      if (!title) return { candidates, errors };
+
+      const hasMatchedFirstPrint = () =>
+        candidates.some((c) => {
+          if (!c.is_first_print) return false;
+          const conf = matchConfidence(target, c);
+          return conf === 'exact_isbn' || conf === 'title_author_publisher' || conf === 'title_publisher';
+        });
+
+      const hasAnyUsableMatch = () =>
+        candidates.some((c) => {
+          const conf = matchConfidence(target, c);
+          return conf !== 'low' && conf !== 'isbn_mismatch';
+        });
+
+      const safeSearch = async (params) => {
+        try {
+          const cards = await postSearch(params);
+          candidates.push(...cards);
+        } catch (err) {
+          errors.push(`ketab: ${err.cause?.code ? `${err.message} (${err.cause.code})` : err.message}`);
+        }
+      };
+
+      // 1. Narrow query: title + publisher + author last name + first print only
+      if (pubClean) {
+        await safeSearch({ title, publisher: pubClean, authorLastName, firstPrintOnly: true });
+      }
+      // 2. If no verified first-print hit with publisher yet, query reprints too (detects reprint_only like مرگ یزدگرد)
+      if (pubClean && !hasMatchedFirstPrint()) {
+        await sleep(delayMs);
+        await safeSearch({ title, publisher: pubClean, authorLastName, firstPrintOnly: false });
+      }
+      // 3. Fallback without publisher only if we have authorLastName (avoids Kestrel HTTP/1.1 0 on bare common titles)
+      if (!hasAnyUsableMatch() && authorLastName) {
+        if (pubClean) await sleep(delayMs);
+        await safeSearch({ title, publisher: '', authorLastName, firstPrintOnly: true });
+      } else if (!pubClean && !authorLastName) {
+        await safeSearch({ title, publisher: '', authorLastName: '', firstPrintOnly: true });
+      }
+
+      // Deduplicate by book URL
+      const seen = new Set();
+      const uniq = [];
+      for (const c of candidates) {
+        if (seen.has(c.url)) continue;
+        seen.add(c.url);
+        uniq.push(c);
+      }
+      return { candidates: uniq, errors };
+    },
+  };
+}
+
+function createNlaiClient(delayMs) {
+  const { fetchWithCookies } = createCookieJar();
+  return {
+    async lookup(target) {
+      const { nlai_search_url } = buildManualSearchUrls(target);
+      const candidates = [];
+      const errors = [];
+      try {
+        const res = await fetchWithCookies(nlai_search_url, {
+          headers: { Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8' },
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const hits = parseNlaiSearchResults(await res.text(), 3);
+        for (const hit of hits) {
+          await sleep(delayMs);
+          try {
+            const detailRes = await fetchWithCookies(hit.url, {
+              headers: { Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8' },
+            });
+            if (!detailRes.ok) continue;
+            const parsed = parseNlaiFullView(await detailRes.text(), hit.url);
+            if (parsed) candidates.push(parsed);
+          } catch (err) {
+            errors.push(`nlai_detail: ${err.message}`);
+          }
+        }
+      } catch (err) {
+        errors.push(`nlai_search: ${err.message}`);
+      }
+      return { candidates, errors };
+    },
+  };
 }
 
 function writeReport(outPath, payload) {
@@ -247,11 +408,11 @@ function writeReport(outPath, payload) {
 }
 
 async function runCommand(flags) {
-  const source = String(flags.source || 'both').toLowerCase();
+  const source = String(flags.source || 'ketab').toLowerCase();
   if (!['both', 'nlai', 'ketab'].includes(source)) {
-    throw new Error('--source must be one of: both, nlai, ketab');
+    throw new Error('--source must be one of: ketab, nlai, both');
   }
-  const delayMs = flags.delay != null ? Number(flags.delay) : 800;
+  const delayMs = flags.delay != null ? Number(flags.delay) : 900;
   const offset = flags.offset != null ? Number(flags.offset) : 0;
   const limit = flags.limit != null ? Number(flags.limit) : null;
   const missingOnly = Boolean(flags['missing-only']);
@@ -271,6 +432,7 @@ async function runCommand(flags) {
         publisher: r.publisher || '',
         isbn: r.isbn || '',
         publication_year_solar: r.publication_year_solar ?? null,
+        translator_fa: Array.isArray(r.translator_fa) ? r.translator_fa : [],
         playwright_fa: Array.isArray(r.playwright_fa) ? r.playwright_fa : [],
       }))
       .filter((r) => (!missingOnly || r.publication_year_solar == null) && (!isbnOnly || Boolean(normalizeIsbn(r.isbn))));
@@ -283,6 +445,9 @@ async function runCommand(flags) {
     `Loaded ${editions.length} candidate edition(s); processing ${slice.length} (source=${source}, delay=${delayMs}ms)...`
   );
 
+  const ketabClient = source === 'ketab' || source === 'both' ? createKetabClient(delayMs) : null;
+  const nlaiClient = source === 'nlai' || source === 'both' ? createNlaiClient(delayMs) : null;
+
   const items = [];
   const summary = {
     fill_missing: 0,
@@ -291,6 +456,7 @@ async function runCommand(flags) {
     needs_review: 0,
     reprint_only: 0,
     not_found: 0,
+    fetch_errors: 0,
   };
 
   for (let i = 0; i < slice.length; i++) {
@@ -299,17 +465,18 @@ async function runCommand(flags) {
     const allCandidates = [];
     const errors = [];
 
-    if (source === 'both' || source === 'nlai') {
-      const res = await lookupNlai(target, delayMs);
+    if (ketabClient) {
+      const res = await ketabClient.lookup(target);
       allCandidates.push(...res.candidates);
       errors.push(...res.errors);
     }
-    if (source === 'both' || source === 'ketab') {
-      if (source === 'both') await sleep(delayMs);
-      const res = await lookupKetab(target, delayMs);
+    if (nlaiClient) {
+      if (ketabClient) await sleep(delayMs);
+      const res = await nlaiClient.lookup(target);
       allCandidates.push(...res.candidates);
       errors.push(...res.errors);
     }
+    if (errors.length > 0) summary.fetch_errors++;
 
     const evaluation = evaluateFirstPrintCandidate(target, allCandidates);
     summary[evaluation.status] = (summary[evaluation.status] || 0) + 1;
@@ -327,7 +494,7 @@ async function runCommand(flags) {
       errors,
     });
 
-    if ((i + 1) % 25 === 0 || i + 1 === slice.length) {
+    if ((i + 1) % 10 === 0 || i + 1 === slice.length) {
       writeReport(outPath, {
         generated_at: new Date().toISOString(),
         source,
@@ -337,7 +504,9 @@ async function runCommand(flags) {
         summary,
         items,
       });
-      console.log(`Progress: ${i + 1}/${slice.length} | approved=${items.filter((x) => x.approved).length}`);
+      console.log(
+        `Progress: ${i + 1}/${slice.length} | approved=${items.filter((x) => x.approved).length} | match=${summary.match} | reprint_only=${summary.reprint_only} | errors=${summary.fetch_errors}`
+      );
     }
 
     if (i + 1 < slice.length) await sleep(delayMs);

@@ -3,9 +3,9 @@ import { Link } from 'react-router-dom';
 import {
   ArrowUpLeft,
   BadgeCheck,
-  BookMarked,
   BookmarkCheck,
   FileText,
+  Library,
   Mail,
   MapPin,
 } from 'lucide-react';
@@ -190,7 +190,7 @@ export default function AccountOverviewSection({
           className="surface-card rounded-xl p-4 text-start hover:border-accent transition-colors cursor-pointer group"
         >
           <div className="flex items-center justify-between text-ink-muted mb-2">
-            <BookMarked className="w-4 h-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
+            <Library className="w-4 h-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
             <ArrowUpLeft className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-opacity text-accent" strokeWidth={1.75} aria-hidden="true" />
           </div>
           <p className="text-2xl font-bold text-ink tabular-nums">
