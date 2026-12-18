@@ -131,6 +131,41 @@ export interface AdminAuditLogResponse {
   entries: AdminAuditLogEntry[];
 }
 
+export type MergeEntityKind = 'edition' | 'book' | 'person' | 'publisher';
+export type MergeFieldChoice = 'target' | 'source';
+export type MergeFieldChoiceMap = Record<string, MergeFieldChoice>;
+
+export interface MergeCandidateItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  meta: string;
+  related_count: number;
+  is_verified: boolean;
+  href: string;
+}
+
+export interface MergeRecordDetails {
+  success: boolean;
+  kind: Exclude<MergeEntityKind, 'person'>;
+  id: string;
+  fields: Record<string, unknown>;
+}
+
+export interface MergeResult {
+  success: boolean;
+  source_title?: string;
+  target_title?: string;
+  productions_moved?: number;
+  editions_moved?: number;
+  deleted_orphan_work?: boolean;
+  works_updated?: number;
+  editions_updated?: number;
+  books_updated?: number;
+  productions_updated?: number;
+  error?: string;
+}
+
 export function isAdminMigrationMissingError(error: unknown): boolean {
   if (!error) return false;
   const raw =
@@ -144,7 +179,7 @@ export function isAdminMigrationMissingError(error: unknown): boolean {
       ? (error as { code: string }).code
       : '';
   if (code === 'PGRST202' || code === '42883') return true;
-  return /admin_list_users|admin_set_user_role|admin_get_data_quality_summary|admin_list_audit_log|admin_audit_log|schema cache/i.test(
+  return /admin_list_users|admin_set_user_role|admin_get_data_quality_summary|admin_list_audit_log|admin_audit_log|admin_search_merge_candidates|admin_merge_editions|admin_merge_books|admin_merge_person|admin_merge_publishers|admin_get_merge_record_details|schema cache/i.test(
     raw
   );
 }
@@ -234,4 +269,136 @@ export async function fetchAdminAuditLog(params: {
   });
   if (error) throw error;
   return data as AdminAuditLogResponse;
+}
+
+export async function searchAdminMergeCandidates(
+  kind: MergeEntityKind,
+  query: string,
+  limit = 20
+): Promise<MergeCandidateItem[]> {
+  if (!supabase) {
+    throw new Error('اتصال به سرور برقرار نیست.');
+  }
+  const { data, error } = await supabase.rpc('admin_search_merge_candidates', {
+    p_kind: kind,
+    p_query: query.trim() || null,
+    p_limit: limit,
+  });
+  if (error) throw error;
+  const result = (data || {}) as { success?: boolean; items?: MergeCandidateItem[]; error?: string };
+  if (result.success === false) {
+    throw new Error(result.error || 'جستجوی رکوردها ناموفق بود.');
+  }
+  return result.items || [];
+}
+
+export async function fetchAdminMergeRecordDetails(
+  kind: Exclude<MergeEntityKind, 'person'>,
+  id: string
+): Promise<MergeRecordDetails> {
+  if (!supabase) {
+    throw new Error('اتصال به سرور برقرار نیست.');
+  }
+  const { data, error } = await supabase.rpc('admin_get_merge_record_details', {
+    p_kind: kind,
+    p_id: id,
+  });
+  if (error) throw error;
+  const res = (data || {}) as MergeRecordDetails & { error?: string };
+  if (!res.success) {
+    throw new Error(res.error || 'دریافت جزئیات رکورد ناموفق بود.');
+  }
+  return res;
+}
+
+export async function mergeAdminEditions(params: {
+  sourceEditionId: string;
+  targetEditionId: string;
+  reason?: string;
+  fieldChoices?: MergeFieldChoiceMap;
+}): Promise<MergeResult> {
+  if (!supabase) {
+    throw new Error('اتصال به سرور برقرار نیست.');
+  }
+  const { data, error } = await supabase.rpc('admin_merge_editions', {
+    p_source_edition_id: params.sourceEditionId,
+    p_target_edition_id: params.targetEditionId,
+    p_reason: params.reason?.trim() || null,
+    p_field_choices: params.fieldChoices || {},
+  });
+  if (error) throw error;
+  const res = (data || {}) as MergeResult;
+  if (!res.success) {
+    throw new Error(res.error || 'ادغام نسخه‌ها انجام نشد.');
+  }
+  return res;
+}
+
+export async function mergeAdminBooks(params: {
+  sourceBookId: string;
+  targetBookId: string;
+  reason?: string;
+  fieldChoices?: MergeFieldChoiceMap;
+}): Promise<MergeResult> {
+  if (!supabase) {
+    throw new Error('اتصال به سرور برقرار نیست.');
+  }
+  const { data, error } = await supabase.rpc('admin_merge_books', {
+    p_source_book_id: params.sourceBookId,
+    p_target_book_id: params.targetBookId,
+    p_reason: params.reason?.trim() || null,
+    p_field_choices: params.fieldChoices || {},
+  });
+  if (error) throw error;
+  const res = (data || {}) as MergeResult;
+  if (!res.success) {
+    throw new Error(res.error || 'ادغام کتاب‌ها انجام نشد.');
+  }
+  return res;
+}
+
+export async function mergeAdminPublishers(params: {
+  sourceName: string;
+  targetName: string;
+  fieldChoices?: MergeFieldChoiceMap;
+  reason?: string;
+}): Promise<MergeResult> {
+  if (!supabase) {
+    throw new Error('اتصال به سرور برقرار نیست.');
+  }
+  const { data, error } = await supabase.rpc('admin_merge_publishers', {
+    p_source_name: params.sourceName.trim(),
+    p_target_name: params.targetName.trim(),
+    p_field_choices: params.fieldChoices || {},
+    p_reason: params.reason?.trim() || null,
+  });
+  if (error) throw error;
+  const res = (data || {}) as MergeResult;
+  if (!res.success) {
+    throw new Error(res.error || 'ادغام ناشران انجام نشد.');
+  }
+  return res;
+}
+
+export async function mergeAdminPerson(params: {
+  sourceName: string;
+  targetName: string;
+  keepSourceAsAlias: boolean;
+  reason?: string;
+}): Promise<MergeResult> {
+  if (!supabase) {
+    throw new Error('اتصال به سرور برقرار نیست.');
+  }
+  const { data, error } = await supabase.rpc('admin_merge_person', {
+    p_source_name: params.sourceName.trim(),
+    p_target_name: params.targetName.trim(),
+    p_keep_source_as_alias: params.keepSourceAsAlias,
+    p_reason: params.reason?.trim() || null,
+  });
+  if (error) throw error;
+  const res = (data || {}) as MergeResult;
+  if (!res.success) {
+    throw new Error(res.error || 'ادغام پدیدآورنده انجام نشد.');
+  }
+  return res;
 }

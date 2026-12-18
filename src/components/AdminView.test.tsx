@@ -12,10 +12,15 @@ const rpcMock = vi.fn();
 const toastSuccessMock = vi.fn();
 const toastErrorMock = vi.fn();
 
+const mockFetchCuratedLists = vi.fn();
+const mockUpdateCuratedList = vi.fn();
+const mockDeleteCuratedList = vi.fn();
+
 vi.mock('sonner', () => ({
   toast: {
     success: (...args: unknown[]) => toastSuccessMock(...args),
     error: (...args: unknown[]) => toastErrorMock(...args),
+    info: vi.fn(),
   },
 }));
 
@@ -24,6 +29,16 @@ vi.mock('../lib/supabase', () => ({
     rpc: (...args: unknown[]) => rpcMock(...args),
   },
 }));
+
+vi.mock('../utils/curatedLists', async () => {
+  const actual = await vi.importActual<typeof import('../utils/curatedLists')>('../utils/curatedLists');
+  return {
+    ...actual,
+    fetchCuratedLists: (...args: unknown[]) => mockFetchCuratedLists(...args),
+    updateCuratedList: (...args: unknown[]) => mockUpdateCuratedList(...args),
+    deleteCuratedList: (...args: unknown[]) => mockDeleteCuratedList(...args),
+  };
+});
 
 const adminUser = {
   id: 'admin-1',
@@ -177,8 +192,125 @@ describe('AdminView', () => {
           error: null,
         });
       }
+      if (fnName === 'admin_search_merge_candidates') {
+        const args = (rpcMock.mock.calls.at(-1)?.[1] || {}) as { p_kind?: string };
+        if (args.p_kind === 'person') {
+          return Promise.resolve({
+            data: {
+              success: true,
+              items: [
+                { id: 'ب. بیضایی', title: 'ب. بیضایی', subtitle: 'نویسنده', meta: '', related_count: 2, is_verified: false, href: '/person/ب. بیضایی' },
+                { id: 'بهرام بیضایی', title: 'بهرام بیضایی', subtitle: 'نویسنده / کارگردان', meta: '', related_count: 14, is_verified: false, href: '/person/بهرام بیضایی' },
+              ],
+            },
+            error: null,
+          });
+        }
+        if (args.p_kind === 'publisher') {
+          return Promise.resolve({
+            data: {
+              success: true,
+              items: [
+                { id: 'انتشارات نی', title: 'انتشارات نی', subtitle: 'تهران', meta: '', related_count: 3, is_verified: false, href: '/publishers/انتشارات نی' },
+                { id: 'نشر نی', title: 'نشر نی', subtitle: 'تهران', meta: '', related_count: 25, is_verified: false, href: '/publishers/نشر نی' },
+              ],
+            },
+            error: null,
+          });
+        }
+        return Promise.resolve({ data: { success: true, items: [] }, error: null });
+      }
+      if (fnName === 'admin_get_merge_record_details') {
+        const args = (rpcMock.mock.calls.at(-1)?.[1] || {}) as { p_kind?: string; p_id?: string };
+        if (args.p_kind === 'book') {
+          if (args.p_id === 'b-2') {
+            return Promise.resolve({
+              data: {
+                success: true,
+                kind: 'book',
+                id: 'b-2',
+                fields: { title_fa: 'مرگ یزدگرد', publisher: 'نشر نی', publication_year_solar: 1380 },
+              },
+              error: null,
+            });
+          }
+          return Promise.resolve({
+            data: {
+              success: true,
+              kind: 'book',
+              id: 'b-1',
+              fields: { title_fa: 'مرگ یزدگرد', publisher: 'روشنگران', publication_year_solar: 1378 },
+            },
+            error: null,
+          });
+        }
+        if (args.p_kind === 'publisher') {
+          if (args.p_id === 'انتشارات نی') {
+            return Promise.resolve({
+              data: {
+                success: true,
+                kind: 'publisher',
+                id: 'انتشارات نی',
+                fields: { publisher_name: 'انتشارات نی', city: 'تهران', founded_year: '۱۳۶۳' },
+              },
+              error: null,
+            });
+          }
+          return Promise.resolve({
+            data: {
+              success: true,
+              kind: 'publisher',
+              id: 'نشر نی',
+              fields: { publisher_name: 'نشر نی', city: 'تهران', founded_year: '' },
+            },
+            error: null,
+          });
+        }
+        return Promise.resolve({ data: { success: true, kind: args.p_kind, id: args.p_id, fields: {} }, error: null });
+      }
+      if (fnName === 'admin_merge_books') {
+        return Promise.resolve({
+          data: { success: true, source_title: 'مرگ یزدگرد', target_title: 'مرگ یزدگرد', editions_moved: 1 },
+          error: null,
+        });
+      }
+      if (fnName === 'admin_merge_publishers') {
+        return Promise.resolve({
+          data: { success: true, source_title: 'انتشارات نی', target_title: 'نشر نی', editions_updated: 2, books_updated: 1 },
+          error: null,
+        });
+      }
+      if (fnName === 'admin_merge_person') {
+        return Promise.resolve({
+          data: { success: true, works_updated: 2, editions_updated: 1, productions_updated: 0 },
+          error: null,
+        });
+      }
       return Promise.resolve({ data: null, error: null });
     });
+
+    mockFetchCuratedLists.mockResolvedValue([
+      {
+        id: 'list-1',
+        slug: 'classic-iran',
+        title: 'آثار کلاسیک ایرانی',
+        subtitle: 'برگزیدهٔ نمایشنامه‌های ماندگار',
+        description: null,
+        category: 'period',
+        list_type: 'editorial',
+        owner_type: 'editorial',
+        filter_params: {},
+        is_published: true,
+        is_featured: false,
+        display_order: 10,
+        created_at: '2026-12-01T00:00:00Z',
+        updated_at: '2026-12-01T00:00:00Z',
+        item_count: 8,
+        is_fallback: false,
+      },
+    ]);
+    mockUpdateCuratedList.mockResolvedValue({});
+    mockDeleteCuratedList.mockResolvedValue(undefined);
   });
 
   it('renders data quality summary, aging alert, sample issue, and duplicates', async () => {
@@ -254,5 +386,111 @@ describe('AdminView', () => {
     expect(
       screen.getByText('supabase/migrations/20261218030000_admin_console_rpcs.sql')
     ).toBeInTheDocument();
+  });
+
+  it('starts a book merge from a duplicate group, lets admin pick field values, and calls admin_merge_books', async () => {
+    const user = userEvent.setup();
+    renderAdmin();
+
+    const mergeGroupBtn = await screen.findByRole('button', { name: /ادغام این گروه/ });
+    await user.click(mergeGroupBtn);
+
+    expect(await screen.findByText('انتخاب مقدار صحیح برای هر فیلد')).toBeInTheDocument();
+    // Pick source publisher ('نشر نی') while keeping target year (1378)
+    const publisherGroup = await screen.findByRole('radiogroup', { name: 'انتخاب مقدار برای ناشر' });
+    const sourcePublisherBtn = publisherGroup.querySelectorAll('button[role="radio"]')[0] as HTMLElement;
+    await user.click(sourcePublisherBtn);
+
+    await user.type(screen.getByLabelText(/دلیل ادغام/), 'شابک تکراری');
+    await user.click(screen.getByRole('button', { name: /بررسی و ادغام/ }));
+
+    expect(await screen.findByText('تأیید نهایی ادغام')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'تأیید و ادغام' }));
+
+    await waitFor(() => {
+      expect(rpcMock).toHaveBeenCalledWith('admin_merge_books', {
+        p_source_book_id: 'b-2',
+        p_target_book_id: 'b-1',
+        p_reason: 'شابک تکراری',
+        p_field_choices: {
+          publisher: 'source',
+          publication_year_solar: 'target',
+        },
+      });
+    });
+    expect(toastSuccessMock).toHaveBeenCalled();
+  });
+
+  it('merges duplicate publishers with field choices via admin_merge_publishers', async () => {
+    const user = userEvent.setup();
+    renderAdmin();
+
+    await user.click(await screen.findByRole('tab', { name: /ادغام تکراری‌ها/ }));
+    await user.click(screen.getByRole('button', { name: 'ناشران' }));
+
+    const sourceOptions = await screen.findAllByRole('button', { name: /انتشارات نی/ });
+    await user.click(sourceOptions[0]);
+
+    const targetOptions = await screen.findAllByRole('button', { name: /^نشر نی/ });
+    await user.click(targetOptions[0]);
+
+    // founded_year is empty on target so it auto-selects 'source'
+    expect(await screen.findByText('انتخاب مقدار صحیح برای هر فیلد')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /بررسی و ادغام/ }));
+    await user.click(await screen.findByRole('button', { name: 'تأیید و ادغام' }));
+
+    await waitFor(() => {
+      expect(rpcMock).toHaveBeenCalledWith('admin_merge_publishers', {
+        p_source_name: 'انتشارات نی',
+        p_target_name: 'نشر نی',
+        p_field_choices: { founded_year: 'source' },
+        p_reason: null,
+      });
+    });
+    expect(toastSuccessMock).toHaveBeenCalled();
+  });
+
+  it('manages curated lists (renders list and toggles publish state)', async () => {
+    const user = userEvent.setup();
+    renderAdmin();
+
+    await user.click(await screen.findByRole('tab', { name: /فهرست‌های برگزیده/ }));
+    expect(await screen.findByText('آثار کلاسیک ایرانی')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /پیش‌نویس کردن/ }));
+    await waitFor(() => {
+      expect(mockUpdateCuratedList).toHaveBeenCalledWith('list-1', { is_published: false });
+    });
+    expect(toastSuccessMock).toHaveBeenCalled();
+  });
+
+  it('merges duplicate people with alias preservation via admin_merge_person', async () => {
+    const user = userEvent.setup();
+    renderAdmin();
+
+    const mergeTab = await screen.findByRole('tab', { name: /ادغام تکراری‌ها/ });
+    await user.click(mergeTab);
+
+    await user.click(screen.getByRole('button', { name: 'پدیدآورندگان' }));
+
+    const sourceOptions = await screen.findAllByRole('button', { name: /ب\. بیضایی/ });
+    await user.click(sourceOptions[0]);
+
+    const targetOptions = await screen.findAllByRole('button', { name: /بهرام بیضایی/ });
+    await user.click(targetOptions[0]);
+
+    await user.click(screen.getByRole('button', { name: /بررسی و ادغام/ }));
+    await user.click(await screen.findByRole('button', { name: 'تأیید و ادغام' }));
+
+    await waitFor(() => {
+      expect(rpcMock).toHaveBeenCalledWith('admin_merge_person', {
+        p_source_name: 'ب. بیضایی',
+        p_target_name: 'بهرام بیضایی',
+        p_keep_source_as_alias: true,
+        p_reason: null,
+      });
+    });
+    expect(toastSuccessMock).toHaveBeenCalled();
   });
 });
