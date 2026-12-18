@@ -466,7 +466,7 @@ export default function CollectionSubmitForm({ user, canModerate }: CollectionSu
 
           <div>
             <label htmlFor="col-year-solar" className="block text-sm font-semibold text-ink mb-1.5">
-              سال نشر (شمسی)
+              سال چاپ اول (شمسی)
             </label>
             <input
               id="col-year-solar"
@@ -481,7 +481,7 @@ export default function CollectionSubmitForm({ user, canModerate }: CollectionSu
 
           <div>
             <label htmlFor="col-year-greg" className="block text-sm font-semibold text-ink mb-1.5">
-              سال نشر (میلادی - اختیاری)
+              سال چاپ اول (میلادی - اختیاری)
             </label>
             <input
               id="col-year-greg"

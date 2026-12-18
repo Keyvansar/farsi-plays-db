@@ -57,7 +57,7 @@ export function getMissingPlayFields(edition: Edition | null | undefined): Missi
 
   if (isPublishedEdition) {
     if (edition.publication_year_solar == null) {
-      missing.push({ key: 'publication_year_solar', label: 'سال چاپ (شمسی)' });
+      missing.push({ key: 'publication_year_solar', label: 'سال چاپ اول (شمسی)' });
     }
     if (
       edition.page_count == null &&

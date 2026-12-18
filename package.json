@@ -20,7 +20,9 @@
     "enrich:wikidata:works": "node scripts/wikidata-enrich.mjs works",
     "enrich:wikidata:apply": "node scripts/wikidata-enrich.mjs apply",
     "enrich:phaseb:run": "node scripts/phaseB-enrich.mjs run",
-    "enrich:phaseb:apply": "node scripts/phaseB-enrich.mjs apply"
+    "enrich:phaseb:apply": "node scripts/phaseB-enrich.mjs apply",
+    "enrich:first-print:run": "node scripts/first-print-enrich.mjs run",
+    "enrich:first-print:apply": "node scripts/first-print-enrich.mjs apply"
   },
   "dependencies": {
     "@fontsource-variable/vazirmatn": "^5.3.0",

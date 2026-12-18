@@ -314,7 +314,7 @@ export default function BookEditModal({ book, onClose, onSaved }: BookEditModalP
 
               <div>
                 <label htmlFor="book-edit-year-solar" className="block text-sm font-semibold text-ink mb-1.5">
-                  سال نشر (شمسی)
+                  سال چاپ اول (شمسی)
                 </label>
                 <input
                   id="book-edit-year-solar"
@@ -329,7 +329,7 @@ export default function BookEditModal({ book, onClose, onSaved }: BookEditModalP
 
               <div>
                 <label htmlFor="book-edit-year-greg" className="block text-sm font-semibold text-ink mb-1.5">
-                  سال نشر (میلادی)
+                  سال چاپ اول (میلادی)
                 </label>
                 <input
                   id="book-edit-year-greg"
@@ -376,7 +376,7 @@ export default function BookEditModal({ book, onClose, onSaved }: BookEditModalP
                   onChange={(e) => setSyncEditions(e.target.checked)}
                   className="accent-accent w-4 h-4"
                 />
-                <span>همگام‌سازی خودکار ناشر، شابک، سال نشر و وضعیت مجموعه روی نمایشنامه‌های داخل کتاب</span>
+                <span>همگام‌سازی خودکار ناشر، شابک، سال چاپ اول و وضعیت مجموعه روی نمایشنامه‌های داخل کتاب</span>
               </label>
             </div>
 

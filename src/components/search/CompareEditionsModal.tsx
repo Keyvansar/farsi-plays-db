@@ -400,7 +400,7 @@ export default function CompareEditionsModal({
                       )}
                       {shouldShowRow('year') && (
                         <div className={rowClass('year')}>
-                          <dt className="text-ink-muted">سال انتشار:</dt>
+                          <dt className="text-ink-muted">سال چاپ اول:</dt>
                           <dd className="font-medium text-ink">
                             {ed.publication_year_solar ? formatPersianYear(ed.publication_year_solar) : '—'}
                           </dd>

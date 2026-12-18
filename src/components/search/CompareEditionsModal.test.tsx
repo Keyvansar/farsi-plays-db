@@ -145,7 +145,7 @@ describe('CompareEditionsModal', () => {
 
     // Initially identical publisher & pages rows are visible
     expect(screen.getAllByText('ناشر:')).toHaveLength(2);
-    expect(screen.getAllByText('سال انتشار:')).toHaveLength(2);
+    expect(screen.getAllByText('سال چاپ اول:')).toHaveLength(2);
 
     const diffToggle = screen.getByRole('button', { name: 'فقط تفاوت‌ها' });
     fireEvent.click(diffToggle);
@@ -153,6 +153,6 @@ describe('CompareEditionsModal', () => {
 
     // Publisher (identical) is hidden, while publication year (different) remains visible
     expect(screen.queryByText('ناشر:')).not.toBeInTheDocument();
-    expect(screen.getAllByText('سال انتشار:')).toHaveLength(2);
+    expect(screen.getAllByText('سال چاپ اول:')).toHaveLength(2);
   });
 });

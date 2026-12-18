@@ -11,7 +11,7 @@ export const PERSONAL_LIBRARY_CSV_COLUMNS: CsvColumn[] = [
   { key: 'playwright_fa', label: 'نمایشنامه‌نویس' },
   { key: 'translator_fa', label: 'مترجم' },
   { key: 'publisher', label: 'ناشر' },
-  { key: 'publication_year_solar', label: 'سال چاپ (شمسی)' },
+  { key: 'publication_year_solar', label: 'سال چاپ اول (شمسی)' },
   { key: 'source_language', label: 'زبان مبدأ' },
   { key: 'page_count', label: 'تعداد صفحات' },
   { key: 'reading_status', label: 'وضعیت مطالعه' },

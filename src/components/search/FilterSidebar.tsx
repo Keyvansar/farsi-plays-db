@@ -762,7 +762,7 @@ export default function FilterSidebar({
       <div className="pt-4 border-t border-border">
         <fieldset>
           <legend className="block text-sm font-semibold text-ink mb-2">
-            {isProductionsView ? 'سال اجرا (شمسی)' : 'سال چاپ در ایران (شمسی)'}
+            {isProductionsView ? 'سال اجرا (شمسی)' : 'سال چاپ اول در ایران (شمسی)'}
           </legend>
           <div className="flex items-center gap-2">
             <input
