@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query';
 import {
   AlertTriangle,
   BookCopy,
-  BookMarked,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
@@ -13,6 +12,7 @@ import {
   FileText,
   Globe,
   Languages,
+  Library,
   ScrollText,
   Tag,
   Theater,
@@ -625,7 +625,7 @@ function PlayCard({
               }`}
             >
               {libraryEntry ? (
-                <BookMarked className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <Library className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
               ) : (
                 <BookAddIcon className="w-4 h-4 shrink-0" />
               )}

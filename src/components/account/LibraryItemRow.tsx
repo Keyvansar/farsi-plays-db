@@ -3,11 +3,11 @@ import { Link } from 'react-router-dom';
 import {
   Book as BookIcon,
   Bookmark,
-  BookMarked,
   BookOpen,
   Calendar,
   CheckCircle2,
   ExternalLink,
+  Library,
   Pencil,
   StickyNote,
   XCircle,
@@ -135,7 +135,7 @@ export default function LibraryItemRow({
 
             {item.entry.is_owned && (
               <span className="inline-flex items-center gap-1 text-xs font-semibold text-success">
-                <BookMarked className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                <Library className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
                 <span>دارم</span>
               </span>
             )}

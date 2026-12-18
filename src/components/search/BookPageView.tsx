@@ -2,7 +2,6 @@ import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  BookMarked,
   BookOpen,
   Check,
   ChevronLeft,
@@ -187,7 +186,7 @@ export default function BookPageView({ user = null, canModerate = false }: BookP
                 }`}
               >
                 {libraryEntry ? (
-                  <BookMarked className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <Library className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 ) : (
                   <BookAddIcon className="w-4 h-4 shrink-0" />
                 )}

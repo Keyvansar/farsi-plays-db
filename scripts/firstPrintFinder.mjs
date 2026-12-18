@@ -35,23 +35,31 @@ export function toAsciiDigits(value) {
     .replace(/[٠-٩]/g, (ch) => String(ARABIC_DIGITS.indexOf(ch)));
 }
 
-/** Decode common HTML entities and strip tags cleanly. */
-export function stripHtml(html) {
-  if (!html) return '';
-  return String(html)
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/(p|div|tr|li|dd|dt|h[1-6])>/gi, '\n')
-    .replace(/<[^>]+>/g, ' ')
+/** Decode HTML entities (hex, decimal, and named) into plain Unicode text. */
+export function decodeHtmlEntities(input) {
+  if (!input) return '';
+  return String(input)
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
     .replace(/&nbsp;/gi, ' ')
     .replace(/&zwnj;/gi, '\u200c')
     .replace(/&amp;/gi, '&')
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/&quot;/gi, '"');
+}
+
+/** Decode common HTML entities and strip tags cleanly. */
+export function stripHtml(html) {
+  if (!html) return '';
+  return decodeHtmlEntities(
+    String(html)
+      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/(p|div|tr|li|dd|dt|h[1-6])>/gi, '\n')
+      .replace(/<[^>]+>/g, ' ')
+  )
     .replace(/[ \t\f\v]+/g, ' ')
     .replace(/\n\s*\n+/g, '\n')
     .trim();
@@ -101,13 +109,21 @@ export function normalizeIsbn(raw) {
   return '';
 }
 
-/** Extract all plausible Iranian solar Hijri years (1250..1410) from text. */
+/** Extract all plausible Iranian solar Hijri years (1250..1410) from text, including YYYYMMDD. */
 export function extractSolarYears(text) {
   if (!text) return [];
   const ascii = toAsciiDigits(text);
   const years = [];
-  const re = /(?:^|[^\d])(1[234]\d{2})(?=[^\d]|$)/g;
+  // Compact 8-digit ketab.ir date (e.g. "13620101")
+  const compactRe = /(?:^|[^\d])(1[234]\d{2})(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])(?=[^\d]|$)/g;
   let match;
+  while ((match = compactRe.exec(ascii)) !== null) {
+    const yr = Number(match[1]);
+    if (yr >= SOLAR_YEAR_MIN && yr <= SOLAR_YEAR_MAX) {
+      years.push(yr);
+    }
+  }
+  const re = /(?:^|[^\d])(1[234]\d{2})(?=[^\d]|$)/g;
   while ((match = re.exec(ascii)) !== null) {
     const yr = Number(match[1]);
     if (yr >= SOLAR_YEAR_MIN && yr <= SOLAR_YEAR_MAX) {
@@ -302,7 +318,7 @@ export function buildManualSearchUrls({ title_fa = '', isbn = '' } = {}) {
   const nlai = `https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=${
     cleanIsbn ? 'ISBN' : 'TI'
   }&search_value_1=${encodeURIComponent(q)}`;
-  const ketab = `https://ketab.ir/search?q=${encodeURIComponent(q)}`;
+  const ketab = 'https://ketab.ir/advanced-search';
   return { nlai_search_url: nlai, ketab_search_url: ketab };
 }
 
@@ -361,16 +377,16 @@ export function parseNlaiFullView(html, sourceUrl = '') {
   };
 }
 
-/** Extract candidate book detail URLs from a ketab.ir / db.ketab.ir search results HTML page. */
+/** Extract candidate book detail URLs from a ketab.ir search results HTML page. */
 export function parseKetabSearchResults(html, maxResults = 5) {
   if (!html) return [];
   const seen = new Set();
   const results = [];
   const patterns = [
-    /href=["'](https?:\/\/(?:db\.)?ketab\.ir\/bookview\.aspx\?bookid=\d+)["']/gi,
-    /href=["'](\/bookview\.aspx\?bookid=\d+)["']/gi,
     /href=["'](https?:\/\/(?:www\.)?ketab\.ir\/book\/[^"'#?]+)["']/gi,
     /href=["'](\/book\/[^"'#?]+)["']/gi,
+    /href=["'](https?:\/\/(?:db\.)?ketab\.ir\/bookview\.aspx\?bookid=\d+)["']/gi,
+    /href=["'](\/bookview\.aspx\?bookid=\d+)["']/gi,
   ];
   for (const re of patterns) {
     let m;
@@ -391,13 +407,64 @@ export function parseKetabSearchResults(html, maxResults = 5) {
   return results;
 }
 
-/** Parse a ketab.ir / db.ketab.ir book detail HTML page into structured metadata. */
+/**
+ * Parse live search result cards directly from POST https://ketab.ir/advanced-search HTML.
+ * Each card already includes title, link, author/translator, publisher, print number, and solar year.
+ */
+export function parseKetabAdvancedSearchCards(html) {
+  if (!html) return [];
+  const decoded = decodeHtmlEntities(html);
+  const cards = [];
+  const bodyRe = /<div class="card-body">([\s\S]*?)<\/div>\s*<\/div>/gi;
+  let m;
+  while ((m = bodyRe.exec(decoded)) !== null) {
+    const chunk = m[1];
+    const linkMatch = chunk.match(/href="(\/book\/[^"#?]+)"/i);
+    if (!linkMatch) continue;
+    const url = `https://ketab.ir${linkMatch[1]}`;
+    const titleMatch = chunk.match(/<h4[^>]*>([\s\S]*?)<\/h4>/i);
+    const title = stripHtml(titleMatch ? titleMatch[1] : '').replace(/\s+/g, ' ').trim();
+    const plain = toAsciiDigits(stripHtml(chunk)).replace(/\s+/g, ' ').trim();
+
+    const authorMatch = plain.match(/پدیدآور\s*:\s*([\s\S]*?)(?=ناشر\s*:|$)/);
+    const publisherMatch = plain.match(/ناشر\s*:\s*([\s\S]*?)(?=چاپ\s*\d+|سال\s*\d{4}|$)/);
+    const printYearMatch = plain.match(/چاپ\s*(\d{1,3})\s*سال\s*(1[234]\d{2})/);
+
+    const author = authorMatch ? authorMatch[1].trim() : '';
+    const publisher = publisherMatch ? publisherMatch[1].trim() : '';
+    const printNumber = printYearMatch ? Number(printYearMatch[1]) : null;
+    const year = printYearMatch ? Number(printYearMatch[2]) : null;
+
+    if (!title && !year) continue;
+
+    cards.push({
+      source: 'ketab',
+      url,
+      title,
+      author,
+      publisher,
+      isbn: '',
+      first_print_year: printNumber === 1 && year != null && year >= SOLAR_YEAR_MIN && year <= SOLAR_YEAR_MAX ? year : null,
+      is_first_print: printNumber === 1 && year != null && year >= SOLAR_YEAR_MIN && year <= SOLAR_YEAR_MAX,
+      print_number: printNumber,
+      later_years: printNumber != null && printNumber >= 2 && year != null ? [year] : [],
+      note:
+        printNumber === 1 && year != null
+          ? 'ketab_card_print_1'
+          : printNumber != null && printNumber >= 2
+          ? `reprint_only_print_${printNumber}`
+          : 'ketab_card_missing_print_info',
+    });
+  }
+  return cards;
+}
+
+/** Parse a ketab.ir /book/<uuid> detail HTML page into structured metadata. */
 export function parseKetabBookDetail(html, sourceUrl = '') {
   if (!html) return null;
-  const fields = parseHtmlFieldPairs(html);
-
-  // Also parse simple inline "label: value" lines often used on modern ketab.ir cards
-  const plain = toAsciiDigits(stripHtml(html));
+  const decoded = decodeHtmlEntities(html);
+  const fields = parseHtmlFieldPairs(decoded);
+  const plain = toAsciiDigits(stripHtml(decoded));
   const inlineMatch = (re) => {
     const m = plain.match(re);
     return m ? m[1].trim() : '';
@@ -405,23 +472,26 @@ export function parseKetabBookDetail(html, sourceUrl = '') {
 
   const title =
     pickField(fields, [/^عنوان/, /نام\s*کتاب/]) ||
-    inlineMatch(/<h1[^>]*>([^<]+)<\/h1>/) ||
-    stripHtml((html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i) || [])[1] || '');
-  const author = pickField(fields, [/پدیدآور/, /نویسنده/, /مترجم/]);
-  const publisher = pickField(fields, [/^ناشر/, /نام\s*ناشر/]);
+    stripHtml((decoded.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i) || [])[1] || '');
+  const author =
+    pickField(fields, [/پدیدآور/, /نویسنده/, /مترجم/]) ||
+    inlineMatch(/پدیدآور\s*[:：]?\s*([^\n]+?)(?=صفحات|اطلاعات|کد دیویی|ناشر|$)/);
+  const publisher =
+    pickField(fields, [/^ناشر/, /نام\s*ناشر/]) ||
+    inlineMatch(/ناشر\s*[:：]?\s*([^\n]+?)(?=پدیدآور|شابک|تلفن|$)/);
   const isbnRaw =
     pickField(fields, [/شابک/, /isbn/i]) ||
     inlineMatch(/شابک\s*[:：]?\s*([0-9\- ]{10,17})/);
   const printCount =
     pickField(fields, [/نوبت\s*چاپ/, /چاپ/]) ||
-    inlineMatch(/نوبت\s*چاپ\s*[:：]?\s*([^\n]{1,20})/);
+    inlineMatch(/(چاپ\s*(?:اول|نخست|دوم|سوم|چهارم|پنجم|\d{1,3}))/);
   const printDate =
-    pickField(fields, [/تاریخ\s*انتشار/, /تاریخ\s*چاپ/, /سال\s*چاپ/, /سال\s*انتشار/]) ||
-    inlineMatch(/تاریخ\s*(?:چاپ|انتشار)\s*[:：]?\s*([^\n]{1,25})/);
+    pickField(fields, [/تاریخ\s*نشر/, /تاریخ\s*انتشار/, /تاریخ\s*چاپ/, /سال\s*چاپ/, /سال\s*انتشار/]) ||
+    inlineMatch(/تاریخ\s*(?:نشر|چاپ|انتشار)\s*[:：]?\s*([0-9/]{4,12})/);
   const firstPrintDate =
     pickField(fields, [/چاپ\s*اول/, /تاریخ\s*چاپ\s*اول/]) ||
-    inlineMatch(/(?:تاریخ\s*)?چاپ\s*(?:اول|نخست)\s*[:：]?\s*([^\n]{1,25})/);
-  const notes = pickField(fields, [/توضیحات/, /یادداشت/]);
+    inlineMatch(/(?:تاریخ\s*)?چاپ\s*(?:اول|نخست)\s*[:：]?\s*([0-9/]{4,12})/);
+  const notes = pickField(fields, [/توضیحات/, /یادداشت/, /مشخصات\s*جلد/]);
 
   const extracted = extractFirstPrintFromText({
     pubInfo: publisher,
@@ -518,13 +588,38 @@ export function evaluateFirstPrintCandidate(target, candidates = []) {
     };
   }
 
-  // Pick the earliest verified first-print year among high-confidence hits;
-  // flag conflict if two sources disagree by more than 1 year.
-  const uniqueYears = [...new Set(firstPrintHits.map((h) => h.first_print_year))].sort((a, b) => a - b);
+  // Prefer the strongest match tier so another publisher's edition of the same play
+  // does not cause a false conflict or override an exact edition match.
+  const tierOrder = ['exact_isbn', 'title_author_publisher', 'title_publisher', 'title_author'];
+  let rankedHits = firstPrintHits;
+  let bestTier = 'low';
+  for (const tier of tierOrder) {
+    const matches = firstPrintHits.filter((h) => h.confidence === tier);
+    if (matches.length > 0) {
+      rankedHits = matches;
+      bestTier = tier;
+      break;
+    }
+  }
+
+  const hasTargetPublisher = Boolean(normalizePersianText(target.publisher));
+  const uniqueYears = [...new Set(rankedHits.map((h) => h.first_print_year))].sort((a, b) => a - b);
   const earliest = uniqueYears[0];
   const latest = uniqueYears[uniqueYears.length - 1];
   const hasConflict = latest - earliest > 1;
-  const bestHit = firstPrintHits.find((h) => h.first_print_year === earliest);
+  const bestHit = rankedHits.find((h) => h.first_print_year === earliest);
+
+  if (bestTier === 'title_author' && hasTargetPublisher) {
+    return {
+      status: 'needs_review',
+      approved: false,
+      proposed_year_solar: earliest,
+      current_year_solar: currentYear,
+      confidence: bestTier,
+      reason: 'Found matching title/author at different publisher(s); verify edition before applying.',
+      sources: usable,
+    };
+  }
 
   if (hasConflict) {
     return {

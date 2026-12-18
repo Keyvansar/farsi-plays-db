@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Bookmark,
-  BookMarked,
   BookOpen,
   CalendarClock,
   Check,
@@ -335,7 +334,7 @@ export default function BaseLibraryEntryModal({
           />
           <div className="min-w-0">
             <span className="text-sm font-semibold text-ink inline-flex items-center gap-1.5">
-              <BookMarked className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <Library className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
               <span>{ownershipLabel}</span>
             </span>
             <p className="text-xs text-ink-muted mt-0.5">{ownershipHint}</p>

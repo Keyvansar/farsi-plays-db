@@ -2,7 +2,6 @@ import React, { Suspense, lazy, useState } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  BookMarked,
   BookOpen,
   ChevronDown,
   ChevronLeft,
@@ -10,6 +9,7 @@ import {
   Feather,
   Flag,
   Languages,
+  Library,
   Link2,
   Pencil,
   Users,
@@ -206,7 +206,7 @@ export default function BookDetailModal({
             }`}
           >
             {libraryEntry ? (
-              <BookMarked className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <Library className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             ) : (
               <BookAddIcon className="w-4 h-4 shrink-0" />
             )}

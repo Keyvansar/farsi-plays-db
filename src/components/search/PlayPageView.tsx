@@ -3,11 +3,11 @@ import { Link, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
-  BookMarked,
   Check,
   CheckCircle2,
   ChevronLeft,
   Flag,
+  Library,
   Link2,
   Pencil,
   RotateCcw,
@@ -266,7 +266,7 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
                 }`}
               >
                 {libraryEntry ? (
-                  <BookMarked className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <Library className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 ) : (
                   <BookAddIcon className="w-4 h-4 shrink-0" />
                 )}

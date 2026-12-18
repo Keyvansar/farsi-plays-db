@@ -2,11 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  BookMarked,
   CheckCircle2,
   ChevronLeft,
   ExternalLink,
   Flag,
+  Library,
   Link2,
   Trash2,
 } from 'lucide-react';
@@ -240,7 +240,7 @@ export default function PlayDetailModal({
             }`}
           >
             {libraryEntry ? (
-              <BookMarked className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <Library className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             ) : (
               <BookAddIcon className="w-4 h-4 shrink-0" />
             )}

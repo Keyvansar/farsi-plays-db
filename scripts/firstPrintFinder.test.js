@@ -6,6 +6,7 @@ import {
   extractSolarYears,
   normalizeIsbn,
   normalizePersianText,
+  parseKetabAdvancedSearchCards,
   parseKetabBookDetail,
   parseKetabSearchResults,
   parseNlaiFullView,
@@ -21,8 +22,9 @@ describe('firstPrintFinder helpers', () => {
     expect(normalizePersianText('انتشارات نیلوفر — نمایشنامهٔ «هملت»')).toBe('نیلوفر هملت');
   });
 
-  it('extracts plausible solar years only', () => {
+  it('extracts plausible solar years including compact YYYYMMDD dates', () => {
     expect(extractSolarYears('چاپ پنجم: ۱۴۰۲، چاپ اول: ۱۳۸۴، شماره ۱۲۳')).toEqual([1402, 1384]);
+    expect(extractSolarYears('تاریخ نشر 13620101')).toEqual([1362]);
     expect(extractSolarYears('ISBN 978-964-1999-00-0')).toEqual([]);
   });
 
@@ -72,26 +74,45 @@ describe('firstPrintFinder helpers', () => {
     expect(parsed.isbn).toBe('9789646751107');
   });
 
-  it('parses ketab.ir search results and book details accurately', () => {
-    const searchHtml = `<a href="https://db.ketab.ir/bookview.aspx?bookid=987654">مرگ یزدگرد</a>`;
+  it('parses live ketab.ir advanced-search cards and book detail pages', () => {
+    const cardHtml = `
+      <div class="card-body">
+        <a href="/book/dfb429c8-5940-443b-abca-4c898ae73716"><h4>&#x628;&#x627;&#x63A; &#x622;&#x644;&#x628;&#x627;&#x644;&#x648;</h4></a>
+        <p>پدیدآور: نویسنده: چخوف ، آنتون - مترجم: تورانی ، بهروز</p>
+        <p>ناشر: فاریاب</p>
+        <p>چاپ 1 سال 1363 91 صفحه</p>
+      </div></div>
+      <div class="card-body">
+        <a href="/book/cc25ed84-41be-4689-8c9b-4aadf181cdce"><h4>مرگ یزدگرد مجلس شاه‌کشی</h4></a>
+        <p>پدیدآور: نویسنده: بیضایی ، بهرام</p>
+        <p>ناشر: روشنگران و مطالعات زنان</p>
+        <p>چاپ 2 سال 1373 72 صفحه</p>
+      </div></div>
+    `;
+    const cards = parseKetabAdvancedSearchCards(cardHtml);
+    expect(cards).toHaveLength(2);
+    expect(cards[0].title).toBe('باغ آلبالو');
+    expect(cards[0].publisher).toBe('فاریاب');
+    expect(cards[0].is_first_print).toBe(true);
+    expect(cards[0].first_print_year).toBe(1363);
+    expect(cards[1].is_first_print).toBe(false);
+    expect(cards[1].print_number).toBe(2);
+    expect(cards[1].later_years).toEqual([1373]);
+
+    const searchHtml = `<a href="/book/dfb429c8-5940-443b-abca-4c898ae73716">باغ آلبالو</a>`;
     expect(parseKetabSearchResults(searchHtml)).toEqual([
-      { url: 'https://db.ketab.ir/bookview.aspx?bookid=987654' },
+      { url: 'https://ketab.ir/book/dfb429c8-5940-443b-abca-4c898ae73716' },
     ]);
 
     const detailHtml = `
-      <table>
-        <tr><td>عنوان</td><td>باغ آلبالو</td></tr>
-        <tr><td>پدیدآور</td><td>آنتون چخوف</td></tr>
-        <tr><td>ناشر</td><td>ماهی</td></tr>
-        <tr><td>شابک</td><td>978-964-209-123-4</td></tr>
-        <tr><td>نوبت چاپ</td><td>۱</td></tr>
-        <tr><td>تاریخ انتشار</td><td>۱۳۹۰/۰۶/۱۲</td></tr>
-      </table>
+      <div><h1>آراء و نظریه‌ها</h1>
+      <span>تاریخ نشر</span><span>13620101</span>
+      <span>ناشر</span><span>مرکز نشر دانشگاهی</span>
+      <span>مشخصات جلد</span><span>146 صفحه - ترجمه - چاپ 1</span></div>
     `;
-    const parsed = parseKetabBookDetail(detailHtml, 'https://db.ketab.ir/bookview.aspx?bookid=1');
-    expect(parsed.first_print_year).toBe(1390);
+    const parsed = parseKetabBookDetail(detailHtml, 'https://ketab.ir/book/121a2717-8154-49be-b747-bcc9bdbfff02');
+    expect(parsed.first_print_year).toBe(1362);
     expect(parsed.is_first_print).toBe(true);
-    expect(parsed.isbn).toBe('9789642091234');
   });
 
   it('evaluates candidates conservatively and catches conflicts', () => {
@@ -131,6 +152,26 @@ describe('firstPrintFinder helpers', () => {
     );
     expect(laterThanDb.status).toBe('needs_review');
     expect(laterThanDb.approved).toBe(false);
+
+    // Confidence tier: exact publisher+author hit beats another publisher's edition
+    const tiered = evaluateFirstPrintCandidate(
+      { title_fa: 'باغ آلبالو', publisher: 'فاریاب', playwright_fa: ['آنتون چخوف'], publication_year_solar: 1390 },
+      [
+        { source: 'ketab', title: 'باغ آلبالو', author: 'چخوف، آنتون', publisher: 'فاریاب', is_first_print: true, first_print_year: 1363 },
+        { source: 'ketab', title: 'باغ آلبالو', author: 'چخوف، آنتون', publisher: 'ناشر دیگر', is_first_print: true, first_print_year: 1402 },
+      ]
+    );
+    expect(tiered.status).toBe('earlier_first_print');
+    expect(tiered.approved).toBe(true);
+    expect(tiered.proposed_year_solar).toBe(1363);
+
+    // Different publisher only: flag needs_review instead of auto-approving
+    const wrongPub = evaluateFirstPrintCandidate(
+      { title_fa: 'هملت', publisher: 'هرمس', playwright_fa: ['ویلیام شکسپیر'], publication_year_solar: null },
+      [{ source: 'ketab', title: 'هملت', author: 'شکسپیر، ویلیام', publisher: 'دات', is_first_print: true, first_print_year: 1384 }]
+    );
+    expect(wrongPub.status).toBe('needs_review');
+    expect(wrongPub.approved).toBe(false);
   });
 
   it('builds guarded transactional SQL with optional fill-only filter', () => {

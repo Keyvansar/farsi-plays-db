@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import type { User as SupabaseUser } from '@supabase/supabase-js';
 import type { LucideIcon } from 'lucide-react';
+import CuratedListsIcon from '../ui/CuratedListsIcon';
 import {
   BarChart3,
   BookMarked,
@@ -28,7 +29,7 @@ interface PrimaryNavItem {
   to: string;
   label: string;
   mobileLabel?: string;
-  icon: LucideIcon;
+  icon: LucideIcon | React.ComponentType<{ className?: string; strokeWidth?: number | string }>;
   isActive: (pathname: string) => boolean;
 }
 
@@ -65,7 +66,7 @@ const PRIMARY_NAV_ITEMS: PrimaryNavItem[] = [
     to: '/lists',
     label: 'فهرست‌ها',
     mobileLabel: 'فهرست‌های موضوعی',
-    icon: Library,
+    icon: CuratedListsIcon,
     isActive: (pathname) => pathname.startsWith('/lists'),
   },
 ];
@@ -308,7 +309,7 @@ export default function AppHeader({
                       : 'border-border bg-surface text-ink-muted hover:text-accent hover:border-accent/45'
                 }`}
               >
-                <BookMarked className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                <Library className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
               </Link>
             )}
 
@@ -419,7 +420,7 @@ export default function AppHeader({
                         : 'text-ink hover:bg-subtle'
                     }`}
                   >
-                    <BookMarked className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <Library className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                     <span>کتابخانهٔ من</span>
                   </Link>
 
@@ -574,7 +575,7 @@ export default function AppHeader({
                     aria-current={isActive('/library') ? 'page' : undefined}
                     className={`${mobileDrawerLinkClass(isActive('/library'))} mobile-drawer-item`}
                   >
-                    <BookMarked className="w-4 h-4 text-ink-muted shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <Library className="w-4 h-4 text-ink-muted shrink-0" strokeWidth={1.75} aria-hidden="true" />
                     <span>کتابخانهٔ من</span>
                   </Link>
 

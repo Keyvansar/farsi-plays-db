@@ -5,12 +5,12 @@ import type { User as SupabaseUser } from '@supabase/supabase-js';
 import {
   ChevronLeft,
   EyeOff,
-  Library,
   ListChecks,
   Plus,
   SlidersHorizontal,
 } from 'lucide-react';
 import { usePageMeta } from '../../hooks/usePageMeta';
+import CuratedListsIcon from '../ui/CuratedListsIcon';
 import {
   CURATED_LIST_CATEGORY_OPTIONS,
   fetchCuratedLists,
@@ -81,7 +81,7 @@ export default function CuratedListsView({ user, canModerate }: CuratedListsView
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-border">
         <div className="space-y-1.5 min-w-0">
           <div className="inline-flex items-center gap-2 text-xs font-semibold text-accent">
-            <Library className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <CuratedListsIcon className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span>راهنمای پژوهشی و موضوعی کاتالوگ</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-ink tracking-tight">
