@@ -407,6 +407,60 @@ export default function FilterSidebar({
           <fieldset className="space-y-3">
             <legend className="block text-sm font-semibold text-ink mb-2">تعداد بازیگران</legend>
 
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="انتخاب سریع تعداد بازیگران">
+              <button
+                type="button"
+                aria-pressed={filters.monologueOnly}
+                title="شامل آثار تک‌نفره و دارای برچسب مونولوگ / تک‌گویی"
+                onClick={() =>
+                  setFilters((prev) => ({
+                    ...prev,
+                    monologueOnly: !prev.monologueOnly,
+                    ...(!prev.monologueOnly ? { castMin: '', castMax: '' } : {}),
+                  }))
+                }
+                className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
+                  filters.monologueOnly
+                    ? 'bg-accent text-accent-fg border-accent'
+                    : 'bg-surface text-ink-muted border-border hover:border-border-strong hover:text-ink'
+                }`}
+              >
+                تک‌نفره
+              </button>
+
+              {([
+                { label: 'دونفره', min: '2', max: '2' },
+                { label: '۳ تا ۴ نفر', min: '3', max: '4' },
+              ] as const).map((preset) => {
+                const isActive =
+                  !filters.monologueOnly &&
+                  filters.castMin === preset.min &&
+                  filters.castMax === preset.max;
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() =>
+                      setFilters((prev) => ({
+                        ...prev,
+                        monologueOnly: false,
+                        castMin: isActive ? '' : preset.min,
+                        castMax: isActive ? '' : preset.max,
+                      }))
+                    }
+                    className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
+                      isActive
+                        ? 'bg-accent text-accent-fg border-accent'
+                        : 'bg-surface text-ink-muted border-border hover:border-border-strong hover:text-ink'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
+
             <div>
               <span className="block text-xs text-ink-muted mb-1">کل بازیگران</span>
               <div className="flex items-center gap-2">
@@ -417,7 +471,14 @@ export default function FilterSidebar({
                   aria-label="حداقل کل بازیگران"
                   placeholder="از"
                   value={filters.castMin}
-                  onChange={(e) => updateNumericFilter('castMin', e.target.value)}
+                  onChange={(e) => {
+                    const raw = parseFlexibleDigits(e.target.value).replace(/[^\d]/g, '');
+                    setFilters((prev) => ({
+                      ...prev,
+                      castMin: raw,
+                      ...(raw ? { monologueOnly: false } : {}),
+                    }));
+                  }}
                   className={numInputClass}
                 />
                 <span className="text-ink-muted">—</span>
@@ -428,7 +489,14 @@ export default function FilterSidebar({
                   aria-label="حداکثر کل بازیگران"
                   placeholder="تا"
                   value={filters.castMax}
-                  onChange={(e) => updateNumericFilter('castMax', e.target.value)}
+                  onChange={(e) => {
+                    const raw = parseFlexibleDigits(e.target.value).replace(/[^\d]/g, '');
+                    setFilters((prev) => ({
+                      ...prev,
+                      castMax: raw,
+                      ...(raw ? { monologueOnly: false } : {}),
+                    }));
+                  }}
                   className={numInputClass}
                 />
               </div>
@@ -791,28 +859,9 @@ export default function FilterSidebar({
         ))}
       </fieldset>
 
-      {/* Monologue Filter (Bottom) */}
-      {!isBooksView && (
-        <div className="pt-3 border-t border-border">
-          <button
-            type="button"
-            onClick={() => updateFilter('monologueOnly', !filters.monologueOnly)}
-            aria-pressed={filters.monologueOnly}
-            className={`w-full min-h-[40px] py-2 px-3 rounded-lg text-xs font-semibold border transition-colors duration-150 flex items-center justify-between cursor-pointer ${
-              filters.monologueOnly
-                ? 'bg-accent text-accent-fg border-accent'
-                : 'bg-accent-soft text-accent border-border hover:border-accent'
-            }`}
-          >
-            <span>فقط مونولوگ‌ها (تک‌نفره)</span>
-            <span>{filters.monologueOnly ? 'فعال' : 'خاموش'}</span>
-          </button>
-        </div>
-      )}
-
       {isBooksView && (
         <p className="text-xs text-ink-muted leading-relaxed pt-2 border-t border-border">
-          فیلترهای ویژهٔ نمایشنامه (تعداد بازیگر، زمان اجرا، ردهٔ سنی، برچسب‌ها و مونولوگ) در تب «نمایشنامه‌ها» در دسترس است.
+          فیلترهای ویژهٔ نمایشنامه (تعداد بازیگر، زمان اجرا، ردهٔ سنی و برچسب‌ها) در تب «نمایشنامه‌ها» در دسترس است.
         </p>
       )}
     </div>

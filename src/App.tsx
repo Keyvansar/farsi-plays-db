@@ -10,6 +10,7 @@ import { installResponsivePlaceholders } from './utils/responsivePlaceholders';
 import { useUserRole } from './hooks/useUserRole';
 import ErrorBoundary from './components/ui/ErrorBoundary';
 import AppHeader from './components/layout/AppHeader';
+import AppFooter from './components/layout/AppFooter';
 import ProfileSetupGate from './components/layout/ProfileSetupGate';
 import HomePage from './components/home/HomePage';
 
@@ -135,7 +136,7 @@ function AppContent() {
   );
 
   return (
-    <div className="min-h-screen bg-canvas text-ink font-sans">
+    <div className="min-h-screen flex flex-col bg-canvas text-ink font-sans">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:inset-s-4 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-accent focus:text-accent-fg focus:text-sm focus:font-semibold"
@@ -167,7 +168,7 @@ function AppContent() {
       />
 
       {/* PAGE CONTENT (Opens directly on the characteristic artifact) */}
-      <div id="main-content" className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+      <div id="main-content" className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-6">
         {initializationError && (
           <div
             role="alert"
@@ -262,6 +263,8 @@ function AppContent() {
           </Routes>
         </Suspense>
       </div>
+
+      <AppFooter />
 
       {quickSearchOpen && (
         <Suspense fallback={null}>
