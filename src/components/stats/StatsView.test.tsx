@@ -81,20 +81,20 @@ describe('StatsView written-year breakdown', () => {
 
     // Historical period links wire into SearchView written-year query params
     const bceLink = screen.getByRole('link', { name: 'پیش از میلاد (دوران باستان)' });
-    expect(bceLink.getAttribute('href')).toBe('/?grouped=1&wymax=0');
+    expect(bceLink.getAttribute('href')).toBe('/works?grouped=1&wymax=0');
 
     const c19Link = screen.getByRole('link', { name: 'سدهٔ ۱۹ میلادی' });
-    expect(c19Link.getAttribute('href')).toBe('/?grouped=1&wymin=1800&wymax=1899');
+    expect(c19Link.getAttribute('href')).toBe('/works?grouped=1&wymin=1800&wymax=1899');
 
     const c21Link = screen.getByRole('link', { name: '۲۰۰۰ میلادی به بعد' });
-    expect(c21Link.getAttribute('href')).toBe('/?grouped=1&wymin=2000');
+    expect(c21Link.getAttribute('href')).toBe('/works?grouped=1&wymin=2000');
 
     // Toggle to Solar writing decades
     fireEvent.click(screen.getByRole('button', { name: 'دههٔ نگارش (شمسی)' }));
 
     await waitFor(() => {
       const solarLink = screen.getByRole('link', { name: 'دههٔ ۱۳۵۰' });
-      expect(solarLink.getAttribute('href')).toBe('/?grouped=1&wycal=solar&wymin=1350&wymax=1359');
+      expect(solarLink.getAttribute('href')).toBe('/works?grouped=1&wycal=solar&wymin=1350&wymax=1359');
     });
   });
 
@@ -125,6 +125,6 @@ describe('StatsView written-year breakdown', () => {
 
     // Publication decade link still falls back to parsing the 4-digit year from label
     const pubDecadeLink = screen.getByRole('link', { name: 'دههٔ ۱۳۸۰' });
-    expect(pubDecadeLink.getAttribute('href')).toBe('/?ymin=1380&ymax=1389');
+    expect(pubDecadeLink.getAttribute('href')).toBe('/works?ymin=1380&ymax=1389');
   });
 });

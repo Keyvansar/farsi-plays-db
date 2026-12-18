@@ -24,6 +24,7 @@ import { formatPersianNumber, formatPersianYear } from '../../utils/bilingual';
 import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
 import EditHistorySection from './EditHistorySection';
 import PlayDetailBody from './PlayDetailBody';
+import BookAddIcon from '../ui/BookAddIcon';
 import { formatPlayLibraryLabel } from './playDetailHelpers';
 import type { Edition, Work } from '../../types';
 
@@ -205,7 +206,7 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
   const libraryEntry = libraryEntryMap.get(edition.id) || null;
 
   return (
-    <main className="max-w-4xl mx-auto space-y-6" dir="rtl">
+    <main className="max-w-4xl mx-auto space-y-5 sm:space-y-6" dir="rtl">
       {/* Breadcrumb */}
       <nav aria-label="مسیر صفحه">
         <ol className="flex items-center gap-2 text-sm text-ink-muted flex-wrap">
@@ -213,7 +214,7 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
             <Link to="/" className="hover:text-accent transition-colors">صفحه اصلی</Link>
           </li>
           <li aria-hidden="true">/</li>
-          <li aria-current="page" className="text-ink font-semibold">
+          <li aria-current="page" className="text-ink font-semibold break-words">
             <bdi>{edition.title_fa}</bdi>
           </li>
         </ol>
@@ -221,10 +222,10 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
 
       {/* Main Play Sheet */}
       <article className="surface-card rounded-2xl overflow-hidden">
-        <header className="p-6 border-b border-border flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+        <header className="p-4 sm:p-6 border-b border-border flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div className="min-w-0 space-y-1.5">
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
+              <h1 className="text-xl sm:text-3xl font-extrabold leading-snug text-ink break-words [text-wrap:balance]">
                 <bdi>{edition.title_fa}</bdi>
               </h1>
               {edition.is_verified ? (
@@ -239,7 +240,7 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
               )}
             </div>
             {(work?.original_title || work?.title_en) && (
-              <p className="text-sm text-ink-muted" dir="auto">
+              <p className="text-sm text-ink-muted leading-relaxed break-words" dir="auto">
                 {[work.original_title, work.title_en]
                   .filter((v, idx, arr) => Boolean(v) && arr.indexOf(v) === idx)
                   .map((t, idx) => (
@@ -252,47 +253,51 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="w-full sm:w-auto flex flex-wrap items-center gap-2 shrink-0">
             {user?.id ? (
               <button
                 type="button"
                 onClick={() => setShowLibraryModal(true)}
-                className={`inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+                className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[42px] sm:min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
                   libraryEntry
                     ? 'border-accent/35 bg-accent-soft text-accent hover:border-accent'
                     : 'border-border-strong bg-surface hover:border-accent hover:text-accent text-ink'
                 }`}
               >
-                <BookMarked className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                <span>{formatPlayLibraryLabel(libraryEntry)}</span>
+                {libraryEntry ? (
+                  <BookMarked className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                ) : (
+                  <BookAddIcon className="w-4 h-4 shrink-0" />
+                )}
+                <span className="truncate">{formatPlayLibraryLabel(libraryEntry)}</span>
               </button>
             ) : (
               <Link
                 to="/login"
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl border border-border-strong bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors"
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[42px] sm:min-h-[40px] px-3.5 py-2 rounded-xl border border-border-strong bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors"
               >
-                <BookMarked className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                <span>افزودن به کتابخانه</span>
+                <BookAddIcon className="w-4 h-4 shrink-0" />
+                <span className="truncate">افزودن به کتابخانه</span>
               </Link>
             )}
 
             <button
               type="button"
               onClick={handleCopyPermalink}
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl border border-border-strong bg-surface hover:bg-subtle text-xs font-semibold text-ink transition-colors cursor-pointer shrink-0"
+              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[42px] sm:min-h-[40px] px-3.5 py-2 rounded-xl border border-border-strong bg-surface hover:bg-subtle text-xs font-semibold text-ink transition-colors cursor-pointer shrink-0"
             >
               {copied ? (
-                <Check className="w-4 h-4 text-success" strokeWidth={2} aria-hidden="true" />
+                <Check className="w-4 h-4 text-success shrink-0" strokeWidth={2} aria-hidden="true" />
               ) : (
-                <Link2 className="w-4 h-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
+                <Link2 className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
               )}
-              <span>{copied ? 'کپی شد' : 'کپی لینک مستقیم'}</span>
+              <span className="whitespace-nowrap">{copied ? 'کپی شد' : 'کپی لینک مستقیم'}</span>
             </button>
           </div>
         </header>
 
         {/* Body */}
-        <div className="p-6 space-y-6">
+        <div className="p-4 sm:p-6 space-y-5 sm:space-y-6">
           <PlayDetailBody
             edition={edition}
             user={user}
@@ -314,23 +319,23 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
                   <Link
                     key={ed.id}
                     to={`/play/${ed.id}`}
-                    className="flex items-center justify-between gap-3 p-3 rounded-xl bg-subtle hover:bg-accent-soft border border-border hover:border-accent/30 transition-colors"
+                    className="flex items-start justify-between gap-3 p-3 rounded-xl bg-subtle hover:bg-accent-soft border border-border hover:border-accent/30 transition-colors"
                   >
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-ink flex items-center gap-1.5 min-w-0">
-                        <bdi className="truncate">{ed.title_fa}</bdi>
+                      <p className="text-sm font-semibold text-ink flex items-start gap-1.5 min-w-0 leading-snug">
+                        <bdi className="line-clamp-2 break-words">{ed.title_fa}</bdi>
                         {ed.is_verified && (
                           <span
                             title="تأییدشده"
                             aria-label="تأییدشده"
-                            className="inline-flex items-center justify-center shrink-0 text-success"
+                            className="inline-flex items-center justify-center shrink-0 text-success mt-0.5"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
                             <span className="sr-only">تأییدشده</span>
                           </span>
                         )}
                       </p>
-                      <p className="text-xs text-ink-muted mt-0.5 tabular-nums">
+                      <p className="text-xs text-ink-muted mt-0.5 tabular-nums leading-relaxed">
                         {[
                           ed.translator_fa?.length ? joinNamesFromArray(ed.translator_fa) : null,
                           ed.publisher,
@@ -340,18 +345,22 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
                           .join(' • ')}
                       </p>
                     </div>
-                    <ChevronLeft className="w-4 h-4 text-ink-muted shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <ChevronLeft className="w-4 h-4 text-ink-muted shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
                   </Link>
                 ))}
               </div>
             </section>
           )}
 
-          <EditHistorySection editionId={edition.id} canModerate={canModerate} />
+          <EditHistorySection
+            editionId={edition.id}
+            createdAt={edition.created_at}
+            canModerate={canModerate}
+          />
         </div>
 
         {/* Action Footer */}
-        <footer className="px-6 py-4 border-t border-border bg-subtle/40 flex flex-wrap items-center justify-between gap-3">
+        <footer className="px-4 py-3.5 sm:px-6 sm:py-4 border-t border-border bg-subtle/40 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2 flex-wrap">
             {canModerate && (
               <button

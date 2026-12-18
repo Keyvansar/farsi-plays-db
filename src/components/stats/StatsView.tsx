@@ -88,7 +88,7 @@ function buildWrittenYearSearchLink(
     hasBound = true;
   }
   if (!hasBound) return null;
-  return `/?${params.toString()}`;
+  return `/works?${params.toString()}`;
 }
 
 function buildPublicationDecadeLink(item: StatBucket): string | null {
@@ -107,7 +107,7 @@ function buildPublicationDecadeLink(item: StatBucket): string | null {
   const params = new URLSearchParams();
   params.set('ymin', String(minYear));
   params.set('ymax', String(maxYear));
-  return `/?${params.toString()}`;
+  return `/works?${params.toString()}`;
 }
 
 function BarListCard({
@@ -200,9 +200,9 @@ export default function StatsView() {
 
   const kpiCards = stats
     ? [
-        { label: 'نمایشنامه‌ها و نسخه‌ها', value: stats.totals.editions, Icon: BookOpen, to: '/' },
-        { label: 'آثار متمایز', value: stats.totals.works, Icon: Feather, to: '/' },
-        { label: 'کتاب‌های ثبت‌شده', value: stats.totals.books, Icon: Library, to: '/?view=books' },
+        { label: 'نمایشنامه‌ها و نسخه‌ها', value: stats.totals.editions, Icon: BookOpen, to: '/works' },
+        { label: 'آثار متمایز', value: stats.totals.works, Icon: Feather, to: '/works' },
+        { label: 'کتاب‌های ثبت‌شده', value: stats.totals.books, Icon: Library, to: '/works?view=books' },
         { label: 'نمایشنامه‌نویسان', value: stats.totals.playwrights, Icon: Feather, to: '/people' },
         { label: 'مترجمان', value: stats.totals.translators, Icon: Languages, to: '/people?tab=translator' },
         { label: 'ناشران', value: stats.totals.publishers, Icon: Building2, to: '/publishers' },
@@ -284,7 +284,7 @@ export default function StatsView() {
               icon={Globe}
               items={stats.by_language}
               formatLabel={(code) => getSourceLanguageLabel(code)}
-              getLink={(item) => `/?lang=${encodeURIComponent(item.label)}`}
+              getLink={(item) => `/works?lang=${encodeURIComponent(item.label)}`}
             />
 
             <BarListCard
@@ -357,7 +357,7 @@ export default function StatsView() {
             />
 
             <BarListCard
-              title="پراکندگی دههٔ انتشار (شمسی)"
+              title="پراکندگی دههٔ چاپ در ایران (شمسی)"
               icon={BarChart3}
               items={stats.by_decade}
               formatLabel={formatDecadeLabel}

@@ -164,7 +164,7 @@ export default function TagsSection({ lockedFields = {} }: TagsSectionProps) {
       )}
 
       {/* Search / custom tag input */}
-      <div className="flex gap-2">
+      <div className="flex items-stretch gap-2 min-w-0">
         <input
           id="submit-tag-input"
           type="text"
@@ -178,15 +178,15 @@ export default function TagsSection({ lockedFields = {} }: TagsSectionProps) {
             }
           }}
           placeholder="جستجو در برچسب‌های استاندارد یا نوشتن برچسب دلخواه (مثلاً: تراژدی، ابزورد، تک‌پرده‌ای)..."
-          className="flex-1 min-h-[40px] px-3 py-2 border border-border-strong rounded-lg bg-surface text-ink text-sm placeholder:text-ink-subtle focus:outline-none focus:border-accent disabled:opacity-60"
+          className="flex-1 min-w-0 min-h-[40px] px-3 py-2 border border-border-strong rounded-lg bg-surface text-ink text-sm placeholder:text-ink-muted focus:outline-none focus:border-accent disabled:opacity-60"
         />
         <button
           type="button"
           disabled={isLocked || !tagInput.trim()}
           onClick={handleAddTag}
-          className="min-h-[40px] px-4 py-2 bg-subtle border border-border-strong text-ink rounded-lg text-sm font-medium hover:bg-border/40 disabled:opacity-50 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+          className="min-h-[40px] px-3 sm:px-4 py-2 bg-subtle border border-border-strong text-ink rounded-lg text-sm font-medium hover:bg-border/40 disabled:opacity-50 inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
         >
-          <Plus className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+          <Plus className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           <span>افزودن</span>
         </button>
       </div>

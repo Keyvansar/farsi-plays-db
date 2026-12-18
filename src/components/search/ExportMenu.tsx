@@ -1,14 +1,20 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Download, FileJson, FileSpreadsheet, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
-import {
-  EXPORT_MAX_ROWS,
-  exportCatalogResults,
-  type ExportFormat,
-} from '../../utils/catalogExport';
+import type { ExportFormat } from '../../utils/catalogExport';
 import { formatPersianNumber } from '../../utils/bilingual';
 import type { CatalogViewMode, SortOption } from '../../hooks/useSearch';
 import type { SearchFilters, SearchScope } from '../../types';
+
+const EXPORT_MAX_ROWS = 1000;
+
+let catalogExportPromise: Promise<typeof import('../../utils/catalogExport')> | null = null;
+function loadCatalogExport() {
+  if (!catalogExportPromise) {
+    catalogExportPromise = import('../../utils/catalogExport');
+  }
+  return catalogExportPromise;
+}
 
 interface ExportMenuProps {
   viewMode: CatalogViewMode;
@@ -79,6 +85,7 @@ export default function ExportMenu({
     abortRef.current = controller;
 
     try {
+      const { exportCatalogResults } = await loadCatalogExport();
       const result = await exportCatalogResults({
         viewMode,
         groupByWork,
@@ -119,6 +126,12 @@ export default function ExportMenu({
         disabled={isButtonDisabled}
         aria-haspopup="menu"
         aria-expanded={open}
+        onMouseEnter={() => {
+          void loadCatalogExport();
+        }}
+        onFocus={() => {
+          void loadCatalogExport();
+        }}
         onClick={() => setOpen((prev) => !prev)}
         className="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-lg border border-border bg-surface text-xs font-semibold text-ink hover:border-accent/50 hover:text-accent disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer"
       >

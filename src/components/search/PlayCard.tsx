@@ -22,6 +22,8 @@ import { joinNamesFromArray } from '../../utils/textUtils';
 import { formatPersianNumber, formatPersianYear, formatWrittenYear } from '../../utils/bilingual';
 import { getReadingStatusLabel, getSourceLanguageLabel } from '../../constants/editionConstants';
 import { fetchWorkEditionsForComparison } from '../../utils/workEditions';
+import { preloadPlayDetailModal } from './detailModalLoaders';
+import BookAddIcon from '../ui/BookAddIcon';
 import type { Edition, UserLibraryEntry, Work } from '../../types';
 
 interface PlayVersionsDrawerProps {
@@ -177,7 +179,7 @@ export interface PlayCardProps {
   onOpenLibrary?: (edition: Edition) => void;
 }
 
-export default function PlayCard({
+function PlayCard({
   edition,
   groupByWork = false,
   onClick,
@@ -352,21 +354,23 @@ export default function PlayCard({
       ]
         .filter(Boolean)
         .join(' · ') || 'در کتابخانه'
-    : 'کتابخانه';
+    : 'افزودن به کتابخانه';
   const hasFooterRow = Boolean(castLabel || workEditionCount > 1 || tags.length > 0 || onOpenLibrary);
 
   return (
-    <div className={isGroupedMultiEdition ? 'group' : undefined}>
-      <article className={`${isGroupedMultiEdition ? '' : 'group '}relative surface-card surface-card-interactive rounded-xl p-5 has-[h3_button:focus-visible]:ring-2 has-[h3_button:focus-visible]:ring-accent`}>
+    <div className={isGroupedMultiEdition ? 'group catalog-card-item' : 'catalog-card-item'}>
+      <article className={`${isGroupedMultiEdition ? '' : 'group '}relative surface-card surface-card-interactive rounded-xl p-4 sm:p-5 has-[h3_button:focus-visible]:ring-2 has-[h3_button:focus-visible]:ring-accent`}>
       {/* Header Row */}
-      <div className="flex justify-between items-start gap-3 mb-2.5">
-        <div className="min-w-0">
+      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-2 sm:gap-3 mb-2.5">
+        <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
-            <h3 className="text-lg font-bold text-ink group-hover:text-accent transition-colors duration-150 line-clamp-2">
+            <h3 className="text-base sm:text-lg font-bold leading-snug text-ink group-hover:text-accent transition-colors duration-150 line-clamp-3 break-words">
               <button
                 type="button"
                 aria-label={`نمایش جزئیات نمایشنامه ${edition.title_fa}`}
                 onClick={() => onClick(edition)}
+                onMouseEnter={preloadPlayDetailModal}
+                onFocus={preloadPlayDetailModal}
                 className="text-start cursor-pointer after:content-[''] after:absolute after:inset-0 focus-visible:outline-none"
               >
                 <bdi>{edition.title_fa}</bdi>
@@ -405,7 +409,7 @@ export default function PlayCard({
             )}
           </div>
           {(work.original_title || work.title_en) && (
-            <p className="text-xs text-ink-muted mt-0.5 truncate" dir="auto">
+            <p className="text-xs text-ink-muted mt-1 leading-relaxed line-clamp-2 break-words" dir="auto">
               {[work.original_title, work.title_en]
                 .filter((v, idx, arr): v is string => Boolean(v) && arr.indexOf(v) === idx)
                 .map((title, idx) => (
@@ -419,7 +423,7 @@ export default function PlayCard({
         </div>
 
         {/* Source language + written year pill */}
-        <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0 tabular-nums">
+        <div className="flex flex-wrap items-center justify-start sm:justify-end gap-1.5 shrink-0 tabular-nums">
           {work.source_language &&
             (isTranslated ? (
               <span
@@ -451,38 +455,42 @@ export default function PlayCard({
       </div>
 
       {/* Author & Translator */}
-      <div className="space-y-1 mb-3 text-sm text-ink-muted">
-        <p className="truncate flex items-center gap-1.5">
-          <Feather className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-          <span className="font-medium text-ink">
-            <bdi>{joinNamesFromArray(work.playwright_fa || []) || 'نامشخص'}</bdi>
-          </span>
-          {work.playwright_latin && work.playwright_latin.length > 0 && (
-            <span className="text-xs text-ink-muted truncate" dir="ltr">
-              ({joinNamesFromArray(work.playwright_latin)})
+      <div className="space-y-1.5 mb-3 text-sm text-ink-muted">
+        <div className="flex items-start gap-1.5 min-w-0">
+          <Feather className="w-3.5 h-3.5 shrink-0 mt-1" strokeWidth={1.75} aria-hidden="true" />
+          <div className="min-w-0 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 leading-snug">
+            <span className="font-medium text-ink break-words">
+              <bdi>{joinNamesFromArray(work.playwright_fa || []) || 'نامشخص'}</bdi>
             </span>
-          )}
-        </p>
+            {work.playwright_latin && work.playwright_latin.length > 0 && (
+              <span className="text-xs text-ink-muted break-words" dir="ltr">
+                ({joinNamesFromArray(work.playwright_latin)})
+              </span>
+            )}
+          </div>
+        </div>
         {((edition.translator_fa && edition.translator_fa.length > 0) ||
           edition.translated_from_language) && (
-          <p className="truncate flex items-center gap-1.5 text-xs">
-            <Languages className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            {edition.translator_fa && edition.translator_fa.length > 0 && (
-              <span>
-                <bdi>{joinNamesFromArray(edition.translator_fa)}</bdi>
-              </span>
-            )}
-            {edition.translator_latin && edition.translator_latin.length > 0 && (
-              <span className="text-xs text-ink-muted truncate" dir="ltr">
-                ({joinNamesFromArray(edition.translator_latin)})
-              </span>
-            )}
-            {edition.translated_from_language && (
-              <span className="text-accent font-medium shrink-0">
-                (ترجمه از {getSourceLanguageLabel(edition.translated_from_language)})
-              </span>
-            )}
-          </p>
+          <div className="flex items-start gap-1.5 text-xs min-w-0">
+            <Languages className="w-3.5 h-3.5 shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
+            <div className="min-w-0 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 leading-snug">
+              {edition.translator_fa && edition.translator_fa.length > 0 && (
+                <span className="break-words">
+                  <bdi>{joinNamesFromArray(edition.translator_fa)}</bdi>
+                </span>
+              )}
+              {edition.translator_latin && edition.translator_latin.length > 0 && (
+                <span className="text-xs text-ink-muted break-words" dir="ltr">
+                  ({joinNamesFromArray(edition.translator_latin)})
+                </span>
+              )}
+              {edition.translated_from_language && (
+                <span className="text-accent font-medium shrink-0">
+                  (ترجمه از {getSourceLanguageLabel(edition.translated_from_language)})
+                </span>
+              )}
+            </div>
+          </div>
         )}
       </div>
 
@@ -512,7 +520,7 @@ export default function PlayCard({
                     e.stopPropagation();
                     setCastExpanded((prev) => !prev);
                   }}
-                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1 bg-accent-soft text-accent rounded-lg text-xs font-semibold hover:opacity-90 transition-opacity duration-150 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-3 py-1 bg-accent-soft text-accent rounded-lg text-xs font-semibold hover:opacity-90 transition-opacity duration-150 cursor-pointer"
                 >
                   <Users className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <span>{castLabel}</span>
@@ -528,7 +536,7 @@ export default function PlayCard({
                   />
                 </button>
               ) : (
-                <span className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 bg-accent-soft text-accent rounded-lg text-xs font-semibold">
+                <span className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-2.5 py-1 bg-accent-soft text-accent rounded-lg text-xs font-semibold">
                   <Users className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <span>{castLabel}</span>
                 </span>
@@ -544,7 +552,7 @@ export default function PlayCard({
                     e.stopPropagation();
                     setVersionsExpanded((prev) => !prev);
                   }}
-                  className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
                     versionsExpanded
                       ? 'bg-accent text-accent-fg border-accent'
                       : 'bg-accent-soft text-accent border-accent/30 hover:border-accent'
@@ -578,7 +586,7 @@ export default function PlayCard({
                       setVersionsExpanded((prev) => !prev);
                     }
                   }}
-                  className="inline-flex items-center gap-1.5 min-h-[36px] px-1.5 py-1 text-xs font-medium text-ink-muted hover:text-accent hover:underline underline-offset-4 transition-colors duration-150 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-1.5 py-1 text-xs font-medium text-ink-muted hover:text-accent hover:underline underline-offset-4 transition-colors duration-150 cursor-pointer"
                 >
                   <Columns2 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <span>مقایسه با {formatPersianNumber(otherEditionCount)} نسخهٔ دیگر</span>
@@ -593,20 +601,24 @@ export default function PlayCard({
                   e.stopPropagation();
                   onOpenLibrary(edition);
                 }}
-                className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
                   libraryEntry
                     ? 'bg-accent-soft text-accent border-accent/30 hover:border-accent'
                     : 'bg-surface text-ink-muted border-border hover:border-accent hover:text-accent'
                 }`}
               >
-                <BookMarked className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                {libraryEntry ? (
+                  <BookMarked className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                ) : (
+                  <BookAddIcon className="w-4 h-4 shrink-0" />
+                )}
                 <span>{libraryLabel}</span>
               </button>
             )}
           </div>
 
           {tags.length > 0 && (
-            <div className="ms-auto inline-flex items-center gap-1.5 text-xs text-ink-muted max-w-full">
+            <div className="w-full sm:w-auto sm:ms-auto inline-flex items-center gap-1.5 text-xs text-ink-muted max-w-full">
               <Tag className="w-3.5 h-3.5 shrink-0 text-ink-muted" strokeWidth={1.75} aria-hidden="true" />
               <span className="truncate">
                 <bdi>{tags.slice(0, 3).join('، ')}</bdi>
@@ -642,3 +654,5 @@ export default function PlayCard({
     </div>
   );
 }
+
+export default React.memo(PlayCard);

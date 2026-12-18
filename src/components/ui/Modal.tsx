@@ -6,6 +6,7 @@ export interface ModalProps {
   title: React.ReactNode;
   subtitle?: React.ReactNode;
   children: React.ReactNode;
+  footer?: React.ReactNode;
   maxWidth?: string;
   headerActions?: React.ReactNode;
   hideClose?: boolean;
@@ -16,6 +17,7 @@ export default function Modal({
   title,
   subtitle = '',
   children,
+  footer = null,
   maxWidth = 'max-w-3xl',
   headerActions = null,
   hideClose = false,
@@ -66,28 +68,31 @@ export default function Modal({
         if (!hideClose) onClose();
       }}
       onClick={handleBackdropClick}
-      className={`app-dialog rounded-2xl ${maxWidth} w-[calc(100vw-2rem)] overflow-hidden`}
+      className={`app-dialog rounded-2xl ${maxWidth} w-[calc(100vw-1rem)] sm:w-[calc(100vw-2rem)] overflow-hidden`}
     >
-      <div className="max-h-[90dvh] overflow-y-auto bg-overlay text-ink">
-        {/* Sticky Header */}
-        <div className="sticky top-0 bg-overlay border-b border-border px-6 py-4 flex justify-between items-start gap-3 z-10">
-          <div className="min-w-0">
-            <h2 id={titleId} className="text-lg font-bold text-ink line-clamp-2">
+      <div className="flex-1 min-h-0 flex flex-col bg-overlay text-ink overflow-hidden">
+        {/* Header */}
+        <div className="shrink-0 bg-overlay border-b border-border px-4 py-3.5 sm:px-6 sm:py-4 flex justify-between items-start gap-2.5 sm:gap-3 z-10">
+          <div className="min-w-0 flex-1">
+            <h2
+              id={titleId}
+              className="text-base sm:text-lg font-bold leading-snug text-ink break-words [text-wrap:balance]"
+            >
               <bdi>{title}</bdi>
             </h2>
             {subtitle && (
-              <p className="text-sm text-ink-muted mt-0.5 line-clamp-2" dir="auto">
+              <p className="text-xs sm:text-sm text-ink-muted mt-1 leading-relaxed break-words" dir="auto">
                 <bdi>{subtitle}</bdi>
               </p>
             )}
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {headerActions}
             {!hideClose && (
               <button
                 type="button"
                 onClick={onClose}
-                className="w-10 h-10 inline-flex items-center justify-center rounded-lg hover:bg-subtle text-ink-muted hover:text-ink transition-colors duration-150 cursor-pointer"
+                className="w-10 h-10 -my-1 -me-1 sm:my-0 sm:me-0 inline-flex items-center justify-center rounded-lg hover:bg-subtle text-ink-muted hover:text-ink transition-colors duration-150 cursor-pointer"
                 aria-label="بستن"
               >
                 <X className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
@@ -96,8 +101,15 @@ export default function Modal({
           </div>
         </div>
 
-        {/* Body */}
-        {children}
+        {/* Scrollable Body */}
+        <div className="flex-1 min-h-0 overflow-y-auto">{children}</div>
+
+        {/* Optional Pinned Footer */}
+        {footer && (
+          <div className="shrink-0 bg-overlay border-t border-border px-4 py-3 sm:px-6 sm:py-3.5">
+            {footer}
+          </div>
+        )}
       </div>
     </dialog>
   );

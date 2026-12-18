@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Bookmark,
   BookMarked,
   BookOpen,
   ChevronLeft,
@@ -13,6 +12,8 @@ import {
 import { joinNamesFromArray } from '../../utils/textUtils';
 import { formatPersianNumber, formatPersianYear } from '../../utils/bilingual';
 import { getReadingStatusLabel } from '../../constants/editionConstants';
+import { preloadBookDetailModal, preloadPlayDetailModal } from './detailModalLoaders';
+import BookAddIcon from '../ui/BookAddIcon';
 import type { Book, UserBookLibraryEntry } from '../../types';
 
 const INITIAL_CHIP_LIMIT = 8;
@@ -27,13 +28,13 @@ function arraysDiffer(a: string[] = [], b: string[] = []): boolean {
 
 export interface BookCardProps {
   book: Book | null | undefined;
-  onClick: (book: Book) => void;
+  onClick?: (book: Book) => void;
   onOpenPlay?: (editionId: string) => void | Promise<void>;
   libraryEntry?: UserBookLibraryEntry | null;
   onOpenLibrary?: (book: Book) => void;
 }
 
-export default function BookCard({
+function BookCard({
   book,
   onClick,
   onOpenPlay,
@@ -98,15 +99,17 @@ export default function BookCard({
   }
 
   return (
-    <article className="group relative surface-card surface-card-interactive rounded-xl p-5 has-[h3_button:focus-visible]:ring-2 has-[h3_button:focus-visible]:ring-accent">
+    <article className="catalog-card-item group relative surface-card surface-card-interactive rounded-xl p-4 sm:p-5 has-[h3_button:focus-visible]:ring-2 has-[h3_button:focus-visible]:ring-accent">
       {/* Header Row */}
-      <div className="flex justify-between items-start gap-4 mb-2.5">
-        <div className="min-w-0">
-          <h3 className="text-lg font-bold text-ink group-hover:text-accent transition-colors duration-150 line-clamp-2">
+      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-2 sm:gap-4 mb-2.5">
+        <div className="min-w-0 flex-1">
+          <h3 className="text-base sm:text-lg font-bold leading-snug text-ink group-hover:text-accent transition-colors duration-150 line-clamp-3 break-words">
             <button
               type="button"
               aria-label={`نمایش جزئیات کتاب ${book.title_fa}`}
-              onClick={() => onClick(book)}
+              onClick={() => onClick?.(book)}
+              onMouseEnter={preloadBookDetailModal}
+              onFocus={preloadBookDetailModal}
               className="text-start cursor-pointer after:content-[''] after:absolute after:inset-0 focus-visible:outline-none"
             >
               <bdi>{book.title_fa}</bdi>
@@ -114,7 +117,7 @@ export default function BookCard({
           </h3>
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+        <div className="flex flex-wrap items-center justify-start sm:justify-end gap-1.5 shrink-0">
           {book.is_collection ? (
             <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-accent-soft text-accent tabular-nums">
               <Library className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -139,16 +142,16 @@ export default function BookCard({
                   ? `ویرایش وضعیت «${book.title_fa}» در کتابخانهٔ شخصی`
                   : `افزودن «${book.title_fa}» به کتابخانهٔ شخصی`
               }
-              className={`relative z-10 min-h-[32px] px-2.5 py-1 rounded-lg border text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer ${
+              className={`relative z-10 min-h-[40px] sm:min-h-[34px] px-3 py-1.5 sm:py-1 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                 libraryEntry
                   ? 'bg-accent-soft text-accent border-accent/35 hover:bg-accent hover:text-accent-fg'
                   : 'bg-surface text-ink-muted border-border hover:border-accent/50 hover:text-accent'
               }`}
             >
-              {libraryEntry?.is_owned ? (
+              {libraryEntry ? (
                 <BookMarked className="w-3.5 h-3.5 shrink-0" strokeWidth={1.85} aria-hidden="true" />
               ) : (
-                <Bookmark className="w-3.5 h-3.5 shrink-0" strokeWidth={1.85} aria-hidden="true" />
+                <BookAddIcon className="w-4 h-4 shrink-0" />
               )}
               <span className="whitespace-nowrap">
                 {libraryEntry
@@ -157,7 +160,7 @@ export default function BookCard({
                     : libraryEntry.is_owned
                       ? 'دارم'
                       : 'در کتابخانه'
-                  : 'کتابخانه'}
+                  : 'افزودن به کتابخانه'}
               </span>
             </button>
           )}
@@ -165,17 +168,17 @@ export default function BookCard({
       </div>
 
       {/* Authors & Translators */}
-      <div className="space-y-1 mb-3.5 text-sm text-ink-muted">
-        <p className="truncate flex items-center gap-1.5">
-          <Feather className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-          <span className="font-medium text-ink">
+      <div className="space-y-1.5 mb-3.5 text-sm text-ink-muted">
+        <p className="flex items-start gap-1.5 min-w-0">
+          <Feather className="w-3.5 h-3.5 shrink-0 mt-1" strokeWidth={1.75} aria-hidden="true" />
+          <span className="font-medium text-ink leading-snug line-clamp-2 break-words min-w-0">
             <bdi>{joinNamesFromArray(book.playwrights_fa) || 'نامشخص'}</bdi>
           </span>
         </p>
         {book.translators_fa?.length > 0 && (
-          <p className="truncate flex items-center gap-1.5">
-            <Languages className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            <span>
+          <p className="flex items-start gap-1.5 text-xs min-w-0">
+            <Languages className="w-3.5 h-3.5 shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
+            <span className="leading-snug line-clamp-2 break-words min-w-0">
               <bdi>{joinNamesFromArray(book.translators_fa)}</bdi>
             </span>
           </p>
@@ -213,13 +216,15 @@ export default function BookCard({
                     e.stopPropagation();
                     setExpandedPlayId((prev) => (prev === p.edition_id ? null : p.edition_id));
                   }}
-                  className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-medium border transition-colors duration-150 cursor-pointer ${
+                  className={`min-h-[38px] sm:min-h-[34px] max-w-full px-3 py-1.5 sm:py-1 rounded-lg text-xs font-medium border transition-colors duration-150 cursor-pointer text-start ${
                     isSelected
                       ? 'bg-accent text-accent-fg border-accent font-semibold'
                       : 'bg-canvas text-ink border-border hover:border-accent/50 hover:text-accent'
                   }`}
                 >
-                  <bdi>{p.title_fa}</bdi>
+                  <span className="block truncate">
+                    <bdi>{p.title_fa}</bdi>
+                  </span>
                 </button>
               );
             })}
@@ -230,7 +235,7 @@ export default function BookCard({
                   e.stopPropagation();
                   setShowAllChips(true);
                 }}
-                className="min-h-[34px] px-2.5 py-1 text-xs font-semibold text-accent hover:underline cursor-pointer tabular-nums"
+                className="min-h-[38px] sm:min-h-[34px] px-2.5 py-1 text-xs font-semibold text-accent hover:underline cursor-pointer tabular-nums"
               >
                 +{formatPersianNumber(hiddenCount)} نمایشنامهٔ دیگر
               </button>
@@ -241,7 +246,7 @@ export default function BookCard({
                   e.stopPropagation();
                   setShowAllChips(false);
                 }}
-                className="min-h-[34px] px-2.5 py-1 text-xs font-semibold text-ink-muted hover:text-accent cursor-pointer"
+                className="min-h-[38px] sm:min-h-[34px] px-2.5 py-1 text-xs font-semibold text-ink-muted hover:text-accent cursor-pointer"
               >
                 نمایش کمتر
               </button>
@@ -250,9 +255,9 @@ export default function BookCard({
 
           {/* Focused Inline Play Mini-Card Preview */}
           {expandedPlay && (
-            <div className="rounded-xl border border-border bg-canvas p-3.5 space-y-2.5">
+            <div className="rounded-xl border border-border bg-canvas p-3.5 space-y-3">
               <div className="flex items-start justify-between gap-2">
-                <h4 className="text-sm font-bold text-ink">
+                <h4 className="text-sm font-bold text-ink leading-snug break-words">
                   <bdi>{expandedPlay.title_fa}</bdi>
                 </h4>
                 <button
@@ -262,7 +267,7 @@ export default function BookCard({
                     e.stopPropagation();
                     setExpandedPlayId(null);
                   }}
-                  className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-border text-ink-muted hover:text-ink hover:bg-surface transition-colors duration-150 shrink-0 cursor-pointer"
+                  className="w-10 h-10 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-lg border border-border text-ink-muted hover:text-ink hover:bg-surface transition-colors duration-150 shrink-0 cursor-pointer"
                 >
                   <X className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
                 </button>
@@ -281,35 +286,37 @@ export default function BookCard({
                     <bdi>{joinNamesFromArray(expandedPlay.translator_fa)}</bdi>
                   </span>
                 )}
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-accent-soft text-accent font-medium">
-                  <Users className="w-3 h-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                  {expandedPlay.cast_total && expandedPlay.cast_total > 0
-                    ? expandedPlay.cast_total === 1
-                      ? 'مونولوگ'
-                      : `${formatPersianNumber(expandedPlay.cast_total)} بازیگر`
-                    : 'تعداد بازیگر: نامشخص'}
-                </span>
+                {expandedPlay.cast_total && expandedPlay.cast_total > 0 ? (
+                  <span className="inline-flex items-center gap-1 text-accent font-semibold">
+                    <Users className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <span>
+                      {expandedPlay.cast_total === 1
+                        ? 'مونولوگ'
+                        : `${formatPersianNumber(expandedPlay.cast_total)} بازیگر`}
+                    </span>
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-ink-muted">
+                    <Users className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <span>تعداد بازیگر: نامشخص</span>
+                  </span>
+                )}
                 {expandedPlay.tags && expandedPlay.tags.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1">
-                    {expandedPlay.tags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="px-2 py-0.5 rounded-full bg-surface border border-border text-ink-muted font-medium"
-                      >
-                        <bdi>{tag}</bdi>
-                      </span>
-                    ))}
-                  </div>
+                  <span className="text-ink-muted">
+                    <bdi>{expandedPlay.tags.join(' · ')}</bdi>
+                  </span>
                 )}
               </div>
 
               {onOpenPlay && (
-                <div className="pt-1 flex justify-end">
+                <div className="pt-0.5 flex sm:justify-end">
                   <button
                     type="button"
                     disabled={openingPlayId === expandedPlay.edition_id}
                     onClick={(e) => handleOpenPlayClick(e, expandedPlay.edition_id)}
-                    className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold transition-colors duration-150 cursor-pointer disabled:opacity-60"
+                    onMouseEnter={preloadPlayDetailModal}
+                    onFocus={preloadPlayDetailModal}
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[42px] sm:min-h-[38px] px-4 py-2 sm:py-1.5 rounded-xl sm:rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold transition-colors duration-150 cursor-pointer disabled:opacity-60"
                   >
                     <span>
                       {openingPlayId === expandedPlay.edition_id
@@ -327,3 +334,5 @@ export default function BookCard({
     </article>
   );
 }
+
+export default React.memo(BookCard);

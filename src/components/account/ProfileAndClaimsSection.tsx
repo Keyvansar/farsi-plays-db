@@ -612,7 +612,7 @@ export default function ProfileAndClaimsSection({
                     onClick={() => {
                       void handleClearProfile();
                     }}
-                    className="min-h-[36px] px-3 py-1.5 rounded-lg bg-danger text-white text-xs font-semibold hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-50"
+                    className="min-h-[36px] px-3 py-1.5 rounded-lg bg-danger text-accent-fg text-xs font-semibold hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-50"
                   >
                     {clearingProfile ? 'در حال حذف…' : 'تأیید حذف'}
                   </button>
@@ -714,7 +714,7 @@ export default function ProfileAndClaimsSection({
                               onClick={() => {
                                 void handleDeleteClaim(claim);
                               }}
-                              className="min-h-[30px] px-2.5 py-1 rounded-lg bg-danger text-white text-xs font-semibold hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-50"
+                              className="min-h-[30px] px-2.5 py-1 rounded-lg bg-danger text-accent-fg text-xs font-semibold hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-50"
                             >
                               {isDeleting
                                 ? 'در حال حذف…'

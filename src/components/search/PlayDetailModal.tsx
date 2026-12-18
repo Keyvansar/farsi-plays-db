@@ -1,9 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { BookMarked, CheckCircle2, ChevronLeft, ExternalLink, Link2 } from 'lucide-react';
+import {
+  BookMarked,
+  CheckCircle2,
+  ChevronLeft,
+  ExternalLink,
+  Flag,
+  Link2,
+  Pencil,
+  Trash2,
+} from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import Modal from '../ui/Modal';
+import ModalOverflowMenu, { type ModalOverflowMenuItem } from '../ui/ModalOverflowMenu';
+import BookAddIcon from '../ui/BookAddIcon';
 import { joinNamesFromArray } from '../../utils/textUtils';
 import { formatPersianNumber, formatPersianYear } from '../../utils/bilingual';
 import { toast } from 'sonner';
@@ -111,6 +122,7 @@ export default function PlayDetailModal({
 
   const activeEdition: Edition = fullEdition || edition;
   const work = activeEdition.works;
+  const hasDirectEdit = Boolean(canModerate || activeEdition.can_edit_play);
 
   const handleSwitchEdition = async (targetEdition: OtherEditionRow) => {
     setSwitchingId(targetEdition.id);
@@ -142,14 +154,169 @@ export default function PlayDetailModal({
     }
   };
 
+  const mobileMenuItems: ModalOverflowMenuItem[] = [
+    ...(hasDirectEdit
+      ? [
+          {
+            key: 'suggest',
+            label: 'پیشنهاد ویرایش',
+            icon: <Pencil className="w-4 h-4 text-ink-muted" strokeWidth={1.75} aria-hidden="true" />,
+            onClick: () => {
+              onClose();
+              onSuggest?.(activeEdition);
+            },
+          },
+        ]
+      : []),
+    {
+      key: 'copy-link',
+      label: 'کپی لینک مستقیم',
+      icon: <Link2 className="w-4 h-4 text-ink-muted" strokeWidth={1.75} aria-hidden="true" />,
+      onClick: handleCopyPermalink,
+    },
+    ...(inRouter && activeEdition.id
+      ? [
+          {
+            key: 'open-page',
+            label: 'باز کردن صفحهٔ مستقل',
+            icon: <ExternalLink className="w-4 h-4 text-ink-muted" strokeWidth={1.75} aria-hidden="true" />,
+            to: `/play/${activeEdition.id}`,
+            onClick: onClose,
+          },
+        ]
+      : []),
+    {
+      key: 'flag',
+      label: 'گزارش خطا',
+      icon: <Flag className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />,
+      tone: 'warning',
+      dividerBefore: true,
+      onClick: () => {
+        onClose();
+        onFlag?.(activeEdition);
+      },
+    },
+    {
+      key: 'delete',
+      label: 'حذف',
+      icon: <Trash2 className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />,
+      tone: 'danger',
+      onClick: () => {
+        onClose();
+        onDelete?.(activeEdition);
+      },
+    },
+  ];
+
+  const modalFooter = (
+    <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center gap-2 min-w-0 flex-1 sm:flex-initial">
+        {canModerate && (
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onEdit?.(activeEdition);
+            }}
+            className="min-h-[44px] sm:min-h-[40px] px-3.5 sm:px-4 py-2 bg-accent text-accent-fg rounded-xl sm:rounded-lg font-semibold hover:bg-accent-hover transition-colors duration-150 text-xs sm:text-sm cursor-pointer whitespace-nowrap shrink-0"
+          >
+            ویرایش
+          </button>
+        )}
+        {!canModerate && activeEdition.can_edit_play && (
+          <button
+            type="button"
+            onClick={() => {
+              if (onOwnerEdit) {
+                onClose();
+                onOwnerEdit(activeEdition);
+              } else {
+                setShowLocalOwnerEdit(true);
+              }
+            }}
+            className="min-h-[44px] sm:min-h-[40px] px-3.5 sm:px-4 py-2 bg-accent text-accent-fg rounded-xl sm:rounded-lg font-semibold hover:bg-accent-hover transition-colors duration-150 text-xs sm:text-sm cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <span>
+              ویرایش<span className="hidden sm:inline"> مشخصات نمایشنامه</span>
+            </span>
+          </button>
+        )}
+        {onOpenLibrary && (
+          <button
+            type="button"
+            onClick={() => onOpenLibrary(activeEdition)}
+            className={`flex-1 sm:flex-initial min-w-0 inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3 sm:px-3.5 py-2 rounded-xl sm:rounded-lg font-semibold transition-colors duration-150 text-xs sm:text-sm cursor-pointer border ${
+              libraryEntry
+                ? 'bg-accent-soft text-accent border-accent/30 hover:border-accent'
+                : 'bg-surface text-ink border-border-strong hover:border-accent hover:text-accent'
+            }`}
+          >
+            {libraryEntry ? (
+              <BookMarked className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            ) : (
+              <BookAddIcon className="w-4 h-4 shrink-0" />
+            )}
+            <span className="truncate">{formatPlayLibraryLabel(libraryEntry)}</span>
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => {
+            onClose();
+            onSuggest?.(activeEdition);
+          }}
+          className={`${
+            hasDirectEdit
+              ? 'hidden sm:inline-flex'
+              : onOpenLibrary
+                ? 'inline-flex shrink-0'
+                : 'inline-flex flex-1 sm:flex-initial'
+          } items-center justify-center min-h-[44px] sm:min-h-[40px] px-3.5 sm:px-4 py-2 rounded-xl sm:rounded-lg font-semibold transition-colors duration-150 text-xs sm:text-sm cursor-pointer whitespace-nowrap ${
+            hasDirectEdit
+              ? 'bg-subtle text-ink border border-border hover:bg-border/50'
+              : 'bg-accent text-accent-fg hover:bg-accent-hover'
+          }`}
+        >
+          پیشنهاد
+        </button>
+      </div>
+
+      <div className="hidden sm:flex items-center gap-1.5 shrink-0">
+        <button
+          type="button"
+          onClick={() => {
+            onClose();
+            onFlag?.(activeEdition);
+          }}
+          className="min-h-[38px] px-3 py-1.5 text-warning hover:bg-warning-soft rounded-lg font-semibold transition-colors duration-150 text-sm cursor-pointer whitespace-nowrap"
+        >
+          گزارش
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            onClose();
+            onDelete?.(activeEdition);
+          }}
+          className="min-h-[38px] px-3 py-1.5 text-danger hover:bg-danger-soft rounded-lg font-semibold transition-colors duration-150 text-sm cursor-pointer whitespace-nowrap"
+        >
+          حذف
+        </button>
+      </div>
+
+      <ModalOverflowMenu items={mobileMenuItems} />
+    </div>
+  );
+
   return (
     <Modal
       onClose={onClose}
       title={activeEdition.title_fa}
       subtitle={modalSubtitle}
       maxWidth="max-w-2xl"
+      footer={modalFooter}
       headerActions={
-        <div className="flex items-center gap-1.5">
+        <div className="hidden sm:flex items-center gap-1.5">
           <button
             type="button"
             onClick={handleCopyPermalink}
@@ -173,7 +340,7 @@ export default function PlayDetailModal({
         </div>
       }
     >
-      <div className="p-6 space-y-6">
+      <div className="p-4 sm:p-6 space-y-5 sm:space-y-6">
         <PlayDetailBody
           edition={activeEdition}
           user={user}
@@ -222,15 +389,15 @@ export default function PlayDetailModal({
                     disabled={switchingId === ed.id}
                     className="w-full text-start p-3 rounded-lg border border-border hover:border-accent hover:bg-subtle transition-colors duration-150 group disabled:opacity-50 cursor-pointer"
                   >
-                    <div className="flex justify-between items-center gap-3">
+                    <div className="flex justify-between items-start gap-3">
                       <div className="min-w-0">
-                        <p className="text-sm font-bold text-ink group-hover:text-accent transition-colors flex items-center gap-1.5">
-                          <bdi className="truncate">{ed.title_fa}</bdi>
+                        <p className="text-sm font-bold text-ink group-hover:text-accent transition-colors flex items-start gap-1.5 leading-snug">
+                          <bdi className="line-clamp-2 break-words">{ed.title_fa}</bdi>
                           {ed.is_verified && (
                             <span
                               title="تأییدشده"
                               aria-label="تأییدشده"
-                              className="inline-flex items-center justify-center shrink-0 text-success"
+                              className="inline-flex items-center justify-center shrink-0 text-success mt-0.5"
                             >
                               <CheckCircle2 className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
                               <span className="sr-only">تأییدشده</span>
@@ -257,7 +424,7 @@ export default function PlayDetailModal({
                           )}
                         </p>
                       </div>
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-accent shrink-0">
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-accent shrink-0 pt-0.5">
                         <span>{switchingId === ed.id ? '…' : 'مشاهده'}</span>
                         <ChevronLeft className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
                       </span>
@@ -269,94 +436,12 @@ export default function PlayDetailModal({
           </section>
         )}
 
-        {/* Edit History */}
-        <EditHistorySection editionId={edition.id} canModerate={canModerate} />
-      </div>
-
-      {/* Action Buttons */}
-      <div className="sticky bottom-0 bg-overlay border-t border-border px-6 py-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 flex-wrap">
-            {canModerate && (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onEdit?.(activeEdition);
-                }}
-                className="min-h-[40px] px-4 py-2 bg-accent text-accent-fg rounded-lg font-semibold hover:bg-accent-hover transition-colors duration-150 text-sm cursor-pointer"
-              >
-                ویرایش
-              </button>
-            )}
-            {!canModerate && activeEdition.can_edit_play && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (onOwnerEdit) {
-                    onClose();
-                    onOwnerEdit(activeEdition);
-                  } else {
-                    setShowLocalOwnerEdit(true);
-                  }
-                }}
-                className="min-h-[40px] px-4 py-2 bg-accent text-accent-fg rounded-lg font-semibold hover:bg-accent-hover transition-colors duration-150 text-sm cursor-pointer"
-              >
-                ویرایش مشخصات نمایشنامه
-              </button>
-            )}
-            {onOpenLibrary && (
-              <button
-                type="button"
-                onClick={() => onOpenLibrary(activeEdition)}
-                className={`inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg font-semibold transition-colors duration-150 text-sm cursor-pointer border ${
-                  libraryEntry
-                    ? 'bg-accent-soft text-accent border-accent/30 hover:border-accent'
-                    : 'bg-surface text-ink border-border-strong hover:border-accent hover:text-accent'
-                }`}
-              >
-                <BookMarked className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                <span>{formatPlayLibraryLabel(libraryEntry)}</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onSuggest?.(activeEdition);
-              }}
-              className={`min-h-[40px] px-4 py-2 rounded-lg font-semibold transition-colors duration-150 text-sm cursor-pointer ${
-                canModerate || activeEdition.can_edit_play
-                  ? 'bg-subtle text-ink border border-border hover:bg-border/50'
-                  : 'bg-accent text-accent-fg hover:bg-accent-hover'
-              }`}
-            >
-              پیشنهاد
-            </button>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onFlag?.(activeEdition);
-              }}
-              className="min-h-[38px] px-3 py-1.5 text-warning hover:bg-warning-soft rounded-lg font-semibold transition-colors duration-150 text-xs sm:text-sm cursor-pointer"
-            >
-              گزارش
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onDelete?.(activeEdition);
-              }}
-              className="min-h-[38px] px-3 py-1.5 text-danger hover:bg-danger-soft rounded-lg font-semibold transition-colors duration-150 text-xs sm:text-sm cursor-pointer"
-            >
-              حذف
-            </button>
-          </div>
-        </div>
+        {/* Edit History & Registration Date */}
+        <EditHistorySection
+          editionId={activeEdition.id}
+          createdAt={activeEdition.created_at ?? edition.created_at}
+          canModerate={canModerate}
+        />
       </div>
 
       {showLocalOwnerEdit &&

@@ -1,10 +1,11 @@
-import { useEffect, useId, useState, type ChangeEvent } from 'react';
+import { useEffect, useState, type ChangeEvent } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { AlertTriangle, Check } from 'lucide-react';
 import FieldError from '../ui/FieldError';
 import TagsSection from './TagsSection';
 import ExternalLinksSection from './ExternalLinksSection';
 import { supabase } from '../../lib/supabase';
+import { normalizeFarsi } from '../../utils/textUtils';
 import {
   CAST_AGE_GROUP_OPTIONS,
   PUBLICATION_STATUS_OPTIONS,
@@ -60,8 +61,30 @@ export default function OptionalFields({
     ? watchedAgeGroups.filter((g): g is string => typeof g === 'string')
     : [];
   const isLocked = (name: string) => Boolean(lockedFields[name]);
-  const publisherListId = useId();
   const [publisherSuggestions, setPublisherSuggestions] = useState<string[]>([]);
+  const [publisherFocused, setPublisherFocused] = useState(false);
+  const publisherValue = String(useWatch({ control, name: 'publisher' }) ?? '');
+
+  const normalizedPublisherQuery = normalizeFarsi(publisherValue).trim().toLowerCase();
+  const filteredPublishers: string[] = [];
+  if (publisherFocused && normalizedPublisherQuery && publisherSuggestions.length > 0) {
+    let hasExactMatch = false;
+    for (const pub of publisherSuggestions) {
+      const norm = normalizeFarsi(pub).trim().toLowerCase();
+      if (norm === normalizedPublisherQuery) {
+        hasExactMatch = true;
+        break;
+      }
+      if (norm.includes(normalizedPublisherQuery) && filteredPublishers.length < 6) {
+        filteredPublishers.push(pub);
+      }
+    }
+    if (hasExactMatch) {
+      filteredPublishers.length = 0;
+    }
+  }
+
+  const publisherField = register('publisher');
 
   useEffect(() => {
     if (typeof supabase?.rpc !== 'function') return;
@@ -132,27 +155,48 @@ export default function OptionalFields({
           </div>
 
           {!isStagedUnpublished ? (
-            <div>
+            <div className="relative">
               <label htmlFor="publisher" className="block text-sm font-semibold text-ink mb-1.5">
                 ناشر
               </label>
               <input
                 id="publisher"
                 type="text"
-                list={publisherSuggestions.length > 0 ? publisherListId : undefined}
-                {...register('publisher')}
+                autoComplete="off"
+                {...publisherField}
+                onFocus={() => setPublisherFocused(true)}
+                onBlur={(e) => {
+                  publisherField.onBlur(e);
+                  setPublisherFocused(false);
+                }}
                 disabled={isLocked('publisher')}
                 aria-invalid={Boolean(errors.publisher)}
                 aria-describedby="publisher-error"
                 className={fieldClass(isLocked('publisher'))}
                 placeholder="مثال: نشر نی، انتشارات نیلا، نشر نوروز هنر"
               />
-              {publisherSuggestions.length > 0 && (
-                <datalist id={publisherListId}>
-                  {publisherSuggestions.map((pubName) => (
-                    <option key={pubName} value={pubName} />
+              {publisherFocused && !isLocked('publisher') && filteredPublishers.length > 0 && (
+                <ul
+                  role="listbox"
+                  aria-label="پیشنهادهای ناشر"
+                  className="absolute inset-x-0 top-full mt-1 z-30 max-h-48 overflow-y-auto rounded-xl border border-border bg-overlay shadow-lg py-1"
+                >
+                  {filteredPublishers.map((pubName) => (
+                    <li key={pubName} role="option" aria-selected={false}>
+                      <button
+                        type="button"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          setValue('publisher', pubName, { shouldDirty: true, shouldValidate: true });
+                          setPublisherFocused(false);
+                        }}
+                        className="w-full text-start px-3.5 py-2 text-sm text-ink hover:bg-subtle hover:text-accent transition-colors cursor-pointer"
+                      >
+                        <bdi>{pubName}</bdi>
+                      </button>
+                    </li>
                   ))}
-                </datalist>
+                </ul>
               )}
               <FieldError id="publisher-error" message={getErrorMessage('publisher')} />
             </div>

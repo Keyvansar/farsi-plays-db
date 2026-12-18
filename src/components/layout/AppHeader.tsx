@@ -32,10 +32,13 @@ interface PrimaryNavItem {
 
 const PRIMARY_NAV_ITEMS: PrimaryNavItem[] = [
   {
-    to: '/',
+    to: '/works',
     label: 'آثار',
     icon: BookOpen,
-    isActive: (pathname) => pathname === '/',
+    isActive: (pathname) =>
+      pathname === '/works' ||
+      pathname.startsWith('/play/') ||
+      pathname.startsWith('/book/'),
   },
   {
     to: '/people',
@@ -170,6 +173,8 @@ export default function AppHeader({
     };
   }, [profileMenuOpen]);
 
+  const isHomePage = location.pathname === '/';
+
   useEffect(() => {
     const handleQuickSearchShortcut = (event: KeyboardEvent) => {
       const isCmdK = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k';
@@ -177,6 +182,8 @@ export default function AppHeader({
       if (!isCmdK && !isSlash) return;
 
       if (isSlash) {
+        // On the landing page, "/" focuses the hero Card Catalog search box directly
+        if (isHomePage) return;
         const target = event.target as HTMLElement | null;
         const tag = target?.tagName?.toLowerCase();
         if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
@@ -192,7 +199,7 @@ export default function AppHeader({
 
     window.addEventListener('keydown', handleQuickSearchShortcut);
     return () => window.removeEventListener('keydown', handleQuickSearchShortcut);
-  }, [onOpenQuickSearch]);
+  }, [isHomePage, onOpenQuickSearch]);
 
   const handleTopBarSearchClick = () => {
     closeMobileMenu();
@@ -204,8 +211,14 @@ export default function AppHeader({
 
   return (
     <>
-      {/* COMPACT STICKY TOP BAR (56-64px, Tier-2 Elevated Surface) */}
-      <header className="sticky top-0 z-40 bg-elevated border-b border-border print:hidden">
+      {/* COMPACT STICKY TOP BAR (56-64px, calmer canvas-matched surface on /) */}
+      <header
+        className={`sticky top-0 z-40 print:hidden transition-colors duration-150 ${
+          isHomePage
+            ? 'bg-canvas/90 backdrop-blur-md border-b border-border/60'
+            : 'app-header-bar border-b border-border'
+        }`}
+      >
         {user && <div className="h-0.5 w-full bg-success" aria-hidden="true" />}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-[60px] flex items-center justify-between gap-3">
           {/* Brand */}
@@ -226,14 +239,25 @@ export default function AppHeader({
               return (
                 <React.Fragment key={item.to}>
                   {item.dividerBeforeDesktop && (
-                    <span className="h-5 w-px bg-border mx-1 shrink-0" aria-hidden="true" />
+                    <span
+                      className={`h-4 w-px mx-1.5 shrink-0 ${
+                        isHomePage ? 'bg-border/70' : 'bg-border'
+                      }`}
+                      aria-hidden="true"
+                    />
                   )}
                   <Link
                     to={item.to}
                     aria-current={active ? 'page' : undefined}
-                    className={navLinkClass(active)}
+                    className={
+                      isHomePage
+                        ? 'inline-flex items-center min-h-[38px] px-2.5 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap shrink-0 text-ink-muted hover:text-ink transition-colors duration-150'
+                        : navLinkClass(active)
+                    }
                   >
-                    <Icon className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    {!isHomePage && (
+                      <Icon className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    )}
                     <span>{item.label}</span>
                   </Link>
                 </React.Fragment>
@@ -241,24 +265,30 @@ export default function AppHeader({
             })}
           </nav>
 
-          {/* Utilities anchored at inline-end: Search → Theme → Profile dropdown (far left) */}
+          {/* Utilities anchored at inline-end: Search (hidden on /) → Theme → Profile dropdown (far left) */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={handleTopBarSearchClick}
-              aria-label="جست‌وجوی سریع"
-              title="جست‌وجوی سریع ( / )"
-              className="w-10 h-10 inline-flex items-center justify-center rounded-lg border border-border bg-surface text-ink-muted hover:text-accent hover:border-border-strong transition-colors duration-150 cursor-pointer shrink-0"
-            >
-              <Search className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-            </button>
+            {!isHomePage && (
+              <button
+                type="button"
+                onClick={handleTopBarSearchClick}
+                aria-label="جست‌وجوی سریع"
+                title="جست‌وجوی سریع ( / )"
+                className="w-10 h-10 inline-flex items-center justify-center rounded-lg border border-border bg-surface text-ink-muted hover:text-accent hover:border-border-strong transition-colors duration-150 cursor-pointer shrink-0"
+              >
+                <Search className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            )}
 
             <button
               type="button"
               onClick={onToggleTheme}
               aria-label={theme === 'dark' ? 'تغییر به حالت روشن' : 'تغییر به حالت تاریک'}
               title={theme === 'dark' ? 'حالت روشن' : 'حالت تاریک'}
-              className="w-10 h-10 inline-flex items-center justify-center rounded-lg border border-border bg-surface text-ink-muted hover:text-ink hover:border-border-strong transition-colors duration-150 cursor-pointer shrink-0"
+              className={`w-10 h-10 inline-flex items-center justify-center rounded-lg transition-colors duration-150 cursor-pointer shrink-0 ${
+                isHomePage
+                  ? 'border border-transparent text-ink-muted hover:text-ink hover:bg-subtle/70'
+                  : 'border border-border bg-surface text-ink-muted hover:text-ink hover:border-border-strong'
+              }`}
             >
               {theme === 'dark' ? (
                 <Sun className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
@@ -271,13 +301,17 @@ export default function AppHeader({
               <Link
                 to="/login"
                 aria-current={isActive('/login') ? 'page' : undefined}
-                className={`hidden sm:inline-flex items-center gap-1.5 min-h-[40px] ps-3 pe-3.5 py-1.5 rounded-lg text-sm font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 ${
+                className={`hidden sm:inline-flex items-center gap-1.5 min-h-[40px] ps-3 pe-3.5 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap shrink-0 transition-colors duration-150 ${
                   isActive('/login')
-                    ? 'bg-accent text-accent-fg'
-                    : 'border border-border bg-surface text-ink hover:border-border-strong'
+                    ? 'bg-accent text-accent-fg font-semibold'
+                    : isHomePage
+                      ? 'text-ink-muted hover:text-ink hover:bg-subtle/70'
+                      : 'border border-border bg-surface text-ink font-semibold hover:border-border-strong'
                 }`}
               >
-                <LogIn className="w-4 h-4 shrink-0 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
+                {!isHomePage && (
+                  <LogIn className="w-4 h-4 shrink-0 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
+                )}
                 <span>ورود / ثبت‌نام</span>
               </Link>
             ) : (
@@ -300,7 +334,9 @@ export default function AppHeader({
                     isActive('/library') ||
                     isActive('/moderate')
                       ? 'bg-accent-soft border-accent/35 text-accent font-semibold'
-                      : 'bg-surface border-border text-ink hover:border-border-strong'
+                      : isHomePage
+                        ? 'border-transparent text-ink-muted hover:text-ink hover:bg-subtle/70'
+                        : 'bg-surface border-border text-ink hover:border-border-strong'
                   }`}
                 >
                   <User className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -516,7 +552,7 @@ export default function AppHeader({
         data-open={mobileMenuOpen ? 'true' : 'false'}
         aria-hidden="true"
         onClick={closeMobileMenu}
-        className="md:hidden fixed inset-x-0 top-[60px] bottom-0 z-30 bg-black/35 mobile-drawer-backdrop"
+        className="md:hidden fixed inset-x-0 top-[60px] bottom-0 z-30 mobile-drawer-backdrop"
       />
     </>
   );

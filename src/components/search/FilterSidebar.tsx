@@ -614,39 +614,7 @@ export default function FilterSidebar({
         </div>
       )}
 
-      {/* Year Range */}
-      <div className="pt-4 border-t border-border">
-        <fieldset>
-          <legend className="block text-sm font-semibold text-ink mb-2">
-            {isProductionsView ? 'سال اجرا (شمسی)' : 'سال انتشار / اجرا (شمسی)'}
-          </legend>
-          <div className="flex items-center gap-2">
-            <input
-              type="text"
-              inputMode="numeric"
-              dir="ltr"
-              aria-label="از سال شمسی"
-              placeholder="از"
-              value={filters.yearMin}
-              onChange={(e) => updateNumericFilter('yearMin', e.target.value)}
-              className={numInputClass}
-            />
-            <span className="text-ink-muted">—</span>
-            <input
-              type="text"
-              inputMode="numeric"
-              dir="ltr"
-              aria-label="تا سال شمسی"
-              placeholder="تا"
-              value={filters.yearMax}
-              onChange={(e) => updateNumericFilter('yearMax', e.target.value)}
-              className={numInputClass}
-            />
-          </div>
-        </fieldset>
-      </div>
-
-      {/* Written Year Range */}
+      {/* Written Year Range (Primary Chronological Filter) */}
       <div className="pt-4 border-t border-border">
         <fieldset className="space-y-2">
           <div className="flex items-center justify-between gap-2">
@@ -713,6 +681,41 @@ export default function FilterSidebar({
               placeholder={filters.writtenYearCalendar === 'solar' ? 'مثلاً ۱۴۰۳' : 'مثلاً ۲۰۲۵'}
               value={filters.writtenYearMax || ''}
               onChange={(e) => updateWrittenYearFilter('writtenYearMax', e.target.value)}
+              className={numInputClass}
+            />
+          </div>
+          <p className="text-[11px] text-ink-muted leading-relaxed">
+            آثار شمسی و میلادی روی خط زمانی واحد مقایسه می‌شوند.
+          </p>
+        </fieldset>
+      </div>
+
+      {/* Publication / Performance Year Range in Iran */}
+      <div className="pt-4 border-t border-border">
+        <fieldset>
+          <legend className="block text-sm font-semibold text-ink mb-2">
+            {isProductionsView ? 'سال اجرا (شمسی)' : 'سال چاپ در ایران (شمسی)'}
+          </legend>
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              inputMode="numeric"
+              dir="ltr"
+              aria-label="از سال شمسی"
+              placeholder="از"
+              value={filters.yearMin}
+              onChange={(e) => updateNumericFilter('yearMin', e.target.value)}
+              className={numInputClass}
+            />
+            <span className="text-ink-muted">—</span>
+            <input
+              type="text"
+              inputMode="numeric"
+              dir="ltr"
+              aria-label="تا سال شمسی"
+              placeholder="تا"
+              value={filters.yearMax}
+              onChange={(e) => updateNumericFilter('yearMax', e.target.value)}
               className={numInputClass}
             />
           </div>

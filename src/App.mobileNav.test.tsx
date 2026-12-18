@@ -25,7 +25,7 @@ function renderApp() {
 
 describe('App mobile navigation drawer', () => {
   beforeEach(() => {
-    window.history.replaceState({}, '', '/');
+    window.history.replaceState({}, '', '/works');
   });
 
   it('toggles data-open, aria-expanded, aria-hidden, and backdrop cleanly on open and close', async () => {
@@ -100,5 +100,15 @@ describe('App mobile navigation drawer', () => {
       name: /جست‌وجوی سریع/,
     });
     expect(quickSearchInput).toBeInTheDocument();
+  });
+
+  it('hides the header Quick Search button on the Card Catalog landing page (/)', async () => {
+    window.history.replaceState({}, '', '/');
+    renderApp();
+
+    expect(
+      await screen.findByRole('heading', { name: 'بانک اطلاعات نمایشنامه‌های فارسی' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'جست‌وجوی سریع' })).not.toBeInTheDocument();
   });
 });
