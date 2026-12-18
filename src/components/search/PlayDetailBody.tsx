@@ -244,13 +244,13 @@ export default function PlayDetailBody({
               )}
             </div>
             <div>
-              <span className="text-ink-muted">سال شمسی:</span>{' '}
+              <span className="text-ink-muted">سال چاپ اول (شمسی):</span>{' '}
               <strong className="text-ink">
                 {edition.publication_year_solar ? formatPersianYear(edition.publication_year_solar) : '—'}
               </strong>
             </div>
             <div>
-              <span className="text-ink-muted">سال میلادی:</span>{' '}
+              <span className="text-ink-muted">سال چاپ اول (میلادی):</span>{' '}
               <strong className="text-ink" dir="ltr">
                 {edition.publication_year_gregorian
                   ? formatPersianYear(edition.publication_year_gregorian)

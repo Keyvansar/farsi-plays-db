@@ -274,52 +274,59 @@ export default function OptionalFields({
             </div>
 
             {/* Publication years + Page count */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <label htmlFor="publication_year_solar" className="block text-sm font-semibold text-ink mb-1.5">
-                  سال انتشار (شمسی)
-                </label>
-                <input
-                  id="publication_year_solar"
-                  type="text"
-                  inputMode="numeric"
-                  {...register('publication_year_solar')}
-                  disabled={isLocked('publication_year_solar')}
-                  aria-invalid={Boolean(errors.publication_year_solar)}
-                  aria-describedby={errors.publication_year_solar ? 'publication_year_solar-error' : undefined}
-                  className={fieldClass(isLocked('publication_year_solar'), 'tabular-nums text-start')}
-                  placeholder="مثال: ۱۴۰۲"
-                  dir="rtl"
-                />
-                <FieldError
-                  id="publication_year_solar-error"
-                  message={getErrorMessage('publication_year_solar')}
-                />
-              </div>
+            <div className="space-y-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label htmlFor="publication_year_solar" className="block text-sm font-semibold text-ink mb-1.5">
+                    سال چاپ اول (شمسی)
+                  </label>
+                  <input
+                    id="publication_year_solar"
+                    type="text"
+                    inputMode="numeric"
+                    {...register('publication_year_solar')}
+                    disabled={isLocked('publication_year_solar')}
+                    aria-invalid={Boolean(errors.publication_year_solar)}
+                    aria-describedby={
+                      errors.publication_year_solar
+                        ? 'publication_year_solar-error publication_year-hint'
+                        : 'publication_year-hint'
+                    }
+                    className={fieldClass(isLocked('publication_year_solar'), 'tabular-nums text-start')}
+                    placeholder="مثال: ۱۴۰۲"
+                    dir="rtl"
+                  />
+                  <FieldError
+                    id="publication_year_solar-error"
+                    message={getErrorMessage('publication_year_solar')}
+                  />
+                </div>
 
-              <div>
-                <label htmlFor="publication_year_gregorian" className="block text-sm font-semibold text-ink mb-1.5">
-                  سال انتشار (میلادی)
-                </label>
-                <input
-                  id="publication_year_gregorian"
-                  type="text"
-                  inputMode="numeric"
-                  {...register('publication_year_gregorian')}
-                  disabled={isLocked('publication_year_gregorian')}
-                  aria-invalid={Boolean(errors.publication_year_gregorian)}
-                  aria-describedby={
-                    errors.publication_year_gregorian ? 'publication_year_gregorian-error' : undefined
-                  }
-                  className={fieldClass(isLocked('publication_year_gregorian'), 'tabular-nums')}
-                  placeholder="2023"
-                  dir="ltr"
-                />
-                <FieldError
-                  id="publication_year_gregorian-error"
-                  message={getErrorMessage('publication_year_gregorian')}
-                />
-              </div>
+                <div>
+                  <label htmlFor="publication_year_gregorian" className="block text-sm font-semibold text-ink mb-1.5">
+                    سال چاپ اول (میلادی)
+                  </label>
+                  <input
+                    id="publication_year_gregorian"
+                    type="text"
+                    inputMode="numeric"
+                    {...register('publication_year_gregorian')}
+                    disabled={isLocked('publication_year_gregorian')}
+                    aria-invalid={Boolean(errors.publication_year_gregorian)}
+                    aria-describedby={
+                      errors.publication_year_gregorian
+                        ? 'publication_year_gregorian-error publication_year-hint'
+                        : 'publication_year-hint'
+                    }
+                    className={fieldClass(isLocked('publication_year_gregorian'), 'tabular-nums')}
+                    placeholder="2023"
+                    dir="ltr"
+                  />
+                  <FieldError
+                    id="publication_year_gregorian-error"
+                    message={getErrorMessage('publication_year_gregorian')}
+                  />
+                </div>
 
               <div>
                 <label htmlFor="page_count" className="block text-sm font-semibold text-ink mb-1.5">
@@ -339,6 +346,10 @@ export default function OptionalFields({
                 />
                 <FieldError id="page_count-error" message={getErrorMessage('page_count')} />
               </div>
+              </div>
+              <p id="publication_year-hint" className="text-xs text-ink-muted leading-6">
+                سال چاپ اولِ این ویرایش را وارد کنید، نه تاریخ تجدیدچاپ‌ها.
+              </p>
             </div>
 
             {/* Written year (unified input + calendar) & ISBN */}

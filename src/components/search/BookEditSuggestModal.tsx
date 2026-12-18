@@ -15,8 +15,8 @@ import type { Book } from '../../types';
 const BOOK_SUGGESTABLE_FIELDS = [
   { key: 'title_fa', label: 'عنوان کتاب' },
   { key: 'publisher', label: 'ناشر' },
-  { key: 'publication_year_solar', label: 'سال انتشار شمسی' },
-  { key: 'publication_year_gregorian', label: 'سال انتشار میلادی' },
+  { key: 'publication_year_solar', label: 'سال چاپ اول (شمسی)' },
+  { key: 'publication_year_gregorian', label: 'سال چاپ اول (میلادی)' },
   { key: 'isbn', label: 'شابک (ISBN)' },
   { key: 'total_page_count', label: 'تعداد کل صفحات کتاب' },
   { key: 'publication_status', label: 'وضعیت انتشار' },

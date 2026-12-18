@@ -116,7 +116,7 @@ export function BookBibliographicSection({
           )}
         </div>
         <div>
-          <span className="text-ink-muted">سال انتشار شمسی:</span>{' '}
+          <span className="text-ink-muted">سال چاپ اول (شمسی):</span>{' '}
           <strong className="text-ink">
             {book.publication_year_solar ? formatPersianYear(book.publication_year_solar) : '—'}
           </strong>

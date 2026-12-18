@@ -24,7 +24,7 @@ interface PublisherDirectoryRow {
 const SORT_OPTIONS: Array<{ value: PublisherSortKey; label: string }> = [
   { value: 'edition_count', label: 'پرتعدادترین نمایشنامه‌ها' },
   { value: 'book_count', label: 'بیشترین کتاب‌ها' },
-  { value: 'latest_year', label: 'جدیدترین سال نشر' },
+  { value: 'latest_year', label: 'جدیدترین سال چاپ اول' },
   { value: 'name_asc', label: 'نام ناشر (الف ← ی)' },
   { value: 'name_desc', label: 'نام ناشر (ی ← الف)' },
 ];

@@ -15,7 +15,7 @@ interface SortFieldConfig {
 const SORT_FIELDS: SortFieldConfig[] = [
   {
     key: 'pub_year',
-    label: 'سال انتشار',
+    label: 'سال چاپ اول',
     desc: 'newest',
     asc: 'oldest',
     defaultDir: 'desc',
