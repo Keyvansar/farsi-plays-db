@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS public.curated_lists (
 CREATE TABLE IF NOT EXISTS public.curated_list_items (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   list_id uuid NOT NULL REFERENCES public.curated_lists(id) ON DELETE CASCADE,
-  edition_id uuid NOT NULL REFERENCES public.editions(id) ON DELETE CASCADE,
+  edition_id uuid NOT NULL REFERENCES public.farsi_editions(id) ON DELETE CASCADE,
   position integer NOT NULL DEFAULT 0,
   curator_note text,
   added_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
@@ -183,7 +183,7 @@ BEGIN
   LEFT JOIN LATERAL (
     SELECT COUNT(*)::bigint AS item_count
     FROM public.curated_list_items cli
-    JOIN public.editions e ON e.id = cli.edition_id
+    JOIN public.farsi_editions e ON e.id = cli.edition_id
     WHERE cli.list_id = cl.id
       AND COALESCE(e.is_auto_hidden, false) = false
   ) cnt ON true
@@ -282,6 +282,7 @@ BEGIN
             'edition_tags', COALESCE((
               SELECT jsonb_agg(
                 jsonb_build_object(
+                  'taxonomy_id', et.taxonomy_id,
                   'taxonomy', jsonb_build_object(
                     'id', t.id,
                     'label_fa', t.label_fa,
@@ -291,7 +292,7 @@ BEGIN
               )
               FROM public.edition_tags et
               JOIN public.taxonomy t ON t.id = et.taxonomy_id
-              WHERE et.edition_id = e.id
+              WHERE et.farsi_edition_id = e.id
             ), '[]'::jsonb),
             'external_references', COALESCE((
               SELECT jsonb_agg(
@@ -299,11 +300,11 @@ BEGIN
                   'id', er.id,
                   'url', er.url,
                   'title', er.title,
-                  'type', er.type
+                  'ref_type', er.ref_type
                 )
               )
               FROM public.external_references er
-              WHERE er.edition_id = e.id
+              WHERE er.farsi_edition_id = e.id
             ), '[]'::jsonb),
             'productions', COALESCE((
               SELECT jsonb_agg(
@@ -320,7 +321,8 @@ BEGIN
                 ORDER BY p.is_premiere DESC, p.year_solar ASC NULLS LAST
               )
               FROM public.productions p
-              WHERE p.edition_id = e.id
+              WHERE p.farsi_edition_id = e.id
+                AND COALESCE(p.is_auto_hidden, false) = false
             ), '[]'::jsonb)
           )
         )
@@ -330,7 +332,7 @@ BEGIN
     )
     INTO v_items
     FROM public.curated_list_items cli
-    JOIN public.editions e ON e.id = cli.edition_id
+    JOIN public.farsi_editions e ON e.id = cli.edition_id
     JOIN public.works w ON w.id = e.work_id
     WHERE cli.list_id = v_list.id
       AND COALESCE(e.is_auto_hidden, false) = false;
