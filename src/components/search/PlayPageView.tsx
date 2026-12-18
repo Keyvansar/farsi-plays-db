@@ -69,6 +69,7 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
   const [showEditModal, setShowEditModal] = useState(false);
   const [showOwnerEditModal, setShowOwnerEditModal] = useState(false);
   const [suggestMode, setSuggestMode] = useState<'suggest' | 'flag' | null>(null);
+  const [suggestInitialField, setSuggestInitialField] = useState<string>('');
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showLibraryModal, setShowLibraryModal] = useState(false);
 
@@ -306,6 +307,25 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
             inRouter
             onProductionAdded={() => refreshData()}
             onProductionChanged={() => refreshData()}
+            onCompleteField={(fieldKey) => {
+              setSuggestInitialField(fieldKey);
+              setSuggestMode('suggest');
+            }}
+            onCorrectExisting={
+              !canModerate && !edition.can_edit_play
+                ? () => {
+                    setSuggestInitialField('');
+                    setSuggestMode('suggest');
+                  }
+                : undefined
+            }
+            onOpenDirectEdit={
+              canModerate
+                ? () => setShowEditModal(true)
+                : edition.can_edit_play
+                  ? () => setShowOwnerEditModal(true)
+                  : undefined
+            }
           />
 
           {/* Other Editions */}
@@ -382,13 +402,6 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
                 <span>ویرایش مشخصات نمایشنامه</span>
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => setSuggestMode('suggest')}
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl border border-border-strong bg-surface text-ink hover:bg-subtle text-xs font-semibold transition-colors cursor-pointer"
-            >
-              <span>پیشنهاد ویرایش</span>
-            </button>
           </div>
 
           <div className="flex items-center gap-2">
@@ -454,9 +467,14 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
             edition={edition}
             user={user}
             mode={suggestMode}
-            onClose={() => setSuggestMode(null)}
+            initialField={suggestMode === 'suggest' ? suggestInitialField : ''}
+            onClose={() => {
+              setSuggestMode(null);
+              setSuggestInitialField('');
+            }}
             onSubmitted={() => {
               setSuggestMode(null);
+              setSuggestInitialField('');
               refreshData();
             }}
           />

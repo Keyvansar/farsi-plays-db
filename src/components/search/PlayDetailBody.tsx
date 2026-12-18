@@ -11,6 +11,7 @@ import {
 import ProductionsSection from './ProductionsSection';
 import PlayScriptAndContactSection from './PlayScriptAndContactSection';
 import { ExternalReferencesSection } from './BookDetailSections';
+import MissingFieldsPrompt from './MissingFieldsPrompt';
 import type { Edition } from '../../types';
 
 interface PlayDetailBodyProps {
@@ -24,6 +25,9 @@ interface PlayDetailBodyProps {
   onSelectBook?: (bookId: string) => void;
   onProductionAdded?: (editionId?: string) => void | Promise<void>;
   onProductionChanged?: () => void | Promise<void>;
+  onCompleteField?: (fieldKey: string) => void;
+  onCorrectExisting?: () => void;
+  onOpenDirectEdit?: () => void;
 }
 
 export default function PlayDetailBody({
@@ -37,6 +41,9 @@ export default function PlayDetailBody({
   onSelectBook,
   onProductionAdded,
   onProductionChanged,
+  onCompleteField,
+  onCorrectExisting,
+  onOpenDirectEdit,
 }: PlayDetailBodyProps) {
   const Heading = variant === 'page' ? 'h2' : 'h3';
   const work = edition.works;
@@ -443,6 +450,16 @@ export default function PlayDetailBody({
 
       {/* External References */}
       <ExternalReferencesSection refs={refs} title="لینک‌های خارجی" headingAs={Heading} />
+
+      {/* Subtle Expandable Missing-Info & Correction Prompt */}
+      {onCompleteField && (
+        <MissingFieldsPrompt
+          edition={edition}
+          onCompleteField={onCompleteField}
+          onCorrectExisting={onCorrectExisting}
+          onOpenDirectEdit={onOpenDirectEdit}
+        />
+      )}
     </>
   );
 }

@@ -9,6 +9,7 @@ import {
   Building2,
   ChevronDown,
   ClipboardCheck,
+  Library,
   LogIn,
   LogOut,
   Menu,
@@ -57,6 +58,13 @@ const PRIMARY_NAV_ITEMS: PrimaryNavItem[] = [
     label: 'ناشران',
     icon: Building2,
     isActive: (pathname) => pathname.startsWith('/publishers'),
+  },
+  {
+    to: '/lists',
+    label: 'فهرست‌ها',
+    mobileLabel: 'فهرست‌های موضوعی',
+    icon: Library,
+    isActive: (pathname) => pathname.startsWith('/lists'),
   },
   {
     to: '/stats',

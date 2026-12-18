@@ -32,3 +32,6 @@ dist-ssr
 backups/*.sql
 backups/*.json
 supabase/snippets/*.sql
+
+# AI Studio artifacts
+.aistudio/

@@ -211,7 +211,7 @@ export default function HomePage() {
 
           <p className="mt-3 text-sm sm:text-base text-ink-muted leading-relaxed text-balance">
             {isReturningUser
-              ? 'جستجو در فهرست کتاب‌شناختی نمایشنامه‌های فارسی'
+              ? 'آرشیو آزاد و قابل جست‌وجو برای پژوهشگران، دانشجویان و فعالان تئاتری'
               : 'آرشیو آزاد و قابل جستجوی نمایشنامه‌های فارسی؛ برای پژوهشگران، دانشجویان و دراماتورژها'}
           </p>
         </header>

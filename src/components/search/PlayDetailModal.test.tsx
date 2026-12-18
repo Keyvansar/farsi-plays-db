@@ -89,7 +89,8 @@ describe('PlayDetailModal', () => {
     });
 
     expect(screen.queryByRole('button', { name: /ویرایش/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /پیشنهاد/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /پیشنهاد/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /تکمیل اطلاعات/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /گزارش/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /حذف/ })).toBeInTheDocument();
 
