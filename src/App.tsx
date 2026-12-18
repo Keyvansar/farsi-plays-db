@@ -34,6 +34,7 @@ const PublicReaderProfileView = lazy(() => import('./components/account/PublicRe
 const ResetPasswordView = lazy(() => import('./components/ResetPasswordView'));
 const LoginForm = lazy(() => import('./components/LoginForm'));
 const QuickSearchModal = lazy(() => import('./components/search/QuickSearchModal'));
+const FirstPrintReviewTab = lazy(() => import('./components/moderation/FirstPrintReviewTab'));
 
 // ===== ROUTE LOADING FALLBACK =====
 function RouteLoader() {
@@ -237,6 +238,7 @@ function AppContent() {
               }
             />
             <Route path="/reset-password" element={<ErrorBoundary><ResetPasswordView /></ErrorBoundary>} />
+            <Route path="/first-print-review" element={<ErrorBoundary><FirstPrintReviewTab standalone /></ErrorBoundary>} />
             <Route
               path="/login"
               element={

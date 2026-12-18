@@ -516,7 +516,7 @@ export function parseKetabBookDetail(html, sourceUrl = '') {
   };
 }
 
-/** Check whether a parsed catalog candidate genuinely matches the target edition. */
+/** Check whether a parsed catalog candidate genuinely matches the target edition (or its parent collection book). */
 export function matchConfidence(target, candidate) {
   const targetIsbn = normalizeIsbn(target.isbn);
   const candIsbn = normalizeIsbn(candidate.isbn);
@@ -532,13 +532,19 @@ export function matchConfidence(target, candidate) {
     return 'isbn_mismatch';
   }
 
-  const tTitle = normalizePersianText(target.title_fa);
   const cTitle = normalizePersianText(candidate.title);
-  if (!tTitle || !cTitle) return 'low';
-  const titleMatch = tTitle === cTitle || cTitle.startsWith(tTitle) || tTitle.startsWith(cTitle);
+  if (!cTitle) return 'low';
+
+  const matchesTitle = (rawTitle) => {
+    const tTitle = normalizePersianText(rawTitle);
+    if (!tTitle) return false;
+    return tTitle === cTitle || cTitle.startsWith(tTitle) || tTitle.startsWith(cTitle);
+  };
+
+  const titleMatch = matchesTitle(target.title_fa) || matchesTitle(target.book_title_fa);
   if (!titleMatch) return 'low';
 
-  const tPub = normalizePersianText(target.publisher);
+  const tPub = normalizePersianText(target.publisher || target.book_publisher);
   const cPub = normalizePersianText(candidate.publisher);
   const pubMatch = Boolean(tPub && cPub && (cPub.includes(tPub) || tPub.includes(cPub)));
 
@@ -554,6 +560,23 @@ export function matchConfidence(target, candidate) {
   return 'low';
 }
 
+/** Determine whether a candidate matched via the edition title or parent collection book title. */
+export function detectMatchedField(target, candidate) {
+  const cTitle = normalizePersianText(candidate?.title);
+  if (!cTitle) return null;
+  const matchesTitle = (rawTitle) => {
+    const tTitle = normalizePersianText(rawTitle);
+    if (!tTitle) return false;
+    return tTitle === cTitle || cTitle.startsWith(tTitle) || tTitle.startsWith(cTitle);
+  };
+  const edMatch = matchesTitle(target?.title_fa);
+  const bookMatch = matchesTitle(target?.book_title_fa);
+  if (bookMatch && !edMatch) return 'book_title';
+  if (edMatch) return 'edition_title';
+  if (normalizeIsbn(target?.isbn) && normalizeIsbn(candidate?.isbn)) return 'isbn';
+  return null;
+}
+
 /**
  * Evaluate NLAI + ketab.ir candidates for a single edition and decide whether it is safe
  * to auto-approve a first-print year update.
@@ -566,7 +589,11 @@ export function evaluateFirstPrintCandidate(target, candidates = []) {
 
   const usable = candidates
     .filter(Boolean)
-    .map((c) => ({ ...c, confidence: matchConfidence(target, c) }))
+    .map((c) => ({
+      ...c,
+      confidence: matchConfidence(target, c),
+      matched_via: detectMatchedField(target, c),
+    }))
     .filter((c) => c.confidence !== 'low' && c.confidence !== 'isbn_mismatch');
 
   const firstPrintHits = usable.filter(
@@ -602,7 +629,7 @@ export function evaluateFirstPrintCandidate(target, candidates = []) {
     }
   }
 
-  const hasTargetPublisher = Boolean(normalizePersianText(target.publisher));
+  const hasTargetPublisher = Boolean(normalizePersianText(target.publisher || target.book_publisher));
   const uniqueYears = [...new Set(rankedHits.map((h) => h.first_print_year))].sort((a, b) => a - b);
   const earliest = uniqueYears[0];
   const latest = uniqueYears[uniqueYears.length - 1];
@@ -640,6 +667,7 @@ export function evaluateFirstPrintCandidate(target, candidates = []) {
       proposed_year_solar: earliest,
       current_year_solar: null,
       confidence: bestHit.confidence,
+      matched_via: bestHit.matched_via || null,
       reason: `Verified first-print year from ${bestHit.source} (${bestHit.note}).`,
       sources: usable,
     };
@@ -664,6 +692,7 @@ export function evaluateFirstPrintCandidate(target, candidates = []) {
       proposed_year_solar: earliest,
       current_year_solar: currentYear,
       confidence: bestHit.confidence,
+      matched_via: bestHit.matched_via || null,
       reason: `Verified earlier first-print year (${earliest} < ${currentYear}) from ${bestHit.source} (${bestHit.note}).`,
       sources: usable,
     };
@@ -676,6 +705,7 @@ export function evaluateFirstPrintCandidate(target, candidates = []) {
     proposed_year_solar: earliest,
     current_year_solar: currentYear,
     confidence: bestHit.confidence,
+    matched_via: bestHit.matched_via || null,
     reason: `Source year (${earliest}) is later than DB year (${currentYear}); kept DB year.`,
     sources: usable,
   };

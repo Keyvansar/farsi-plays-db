@@ -93,55 +93,66 @@ function BookCard({
   if (book.isbn) {
     bookMetaItems.push({
       key: 'isbn',
-      node: <span dir="ltr">{book.isbn}</span>,
+      node: <span className="font-mono text-[11px]" dir="ltr">{book.isbn}</span>,
     });
   }
 
+  const libraryLabel = libraryEntry
+    ? libraryEntry.reading_status
+      ? getReadingStatusLabel(libraryEntry.reading_status)
+      : libraryEntry.is_owned
+        ? 'دارم'
+        : 'در کتابخانه'
+    : 'افزودن به کتابخانه';
+
   return (
     <article className="catalog-card-item group relative surface-card surface-card-interactive rounded-xl p-4 sm:p-5 has-[h3_button:focus-visible]:ring-2 has-[h3_button:focus-visible]:ring-accent">
-      {/* Header Row */}
-      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-2 sm:gap-4 mb-2.5">
-        <div className="min-w-0 flex-1">
-          <h3 className="text-base sm:text-lg font-bold leading-snug text-ink group-hover:text-accent transition-colors duration-150 line-clamp-3 break-words">
-            <button
-              type="button"
-              aria-label={`نمایش جزئیات کتاب ${book.title_fa}`}
-              onClick={() => onClick?.(book)}
-              onMouseEnter={preloadBookDetailModal}
-              onFocus={preloadBookDetailModal}
-              className="text-start cursor-pointer after:content-[''] after:absolute after:inset-0 focus-visible:outline-none"
-            >
-              <bdi>{book.title_fa}</bdi>
-            </button>
-          </h3>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-start sm:justify-end gap-1.5 shrink-0">
-          {book.is_collection ? (
-            <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-accent-soft text-accent tabular-nums">
-              <Library className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              <span>مجموعه ({formatPersianNumber(book.play_count)} نمایشنامه)</span>
+      {/* Quiet Editorial Top Metadata Kicker (Zero-Pill) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2 text-xs tabular-nums">
+        {book.is_collection ? (
+          <span className="inline-flex items-center gap-1.5 font-semibold text-accent">
+            <Library className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>مجموعه</span>
+            <span aria-hidden="true" className="text-border-strong font-normal">·</span>
+            <span className="font-medium text-ink-muted">
+              {formatPersianNumber(book.play_count)} نمایشنامه
             </span>
-          ) : (
-            <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-subtle text-ink-muted">
-              <BookOpen className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              <span>تک‌نمایشنامه</span>
-            </span>
-          )}
-        </div>
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 font-medium text-ink-muted">
+            <BookOpen className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>تک‌نمایشنامه</span>
+          </span>
+        )}
       </div>
 
-      {/* Authors & Translators */}
-      <div className="space-y-1.5 mb-3.5 text-sm text-ink-muted">
-        <p className="flex items-start gap-1.5 min-w-0">
-          <Feather className="w-3.5 h-3.5 shrink-0 mt-1" strokeWidth={1.75} aria-hidden="true" />
-          <span className="font-medium text-ink leading-snug line-clamp-2 break-words min-w-0">
+      {/* Primary Title */}
+      <div className="mb-3">
+        <h3 className="text-lg sm:text-[1.2rem] font-extrabold leading-snug text-ink text-balance group-hover:text-accent transition-colors duration-150 line-clamp-3 break-words">
+          <button
+            type="button"
+            aria-label={`نمایش جزئیات کتاب ${book.title_fa}`}
+            onClick={() => onClick?.(book)}
+            onMouseEnter={preloadBookDetailModal}
+            onFocus={preloadBookDetailModal}
+            className="text-start cursor-pointer after:content-[''] after:absolute after:inset-0 focus-visible:outline-none"
+          >
+            <bdi>{book.title_fa}</bdi>
+          </button>
+        </h3>
+      </div>
+
+      {/* Authors & Translators Hierarchy */}
+      <div className="space-y-1.5 mb-3">
+        <p className="flex items-start gap-2 min-w-0 text-sm sm:text-[15px]">
+          <Feather className="w-3.5 h-3.5 shrink-0 mt-1.5 text-ink-muted" strokeWidth={1.75} aria-hidden="true" />
+          <span className="font-semibold text-ink leading-snug line-clamp-2 break-words min-w-0">
             <bdi>{joinNamesFromArray(book.playwrights_fa) || 'نامشخص'}</bdi>
           </span>
         </p>
         {book.translators_fa?.length > 0 && (
-          <p className="flex items-start gap-1.5 text-xs min-w-0">
-            <Languages className="w-3.5 h-3.5 shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
+          <p className="flex items-start gap-2 text-xs sm:text-[13px] text-ink-muted min-w-0">
+            <Languages className="w-3.5 h-3.5 shrink-0 mt-1 text-ink-muted" strokeWidth={1.75} aria-hidden="true" />
             <span className="leading-snug line-clamp-2 break-words min-w-0">
               <bdi>{joinNamesFromArray(book.translators_fa)}</bdi>
             </span>
@@ -154,7 +165,7 @@ function BookCard({
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted tabular-nums">
           {bookMetaItems.map((item, idx) => (
             <React.Fragment key={item.key}>
-              {idx > 0 && <span aria-hidden="true" className="text-border-strong">•</span>}
+              {idx > 0 && <span aria-hidden="true" className="text-border-strong">·</span>}
               {item.node}
             </React.Fragment>
           ))}
@@ -296,24 +307,24 @@ function BookCard({
         </div>
       )}
 
-      {/* Dedicated Bottom-Left Library Action Row (matches PlayCard) */}
+      {/* Footer Library Action */}
       {onOpenLibrary && (
-        <div className="mt-3.5 pt-3 border-t border-border flex items-center justify-end">
+        <div className="mt-4 pt-3 border-t border-border flex items-center justify-end">
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onOpenLibrary(book);
-            }}
             aria-label={
               libraryEntry
                 ? `ویرایش وضعیت «${book.title_fa}» در کتابخانهٔ شخصی`
                 : `افزودن «${book.title_fa}» به کتابخانهٔ شخصی`
             }
-            className={`relative z-10 ms-auto shrink-0 min-h-[40px] sm:min-h-[36px] px-3 py-1 rounded-lg border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors duration-150 cursor-pointer ${
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenLibrary(book);
+            }}
+            className={`relative z-10 ms-auto shrink-0 inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-3 py-1 rounded-lg border text-xs font-semibold transition-colors duration-150 cursor-pointer ${
               libraryEntry
-                ? 'bg-accent-soft text-accent border-accent/30 hover:border-accent'
-                : 'bg-surface text-ink-muted border-border hover:border-accent hover:text-accent'
+                ? 'border-accent/35 bg-accent-soft text-accent hover:border-accent'
+                : 'border-border bg-surface text-ink-muted hover:border-accent hover:text-accent'
             }`}
           >
             {libraryEntry ? (
@@ -321,15 +332,7 @@ function BookCard({
             ) : (
               <BookAddIcon className="w-4 h-4 shrink-0" />
             )}
-            <span className="whitespace-nowrap">
-              {libraryEntry
-                ? libraryEntry.reading_status
-                  ? getReadingStatusLabel(libraryEntry.reading_status)
-                  : libraryEntry.is_owned
-                    ? 'دارم'
-                    : 'در کتابخانه'
-                : 'افزودن به کتابخانه'}
-            </span>
+            <span className="whitespace-nowrap">{libraryLabel}</span>
           </button>
         </div>
       )}

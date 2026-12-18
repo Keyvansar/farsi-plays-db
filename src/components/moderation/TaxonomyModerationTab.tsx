@@ -232,27 +232,27 @@ export default function TaxonomyModerationTab() {
   return (
     <section className="space-y-5" aria-label="مدیریت و استانداردسازی برچسب‌ها">
       {/* Compact archival summary strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="rounded-lg border border-border bg-subtle p-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-border rounded-xl border border-border bg-subtle/40 overflow-hidden">
+        <div className="p-3.5">
           <div className="text-xs text-ink-muted">کل برچسب‌ها</div>
           <div className="mt-1 text-xl font-bold text-ink tabular-nums">
             {formatPersianNumber(summary.total)}
           </div>
         </div>
-        <div className="rounded-lg border border-border bg-subtle p-3">
+        <div className="p-3.5">
           <div className="text-xs text-ink-muted">استاندارد و تأییدشده</div>
           <div className="mt-1 text-xl font-bold text-success tabular-nums">
             {formatPersianNumber(summary.approved)}
           </div>
         </div>
-        <div className="rounded-lg border border-border bg-subtle p-3">
+        <div className="p-3.5">
           <div className="text-xs text-ink-muted">در انتظار تأیید</div>
           <div className="mt-1 text-xl font-bold text-warning tabular-nums">
             {formatPersianNumber(summary.pending)}
           </div>
         </div>
-        <div className="rounded-lg border border-border bg-subtle p-3">
-          <div className="text-xs text-ink-muted">برچسب کاربری (نیازمند دسته‌بندی)</div>
+        <div className="p-3.5">
+          <div className="text-xs text-ink-muted">نیازمند دسته‌بندی</div>
           <div className="mt-1 text-xl font-bold text-accent tabular-nums">
             {formatPersianNumber(summary.uncategorized)}
           </div>

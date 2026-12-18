@@ -97,9 +97,9 @@ function formatDiffValue(
 function PayloadField({ label, value, dir }: { label: string; value: unknown; dir?: string }) {
   if (!value && value !== 0 && value !== false) return null;
   return (
-    <div className="flex justify-between items-start py-1.5 border-b border-border last:border-0">
+    <div className="flex justify-between items-start gap-4 py-1.5 border-b border-border/70 last:border-0">
       <span className="text-xs text-ink-muted shrink-0">{label}:</span>
-      <span className="text-sm text-ink font-medium text-end" dir={dir || 'auto'}>
+      <span className="text-sm text-ink font-medium text-end break-words min-w-0" dir={dir || 'auto'}>
         <bdi>{Array.isArray(value) ? value.join('، ') : String(value)}</bdi>
       </span>
     </div>
@@ -337,8 +337,8 @@ export default function SubmissionPayloadDetails({ submission }: { submission: P
                         : String(prod.director_fa || 'نامشخص')}
                     </span>
                     {Boolean(prod.is_premiere) && (
-                      <span className="px-1.5 py-0.5 rounded bg-accent-soft text-accent text-[11px] font-semibold">
-                        نخستین اجرا
+                      <span className="text-accent text-xs font-semibold">
+                        · نخستین اجرا
                       </span>
                     )}
                   </div>
@@ -550,13 +550,11 @@ export default function SubmissionPayloadDetails({ submission }: { submission: P
       )}
 
       {tags.length > 0 && (
-        <div className="bg-subtle rounded-lg p-3 border border-border">
-          <p className="text-xs font-bold text-accent mb-2">برچسب‌ها</p>
-          <div className="flex flex-wrap gap-1.5">
-            {tags.map((tag, i) => (
-              <span key={i} className="px-2 py-0.5 bg-accent-soft text-accent rounded-full text-xs">{tag}</span>
-            ))}
-          </div>
+        <div className="bg-subtle/60 rounded-lg p-3 border border-border">
+          <p className="text-xs font-bold text-accent mb-1.5">برچسب‌ها</p>
+          <p className="text-xs text-ink leading-relaxed">
+            <bdi>{tags.join(' · ')}</bdi>
+          </p>
         </div>
       )}
 

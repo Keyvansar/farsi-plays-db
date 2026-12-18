@@ -129,7 +129,7 @@ async function fetchSupabaseEditions({ missingOnly, isbnOnly }) {
   for (let from = 0; ; from += pageSize) {
     const query = new URLSearchParams({
       select:
-        'id,work_id,book_id,title_fa,publisher,isbn,publication_year_solar,translator_fa,works(playwright_fa)',
+        'id,work_id,book_id,title_fa,publisher,isbn,publication_year_solar,translator_fa,is_in_collection,works(playwright_fa),books(title_fa,is_collection,publisher,isbn)',
       order: 'created_at.asc',
     });
     if (missingOnly) query.set('publication_year_solar', 'is.null');
@@ -153,8 +153,12 @@ async function fetchSupabaseEditions({ missingOnly, isbnOnly }) {
         work_id: r.work_id,
         book_id: r.book_id || null,
         title_fa: r.title_fa || '',
-        publisher: r.publisher || '',
-        isbn: r.isbn || '',
+        book_title_fa: r.books?.title_fa || '',
+        book_is_collection: Boolean(r.books?.is_collection || r.is_in_collection),
+        book_publisher: r.books?.publisher || '',
+        book_isbn: r.books?.isbn || '',
+        publisher: r.publisher || r.books?.publisher || '',
+        isbn: r.isbn || r.books?.isbn || '',
         publication_year_solar: r.publication_year_solar ?? null,
         translator_fa: Array.isArray(r.translator_fa) ? r.translator_fa : [],
         playwright_fa: Array.isArray(r.works?.playwright_fa) ? r.works.playwright_fa : [],
@@ -310,7 +314,8 @@ function createKetabClient(delayMs) {
       const errors = [];
       const title = String(target.title_fa || '').trim();
       const pubClean = normalizePersianText(target.publisher || '');
-      const primaryAuthor = Array.isArray(target.playwright_fa) ? target.playwright_fa[0] || '' : '';
+      const authorsList = Array.isArray(target.playwright_fa) ? target.playwright_fa.filter(Boolean) : [];
+      const primaryAuthor = authorsList.length === 1 ? authorsList[0] : '';
       const authorTokens = normalizePersianText(primaryAuthor).split(' ').filter((t) => t.length >= 2);
       const authorLastName = authorTokens.length > 0 ? authorTokens[authorTokens.length - 1] : '';
       if (!title) return { candidates, errors };
@@ -346,10 +351,20 @@ function createKetabClient(delayMs) {
         await sleep(delayMs);
         await safeSearch({ title, publisher: pubClean, authorLastName, firstPrintOnly: false });
       }
-      // 3. Fallback without publisher only if we have authorLastName (avoids Kestrel HTTP/1.1 0 on bare common titles)
+      // 3. If a book title contains a subtitle or colon (e.g., "عنوان: زیرعنوان"), try the lead segment
+      const leadTitle = title.split(/[:：—–(]/)[0].trim();
+      if (!hasAnyUsableMatch() && leadTitle && leadTitle.length >= 3 && leadTitle !== title) {
+        if (pubClean) await sleep(delayMs);
+        await safeSearch({ title: leadTitle, publisher: pubClean, authorLastName, firstPrintOnly: true });
+        if (pubClean && !hasMatchedFirstPrint()) {
+          await sleep(delayMs);
+          await safeSearch({ title: leadTitle, publisher: pubClean, authorLastName, firstPrintOnly: false });
+        }
+      }
+      // 4. Fallback without publisher only if we have authorLastName (avoids Kestrel HTTP/1.1 0 on bare common titles)
       if (!hasAnyUsableMatch() && authorLastName) {
         if (pubClean) await sleep(delayMs);
-        await safeSearch({ title, publisher: '', authorLastName, firstPrintOnly: true });
+        await safeSearch({ title: leadTitle || title, publisher: '', authorLastName, firstPrintOnly: true });
       } else if (!pubClean && !authorLastName) {
         await safeSearch({ title, publisher: '', authorLastName: '', firstPrintOnly: true });
       }
@@ -429,8 +444,12 @@ async function runCommand(flags) {
         work_id: r.work_id || null,
         book_id: r.book_id || null,
         title_fa: r.title_fa || '',
-        publisher: r.publisher || '',
-        isbn: r.isbn || '',
+        book_title_fa: r.book_title_fa || '',
+        book_is_collection: Boolean(r.book_is_collection || r.is_in_collection),
+        book_publisher: r.book_publisher || '',
+        book_isbn: r.book_isbn || '',
+        publisher: r.publisher || r.book_publisher || '',
+        isbn: r.isbn || r.book_isbn || '',
         publication_year_solar: r.publication_year_solar ?? null,
         translator_fa: Array.isArray(r.translator_fa) ? r.translator_fa : [],
         playwright_fa: Array.isArray(r.playwright_fa) ? r.playwright_fa : [],
@@ -440,6 +459,19 @@ async function runCommand(flags) {
     editions = await fetchSupabaseEditions({ missingOnly, isbnOnly });
   }
 
+  // Count how many editions share each book_id so multi-play collections are detected even if book_is_collection is false
+  const bookCounts = new Map();
+  const bookAuthors = new Map();
+  for (const ed of editions) {
+    if (!ed.book_id) continue;
+    bookCounts.set(ed.book_id, (bookCounts.get(ed.book_id) || 0) + 1);
+    const set = bookAuthors.get(ed.book_id) || new Set();
+    for (const a of ed.playwright_fa || []) {
+      if (a) set.add(a);
+    }
+    bookAuthors.set(ed.book_id, set);
+  }
+
   const slice = editions.slice(offset, limit != null ? offset + limit : undefined);
   console.log(
     `Loaded ${editions.length} candidate edition(s); processing ${slice.length} (source=${source}, delay=${delayMs}ms)...`
@@ -447,6 +479,25 @@ async function runCommand(flags) {
 
   const ketabClient = source === 'ketab' || source === 'both' ? createKetabClient(delayMs) : null;
   const nlaiClient = source === 'nlai' || source === 'both' ? createNlaiClient(delayMs) : null;
+  const bookLookupCache = new Map();
+  let cacheHits = 0;
+
+  const lookupSourceSet = async (queryTarget) => {
+    const candidates = [];
+    const errors = [];
+    if (ketabClient) {
+      const res = await ketabClient.lookup(queryTarget);
+      candidates.push(...res.candidates);
+      errors.push(...res.errors);
+    }
+    if (nlaiClient) {
+      if (ketabClient) await sleep(delayMs);
+      const res = await nlaiClient.lookup(queryTarget);
+      candidates.push(...res.candidates);
+      errors.push(...res.errors);
+    }
+    return { candidates, errors };
+  };
 
   const items = [];
   const summary = {
@@ -461,24 +512,78 @@ async function runCommand(flags) {
 
   for (let i = 0; i < slice.length; i++) {
     const target = slice[i];
-    const manualUrls = buildManualSearchUrls(target);
+    const isCollection = Boolean(
+      target.book_id && (target.book_is_collection || (bookCounts.get(target.book_id) || 0) > 1)
+    );
+    const hasDistinctBookTitle = Boolean(
+      target.book_title_fa &&
+        normalizePersianText(target.book_title_fa) !== normalizePersianText(target.title_fa)
+    );
+    const manualUrls = buildManualSearchUrls({
+      title_fa: isCollection && target.book_title_fa ? target.book_title_fa : target.title_fa,
+      isbn: target.isbn,
+    });
+
     const allCandidates = [];
     const errors = [];
+    let lookupMode = 'edition_title';
+    let didNetworkCall = false;
 
-    if (ketabClient) {
-      const res = await ketabClient.lookup(target);
+    if (isCollection && target.book_id && target.book_title_fa) {
+      if (bookLookupCache.has(target.book_id)) {
+        const cached = bookLookupCache.get(target.book_id);
+        allCandidates.push(...cached.candidates);
+        errors.push(...cached.errors);
+        lookupMode = 'book_title_cached';
+        cacheHits++;
+      } else {
+        didNetworkCall = true;
+        const bookAuthorsArr = [...(bookAuthors.get(target.book_id) || new Set())];
+        const bookTarget = {
+          ...target,
+          title_fa: target.book_title_fa,
+          publisher: target.book_publisher || target.publisher,
+          isbn: target.book_isbn || target.isbn,
+          playwright_fa: bookAuthorsArr.length > 0 ? bookAuthorsArr : target.playwright_fa,
+        };
+        const res = await lookupSourceSet(bookTarget);
+        bookLookupCache.set(target.book_id, res);
+        allCandidates.push(...res.candidates);
+        errors.push(...res.errors);
+        lookupMode = 'book_title';
+      }
+
+      // If the cached/fresh book-title lookup had no usable match, fall back once to searching by edition title
+      const evalFromBook = evaluateFirstPrintCandidate(target, allCandidates);
+      if (evalFromBook.status === 'not_found' && hasDistinctBookTitle) {
+        if (didNetworkCall) await sleep(delayMs);
+        didNetworkCall = true;
+        const fallbackRes = await lookupSourceSet(target);
+        allCandidates.push(...fallbackRes.candidates);
+        errors.push(...fallbackRes.errors);
+        lookupMode = 'book_title_fallback_edition';
+      }
+    } else {
+      didNetworkCall = true;
+      const res = await lookupSourceSet(target);
       allCandidates.push(...res.candidates);
       errors.push(...res.errors);
     }
-    if (nlaiClient) {
-      if (ketabClient) await sleep(delayMs);
-      const res = await nlaiClient.lookup(target);
-      allCandidates.push(...res.candidates);
-      errors.push(...res.errors);
-    }
+
     if (errors.length > 0) summary.fetch_errors++;
 
-    const evaluation = evaluateFirstPrintCandidate(target, allCandidates);
+    // Deduplicate combined candidates by URL before evaluation
+    const seenUrls = new Set();
+    const uniqueCandidates = [];
+    for (const c of allCandidates) {
+      if (c?.url) {
+        if (seenUrls.has(c.url)) continue;
+        seenUrls.add(c.url);
+      }
+      uniqueCandidates.push(c);
+    }
+
+    const evaluation = evaluateFirstPrintCandidate(target, uniqueCandidates);
     summary[evaluation.status] = (summary[evaluation.status] || 0) + 1;
 
     items.push({
@@ -486,6 +591,9 @@ async function runCommand(flags) {
       work_id: target.work_id,
       book_id: target.book_id,
       title_fa: target.title_fa,
+      book_title_fa: target.book_title_fa || null,
+      book_is_collection: isCollection,
+      lookup_mode: lookupMode,
       publisher: target.publisher,
       isbn: target.isbn,
       playwright_fa: target.playwright_fa,
@@ -501,15 +609,16 @@ async function runCommand(flags) {
         total_candidates: editions.length,
         processed_count: items.length,
         approved_count: items.filter((x) => x.approved).length,
+        book_cache_hits: cacheHits,
         summary,
         items,
       });
       console.log(
-        `Progress: ${i + 1}/${slice.length} | approved=${items.filter((x) => x.approved).length} | match=${summary.match} | reprint_only=${summary.reprint_only} | errors=${summary.fetch_errors}`
+        `Progress: ${i + 1}/${slice.length} | approved=${items.filter((x) => x.approved).length} | match=${summary.match} | reprint_only=${summary.reprint_only} | cache_hits=${cacheHits} | errors=${summary.fetch_errors}`
       );
     }
 
-    if (i + 1 < slice.length) await sleep(delayMs);
+    if (didNetworkCall && i + 1 < slice.length) await sleep(delayMs);
   }
 
   console.log(`Saved report to ${outPath}`);

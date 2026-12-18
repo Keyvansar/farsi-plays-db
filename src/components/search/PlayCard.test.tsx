@@ -155,21 +155,68 @@ describe('PlayCard', () => {
 
   it('has accessible button role and is focusable via keyboard', () => {
     render(<PlayCard edition={mockEdition} onClick={vi.fn()} />);
-    const cardButton = screen.getByRole('button');
+    const cardButton = screen.getByRole('button', {
+      name: `نمایش جزئیات نمایشنامه ${mockEdition.title_fa}`,
+    });
     expect(cardButton).toBeInTheDocument();
     expect(cardButton.tabIndex).toBe(0);
   });
 
+  it('renders original and English titles right-aligned inside rtl paragraph with ltr bdi', () => {
+    const bilingualEdition: Edition = {
+      ...mockEdition,
+      works: {
+        ...mockEdition.works!,
+        original_title: 'Вишнёвый сад',
+        title_en: 'The Cherry Orchard',
+      },
+    };
+    render(<PlayCard edition={bilingualEdition} onClick={vi.fn()} />);
+
+    const origNode = screen.getByText('Вишнёвый сад');
+    const enNode = screen.getByText('The Cherry Orchard');
+    expect(origNode).toHaveAttribute('dir', 'ltr');
+    expect(enNode).toHaveAttribute('dir', 'ltr');
+    expect(origNode.closest('p')).toHaveAttribute('dir', 'rtl');
+    expect(origNode.closest('p')).toHaveClass('text-start');
+  });
+
+  it('omits copy-link and open-page quick actions and renders only the library button when enabled', async () => {
+    const onOpenLibrary = vi.fn();
+    const mockOnClick = vi.fn();
+
+    render(
+      <PlayCard
+        edition={mockEdition}
+        onClick={mockOnClick}
+        onOpenLibrary={onOpenLibrary}
+      />,
+    );
+
+    expect(screen.queryByRole('link', { name: /باز کردن صفحهٔ اختصاصی/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /کپی پیوند/ })).not.toBeInTheDocument();
+
+    const libraryBtn = screen.getByRole('button', { name: 'افزودن به کتابخانه' });
+    await userEvent.click(libraryBtn);
+    expect(onOpenLibrary).toHaveBeenCalledTimes(1);
+    expect(onOpenLibrary).toHaveBeenCalledWith(mockEdition);
+    expect(mockOnClick).not.toHaveBeenCalled();
+  });
+
   it('renders correct aria-label for screen readers', () => {
     render(<PlayCard edition={mockEdition} onClick={vi.fn()} />);
-    const cardButton = screen.getByRole('button');
+    const cardButton = screen.getByRole('button', {
+      name: `نمایش جزئیات نمایشنامه ${mockEdition.title_fa}`,
+    });
     expect(cardButton).toHaveAttribute('aria-label', `نمایش جزئیات نمایشنامه ${mockEdition.title_fa}`);
   });
 
   it('triggers onClick when clicked with a mouse', async () => {
     const mockOnClick = vi.fn();
     render(<PlayCard edition={mockEdition} onClick={mockOnClick} />);
-    const cardButton = screen.getByRole('button');
+    const cardButton = screen.getByRole('button', {
+      name: `نمایش جزئیات نمایشنامه ${mockEdition.title_fa}`,
+    });
     await userEvent.click(cardButton);
     expect(mockOnClick).toHaveBeenCalledTimes(1);
     expect(mockOnClick).toHaveBeenCalledWith(mockEdition);
@@ -178,7 +225,9 @@ describe('PlayCard', () => {
   it('triggers onClick when Enter key is pressed', async () => {
     const mockOnClick = vi.fn();
     render(<PlayCard edition={mockEdition} onClick={mockOnClick} />);
-    const cardButton = screen.getByRole('button');
+    const cardButton = screen.getByRole('button', {
+      name: `نمایش جزئیات نمایشنامه ${mockEdition.title_fa}`,
+    });
     cardButton.focus();
     await userEvent.keyboard('{Enter}');
     expect(mockOnClick).toHaveBeenCalledTimes(1);
@@ -187,7 +236,9 @@ describe('PlayCard', () => {
   it('triggers onClick when Space key is pressed', async () => {
     const mockOnClick = vi.fn();
     render(<PlayCard edition={mockEdition} onClick={mockOnClick} />);
-    const cardButton = screen.getByRole('button');
+    const cardButton = screen.getByRole('button', {
+      name: `نمایش جزئیات نمایشنامه ${mockEdition.title_fa}`,
+    });
     cardButton.focus();
     await userEvent.keyboard(' ');
     expect(mockOnClick).toHaveBeenCalledTimes(1);

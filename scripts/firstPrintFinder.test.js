@@ -210,4 +210,49 @@ describe('firstPrintFinder helpers', () => {
     expect(fillOnly.editionsUpdated).toBe(1);
     expect(fillOnly.sql).not.toContain('1358');
   });
+
+  it('matches anthology plays via parent collection book_title_fa while enforcing publisher guard', () => {
+    const playInCollection = {
+      edition_id: '44444444-4444-4444-4444-444444444444',
+      book_id: '55555555-5555-5555-5555-555555555555',
+      title_fa: 'دون پرلیم‌پلین و عشق او به بلیسا در باغش',
+      book_title_fa: 'مجموعه نمایشنامه‌های لورکا',
+      book_is_collection: true,
+      publisher: 'نشر نوروز هنر',
+      playwright_fa: ['فدریکو گارسیا لورکا'],
+      publication_year_solar: 1396,
+    };
+
+    const hit = evaluateFirstPrintCandidate(playInCollection, [
+      {
+        source: 'ketab',
+        title: 'مجموعه نمایشنامه‌های لورکا',
+        author: 'گارسیالورکا، فدریکو',
+        publisher: 'موسسه فرهنگی هنری نوروز هنر',
+        is_first_print: true,
+        first_print_year: 1382,
+        print_number: 1,
+        note: 'ketab_card_print_1',
+      },
+    ]);
+    expect(hit.status).toBe('earlier_first_print');
+    expect(hit.approved).toBe(true);
+    expect(hit.proposed_year_solar).toBe(1382);
+    expect(hit.matched_via).toBe('book_title');
+
+    const wrongPub = evaluateFirstPrintCandidate(playInCollection, [
+      {
+        source: 'ketab',
+        title: 'مجموعه نمایشنامه‌های لورکا',
+        author: 'گارسیالورکا، فدریکو',
+        publisher: 'نشر دیگر',
+        is_first_print: true,
+        first_print_year: 1378,
+        print_number: 1,
+        note: 'ketab_card_print_1',
+      },
+    ]);
+    expect(wrongPub.status).toBe('needs_review');
+    expect(wrongPub.approved).toBe(false);
+  });
 });
