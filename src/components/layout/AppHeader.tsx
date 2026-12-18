@@ -18,6 +18,7 @@ import {
   Moon,
   PlusCircle,
   Search,
+  ShieldCheck,
   Sun,
   Theater,
   User,
@@ -74,6 +75,7 @@ const PRIMARY_NAV_ITEMS: PrimaryNavItem[] = [
 interface AppHeaderProps {
   user: SupabaseUser | null;
   canModerate: boolean;
+  isAdmin?: boolean;
   displayName: string;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
@@ -98,6 +100,7 @@ const mobileDrawerLinkClass = (active: boolean) =>
 export default function AppHeader({
   user,
   canModerate,
+  isAdmin = false,
   displayName,
   theme,
   onToggleTheme,
@@ -365,7 +368,8 @@ export default function AppHeader({
                   className={`inline-flex items-center gap-1.5 min-h-[38px] px-2.5 py-1.5 rounded-lg border text-sm font-medium whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer ${
                     profileMenuOpen ||
                     isActive('/account') ||
-                    isActive('/moderate')
+                    isActive('/moderate') ||
+                    isActive('/admin')
                       ? 'bg-accent-soft border-accent/35 text-accent font-semibold'
                       : isHomePage
                         ? 'border-transparent text-ink-muted hover:text-ink hover:bg-subtle/70'
@@ -407,6 +411,22 @@ export default function AppHeader({
                     >
                       <ClipboardCheck className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                       <span>کارتابل بررسی</span>
+                    </Link>
+                  )}
+
+                  {isAdmin && (
+                    <Link
+                      to="/admin"
+                      role="menuitem"
+                      onClick={closeProfileMenu}
+                      className={`flex items-center gap-2.5 px-3.5 py-2.5 text-sm font-medium transition-colors ${
+                        isActive('/admin')
+                          ? 'bg-danger-soft text-danger font-semibold'
+                          : 'text-danger hover:bg-danger-soft/70'
+                      }`}
+                    >
+                      <ShieldCheck className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                      <span>مدیریت سیستم</span>
                     </Link>
                   )}
 
@@ -592,6 +612,22 @@ export default function AppHeader({
                     >
                       <ClipboardCheck className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                       <span>کارتابل بررسی</span>
+                    </Link>
+                  )}
+
+                  {isAdmin && (
+                    <Link
+                      to="/admin"
+                      onClick={closeMobileMenu}
+                      aria-current={isActive('/admin') ? 'page' : undefined}
+                      className={`flex items-center gap-2.5 min-h-[42px] px-2.5 py-1.5 rounded-lg text-sm font-medium w-full active:scale-[0.99] transition-colors mobile-drawer-item ${
+                        isActive('/admin')
+                          ? 'bg-danger-soft text-danger font-semibold'
+                          : 'text-danger hover:bg-danger-soft'
+                      }`}
+                    >
+                      <ShieldCheck className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                      <span>مدیریت سیستم</span>
                     </Link>
                   )}
 
