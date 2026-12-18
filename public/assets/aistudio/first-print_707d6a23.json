@@ -1,0 +1,1600 @@
+{
+  "generated_at": "2026-12-18T22:04:51.501Z",
+  "source": "ketab",
+  "total_candidates": 1161,
+  "processed_count": 50,
+  "approved_count": 9,
+  "summary": {
+    "fill_missing": 0,
+    "earlier_first_print": 9,
+    "match": 7,
+    "needs_review": 8,
+    "reprint_only": 1,
+    "not_found": 25,
+    "fetch_errors": 0
+  },
+  "items": [
+    {
+      "edition_id": "1681ed61-917c-4d30-ab03-1f164c627a6b",
+      "work_id": "d2aca610-8d4c-42fe-998e-8d6664c828ce",
+      "book_id": "3334d543-290e-48dd-b9fb-46c691b33565",
+      "title_fa": "دست من",
+      "publisher": "نشر نوروز هنر",
+      "isbn": "978-964-7109-67-3",
+      "playwright_fa": [
+        "تیم کراوچ"
+      ],
+      "status": "earlier_first_print",
+      "approved": true,
+      "proposed_year_solar": 1399,
+      "current_year_solar": 1402,
+      "confidence": "title_author_publisher",
+      "reason": "Verified earlier first-print year (1399 < 1402) from ketab (ketab_card_print_1).",
+      "sources": [
+        {
+          "source": "ketab",
+          "url": "https://ketab.ir/book/474cfef6-88a4-473c-87e3-9cd962d153bd",
+          "title": "دست من - درخت بلوط - انگلستان - مولف: چهار نمایشنامه برای تماشگران معاصر",
+          "author": "نويسنده: کراوچ ، تیم - مترجم: سررشته ، کیوان - مترجم: فلاح‌فر ، سپیده",
+          "publisher": "موسسه فرهنگی هنری نوروز هنر",
+          "isbn": "",
+          "first_print_year": 1399,
+          "is_first_print": true,
+          "print_number": 1,
+          "later_years": [],
+          "note": "ketab_card_print_1",
+          "confidence": "title_author_publisher"
+        }
+      ],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789647109673",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "717215f3-33e9-4631-b74d-e033976b2206",
+      "work_id": "c4b6d0d2-a163-4e07-bc2c-c0a990648ed8",
+      "book_id": "fd605cd9-2d82-4516-9e69-33b8192cf353",
+      "title_fa": "قبیله‌ها",
+      "publisher": "نشر نوروز هنر",
+      "isbn": "978-964-7109-68-0",
+      "playwright_fa": [
+        "نینا رین"
+      ],
+      "status": "match",
+      "approved": false,
+      "proposed_year_solar": 1399,
+      "current_year_solar": 1399,
+      "confidence": "title_author_publisher",
+      "reason": "Current DB year already matches verified first-print year.",
+      "sources": [
+        {
+          "source": "ketab",
+          "url": "https://ketab.ir/book/c357b722-54b2-45f7-a60a-6b2d35f261d6",
+          "title": "قبیله‌ها",
+          "author": "نويسنده: رین ، نینا - مترجم: احمدی ، عاطفه",
+          "publisher": "موسسه فرهنگی هنری نوروز هنر",
+          "isbn": "",
+          "first_print_year": 1399,
+          "is_first_print": true,
+          "print_number": 1,
+          "later_years": [],
+          "note": "ketab_card_print_1",
+          "confidence": "title_author_publisher"
+        }
+      ],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789647109680",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "93ef927b-6c08-4f10-8513-b5457f7ec6fe",
+      "work_id": "bc776e4d-8dfc-4667-a3d1-1b1c2a0aef17",
+      "book_id": "ffcb0e34-fc4d-4b04-b2ce-6092e30ee13c",
+      "title_fa": "ایوانف",
+      "publisher": "نشر قطره",
+      "isbn": "978-964-341-258-6",
+      "playwright_fa": [
+        "آنتون چخوف"
+      ],
+      "status": "earlier_first_print",
+      "approved": true,
+      "proposed_year_solar": 1382,
+      "current_year_solar": 1405,
+      "confidence": "title_author_publisher",
+      "reason": "Verified earlier first-print year (1382 < 1405) from ketab (ketab_card_print_1).",
+      "sources": [
+        {
+          "source": "ketab",
+          "url": "https://ketab.ir/book/f83c62d9-c214-4728-938a-abc329a0c3d1",
+          "title": "ایوانف",
+          "author": "نويسنده: چخوف ، آنتون‌پاولوویچ - مترجم: حمیدیان ، سعید",
+          "publisher": "نشر قطره",
+          "isbn": "",
+          "first_print_year": 1382,
+          "is_first_print": true,
+          "print_number": 1,
+          "later_years": [],
+          "note": "ketab_card_print_1",
+          "confidence": "title_author_publisher"
+        }
+      ],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789643412586",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "1c83ef2d-31d7-4520-80ce-d1c0298f3e30",
+      "work_id": "e4f1fdf6-8f42-40ec-b561-502204975874",
+      "book_id": "97bcb30f-1ce8-4f03-b7a2-2d49e778e0e1",
+      "title_fa": "گلن‌گری گلن راس",
+      "publisher": "انتشارات نیلا",
+      "isbn": "978-964-8573-44-2",
+      "playwright_fa": [
+        "دیوید ممت"
+      ],
+      "status": "needs_review",
+      "approved": false,
+      "proposed_year_solar": 1403,
+      "current_year_solar": 1377,
+      "confidence": "title_author",
+      "reason": "Found matching title/author at different publisher(s); verify edition before applying.",
+      "sources": [
+        {
+          "source": "ketab",
+          "url": "https://ketab.ir/book/e852ad5b-5cc1-4a88-b1f8-4a4fc238138e",
+          "title": "گلن‌گری گلن راس",
+          "author": "نويسنده: ممت ، دیوید - مترجم: مظفری ، لیلی - ويراستار: غلامی ، مرضیه",
+          "publisher": "یکشنبه",
+          "isbn": "",
+          "first_print_year": 1403,
+          "is_first_print": true,
+          "print_number": 1,
+          "later_years": [],
+          "note": "ketab_card_print_1",
+          "confidence": "title_author"
+        }
+      ],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789648573442",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "897edd4d-a70a-4c20-8307-35b717735711",
+      "work_id": "17c34127-e710-4eec-9002-e768f72a9dfc",
+      "book_id": "d47385e7-6802-48d2-9480-169bb2087266",
+      "title_fa": "شاه اوبو",
+      "publisher": "نشر نوروز هنر",
+      "isbn": "978-964-7109-36-9",
+      "playwright_fa": [
+        "آلفرد ژاری"
+      ],
+      "status": "needs_review",
+      "approved": false,
+      "proposed_year_solar": 1396,
+      "current_year_solar": 1386,
+      "confidence": "title_author",
+      "reason": "Found matching title/author at different publisher(s); verify edition before applying.",
+      "sources": [
+        {
+          "source": "ketab",
+          "url": "https://ketab.ir/book/b53196c0-6085-4176-8103-7954c804a6f7",
+          "title": "شاه اوبو (نخستین نمایش‌نامه‌ی ابزورد جهان)",
+          "author": "نويسنده: ژاری ، آلفرد - مترجم: طهماسبی‌نمینی ، زهرا - ويراستار: مفتاحی ، محمد",
+          "publisher": "گل آذین",
+          "isbn": "",
+          "first_print_year": 1396,
+          "is_first_print": true,
+          "print_number": 1,
+          "later_years": [],
+          "note": "ketab_card_print_1",
+          "confidence": "title_author"
+        }
+      ],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789647109369",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "fdd72388-07c2-4938-8b1c-a76a2583a3f2",
+      "work_id": "96df58d7-60a9-4eaf-a82c-9498650ee2f7",
+      "book_id": "7a4f492d-9d2d-4a01-a465-bb90bb2fec36",
+      "title_fa": "هنری پنجم",
+      "publisher": "نشر قطره",
+      "isbn": "964-341-533-3",
+      "playwright_fa": [
+        "ویلیام شکسپیر"
+      ],
+      "status": "earlier_first_print",
+      "approved": true,
+      "proposed_year_solar": 1371,
+      "current_year_solar": 1387,
+      "confidence": "title_author_publisher",
+      "reason": "Verified earlier first-print year (1371 < 1387) from ketab (ketab_card_print_1).",
+      "sources": [
+        {
+          "source": "ketab",
+          "url": "https://ketab.ir/book/ac842be9-2c0f-4635-9321-86ca74171bde",
+          "title": "هنری پنجم",
+          "author": "نويسنده: شکسپیر ، ویلیام - مترجم: خزایی ، احمد",
+          "publisher": "نشر قطره",
+          "isbn": "",
+          "first_print_year": 1371,
+          "is_first_print": true,
+          "print_number": 1,
+          "later_years": [],
+          "note": "ketab_card_print_1",
+          "confidence": "title_author_publisher"
+        }
+      ],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9643415333",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "06e96c82-f523-47c4-ace5-cbb6d39f8be6",
+      "work_id": "367ffdd9-1437-4800-8b06-6dc8e7c35a03",
+      "book_id": "0b76675f-9ab3-4aef-833a-745b63f674be",
+      "title_fa": "اُبلوموف",
+      "publisher": "نشر بیدگل",
+      "isbn": "978-600-5193-30-5",
+      "playwright_fa": [
+        "مارسل کوولیه"
+      ],
+      "status": "earlier_first_print",
+      "approved": true,
+      "proposed_year_solar": 1390,
+      "current_year_solar": 1402,
+      "confidence": "title_author_publisher",
+      "reason": "Verified earlier first-print year (1390 < 1402) from ketab (ketab_card_print_1).",
+      "sources": [
+        {
+          "source": "ketab",
+          "url": "https://ketab.ir/book/e6cb1a8c-21a1-420f-b34c-47f0b5c43971",
+          "title": "ابلوموف: بر اساس رمان ابلوموف نوشته ا.اگنچاروف",
+          "author": "نويسنده: کوولیه ، مارسل - مترجم: خاکی ، محمدرضا - ويراستار: هاشمیان ، آزاده",
+          "publisher": "بیدگل",
+          "isbn": "",
+          "first_print_year": 1390,
+          "is_first_print": true,
+          "print_number": 1,
+          "later_years": [],
+          "note": "ketab_card_print_1",
+          "confidence": "title_author_publisher"
+        }
+      ],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9786005193305",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "b440f081-9519-4baa-ad3b-15251215caa6",
+      "work_id": "2ba5f466-1738-4d57-a58a-422afb40c3dd",
+      "book_id": "27a25288-caa9-41ab-be05-1a51c4c0862b",
+      "title_fa": "ترکه‌ها و استخوان‌ها",
+      "publisher": "نشر قطره",
+      "isbn": "978-600-119-044-5",
+      "playwright_fa": [
+        "دیوید ریب"
+      ],
+      "status": "match",
+      "approved": false,
+      "proposed_year_solar": 1389,
+      "current_year_solar": 1389,
+      "confidence": "title_author_publisher",
+      "reason": "Current DB year already matches verified first-print year.",
+      "sources": [
+        {
+          "source": "ketab",
+          "url": "https://ketab.ir/book/61376356-eb9a-42f5-b74b-cd9b53a36bdd",
+          "title": "ترکه‌ها و استخوان‌ها: نمایشی در دو پرده",
+          "author": "نويسنده: ریب ، دیوید - مترجم: چینی‌فروشان ، صمد",
+          "publisher": "نشر قطره",
+          "isbn": "",
+          "first_print_year": 1389,
+          "is_first_print": true,
+          "print_number": 1,
+          "later_years": [],
+          "note": "ketab_card_print_1",
+          "confidence": "title_author_publisher"
+        }
+      ],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9786001190445",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "840d403f-3ae7-4e10-9b7c-0abcde06c296",
+      "work_id": "2c1a8922-ac40-4fb7-9fd1-dc14f071b2a1",
+      "book_id": "3891fdf1-d551-4e76-9dcc-20d471e839dc",
+      "title_fa": "اتللو",
+      "publisher": "نشر قطره",
+      "isbn": "978-964-341-603-4",
+      "playwright_fa": [
+        "ویلیام شکسپیر"
+      ],
+      "status": "earlier_first_print",
+      "approved": true,
+      "proposed_year_solar": 1385,
+      "current_year_solar": 1403,
+      "confidence": "title_author_publisher",
+      "reason": "Verified earlier first-print year (1385 < 1403) from ketab (ketab_card_print_1).",
+      "sources": [
+        {
+          "source": "ketab",
+          "url": "https://ketab.ir/book/b012c325-1ee6-4909-a384-223e6a2d6cc6",
+          "title": "اتللو",
+          "author": "نويسنده: شکسپیر ، ویلیام - مترجم: نوشین ، عبدالحسین",
+          "publisher": "نشر قطره",
+          "isbn": "",
+          "first_print_year": 1385,
+          "is_first_print": true,
+          "print_number": 1,
+          "later_years": [],
+          "note": "ketab_card_print_1",
+          "confidence": "title_author_publisher"
+        }
+      ],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789643416034",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "f3a4da89-07c7-4894-bc67-1ea1825a32f1",
+      "work_id": "d7fb5cb3-4547-4c1b-9710-68405fb05f61",
+      "book_id": "a3664758-5aa1-4b3f-901c-2d6cb7d0292e",
+      "title_fa": "ارثیه ایرانی",
+      "publisher": "نشر قطره",
+      "isbn": "978-964-341-584-6",
+      "playwright_fa": [
+        "اکبر رادی"
+      ],
+      "status": "match",
+      "approved": false,
+      "proposed_year_solar": 1385,
+      "current_year_solar": 1385,
+      "confidence": "title_author_publisher",
+      "reason": "Current DB year already matches verified first-print year.",
+      "sources": [
+        {
+          "source": "ketab",
+          "url": "https://ketab.ir/book/4a3cbf1a-09bd-42e6-98c2-20cfec26c19f",
+          "title": "ارثیه ایرانی",
+          "author": "نويسنده: رادی ، اکبر",
+          "publisher": "نشر قطره",
+          "isbn": "",
+          "first_print_year": 1385,
+          "is_first_print": true,
+          "print_number": 1,
+          "later_years": [],
+          "note": "ketab_card_print_1",
+          "confidence": "title_author_publisher"
+        }
+      ],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789643415846",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "be70de3c-1f8f-49a7-863a-05959b6f9e2d",
+      "work_id": "0f8b0f5b-663f-40fc-9e40-20e33005da93",
+      "book_id": "25cbfb10-3ef5-49c1-8e7f-dfa2449368b4",
+      "title_fa": "به تونل نزدیک می‌شوید",
+      "publisher": "نشر نوروز هنر",
+      "isbn": "978-964-7109-61-1",
+      "playwright_fa": [
+        "مهدی چاکری"
+      ],
+      "status": "not_found",
+      "approved": false,
+      "proposed_year_solar": null,
+      "current_year_solar": 1396,
+      "confidence": "none",
+      "reason": "No verified first-print record found.",
+      "sources": [],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789647109611",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "5e36b14d-e6f2-4142-b1c7-acd20ec60506",
+      "work_id": "eac5830f-8875-4996-8e0f-e492678c19d8",
+      "book_id": "25cbfb10-3ef5-49c1-8e7f-dfa2449368b4",
+      "title_fa": "نسبیت خاص",
+      "publisher": "نشر نوروز هنر",
+      "isbn": "978-964-7109-61-1",
+      "playwright_fa": [
+        "بهار کاتوزی"
+      ],
+      "status": "not_found",
+      "approved": false,
+      "proposed_year_solar": null,
+      "current_year_solar": 1396,
+      "confidence": "none",
+      "reason": "No verified first-print record found.",
+      "sources": [],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789647109611",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "5ca04075-f2fd-46ce-b186-a5e145945be4",
+      "work_id": "5a629b63-18f4-45e7-a2d6-be67cff0cedf",
+      "book_id": "25cbfb10-3ef5-49c1-8e7f-dfa2449368b4",
+      "title_fa": "آپارتـ/مان",
+      "publisher": "نشر نوروز هنر",
+      "isbn": "978-964-7109-61-1",
+      "playwright_fa": [
+        "کیوان سررشته"
+      ],
+      "status": "not_found",
+      "approved": false,
+      "proposed_year_solar": null,
+      "current_year_solar": 1396,
+      "confidence": "none",
+      "reason": "No verified first-print record found.",
+      "sources": [],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789647109611",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "5a420b1b-6e0a-46f2-84e3-4ee98f5ea809",
+      "work_id": "2d570df9-9f61-464b-91ef-257b8574b5d4",
+      "book_id": "9f775550-c25a-4550-aa5e-05c84add0626",
+      "title_fa": "شب ایگوانا",
+      "publisher": "نشر قطره",
+      "isbn": "978-964-341-640-9",
+      "playwright_fa": [
+        "تنسی ویلیامز"
+      ],
+      "status": "match",
+      "approved": false,
+      "proposed_year_solar": 1386,
+      "current_year_solar": 1386,
+      "confidence": "title_author_publisher",
+      "reason": "Current DB year already matches verified first-print year.",
+      "sources": [
+        {
+          "source": "ketab",
+          "url": "https://ketab.ir/book/b3f64820-28bb-4653-95e6-8a002c12b664",
+          "title": "شب ایگوانا",
+          "author": "نويسنده: ویلیامز ، تنسی - مترجم: خیام ، مسعود",
+          "publisher": "قطره",
+          "isbn": "",
+          "first_print_year": 1386,
+          "is_first_print": true,
+          "print_number": 1,
+          "later_years": [],
+          "note": "ketab_card_print_1",
+          "confidence": "title_author_publisher"
+        }
+      ],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789643416409",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "a17e197d-d5ed-4fec-b19c-4d5ad62e38d1",
+      "work_id": "1482d143-a885-4961-94e7-5f8bb7281f21",
+      "book_id": "d7f870ee-321c-4ab7-944d-039ddc5b496c",
+      "title_fa": "مراسم تطهیر بلانکو پوزنت",
+      "publisher": "نشر قطره",
+      "isbn": "978-964-341-579-2",
+      "playwright_fa": [
+        "جورج برنارد شاو"
+      ],
+      "status": "not_found",
+      "approved": false,
+      "proposed_year_solar": null,
+      "current_year_solar": 1386,
+      "confidence": "none",
+      "reason": "No verified first-print record found.",
+      "sources": [],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789643415792",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "98e96fac-dcab-4287-8b61-8c8d7d7e038f",
+      "work_id": "a667a3a9-10bc-4e5d-abbc-fe9440c75104",
+      "book_id": "7e920843-266b-45f4-b477-916b92e5ef88",
+      "title_fa": "بازگشت سرباز به خانه",
+      "publisher": "نشر قطره",
+      "isbn": "978-600-119-055-1",
+      "playwright_fa": [
+        "آ. آ. میلن"
+      ],
+      "status": "not_found",
+      "approved": false,
+      "proposed_year_solar": null,
+      "current_year_solar": 1388,
+      "confidence": "none",
+      "reason": "No verified first-print record found.",
+      "sources": [],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9786001190551",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "3aa4068f-069d-4e71-93cb-3fc2c9862aa9",
+      "work_id": "bb2a66fe-2c68-4efa-b7d0-2106fd94d7e8",
+      "book_id": "25cbfb10-3ef5-49c1-8e7f-dfa2449368b4",
+      "title_fa": "بالماسکه",
+      "publisher": "نشر نوروز هنر",
+      "isbn": "978-964-7109-61-1",
+      "playwright_fa": [
+        "شادی فرهادی"
+      ],
+      "status": "not_found",
+      "approved": false,
+      "proposed_year_solar": null,
+      "current_year_solar": 1396,
+      "confidence": "none",
+      "reason": "No verified first-print record found.",
+      "sources": [],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789647109611",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "6bc1b77d-cb64-452f-a863-0ce09c3ba5d4",
+      "work_id": "a603d92e-a2e0-4e8b-94c4-eee2a21747d9",
+      "book_id": "25cbfb10-3ef5-49c1-8e7f-dfa2449368b4",
+      "title_fa": "درباره‌ی ماندن",
+      "publisher": "نشر نوروز هنر",
+      "isbn": "978-964-7109-61-1",
+      "playwright_fa": [
+        "سیداحسان عرفانی"
+      ],
+      "status": "not_found",
+      "approved": false,
+      "proposed_year_solar": null,
+      "current_year_solar": 1396,
+      "confidence": "none",
+      "reason": "No verified first-print record found.",
+      "sources": [],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789647109611",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "910044cc-6c41-41bc-82dd-0b9bbfd32361",
+      "work_id": "81beebd4-6218-44cb-b7f1-dcd4950eb48f",
+      "book_id": "d7f870ee-321c-4ab7-944d-039ddc5b496c",
+      "title_fa": "بانوی سیاه غزل‌ها",
+      "publisher": "نشر قطره",
+      "isbn": "978-964-341-579-2",
+      "playwright_fa": [
+        "جورج برنارد شاو"
+      ],
+      "status": "not_found",
+      "approved": false,
+      "proposed_year_solar": null,
+      "current_year_solar": 1386,
+      "confidence": "none",
+      "reason": "No verified first-print record found.",
+      "sources": [],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789643415792",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "6d1bb522-2c45-4377-a7d3-77a1d7c6a258",
+      "work_id": "c6380dd4-0821-4f95-96c5-012c35988c2b",
+      "book_id": "d7f870ee-321c-4ab7-944d-039ddc5b496c",
+      "title_fa": "اشتیاق، گزش و تحجر",
+      "publisher": "نشر قطره",
+      "isbn": "978-964-341-579-2",
+      "playwright_fa": [
+        "جورج برنارد شاو"
+      ],
+      "status": "not_found",
+      "approved": false,
+      "proposed_year_solar": null,
+      "current_year_solar": 1386,
+      "confidence": "none",
+      "reason": "No verified first-print record found.",
+      "sources": [],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789643415792",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "7c454717-3d7e-4a59-bcb6-424d19188bcd",
+      "work_id": "7c1576c3-fe88-49ef-8a4f-311717b31b33",
+      "book_id": "d7f870ee-321c-4ab7-944d-039ddc5b496c",
+      "title_fa": "بارقه‌ی واقعیت",
+      "publisher": "نشر قطره",
+      "isbn": "978-964-341-579-2",
+      "playwright_fa": [
+        "جورج برنارد شاو"
+      ],
+      "status": "not_found",
+      "approved": false,
+      "proposed_year_solar": null,
+      "current_year_solar": 1386,
+      "confidence": "none",
+      "reason": "No verified first-print record found.",
+      "sources": [],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789643415792",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "45e50be2-adb1-41e2-9146-a744d5127d77",
+      "work_id": "cf8213be-c5e7-40bd-b58e-28202d42f7a1",
+      "book_id": "7e920843-266b-45f4-b477-916b92e5ef88",
+      "title_fa": "آهنگ‌های لندندری",
+      "publisher": "نشر قطره",
+      "isbn": "978-600-119-055-1",
+      "playwright_fa": [
+        "راشل فیلد"
+      ],
+      "status": "not_found",
+      "approved": false,
+      "proposed_year_solar": null,
+      "current_year_solar": 1388,
+      "confidence": "none",
+      "reason": "No verified first-print record found.",
+      "sources": [],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9786001190551",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "f3edf0f1-219c-4e33-9f3f-bf0cd19437f7",
+      "work_id": "be2bd9aa-18d3-4602-8ba8-7e4c9c06c50f",
+      "book_id": "d7f870ee-321c-4ab7-944d-039ddc5b496c",
+      "title_fa": "دروغ‌های هنری عاشق",
+      "publisher": "نشر قطره",
+      "isbn": "978-964-341-579-2",
+      "playwright_fa": [
+        "جورج برنارد شاو"
+      ],
+      "status": "not_found",
+      "approved": false,
+      "proposed_year_solar": null,
+      "current_year_solar": 1385,
+      "confidence": "none",
+      "reason": "No verified first-print record found.",
+      "sources": [],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789643415792",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "49090fb3-3c41-4f37-84a1-a0cc2428cf6b",
+      "work_id": "0880f0c9-ba90-47aa-977a-792184235e55",
+      "book_id": "211c5d2d-86be-4aa1-9d38-404747e9fb45",
+      "title_fa": "شوالیه خسیس",
+      "publisher": "نشر هرمس",
+      "isbn": "978-964-363-658-6",
+      "playwright_fa": [
+        "الکساندر پوشکین"
+      ],
+      "status": "not_found",
+      "approved": false,
+      "proposed_year_solar": null,
+      "current_year_solar": 1404,
+      "confidence": "none",
+      "reason": "No verified first-print record found.",
+      "sources": [],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789643636586",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "2e5b5dfa-16ba-43ab-9617-1421f30faaa6",
+      "work_id": "20bd74be-eb44-4d16-968d-4a90d26f74d2",
+      "book_id": "871a1f39-4e77-4aab-b994-4990a6767915",
+      "title_fa": "خانه‌ی برناردا آلبا",
+      "publisher": "نشر چشمه",
+      "isbn": "978-964-362-009-7",
+      "playwright_fa": [
+        "فدریکو گارسیا لورکا"
+      ],
+      "status": "not_found",
+      "approved": false,
+      "proposed_year_solar": null,
+      "current_year_solar": 1380,
+      "confidence": "none",
+      "reason": "No verified first-print record found.",
+      "sources": [],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789643620097",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "ba8e5fd0-ce2b-4471-b8f2-9947a2d8442b",
+      "work_id": "fa2ea298-b3c1-4805-a1dc-d9b0d2034d93",
+      "book_id": "871a1f39-4e77-4aab-b994-4990a6767915",
+      "title_fa": "یرما",
+      "publisher": "نشر چشمه",
+      "isbn": "978-964-362-009-7",
+      "playwright_fa": [
+        "فدریکو گارسیا لورکا"
+      ],
+      "status": "needs_review",
+      "approved": false,
+      "proposed_year_solar": 1374,
+      "current_year_solar": 1380,
+      "confidence": "title_author",
+      "reason": "Found matching title/author at different publisher(s); verify edition before applying.",
+      "sources": [
+        {
+          "source": "ketab",
+          "url": "https://ketab.ir/book/6a01a622-d2de-4062-80d4-2cb068e1f4b7",
+          "title": "یرما",
+          "author": "نويسنده: گارسیالورکا ، فدریکو - مترجم: آل‌محمد ، آزاده",
+          "publisher": "فردا",
+          "isbn": "",
+          "first_print_year": 1374,
+          "is_first_print": true,
+          "print_number": 1,
+          "later_years": [],
+          "note": "ketab_card_print_1",
+          "confidence": "title_author"
+        },
+        {
+          "source": "ketab",
+          "url": "https://ketab.ir/book/831a6a0e-de0a-4f29-93b1-11b8b007d53a",
+          "title": "یرما",
+          "author": "نويسنده: گارسیالورکا ، فدریکو - مترجم: بهادروند ، فانوس",
+          "publisher": "نشر مینا",
+          "isbn": "",
+          "first_print_year": 1382,
+          "is_first_print": true,
+          "print_number": 1,
+          "later_years": [],
+          "note": "ketab_card_print_1",
+          "confidence": "title_author"
+        },
+        {
+          "source": "ketab",
+          "url": "https://ketab.ir/book/f62f4fd2-481e-4564-821c-bbebf9634985",
+          "title": "یرما",
+          "author": "نويسنده: گارسیالورکا ، فدریکو - مترجم: صابری ، پری",
+          "publisher": "نشر قطره",
+          "isbn": "",
+          "first_print_year": 1387,
+          "is_first_print": true,
+          "print_number": 1,
+          "later_years": [],
+          "note": "ketab_card_print_1",
+          "confidence": "title_author"
+        },
+        {
+          "source": "ketab",
+          "url": "https://ketab.ir/book/04cee216-d946-47a0-b4c1-5ab16e29c9c3",
+          "title": "یرما (نمایشنامه در سه پرده، شش تابلو، 1934)",
+          "author": "نويسنده: گارسیالورکا ، فدریکو - مترجم: رویایی ، یدالله",
+          "publisher": "افراز",
+          "isbn": "",
+          "first_print_year": 1393,
+          "is_first_print": true,
+          "print_number": 1,
+          "later_years": [],
+          "note": "ketab_card_print_1",
+          "confidence": "title_author"
+        }
+      ],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789643620097",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "aff1b7b7-4812-47fb-b9de-0eaacc19c5ad",
+      "work_id": "bb65a94e-a3f7-4509-8be4-784ec8246bf0",
+      "book_id": "f37cc52d-0eee-4890-a17a-8f720c9811ec",
+      "title_fa": "گل‌های میخک",
+      "publisher": "انتشارات افراز",
+      "isbn": "978-964-7640-33-6",
+      "playwright_fa": [
+        "ریموند کارور",
+        "تس گالاگر"
+      ],
+      "status": "match",
+      "approved": false,
+      "proposed_year_solar": 1384,
+      "current_year_solar": 1384,
+      "confidence": "title_author_publisher",
+      "reason": "Current DB year already matches verified first-print year.",
+      "sources": [
+        {
+          "source": "ketab",
+          "url": "https://ketab.ir/book/7c5ccec2-00ea-4be0-b1be-9d518dd6cd8a",
+          "title": "گل‌های میخک و دو نمایشنامه‌ی دیگر",
+          "author": "نويسنده: کارور ، ریموند - نويسنده: گالاگر ، تس - مترجم: امرائی ، اسدالله",
+          "publisher": "نشر افراز",
+          "isbn": "",
+          "first_print_year": 1384,
+          "is_first_print": true,
+          "print_number": 1,
+          "later_years": [],
+          "note": "ketab_card_print_1",
+          "confidence": "title_author_publisher"
+        }
+      ],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789647640336",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "b40c45ea-4668-4e05-9af2-74e46f8246a2",
+      "work_id": "6c90099a-28bd-4e4a-b484-12cdf2bcb164",
+      "book_id": "a0edaa14-b26e-4754-aa82-407a3d112791",
+      "title_fa": "رکویم برای یک راهبه",
+      "publisher": "نشر قطره",
+      "isbn": "978-964-341-888-5",
+      "playwright_fa": [
+        "آلبر کامو"
+      ],
+      "status": "not_found",
+      "approved": false,
+      "proposed_year_solar": null,
+      "current_year_solar": 1387,
+      "confidence": "none",
+      "reason": "No verified first-print record found.",
+      "sources": [],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789643418885",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "aff04f96-38a1-4364-85f5-7dc047aa49e1",
+      "work_id": "ae833125-ace0-4926-958b-5accc78cd333",
+      "book_id": "871a1f39-4e77-4aab-b994-4990a6767915",
+      "title_fa": "عروسی خون",
+      "publisher": "نشر چشمه",
+      "isbn": "978-964-362-009-7",
+      "playwright_fa": [
+        "فدریکو گارسیا لورکا"
+      ],
+      "status": "reprint_only",
+      "approved": false,
+      "proposed_year_solar": null,
+      "current_year_solar": 1380,
+      "confidence": "title_author_publisher",
+      "reason": "Only reprint or ambiguous edition date found; manual check required.",
+      "sources": [
+        {
+          "source": "ketab",
+          "url": "https://ketab.ir/book/2091ddae-345f-47d6-bbe5-752ee7e24f35",
+          "title": "عروسی خون، یرما، خانه‌ی برناردا آلبا (سه نمایشنامه)",
+          "author": "نويسنده: گارسیالورکا ، فدریکو - مترجم: شاملو ، احمد - زيرنظر: شاملو ، آیدا",
+          "publisher": "نشر چشمه",
+          "isbn": "",
+          "first_print_year": null,
+          "is_first_print": false,
+          "print_number": 4,
+          "later_years": [
+            1388
+          ],
+          "note": "reprint_only_print_4",
+          "confidence": "title_author_publisher"
+        }
+      ],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789643620097",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "6ec7496a-ac5f-4c14-8857-033aa48f2d18",
+      "work_id": "098ab924-b9c3-4681-8b22-20d4e0a4d9e3",
+      "book_id": "f2aefd90-c0d9-4831-b51d-803ed893ea31",
+      "title_fa": "ما عددی نیستیم",
+      "publisher": "نشر قطره",
+      "isbn": "978-600-119-485-6",
+      "playwright_fa": [
+        "کریل چرچیل"
+      ],
+      "status": "needs_review",
+      "approved": false,
+      "proposed_year_solar": 1391,
+      "current_year_solar": 1390,
+      "confidence": "title_author_publisher",
+      "reason": "Source year (1391) is later than DB year (1390); kept DB year.",
+      "sources": [
+        {
+          "source": "ketab",
+          "url": "https://ketab.ir/book/c4a8c18f-536c-48e5-ba7c-33a7c798e980",
+          "title": "ما عددی نیستیم",
+          "author": "نويسنده: چرچیل ، کریل - مترجم: صالحی ، پرویز - مترجم: صالحی ، محمداسماعیل",
+          "publisher": "نشر قطره",
+          "isbn": "",
+          "first_print_year": 1391,
+          "is_first_print": true,
+          "print_number": 1,
+          "later_years": [],
+          "note": "ketab_card_print_1",
+          "confidence": "title_author_publisher"
+        }
+      ],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9786001194856",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "8d7366a9-75f2-4ba8-a8fa-6edc22a3e605",
+      "work_id": "adb7117e-e907-45e1-84cc-68879ccf4fa2",
+      "book_id": "bb5d774a-d627-4bd2-8c9e-64eaf74a71f6",
+      "title_fa": "دون پرلیم‌پلین و عشق او به بلیسا در باغش",
+      "publisher": "نشر نوروز هنر",
+      "isbn": "978-964-7109-16-1",
+      "playwright_fa": [
+        "فدریکو گارسیا لورکا"
+      ],
+      "status": "not_found",
+      "approved": false,
+      "proposed_year_solar": null,
+      "current_year_solar": 1382,
+      "confidence": "none",
+      "reason": "No verified first-print record found.",
+      "sources": [],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789647109161",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "f30aaba7-54d0-4e32-9b48-e7d54c70c809",
+      "work_id": "e5bcff51-819b-4fb2-8627-86b37cbb0d4d",
+      "book_id": "14694d7d-f0e0-4196-a494-d1e150c6961a",
+      "title_fa": "ناتان خردمند",
+      "publisher": "نشر قطره",
+      "isbn": "987-964-341-729-1",
+      "playwright_fa": [
+        "گوتهولد افرایم لسینگ"
+      ],
+      "status": "needs_review",
+      "approved": false,
+      "proposed_year_solar": 1387,
+      "current_year_solar": 1386,
+      "confidence": "title_author_publisher",
+      "reason": "Source year (1387) is later than DB year (1386); kept DB year.",
+      "sources": [
+        {
+          "source": "ketab",
+          "url": "https://ketab.ir/book/10003771-6e55-4339-bb8c-6813048cc28c",
+          "title": "ناتان خردمند: نمایشنامه در پنج پرده",
+          "author": "نويسنده: لسینگ ، گوتهولدایفرایم - مترجم: مرتضوی ، هادی",
+          "publisher": "قطره",
+          "isbn": "",
+          "first_print_year": 1387,
+          "is_first_print": true,
+          "print_number": 1,
+          "later_years": [],
+          "note": "ketab_card_print_1",
+          "confidence": "title_author_publisher"
+        }
+      ],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9879643417291",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "2e5201a2-55aa-4451-9dc1-841a7d3b078f",
+      "work_id": "92ce07b7-a83e-40cd-8e82-0dffb07c7b51",
+      "book_id": "8639c03c-6f92-4f68-90db-a142d14cb815",
+      "title_fa": "سعادت (رؤیای مهندس رین در چهار پرده)",
+      "publisher": "نشر قطره",
+      "isbn": "978-600-119-727-7",
+      "playwright_fa": [
+        "میخائیل بولگاکف"
+      ],
+      "status": "not_found",
+      "approved": false,
+      "proposed_year_solar": null,
+      "current_year_solar": 1402,
+      "confidence": "none",
+      "reason": "No verified first-print record found.",
+      "sources": [],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9786001197277",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "93804477-e0e7-4b65-99f0-58e616c15a82",
+      "work_id": "c51dec05-27a6-486f-93a3-ff5e3b5bc244",
+      "book_id": "bb5d774a-d627-4bd2-8c9e-64eaf74a71f6",
+      "title_fa": "نمایش کوتاه دون کریستوبال",
+      "publisher": "نشر نوروز هنر",
+      "isbn": "978-964-7109-16-1",
+      "playwright_fa": [
+        "فدریکو گارسیا لورکا"
+      ],
+      "status": "not_found",
+      "approved": false,
+      "proposed_year_solar": null,
+      "current_year_solar": 1382,
+      "confidence": "none",
+      "reason": "No verified first-print record found.",
+      "sources": [],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789647109161",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "37993e2a-3104-4318-becf-bda0dc5daa1d",
+      "work_id": "98c0a71f-3e2e-4ca1-9fd7-cf1c3be4728b",
+      "book_id": "bb5d774a-d627-4bd2-8c9e-64eaf74a71f6",
+      "title_fa": "خانم کفشدوزک شگفت‌انگیز",
+      "publisher": "نشر نوروز هنر",
+      "isbn": "978-964-7109-16-1",
+      "playwright_fa": [
+        "فدریکو گارسیا لورکا"
+      ],
+      "status": "not_found",
+      "approved": false,
+      "proposed_year_solar": null,
+      "current_year_solar": 1382,
+      "confidence": "none",
+      "reason": "No verified first-print record found.",
+      "sources": [],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789647109161",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "203bee1a-c3e6-464e-a727-689154538c92",
+      "work_id": "1c917106-ab57-453b-b53e-7080d4446310",
+      "book_id": "ea7b4eb7-ef58-4062-841d-a8a584f7e368",
+      "title_fa": "دفتر یادداشت تریگورین",
+      "publisher": "نشر قطره",
+      "isbn": "978-964-341-571-6",
+      "playwright_fa": [
+        "تنسی ویلیامز"
+      ],
+      "status": "match",
+      "approved": false,
+      "proposed_year_solar": 1386,
+      "current_year_solar": 1386,
+      "confidence": "title_author_publisher",
+      "reason": "Current DB year already matches verified first-print year.",
+      "sources": [
+        {
+          "source": "ketab",
+          "url": "https://ketab.ir/book/5b7e6b77-6d90-4f54-a17d-caa372ad010c",
+          "title": "دفتر یادداشت تریگورین: برداشت آزاد از \"مرغ دریایی\" چخوف",
+          "author": "نويسنده: ویلیامز ، تنسی - مترجم: بارسقیان ، آراز",
+          "publisher": "نشر قطره",
+          "isbn": "",
+          "first_print_year": 1386,
+          "is_first_print": true,
+          "print_number": 1,
+          "later_years": [],
+          "note": "ketab_card_print_1",
+          "confidence": "title_author_publisher"
+        }
+      ],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789643415716",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "2b0c8228-5c79-4855-8e70-adcda8dc67c4",
+      "work_id": "52fda600-a572-4a06-8ec9-9ffff13bfc68",
+      "book_id": "97c05181-5482-4800-96e0-33a8a9227ec8",
+      "title_fa": "مهمانسرای دو دنیا",
+      "publisher": "نشر قطره",
+      "isbn": "978-964-341-679-9",
+      "playwright_fa": [
+        "اریک امانوئل اشمیت"
+      ],
+      "status": "earlier_first_print",
+      "approved": true,
+      "proposed_year_solar": 1386,
+      "current_year_solar": 1405,
+      "confidence": "title_author_publisher",
+      "reason": "Verified earlier first-print year (1386 < 1405) from ketab (ketab_card_print_1).",
+      "sources": [
+        {
+          "source": "ketab",
+          "url": "https://ketab.ir/book/62219150-a02a-4273-84c8-73bead1c0ddd",
+          "title": "مهمانسرای دو دنیا",
+          "author": "نويسنده: اشمیت ، اریک-امانوئل - مترجم: حائری ، شهلا",
+          "publisher": "قطره",
+          "isbn": "",
+          "first_print_year": 1386,
+          "is_first_print": true,
+          "print_number": 1,
+          "later_years": [],
+          "note": "ketab_card_print_1",
+          "confidence": "title_author_publisher"
+        }
+      ],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789643416799",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "cc872b36-aa14-439f-83fb-2aab1adf3f26",
+      "work_id": "c5cd95c7-e6d6-40ae-bd53-70bf8cfd2c65",
+      "book_id": "bb5d774a-d627-4bd2-8c9e-64eaf74a71f6",
+      "title_fa": "دون کریستوبال و دوشیزه روزیتا",
+      "publisher": "نشر نوروز هنر",
+      "isbn": "978-964-7109-16-1",
+      "playwright_fa": [
+        "فدریکو گارسیا لورکا"
+      ],
+      "status": "not_found",
+      "approved": false,
+      "proposed_year_solar": null,
+      "current_year_solar": 1382,
+      "confidence": "none",
+      "reason": "No verified first-print record found.",
+      "sources": [],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789647109161",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "b328d55e-c63f-4f99-80dc-6775a1a6607b",
+      "work_id": "7399bb3e-0bca-4292-ba93-4d756cb26315",
+      "book_id": "cafbd571-4b4a-4403-b389-0ebd5745c395",
+      "title_fa": "خرده نان",
+      "publisher": "نشر قطره",
+      "isbn": "978-964-341-642-3",
+      "playwright_fa": [
+        "لویی کالافرت"
+      ],
+      "status": "earlier_first_print",
+      "approved": true,
+      "proposed_year_solar": 1386,
+      "current_year_solar": 1404,
+      "confidence": "title_author_publisher",
+      "reason": "Verified earlier first-print year (1386 < 1404) from ketab (ketab_card_print_1).",
+      "sources": [
+        {
+          "source": "ketab",
+          "url": "https://ketab.ir/book/35ec57b7-8d08-4c7b-84cf-c381d3eee7fc",
+          "title": "خرده نان",
+          "author": "نويسنده: کالافرت ، لویی - مترجم: حائری ، شهلا",
+          "publisher": "نشر قطره",
+          "isbn": "",
+          "first_print_year": 1386,
+          "is_first_print": true,
+          "print_number": 1,
+          "later_years": [],
+          "note": "ketab_card_print_1",
+          "confidence": "title_author_publisher"
+        }
+      ],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789643416423",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "66b5567d-12c2-44a4-8953-f361ea7f54c1",
+      "work_id": "2f109d89-83c0-47fd-9e42-70b067bdfc3c",
+      "book_id": "bb5d774a-d627-4bd2-8c9e-64eaf74a71f6",
+      "title_fa": "افسون شوم شاپرک",
+      "publisher": "نشر نوروز هنر",
+      "isbn": "978-964-7109-16-1",
+      "playwright_fa": [
+        "فدریکو گارسیا لورکا"
+      ],
+      "status": "not_found",
+      "approved": false,
+      "proposed_year_solar": null,
+      "current_year_solar": 1382,
+      "confidence": "none",
+      "reason": "No verified first-print record found.",
+      "sources": [],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789647109161",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "ed0647cf-1260-4519-a616-eb21487559b7",
+      "work_id": "621d379d-9183-45a8-8d0e-ca5e6c77a4a8",
+      "book_id": "51c8a351-8f6c-429f-8efb-d7a6c67edcb6",
+      "title_fa": "در انتظار گودو",
+      "publisher": "نشر بیدگل",
+      "isbn": "978-600-5193-00-8",
+      "playwright_fa": [
+        "ساموئل بکت"
+      ],
+      "status": "needs_review",
+      "approved": false,
+      "proposed_year_solar": 1388,
+      "current_year_solar": 1387,
+      "confidence": "title_author_publisher",
+      "reason": "Source year (1388) is later than DB year (1387); kept DB year.",
+      "sources": [
+        {
+          "source": "ketab",
+          "url": "https://ketab.ir/book/ff96021d-5f53-4c92-851d-3b7c35ecb962",
+          "title": "در انتظار گودو",
+          "author": "نويسنده: بکت ، ساموئل - مترجم: علیزاد ، علی‌اکبر",
+          "publisher": "بیدگل",
+          "isbn": "",
+          "first_print_year": 1388,
+          "is_first_print": true,
+          "print_number": 1,
+          "later_years": [],
+          "note": "ketab_card_print_1",
+          "confidence": "title_author_publisher"
+        }
+      ],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9786005193008",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "84fceecf-dfe0-4e89-ad87-a78620884d8d",
+      "work_id": "a5bbde31-a06a-447c-9f90-090dec739ca9",
+      "book_id": "4bdd872c-41ac-403a-baf9-01e14f226c16",
+      "title_fa": "سالومه",
+      "publisher": "نشر هرمس",
+      "isbn": "978-964-363-348-6",
+      "playwright_fa": [
+        "اسکار وایلد"
+      ],
+      "status": "earlier_first_print",
+      "approved": true,
+      "proposed_year_solar": 1385,
+      "current_year_solar": 1403,
+      "confidence": "title_author_publisher",
+      "reason": "Verified earlier first-print year (1385 < 1403) from ketab (ketab_card_print_1).",
+      "sources": [
+        {
+          "source": "ketab",
+          "url": "https://ketab.ir/book/1b8ac899-0d4e-469a-bece-5d7eb38808ea",
+          "title": "سالومه",
+          "author": "نويسنده: وایلد ، اسکار - مترجم: کوثری ، عبدالله",
+          "publisher": "هرمس",
+          "isbn": "",
+          "first_print_year": 1385,
+          "is_first_print": true,
+          "print_number": 1,
+          "later_years": [],
+          "note": "ketab_card_print_1",
+          "confidence": "title_author_publisher"
+        }
+      ],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789643633486",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "bb387ce8-7099-4267-9288-3e8975baedd1",
+      "work_id": "316a96c7-5def-4737-af09-24d801399124",
+      "book_id": "493b7b86-23c2-4e01-b03e-b357c70cd570",
+      "title_fa": "بازرس",
+      "publisher": "نشر هرمس",
+      "isbn": "978-964-363-602-9",
+      "playwright_fa": [
+        "نیکلای گوگول"
+      ],
+      "status": "earlier_first_print",
+      "approved": true,
+      "proposed_year_solar": 1388,
+      "current_year_solar": 1403,
+      "confidence": "title_author_publisher",
+      "reason": "Verified earlier first-print year (1388 < 1403) from ketab (ketab_card_print_1).",
+      "sources": [
+        {
+          "source": "ketab",
+          "url": "https://ketab.ir/book/2b01c24f-ae1f-4c8a-be02-7f7f236c7422",
+          "title": "بازرس: کمدی در پنج پرده",
+          "author": "نويسنده: گوگول ، نیکالای‌واسیلیویچ - مترجم: گلکار ، آبتین",
+          "publisher": "هرمس",
+          "isbn": "",
+          "first_print_year": 1388,
+          "is_first_print": true,
+          "print_number": 1,
+          "later_years": [],
+          "note": "ketab_card_print_1",
+          "confidence": "title_author_publisher"
+        }
+      ],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789643636029",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "ddcc6600-0359-4aac-a399-8cd378396996",
+      "work_id": "e6592413-0daf-4346-a571-d886007770eb",
+      "book_id": "f4df5c2f-364f-44fa-9840-9d934269f84e",
+      "title_fa": "کرگدن",
+      "publisher": "انتشارات فردوسی",
+      "isbn": "964-320-129-5",
+      "playwright_fa": [
+        "اوژن یونسکو"
+      ],
+      "status": "needs_review",
+      "approved": false,
+      "proposed_year_solar": 1376,
+      "current_year_solar": 1384,
+      "confidence": "title_author",
+      "reason": "Found matching title/author at different publisher(s); verify edition before applying.",
+      "sources": [
+        {
+          "source": "ketab",
+          "url": "https://ketab.ir/book/a8e8a7b6-1618-4389-825a-be964095ae6c",
+          "title": "کرگدن (نمایشنامه در سه پرده و چهار مجلس)",
+          "author": "نويسنده: یونسکو ، اوژن - مترجم: آل‌احمد ، جلال",
+          "publisher": "مجید",
+          "isbn": "",
+          "first_print_year": 1376,
+          "is_first_print": true,
+          "print_number": 1,
+          "later_years": [],
+          "note": "ketab_card_print_1",
+          "confidence": "title_author"
+        },
+        {
+          "source": "ketab",
+          "url": "https://ketab.ir/book/b5c9ab78-ad0d-4145-b9e8-43010c46d58f",
+          "title": "کرگدن",
+          "author": "نويسنده: یونسکو ، اوژن - مترجم: صابری ، پری",
+          "publisher": "قطره",
+          "isbn": "",
+          "first_print_year": 1385,
+          "is_first_print": true,
+          "print_number": 1,
+          "later_years": [],
+          "note": "ketab_card_print_1",
+          "confidence": "title_author"
+        },
+        {
+          "source": "ketab",
+          "url": "https://ketab.ir/book/f95d8e1e-3755-42c9-a365-9254da737ab8",
+          "title": "کرگدن‌ها (داستان کوتاه) کرگدن‌ها (نمایش‌نامه در سه پرده و چهار تابلو) با کرگدن: شعری از گواتما بودا و تفسیری بر کرگدن‌ها",
+          "author": "نويسنده: یونسکو ، اوژن - مترجم: کامیابی‌مسک ، احمد",
+          "publisher": "دانشگاه تهران",
+          "isbn": "",
+          "first_print_year": 1386,
+          "is_first_print": true,
+          "print_number": 1,
+          "later_years": [],
+          "note": "ketab_card_print_1",
+          "confidence": "title_author"
+        },
+        {
+          "source": "ketab",
+          "url": "https://ketab.ir/book/9973199b-0c65-42b5-93fc-b50c350810d6",
+          "title": "کرگدن",
+          "author": "نويسنده: یونسکو ، اوژن - مترجم: آل‌احمد ، جلال",
+          "publisher": "ژکان - پیرامید - نیاز فردا",
+          "isbn": "",
+          "first_print_year": 1391,
+          "is_first_print": true,
+          "print_number": 1,
+          "later_years": [],
+          "note": "ketab_card_print_1",
+          "confidence": "title_author"
+        },
+        {
+          "source": "ketab",
+          "url": "https://ketab.ir/book/3b4ff3e1-3de9-4b10-a999-b13a2ce0c74f",
+          "title": "کرگدن",
+          "author": "نويسنده: یونسکو ، اوژن - مترجم: آل‌احمد ، جلال",
+          "publisher": "پیرامید - ژکان - امین‌الله",
+          "isbn": "",
+          "first_print_year": 1391,
+          "is_first_print": true,
+          "print_number": 1,
+          "later_years": [],
+          "note": "ketab_card_print_1",
+          "confidence": "title_author"
+        },
+        {
+          "source": "ketab",
+          "url": "https://ketab.ir/book/11e0dd73-3d32-4c97-8937-3f46dab0d35e",
+          "title": "کرگدن",
+          "author": "نويسنده: یونسکو ، اوژن - مترجم: آل‌احمد ، جلال",
+          "publisher": "نیاز فردا - امین‌الله",
+          "isbn": "",
+          "first_print_year": 1391,
+          "is_first_print": true,
+          "print_number": 1,
+          "later_years": [],
+          "note": "ketab_card_print_1",
+          "confidence": "title_author"
+        },
+        {
+          "source": "ketab",
+          "url": "https://ketab.ir/book/261a6e09-4bbb-4e0e-8fd5-f24020fd82a5",
+          "title": "کرگدن",
+          "author": "نويسنده: یونسکو ، اوژن - مترجم: آل‌احمد ، جلال - مصحح: قنبری ، علی",
+          "publisher": "آتشکده",
+          "isbn": "",
+          "first_print_year": 1395,
+          "is_first_print": true,
+          "print_number": 1,
+          "later_years": [],
+          "note": "ketab_card_print_1",
+          "confidence": "title_author"
+        },
+        {
+          "source": "ketab",
+          "url": "https://ketab.ir/book/97945257-5f56-49f4-85fd-896467dd73f8",
+          "title": "کرگدن‌ها",
+          "author": "نويسنده: یونسکو ، اوژن - مترجم: معتمد ، خشایار",
+          "publisher": "فراموشی",
+          "isbn": "",
+          "first_print_year": 1396,
+          "is_first_print": true,
+          "print_number": 1,
+          "later_years": [],
+          "note": "ketab_card_print_1",
+          "confidence": "title_author"
+        },
+        {
+          "source": "ketab",
+          "url": "https://ketab.ir/book/e77110b0-74c5-43ab-be4d-1fd61dc70b9d",
+          "title": "کرگدن",
+          "author": "نويسنده: یونسکو ، اوژن - مترجم: آل‌احمد ، جلال",
+          "publisher": "ادیبان",
+          "isbn": "",
+          "first_print_year": 1396,
+          "is_first_print": true,
+          "print_number": 1,
+          "later_years": [],
+          "note": "ketab_card_print_1",
+          "confidence": "title_author"
+        }
+      ],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9643201295",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "ecdfbb98-dd93-4bcd-86e8-bf3a24e61e5c",
+      "work_id": "f96efe10-ab33-4ff9-9495-909f1732a2ad",
+      "book_id": "0534fd09-6f12-49c6-abac-b6c813314dd8",
+      "title_fa": "وضع بغرنج",
+      "publisher": "نشر نی",
+      "isbn": "978-964-312-753-4",
+      "playwright_fa": [
+        "انریکه بوئناونتورا"
+      ],
+      "status": "not_found",
+      "approved": false,
+      "proposed_year_solar": null,
+      "current_year_solar": 1384,
+      "confidence": "none",
+      "reason": "No verified first-print record found.",
+      "sources": [],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789643127534",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "0410a62a-b7ac-4801-9ef7-02f2d910c66a",
+      "work_id": "ff0d82c1-132a-4334-8959-cbc210bde40a",
+      "book_id": "0534fd09-6f12-49c6-abac-b6c813314dd8",
+      "title_fa": "عبور از حلقه",
+      "publisher": "نشر نی",
+      "isbn": "978-964-312-753-4",
+      "playwright_fa": [
+        "رافائل آلبارادو"
+      ],
+      "status": "match",
+      "approved": false,
+      "proposed_year_solar": 1384,
+      "current_year_solar": 1384,
+      "confidence": "title_author_publisher",
+      "reason": "Current DB year already matches verified first-print year.",
+      "sources": [
+        {
+          "source": "ketab",
+          "url": "https://ketab.ir/book/6f260a2b-8fdb-41cc-bab1-dce5ce01f9f1",
+          "title": "عبور از حلقه ... و دو نمایشنامه دیگر",
+          "author": "نويسنده: آلبارادو ، رافائل - نويسنده: یوئناونتورا ، انریکه - نويسنده: دیاس ، خورخه - مترجم: فرهادی ، کاظم",
+          "publisher": "نشر نی",
+          "isbn": "",
+          "first_print_year": 1384,
+          "is_first_print": true,
+          "print_number": 1,
+          "later_years": [],
+          "note": "ketab_card_print_1",
+          "confidence": "title_author_publisher"
+        }
+      ],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789643127534",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "1bc96b25-dc8c-448b-9a5e-f1a7317f5dbf",
+      "work_id": "9a57f60a-46fd-4740-b2b5-360e0396d892",
+      "book_id": "82ac4617-45bf-4174-856c-0115b5cb4c53",
+      "title_fa": "وسوسه آنتونیوس قدیس",
+      "publisher": "نشر قطره",
+      "isbn": "964-341-507-4",
+      "playwright_fa": [
+        "گوستاو فلوبر"
+      ],
+      "status": "not_found",
+      "approved": false,
+      "proposed_year_solar": null,
+      "current_year_solar": 1385,
+      "confidence": "none",
+      "reason": "No verified first-print record found.",
+      "sources": [],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9643415074",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "fc7762f9-6208-4949-ac68-08d4113b4664",
+      "work_id": "1d5b0ade-68a2-4c56-9112-17cf54c45e5d",
+      "book_id": "34b26e7d-0d82-4b79-b4c0-58cfe8558510",
+      "title_fa": "آرش",
+      "publisher": "انتشارات نمایش",
+      "isbn": "978-600-5765-72-4",
+      "playwright_fa": [
+        "نسرین خنجری"
+      ],
+      "status": "not_found",
+      "approved": false,
+      "proposed_year_solar": null,
+      "current_year_solar": 1393,
+      "confidence": "none",
+      "reason": "No verified first-print record found.",
+      "sources": [],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9786005765724",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "f389ec4d-013c-4b70-a90c-d5379e19c1d8",
+      "work_id": "54de4441-b429-4aab-9201-d5bc6ce767b4",
+      "book_id": "2794c419-059d-45c2-b05e-399765b12086",
+      "title_fa": "دعواهای کیوتزا",
+      "publisher": "نشر چشمه",
+      "isbn": "978-600-229-029-8",
+      "playwright_fa": [
+        "کارلو گلدونی"
+      ],
+      "status": "needs_review",
+      "approved": false,
+      "proposed_year_solar": 1403,
+      "current_year_solar": 1390,
+      "confidence": "title_author",
+      "reason": "Found matching title/author at different publisher(s); verify edition before applying.",
+      "sources": [
+        {
+          "source": "ketab",
+          "url": "https://ketab.ir/book/63772a11-d0d6-47e8-b8c6-44432a99b90e",
+          "title": "دعواهای کیوتزا: کمدی در سه پرده",
+          "author": "نويسنده: گلدونی ، کارلو - مترجم: عزتی ، عباس‌علی",
+          "publisher": "بلدرچین",
+          "isbn": "",
+          "first_print_year": 1403,
+          "is_first_print": true,
+          "print_number": 1,
+          "later_years": [],
+          "note": "ketab_card_print_1",
+          "confidence": "title_author"
+        }
+      ],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9786002290298",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    },
+    {
+      "edition_id": "5454bf01-d1b6-45d0-9498-a6873ea07a9e",
+      "work_id": "b6d5443b-d311-43c0-86ce-12858ec4f544",
+      "book_id": "1ca00594-ca2b-4520-bab8-5ea059c8e688",
+      "title_fa": "آواز قوی آنتون چخوف",
+      "publisher": "انتشارات روشنگران و مطالعات زنان",
+      "isbn": "978-964-8564-94-5",
+      "playwright_fa": [
+        "محمد رحمانیان"
+      ],
+      "status": "not_found",
+      "approved": false,
+      "proposed_year_solar": null,
+      "current_year_solar": 1387,
+      "confidence": "none",
+      "reason": "No verified first-print record found.",
+      "sources": [],
+      "nlai_search_url": "https://opac.nlai.ir/opac-prod/search/briefListSearch.do?command=CLEAN&usersetting=false&searchType=BRIEF&sort=0&search_field_1=ISBN&search_value_1=9789648564945",
+      "ketab_search_url": "https://ketab.ir/advanced-search",
+      "errors": []
+    }
+  ]
+}
