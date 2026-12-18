@@ -256,7 +256,7 @@ async function runPeople(flags) {
           flags.roles
             .split(',')
             .map((r) => r.trim())
-            .filter((r) => r === 'playwright' || r === 'translator')
+            .filter((r) => r === 'playwright' || r === 'translator' || r === 'director')
         )
       : new Set(['playwright', 'translator']);
 
@@ -308,6 +308,14 @@ async function runPeople(flags) {
     const names = Array.isArray(ed.translator_fa) ? ed.translator_fa : [];
     const latins = Array.isArray(ed.translator_latin) ? ed.translator_latin : [];
     names.forEach((name, idx) => addPerson(name, latins[idx] || null, 'translator'));
+  }
+
+  if (rolesFilter.has('director')) {
+    const productions = await fetchSupabasePaginated('productions', 'id,director_fa');
+    for (const prod of productions) {
+      const names = Array.isArray(prod.director_fa) ? prod.director_fa : [];
+      names.forEach((name) => addPerson(name, null, 'director'));
+    }
   }
 
   const candidates = [...tally.values()]
@@ -695,8 +703,9 @@ async function executePeopleApply(approvedItems) {
   let applied = 0;
   for (const item of approvedItems) {
     const e = item.enrichment || {};
+    const normName = item.person_name_norm || normalizeFarsiKey(item.person_name);
     const existingRes = await fetch(
-      `${url}/rest/v1/person_profiles?person_name=eq.${encodeURIComponent(item.person_name)}&role=eq.${encodeURIComponent(item.role)}&select=id,bio,birth_year,death_year,nationality,latin_name,wikipedia_url,website_url`,
+      `${url}/rest/v1/person_profiles?person_name_norm=eq.${encodeURIComponent(normName)}&role=eq.${encodeURIComponent(item.role)}&select=id,bio,birth_year,death_year,nationality,latin_name,wikipedia_url,website_url`,
       { headers: readHeaders }
     );
     if (!existingRes.ok) {
@@ -788,7 +797,9 @@ async function executeWorksApply(approvedItems) {
     if (
       liveWork.written_year == null &&
       Number.isInteger(e.written_year) &&
-      e.written_year !== 0
+      e.written_year !== 0 &&
+      e.written_year >= -1000 &&
+      e.written_year <= 2100
     ) {
       patch.written_year = e.written_year;
       if (e.written_year_calendar === 'solar' || e.written_year_calendar === 'gregorian') {

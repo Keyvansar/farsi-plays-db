@@ -142,8 +142,10 @@ export function extractOpenLibraryEnrichment(doc, { targetTitle, targetAuthors }
 
 /**
  * Parses a Wikipedia EN REST summary response.
+ * When targetAuthors is provided, requires at least one playwright surname match in the extract
+ * to avoid linking a different play that shares the same title (e.g. Sophocles vs. Anouilh).
  */
-export function extractWikipediaEnEnrichment(summary, { targetTitle } = {}) {
+export function extractWikipediaEnEnrichment(summary, { targetTitle, targetAuthors } = {}) {
   if (!summary || typeof summary !== 'object') return null;
   if (summary.type === 'disambiguation') return null;
   const url = summary.content_urls?.desktop?.page || null;
@@ -167,6 +169,19 @@ export function extractWikipediaEnEnrichment(summary, { targetTitle } = {}) {
     lower.includes('musical');
 
   if (!looksLikePlay) return null;
+
+  if (Array.isArray(targetAuthors) && targetAuthors.length > 0) {
+    const extractNorm = normalizeLatinKey(extract);
+    const extractTokens = new Set(extractNorm.split(' ').filter(Boolean));
+    const authorFound = targetAuthors.some((author) => {
+      const parts = normalizeLatinKey(author).split(' ').filter((p) => p.length >= 2);
+      if (parts.length === 0) return false;
+      const surname = parts[parts.length - 1];
+      if (surname.length < 3) return false;
+      return extractTokens.has(surname);
+    });
+    if (!authorFound) return null;
+  }
 
   return {
     source: 'wikipedia_en',
@@ -243,10 +258,16 @@ export function buildPhaseBSql(records) {
   for (const rec of records) {
     if (!rec || !rec.approved || !UUID_REGEX.test(rec.work_id)) continue;
 
-    // 1. works: fill written_year only if NULL
-    if (Number.isInteger(rec.written_year) && rec.written_year !== 0) {
+    // 1. works: fill written_year only if NULL and within DB CHECK constraint (-1000..2200, <> 0)
+    if (
+      Number.isInteger(rec.written_year) &&
+      rec.written_year !== 0 &&
+      rec.written_year >= -1000 &&
+      rec.written_year <= 2200
+    ) {
+      const calendar = rec.written_year_calendar === 'solar' ? 'solar' : 'gregorian';
       statements.push(
-        `UPDATE public.works SET written_year = COALESCE(written_year, ${rec.written_year}), written_year_calendar = COALESCE(written_year_calendar, 'gregorian') WHERE id = ${sqlLiteral(rec.work_id)} AND written_year IS NULL;`
+        `UPDATE public.works SET written_year = COALESCE(written_year, ${rec.written_year}), written_year_calendar = CASE WHEN written_year IS NULL AND NULLIF(BTRIM(written_year_calendar), '') IS NULL THEN ${sqlLiteral(calendar)} ELSE written_year_calendar END WHERE id = ${sqlLiteral(rec.work_id)} AND written_year IS NULL;`
       );
       worksUpdates += 1;
     }
@@ -289,7 +310,7 @@ export function buildPhaseBSql(records) {
       const refType = ref.ref_type || 'article';
       const title = ref.title || rec.title_en || rec.title_fa || 'Reference';
       statements.push(
-        `INSERT INTO public.external_references (farsi_edition_id, ref_type, title, url) SELECT ${sqlLiteral(targetEditionId)}, ${sqlLiteral(refType)}, ${sqlLiteral(title)}, ${sqlLiteral(ref.url)} WHERE NOT EXISTS (SELECT 1 FROM public.external_references WHERE farsi_edition_id = ${sqlLiteral(targetEditionId)} AND url = ${sqlLiteral(ref.url)});`
+        `INSERT INTO public.external_references (farsi_edition_id, ref_type, title, url) SELECT ${sqlLiteral(targetEditionId)}, ${sqlLiteral(refType)}, ${sqlLiteral(title)}, ${sqlLiteral(ref.url)} WHERE EXISTS (SELECT 1 FROM public.farsi_editions WHERE id = ${sqlLiteral(targetEditionId)}) AND NOT EXISTS (SELECT 1 FROM public.external_references WHERE farsi_edition_id = ${sqlLiteral(targetEditionId)} AND url = ${sqlLiteral(ref.url)});`
       );
       externalRefsInserts += 1;
     }

@@ -3,9 +3,11 @@
  * Phase B CLI: International Theatrical Metadata Backfill
  * Queries Open Library + Wikipedia EN for works with English/Latin titles
  * to generate fill-empty-only idempotent SQL for:
- *   - works.written_year
- *   - farsi_editions.page_count (when NULL)
- *   - external_references (Open Library + Wikipedia EN article links)
+ *   - works.written_year & works.written_year_calendar
+ *   - external_references (Open Library + author-verified Wikipedia EN article links)
+ *
+ * NOTE: Foreign Open Library page counts are NOT written to farsi_editions.page_count
+ * (they are stored strictly as informational open_library_page_count_ref in JSON).
  *
  * Usage:
  *   node scripts/phaseB-enrich.mjs run [--limit 20] [--out backups/phaseb.json] [--sql backups/phaseb.sql]
@@ -46,10 +48,16 @@ function parseArgs(argv) {
   const args = { cmd: argv[0] || 'run', limit: 0, out: 'backups/phaseb.json', sql: 'backups/phaseb.sql', in: 'backups/phaseb.json' };
   for (let i = 1; i < argv.length; i++) {
     const flag = argv[i];
-    if (flag === '--limit') args.limit = Number(argv[++i] || 0);
-    else if (flag === '--out') args.out = argv[++i];
-    else if (flag === '--sql') args.sql = argv[++i];
-    else if (flag === '--in') args.in = argv[++i];
+    if (flag === '--limit' || flag === '--out' || flag === '--sql' || flag === '--in') {
+      const value = argv[++i];
+      if (!value || value.startsWith('--')) {
+        throw new Error(`Missing value for flag ${flag}`);
+      }
+      if (flag === '--limit') args.limit = Math.max(0, Number(value) || 0);
+      else if (flag === '--out') args.out = value;
+      else if (flag === '--sql') args.sql = value;
+      else if (flag === '--in') args.in = value;
+    }
   }
   return args;
 }
@@ -78,12 +86,20 @@ async function fetchJsonWithRetry(url, retries = 2) {
   return null;
 }
 
-async function fetchTargetWorks(supabaseUrl, anonKey) {
-  const headers = { apikey: anonKey, Authorization: `Bearer ${anonKey}` };
+function buildSupabaseHeaders(key) {
+  const headers = { apikey: key };
+  if (!key.startsWith('sb_secret_')) {
+    headers.Authorization = `Bearer ${key}`;
+  }
+  return headers;
+}
+
+async function fetchTargetWorks(supabaseUrl, key) {
+  const headers = buildSupabaseHeaders(key);
   const works = [];
   const pageSize = 1000;
   for (let offset = 0; ; offset += pageSize) {
-    const url = `${supabaseUrl}/rest/v1/works?select=id,title_en,original_title,playwright_latin,written_year&limit=${pageSize}&offset=${offset}`;
+    const url = `${supabaseUrl}/rest/v1/works?select=id,title_en,original_title,playwright_latin,source_language,written_year&limit=${pageSize}&offset=${offset}`;
     const res = await fetch(url, { headers });
     if (!res.ok) throw new Error(`Failed to fetch works: ${res.status} ${await res.text()}`);
     const batch = await res.json();
@@ -123,8 +139,10 @@ async function enrichWork(work) {
       : [];
 
   const references = [];
+  const sourceLang = (work.source_language || '').trim().toLowerCase();
   let written_year = null;
-  let page_count = null;
+  let written_year_calendar = null;
+  let open_library_page_count_ref = null;
 
   // 1. Open Library Search
   const olParams = new URLSearchParams({ title: targetTitle, limit: '3' });
@@ -136,8 +154,17 @@ async function enrichWork(work) {
     for (const doc of olData.docs) {
       const match = extractOpenLibraryEnrichment(doc, { targetTitle, targetAuthors });
       if (match) {
-        if (!work.written_year && match.first_publish_year) written_year = match.first_publish_year;
-        if (work.editions.some((e) => e.page_count === null) && match.page_count) page_count = match.page_count;
+        if (!work.written_year && match.first_publish_year) {
+          if (sourceLang === 'fa' && match.first_publish_year >= 1800) {
+            written_year = match.first_publish_year - 621;
+            written_year_calendar = 'solar';
+          } else {
+            written_year = match.first_publish_year;
+            written_year_calendar = 'gregorian';
+          }
+        }
+        // Keep foreign Open Library page count strictly informational — never write into farsi_editions.page_count
+        if (match.page_count) open_library_page_count_ref = match.page_count;
         if (match.url) {
           references.push({
             ref_type: 'article',
@@ -150,13 +177,13 @@ async function enrichWork(work) {
     }
   }
 
-  // 2. Wikipedia EN REST summary
+  // 2. Wikipedia EN REST summary (author-verified when targetAuthors is available)
   const slug = encodeURIComponent(targetTitle.replace(/\s+/g, '_'));
   const wikiData = await fetchJsonWithRetry(`https://en.wikipedia.org/api/rest_v1/page/summary/${slug}`);
   await sleep(REQUEST_DELAY_MS);
 
   if (wikiData) {
-    const wikiMatch = extractWikipediaEnEnrichment(wikiData, { targetTitle });
+    const wikiMatch = extractWikipediaEnEnrichment(wikiData, { targetTitle, targetAuthors });
     if (wikiMatch?.url) {
       references.push({
         ref_type: 'article',
@@ -166,18 +193,21 @@ async function enrichWork(work) {
     }
   }
 
-  const approved = Boolean(written_year || page_count || references.length > 0);
+  const approved = Boolean(written_year || references.length > 0);
   return {
     approved,
     work_id: work.id,
     edition_ids: work.editions.map((e) => e.id),
     title_fa: work.editions[0]?.title_fa || null,
     title_en: targetTitle,
+    source_language: sourceLang || null,
     playwright_latin: targetAuthors,
     written_year,
+    written_year_calendar,
     cast_total: null,
     duration_minutes: null,
-    page_count,
+    page_count: null,
+    open_library_page_count_ref,
     references,
   };
 }
@@ -199,13 +229,16 @@ async function main() {
   }
 
   const supabaseUrl = process.env.VITE_SUPABASE_URL;
-  const anonKey = process.env.VITE_SUPABASE_ANON_KEY;
-  if (!supabaseUrl || !anonKey) {
-    throw new Error('Missing VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY in environment');
+  const supabaseKey =
+    process.env.SUPABASE_SECRET_KEY ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.VITE_SUPABASE_ANON_KEY;
+  if (!supabaseUrl || !supabaseKey) {
+    throw new Error('Missing VITE_SUPABASE_URL or Supabase key in environment');
   }
 
   console.log('Fetching target works with Latin/English titles...');
-  const allTargets = await fetchTargetWorks(supabaseUrl, anonKey);
+  const allTargets = await fetchTargetWorks(supabaseUrl, supabaseKey);
   const targets = args.limit > 0 ? allTargets.slice(0, args.limit) : allTargets;
   console.log(`Found ${allTargets.length} candidate works; processing ${targets.length}...`);
 
