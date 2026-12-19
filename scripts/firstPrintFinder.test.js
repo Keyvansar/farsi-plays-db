@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildFirstPrintSql,
+  buildManualSearchUrls,
   evaluateFirstPrintCandidate,
   extractFirstPrintFromText,
   extractSolarYears,
@@ -264,6 +265,9 @@ describe('firstPrintFinder helpers', () => {
       <a href="https://www.gisoom.com/book/1123456/duplicate-slug">تکراری</a>
       <a href="/book/7654321/کتاب-ادیپ">ادیپ</a>
     `;
+    const urls = buildManualSearchUrls({ title_fa: 'پزشک نازنین', isbn: '' });
+    expect(urls.gisoom_search_url).toContain('https://www.gisoom.com/search/book/?q=');
+
     const hits = parseGisoomSearchResults(searchHtml);
     expect(hits).toHaveLength(2);
     expect(hits[0].id).toBe('1123456');

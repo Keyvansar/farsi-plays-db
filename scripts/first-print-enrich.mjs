@@ -37,7 +37,7 @@ const USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 const FETCH_TIMEOUT_MS = 20_000;
 const KETAB_ADV_URL = 'https://ketab.ir/advanced-search';
-const GISOOM_SEARCH_URL = 'https://www.gisoom.com/search/?q=';
+const GISOOM_SEARCH_URL = 'https://www.gisoom.com/search/book/?q=';
 
 function loadEnvFiles() {
   for (const filename of ['.env', '.env.local']) {
@@ -258,6 +258,19 @@ function createDebugSaver({ debugAll, debugNlai, debugDir }) {
         console.warn(`[debug:${source}] could not save HTML: ${formatError(err)}`);
       }
     },
+    saveRaw(source, fileName, content) {
+      if (!isEnabled(source)) return;
+      try {
+        const absDir = path.resolve(process.cwd(), debugDir);
+        fs.mkdirSync(absDir, { recursive: true });
+        const safeName = String(fileName || 'debug.txt').replace(/[^a-zA-Z0-9._-]+/g, '_').slice(0, 60);
+        const fullPath = path.join(absDir, safeName);
+        fs.writeFileSync(fullPath, String(content || ''), 'utf8');
+        console.log(`[debug:${source}] saved ${path.join(debugDir, safeName)} (${String(content || '').length} chars)`);
+      } catch (err) {
+        console.warn(`[debug:${source}] could not save file: ${formatError(err)}`);
+      }
+    },
   };
 }
 
@@ -422,6 +435,7 @@ function createKetabClient(delayMs, maxRetries, debug) {
     const cards = parseKetabAdvancedSearchCards(html);
     if (cards.length === 0) {
       debug.log('ketab', `0 cards for title="${title}" pub="${publisher}" status=${res.status} url=${finalUrl} len=${html.length}`);
+      debug.saveHtml('ketab', 'search_0_cards', html, { title, publisher, authorLastName, firstPrintOnly, finalUrl, status: res.status });
     }
     return cards;
   }
@@ -548,6 +562,29 @@ function createKetabClient(delayMs, maxRetries, debug) {
  */
 function createGisoomClient(delayMs, maxRetries, debug) {
   const { fetchWithCookies } = createCookieJar(maxRetries);
+  let capturedSearchJs = false;
+  let detectedJsShell = false;
+
+  async function captureSearchScriptOnce(html) {
+    if (capturedSearchJs || !debug.isEnabled('gisoom')) return;
+    capturedSearchJs = true;
+    const match = String(html).match(/<script[^>]+src=["']([^"']*\/js\/search\/page\.js[^"']*)["']/i);
+    const scriptPath = match ? match[1] : '/js/search/page.js?adrs=book';
+    const scriptUrl = new URL(scriptPath.replace(/&amp;/gi, '&'), 'https://www.gisoom.com').toString();
+    try {
+      const { res } = await fetchWithCookies(scriptUrl, {
+        headers: { Accept: 'application/javascript,text/javascript,*/*;q=0.8' },
+      });
+      if (!res.ok) {
+        debug.log('gisoom', `could not fetch search script ${scriptUrl} (HTTP ${res.status})`);
+        return;
+      }
+      const js = await res.text();
+      debug.saveRaw('gisoom', 'gisoom-search-page.js', `/* source: ${scriptUrl} */\n${js}`);
+    } catch (err) {
+      debug.log('gisoom', `search script fetch failed: ${formatError(err)}`);
+    }
+  }
 
   async function searchQuery(q, label) {
     const url = `${GISOOM_SEARCH_URL}${encodeURIComponent(q)}`;
@@ -557,13 +594,26 @@ function createGisoomClient(delayMs, maxRetries, debug) {
     const contentType = res.headers.get('content-type') || '';
     const html = await res.text();
     const hits = res.ok ? parseGisoomSearchResults(html, 3) : [];
+    const isJsShell = /id=["']searchres["']/i.test(html) && hits.length === 0;
     debug.log(
       'gisoom',
-      `search(${label})="${q}" -> HTTP ${res.status} final=${finalUrl} type=${contentType} len=${html.length} hits=${hits.length}`
+      `search(${label})="${q}" -> HTTP ${res.status} final=${finalUrl} type=${contentType} len=${html.length} hits=${hits.length}${isJsShell ? ' [JS_SHELL]' : ''}`
     );
     if (!res.ok) {
       debug.saveHtml('gisoom', `search_http_${res.status}`, html, { url, finalUrl, status: res.status, contentType });
       throw new Error(`HTTP ${res.status} on gisoom.com search`);
+    }
+    if (isJsShell) {
+      if (!detectedJsShell) {
+        detectedJsShell = true;
+        debug.log(
+          'gisoom',
+          'search page HTML has an empty <div id="searchres"></div> — results load dynamically via /js/search/page.js.'
+        );
+        debug.saveHtml('gisoom', 'search_js_shell', html, { url, finalUrl, status: res.status, contentType, q });
+        await captureSearchScriptOnce(html);
+      }
+      return [];
     }
     if (hits.length === 0) {
       debug.saveHtml('gisoom', 'search_0_hits', html, { url, finalUrl, status: res.status, contentType, q });
@@ -698,7 +748,9 @@ function createNlaiClient(delayMs, maxRetries, debug) {
           }
         }
       } catch (err) {
-        errors.push(`nlai_search: ${formatError(err)}`);
+        const msg = formatError(err);
+        debug.log('nlai', `search FAILED: ${msg}`);
+        errors.push(`nlai_search: ${msg}`);
       }
       return { candidates, errors };
     },

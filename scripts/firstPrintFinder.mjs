@@ -319,7 +319,7 @@ export function buildManualSearchUrls({ title_fa = '', isbn = '' } = {}) {
     cleanIsbn ? 'ISBN' : 'TI'
   }&search_value_1=${encodeURIComponent(q)}`;
   const ketab = 'https://ketab.ir/advanced-search';
-  const gisoom = `https://www.gisoom.com/search/?q=${encodeURIComponent(q)}`;
+  const gisoom = `https://www.gisoom.com/search/book/?q=${encodeURIComponent(q)}`;
   return { nlai_search_url: nlai, ketab_search_url: ketab, gisoom_search_url: gisoom };
 }
 
