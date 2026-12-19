@@ -176,7 +176,7 @@ function renderAdmin() {
 describe('AdminView', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    rpcMock.mockImplementation((fnName: string) => {
+    rpcMock.mockImplementation((fnName: string, params?: Record<string, unknown>) => {
       if (fnName === 'admin_get_data_quality_summary') {
         return Promise.resolve({ data: sampleQuality, error: null });
       }
@@ -193,7 +193,7 @@ describe('AdminView', () => {
         });
       }
       if (fnName === 'admin_search_merge_candidates') {
-        const args = (rpcMock.mock.calls.at(-1)?.[1] || {}) as { p_kind?: string };
+        const args = (params || {}) as { p_kind?: string };
         if (args.p_kind === 'person') {
           return Promise.resolve({
             data: {
@@ -221,7 +221,7 @@ describe('AdminView', () => {
         return Promise.resolve({ data: { success: true, items: [] }, error: null });
       }
       if (fnName === 'admin_get_merge_record_details') {
-        const args = (rpcMock.mock.calls.at(-1)?.[1] || {}) as { p_kind?: string; p_id?: string };
+        const args = (params || {}) as { p_kind?: string; p_id?: string };
         if (args.p_kind === 'book') {
           if (args.p_id === 'b-2') {
             return Promise.resolve({
@@ -289,26 +289,29 @@ describe('AdminView', () => {
       return Promise.resolve({ data: null, error: null });
     });
 
-    mockFetchCuratedLists.mockResolvedValue([
-      {
-        id: 'list-1',
-        slug: 'classic-iran',
-        title: 'آثار کلاسیک ایرانی',
-        subtitle: 'برگزیدهٔ نمایشنامه‌های ماندگار',
-        description: null,
-        category: 'period',
-        list_type: 'editorial',
-        owner_type: 'editorial',
-        filter_params: {},
-        is_published: true,
-        is_featured: false,
-        display_order: 10,
-        created_at: '2026-12-01T00:00:00Z',
-        updated_at: '2026-12-01T00:00:00Z',
-        item_count: 8,
-        is_fallback: false,
-      },
-    ]);
+    mockFetchCuratedLists.mockResolvedValue({
+      lists: [
+        {
+          id: 'list-1',
+          slug: 'classic-iran',
+          title: 'آثار کلاسیک ایرانی',
+          subtitle: 'برگزیدهٔ نمایشنامه‌های ماندگار',
+          description: null,
+          category: 'period',
+          list_type: 'editorial',
+          owner_type: 'editorial',
+          filter_params: {},
+          is_published: true,
+          is_featured: false,
+          display_order: 10,
+          created_at: '2026-12-01T00:00:00Z',
+          updated_at: '2026-12-01T00:00:00Z',
+          item_count: 8,
+          is_fallback: false,
+        },
+      ],
+      isFallback: false,
+    });
     mockUpdateCuratedList.mockResolvedValue({});
     mockDeleteCuratedList.mockResolvedValue(undefined);
   });

@@ -398,38 +398,6 @@ export default function AppHeader({
                   inert={!profileMenuOpen}
                   className="dropdown-menu-panel absolute end-0 mt-1.5 w-52 rounded-xl border border-border bg-elevated shadow-lg py-1.5 z-50"
                 >
-                  {canModerate && (
-                    <Link
-                      to="/moderate"
-                      role="menuitem"
-                      onClick={closeProfileMenu}
-                      className={`flex items-center gap-2.5 px-3.5 py-2.5 text-sm font-medium transition-colors ${
-                        isActive('/moderate')
-                          ? 'bg-success-soft text-success font-semibold'
-                          : 'text-success hover:bg-success-soft/70'
-                      }`}
-                    >
-                      <ClipboardCheck className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                      <span>کارتابل بررسی</span>
-                    </Link>
-                  )}
-
-                  {isAdmin && (
-                    <Link
-                      to="/admin"
-                      role="menuitem"
-                      onClick={closeProfileMenu}
-                      className={`flex items-center gap-2.5 px-3.5 py-2.5 text-sm font-medium transition-colors ${
-                        isActive('/admin')
-                          ? 'bg-danger-soft text-danger font-semibold'
-                          : 'text-danger hover:bg-danger-soft/70'
-                      }`}
-                    >
-                      <ShieldCheck className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                      <span>مدیریت سیستم</span>
-                    </Link>
-                  )}
-
                   <Link
                     to="/library"
                     role="menuitem"
@@ -457,6 +425,47 @@ export default function AppHeader({
                     <User className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                     <span>حساب کاربری</span>
                   </Link>
+
+                  {(canModerate || isAdmin) && (
+                    <>
+                      <div className="my-1 border-t border-border" role="separator" />
+                      <p className="px-3.5 pt-1 pb-0.5 text-[11px] font-semibold text-ink-subtle">
+                        {isAdmin ? 'مدیریت و نظارت' : 'نظارت'}
+                      </p>
+
+                      {canModerate && (
+                        <Link
+                          to="/moderate"
+                          role="menuitem"
+                          onClick={closeProfileMenu}
+                          className={`flex items-center gap-2.5 px-3.5 py-2.5 text-sm font-medium transition-colors ${
+                            isActive('/moderate')
+                              ? 'bg-success-soft text-success font-semibold'
+                              : 'text-success hover:bg-success-soft/70'
+                          }`}
+                        >
+                          <ClipboardCheck className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                          <span>کارتابل بررسی</span>
+                        </Link>
+                      )}
+
+                      {isAdmin && (
+                        <Link
+                          to="/admin"
+                          role="menuitem"
+                          onClick={closeProfileMenu}
+                          className={`flex items-center gap-2.5 px-3.5 py-2.5 text-sm font-medium transition-colors ${
+                            isActive('/admin')
+                              ? 'bg-accent-soft text-accent font-semibold'
+                              : 'text-accent hover:bg-accent-soft/70'
+                          }`}
+                        >
+                          <ShieldCheck className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                          <span>مدیریت سیستم</span>
+                        </Link>
+                      )}
+                    </>
+                  )}
 
                   <div className="my-1 border-t border-border" role="separator" />
 
@@ -599,6 +608,24 @@ export default function AppHeader({
                     <span>کتابخانهٔ من</span>
                   </Link>
 
+                  <Link
+                    to="/account"
+                    onClick={closeMobileMenu}
+                    aria-current={isActive('/account') ? 'page' : undefined}
+                    className={`${mobileDrawerLinkClass(isActive('/account'))} mobile-drawer-item`}
+                  >
+                    <User className="w-4 h-4 text-ink-muted shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <span className="truncate"><bdi>{accountLabel}</bdi></span>
+                  </Link>
+                </div>
+              )}
+
+              {/* Moderation & Admin group */}
+              {user && (canModerate || isAdmin) && (
+                <div className="space-y-1 pt-2.5 border-t border-border">
+                  <p className="px-2.5 text-[11px] font-bold text-ink-subtle">
+                    {isAdmin ? 'مدیریت و نظارت' : 'نظارت'}
+                  </p>
                   {canModerate && (
                     <Link
                       to="/moderate"
@@ -622,24 +649,14 @@ export default function AppHeader({
                       aria-current={isActive('/admin') ? 'page' : undefined}
                       className={`flex items-center gap-2.5 min-h-[42px] px-2.5 py-1.5 rounded-lg text-sm font-medium w-full active:scale-[0.99] transition-colors mobile-drawer-item ${
                         isActive('/admin')
-                          ? 'bg-danger-soft text-danger font-semibold'
-                          : 'text-danger hover:bg-danger-soft'
+                          ? 'bg-accent-soft text-accent font-semibold'
+                          : 'text-accent hover:bg-accent-soft'
                       }`}
                     >
                       <ShieldCheck className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                       <span>مدیریت سیستم</span>
                     </Link>
                   )}
-
-                  <Link
-                    to="/account"
-                    onClick={closeMobileMenu}
-                    aria-current={isActive('/account') ? 'page' : undefined}
-                    className={`${mobileDrawerLinkClass(isActive('/account'))} mobile-drawer-item`}
-                  >
-                    <User className="w-4 h-4 text-ink-muted shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                    <span className="truncate"><bdi>{accountLabel}</bdi></span>
-                  </Link>
                 </div>
               )}
 
