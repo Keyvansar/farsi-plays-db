@@ -50,6 +50,11 @@ export interface FirstPrintItem {
   sources?: FirstPrintSource[];
   nlai_search_url?: string;
   ketab_search_url?: string;
+  gisoom_search_url?: string;
+  decision?: 'accepted' | 'rejected' | 'pending' | 'done';
+  rejectionReason?: string;
+  exportedAt?: string;
+  exportedBatchLabel?: string;
   errors?: string[];
 }
 

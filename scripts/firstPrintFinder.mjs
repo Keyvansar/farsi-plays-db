@@ -1,6 +1,6 @@
 /**
  * Pure helpers for extracting and verifying Iranian first-print solar publication years
- * from NLAI OPAC (opac.nlai.ir) and Iran Book House (ketab.ir) HTML responses.
+ * from NLAI OPAC (opac.nlai.ir), Iran Book House (ketab.ir), and Gisoom (gisoom.com) HTML responses.
  * Zero external dependencies — works directly in Node.js and Vitest.
  */
 
@@ -311,7 +311,7 @@ function pickField(fields, patterns) {
   return '';
 }
 
-/** Build manual reference search URLs for NLAI OPAC and ketab.ir. */
+/** Build manual reference search URLs for NLAI OPAC, ketab.ir, and Gisoom. */
 export function buildManualSearchUrls({ title_fa = '', isbn = '' } = {}) {
   const cleanIsbn = normalizeIsbn(isbn);
   const q = cleanIsbn || String(title_fa || '').trim();
@@ -319,7 +319,8 @@ export function buildManualSearchUrls({ title_fa = '', isbn = '' } = {}) {
     cleanIsbn ? 'ISBN' : 'TI'
   }&search_value_1=${encodeURIComponent(q)}`;
   const ketab = 'https://ketab.ir/advanced-search';
-  return { nlai_search_url: nlai, ketab_search_url: ketab };
+  const gisoom = `https://www.gisoom.com/search/?q=${encodeURIComponent(q)}`;
+  return { nlai_search_url: nlai, ketab_search_url: ketab, gisoom_search_url: gisoom };
 }
 
 /** Extract NLAI FULL_VIEW record IDs from a brief search results HTML page. */
@@ -507,6 +508,135 @@ export function parseKetabBookDetail(html, sourceUrl = '') {
 
   return {
     source: 'ketab',
+    url: sourceUrl,
+    title: title || '',
+    author: author || '',
+    publisher: publisher || '',
+    isbn: normalizeIsbn(isbnRaw),
+    ...extracted,
+  };
+}
+
+/** Extract candidate book detail URLs from a Gisoom (gisoom.com) search results HTML page. */
+export function parseGisoomSearchResults(html, maxResults = 5) {
+  if (!html) return [];
+  const seenIds = new Set();
+  const results = [];
+  const re = /href=["']((?:https?:\/\/(?:www\.)?gisoom\.com)?\/book\/(\d{4,12})\/[^"'#?]*)["']/gi;
+  let m;
+  while ((m = re.exec(String(html))) !== null) {
+    const rawHref = m[1];
+    const id = m[2];
+    if (seenIds.has(id)) continue;
+    seenIds.add(id);
+    const url = rawHref.startsWith('http') ? rawHref : `https://www.gisoom.com${rawHref}`;
+    results.push({ id, url });
+    if (results.length >= maxResults) break;
+  }
+  return results;
+}
+
+function extractBookJsonLd(html) {
+  const blocks = [];
+  const re = /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+  let m;
+  while ((m = re.exec(String(html || ''))) !== null) {
+    try {
+      const parsed = JSON.parse(m[1].trim());
+      const items = Array.isArray(parsed)
+        ? parsed
+        : parsed && Array.isArray(parsed['@graph'])
+          ? parsed['@graph']
+          : [parsed];
+      for (const item of items) {
+        if (item && typeof item === 'object' && /book/i.test(String(item['@type'] || ''))) {
+          blocks.push(item);
+        }
+      }
+    } catch {
+      // Ignore malformed JSON-LD blocks
+    }
+  }
+  return blocks[0] || null;
+}
+
+/** Parse a Gisoom /book/<id>/... detail HTML page into structured bibliographic metadata. */
+export function parseGisoomBookDetail(html, sourceUrl = '') {
+  if (!html) return null;
+  const decoded = decodeHtmlEntities(html);
+  const fields = parseHtmlFieldPairs(decoded);
+  const plain = toAsciiDigits(stripHtml(decoded));
+  const jsonLd = extractBookJsonLd(decoded);
+
+  const inlineMatch = (re) => {
+    const m = plain.match(re);
+    return m ? m[1].trim() : '';
+  };
+
+  const jsonLdAuthor = (() => {
+    if (!jsonLd?.author) return '';
+    const arr = Array.isArray(jsonLd.author) ? jsonLd.author : [jsonLd.author];
+    return arr
+      .map((a) => (typeof a === 'string' ? a : a?.name || ''))
+      .filter(Boolean)
+      .join('، ');
+  })();
+
+  const jsonLdPublisher =
+    typeof jsonLd?.publisher === 'string'
+      ? jsonLd.publisher
+      : jsonLd?.publisher?.name || '';
+
+  const title =
+    pickField(fields, [/^عنوان/, /نام\s*کتاب/]) ||
+    (typeof jsonLd?.name === 'string' ? jsonLd.name.trim() : '') ||
+    stripHtml((decoded.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i) || [])[1] || '');
+
+  const author =
+    pickField(fields, [/پدیدآور/, /نویسنده/, /مؤلف/, /مولف/, /مترجم/]) ||
+    jsonLdAuthor ||
+    inlineMatch(/(?:نویسنده|پدیدآور)\s*[:：]\s*([^\n]+?)(?=مترجم|ناشر|شابک|سال|نوبت|$)/);
+
+  const publisher =
+    pickField(fields, [/^ناشر/, /نام\s*ناشر/, /انتشارات/]) ||
+    jsonLdPublisher ||
+    inlineMatch(/ناشر\s*[:：]\s*([^\n]+?)(?=شابک|سال|تاریخ|نوبت|تعداد|قطع|$)/);
+
+  const isbnRaw =
+    pickField(fields, [/شابک/, /isbn/i]) ||
+    (typeof jsonLd?.isbn === 'string' ? jsonLd.isbn : '') ||
+    inlineMatch(/شابک\s*[:：]?\s*([0-9Xx\- ]{10,18})/);
+
+  const printCount =
+    pickField(fields, [/نوبت\s*چاپ/, /سری\s*چاپ/, /^چاپ$/]) ||
+    inlineMatch(/نوبت\s*چاپ\s*[:：]?\s*([^\n]{1,25})/) ||
+    (jsonLd?.bookEdition ? String(jsonLd.bookEdition) : '');
+
+  const printDate =
+    pickField(fields, [/تاریخ\s*چاپ/, /سال\s*چاپ/, /تاریخ\s*انتشار/, /سال\s*انتشار/, /سال\s*نشر/, /تاریخ\s*نشر/]) ||
+    inlineMatch(/(?:سال|تاریخ)\s*(?:نشر|انتشار|چاپ)\s*[:：]?\s*([0-9/.-]{4,12})/) ||
+    (jsonLd?.datePublished ? String(jsonLd.datePublished) : '');
+
+  const firstPrintDate =
+    pickField(fields, [/تاریخ\s*چاپ\s*اول/, /سال\s*چاپ\s*اول/, /^چاپ\s*اول$/]) ||
+    inlineMatch(/(?:تاریخ\s*|سال\s*)?چاپ\s*(?:اول|نخست)\s*[:：]?\s*([0-9/.-]{4,12})/);
+
+  const notes = pickField(fields, [/توضیحات/, /یادداشت/, /مشخصات/]);
+
+  const extracted = extractFirstPrintFromText({
+    pubInfo: publisher,
+    printCount,
+    printDate,
+    firstPrintDate,
+    notes,
+  });
+
+  if (!title && !isbnRaw && !extracted.first_print_year && extracted.later_years.length === 0) {
+    return null;
+  }
+
+  return {
+    source: 'gisoom',
     url: sourceUrl,
     title: title || '',
     author: author || '',

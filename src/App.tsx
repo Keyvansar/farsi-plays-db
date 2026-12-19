@@ -253,7 +253,14 @@ function AppContent() {
               }
             />
             <Route path="/reset-password" element={<ErrorBoundary boundaryName="ResetPasswordView" resetKeys={[location.pathname, location.search]}><ResetPasswordView /></ErrorBoundary>} />
-            <Route path="/first-print-review" element={<ErrorBoundary boundaryName="FirstPrintReviewTab" resetKeys={[location.pathname, location.search]}><FirstPrintReviewTab standalone /></ErrorBoundary>} />
+            <Route
+              path="/first-print-review"
+              element={
+                <ErrorBoundary boundaryName="FirstPrintReviewTab" resetKeys={[location.pathname, location.search]}>
+                  <FirstPrintReviewTab standalone theme={theme} onToggleTheme={handleToggleTheme} />
+                </ErrorBoundary>
+              }
+            />
             <Route
               path="/login"
               element={

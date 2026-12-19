@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 /**
  * Local CLI to look up and verify Iranian first-print solar years (`publication_year_solar`)
- * from ketab.ir (POST /advanced-search with ArvanCloud + ASP.NET Core cookie/CSRF handling)
- * and the National Library of Iran OPAC (opac.nlai.ir).
+ * from ketab.ir, Gisoom (gisoom.com), and the National Library of Iran OPAC (opac.nlai.ir).
  *
  * Subcommands:
- *   run   [--limit N] [--offset N] [--missing-only] [--source ketab|nlai|both]
- *         [--delay MS] [--isbn-only] [--in-json <path>] [--out backups/first-print.json]
+ *   run   [--limit N] [--offset N] [--missing-only] [--source ketab|gisoom|nlai|both|all|ketab,gisoom]
+ *         [--delay MS] [--retries N] [--isbn-only] [--in-json <path>] [--retry-from <report.json>]
+ *         [--include-reprints] [--debug] [--debug-nlai] [--debug-dir backups/debug]
+ *         [--out backups/first-print.json]
  *   apply [--in backups/first-print.json] [--out-sql backups/first-print.sql]
  *         [--fill-only] [--execute]
  */
@@ -20,17 +21,23 @@ import {
   matchConfidence,
   normalizeIsbn,
   normalizePersianText,
+  parseGisoomBookDetail,
+  parseGisoomSearchResults,
   parseKetabAdvancedSearchCards,
+  parseKetabBookDetail,
   parseNlaiFullView,
   parseNlaiSearchResults,
+  stripHtml,
 } from './firstPrintFinder.mjs';
 
 const DEFAULT_OUT_JSON = 'backups/first-print.json';
 const DEFAULT_OUT_SQL = 'backups/first-print.sql';
+const DEFAULT_DEBUG_DIR = 'backups/debug';
 const USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 const FETCH_TIMEOUT_MS = 20_000;
 const KETAB_ADV_URL = 'https://ketab.ir/advanced-search';
+const GISOOM_SEARCH_URL = 'https://www.gisoom.com/search/?q=';
 
 function loadEnvFiles() {
   for (const filename of ['.env', '.env.local']) {
@@ -70,30 +77,82 @@ function parseArgs(argv) {
   return { command, flags };
 }
 
+function parseSources(raw) {
+  const token = String(raw || 'ketab').toLowerCase().trim();
+  if (token === 'both') return new Set(['ketab', 'nlai']);
+  if (token === 'all') return new Set(['ketab', 'gisoom', 'nlai']);
+  const valid = new Set(['ketab', 'gisoom', 'nlai']);
+  const chosen = new Set();
+  for (const part of token.split(',').map((s) => s.trim()).filter(Boolean)) {
+    if (!valid.has(part)) {
+      throw new Error(
+        `Invalid --source value "${part}". Use ketab, gisoom, nlai, both, all, or comma-separated (e.g. ketab,gisoom).`
+      );
+    }
+    chosen.add(part);
+  }
+  if (chosen.size === 0) {
+    throw new Error('--source must specify at least one of: ketab, gisoom, nlai.');
+  }
+  return chosen;
+}
+
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function isRetryableStatus(status) {
+  return status === 408 || status === 425 || status === 429 || (status >= 500 && status <= 599);
+}
+
+function isRetryableError(err) {
+  if (!err) return false;
+  const name = String(err.name || '');
+  const code = String(err.cause?.code || err.code || '');
+  const msg = String(err.message || '').toLowerCase();
+  if (name === 'TimeoutError' || name === 'AbortError') return true;
+  if (
+    ['ECONNRESET', 'ETIMEDOUT', 'ECONNREFUSED', 'EAI_AGAIN', 'UND_ERR_SOCKET', 'UND_ERR_CONNECT_TIMEOUT'].includes(
+      code
+    )
+  ) {
+    return true;
+  }
+  return /timeout|aborted|network|fetch failed|socket hang up|econnreset/.test(msg);
+}
+
+function formatError(err) {
+  const code = err?.cause?.code || err?.code;
+  return code ? `${err.message} (${code})` : err?.message || String(err);
+}
+
 function printHelp() {
   console.log(`
-First-Print Solar Year Lookup CLI (ketab.ir + NLAI OPAC)
+First-Print Solar Year Lookup CLI (ketab.ir + Gisoom + NLAI OPAC)
 
 Usage:
   node scripts/first-print-enrich.mjs run [options]
-    --limit N                 Max editions to process
-    --offset N                Start offset (default: 0)
-    --missing-only            Only check editions where publication_year_solar IS NULL
-    --source ketab|nlai|both  Which source(s) to query (default: ketab; use both inside Iran)
-    --delay MS                Delay between HTTP requests in ms (default: 900)
-    --isbn-only               Skip editions without an ISBN
-    --in-json <path>          Read edition rows from a local JSON file instead of Supabase
-    --out <path>              Output report JSON (default: ${DEFAULT_OUT_JSON})
+    --limit N                  Max editions to process
+    --offset N                 Start offset (default: 0)
+    --missing-only             Only check editions where publication_year_solar IS NULL
+    --source <list>            ketab | gisoom | nlai | both (ketab,nlai) | all (ketab,gisoom,nlai) | ketab,gisoom
+                               (default: ketab)
+    --delay MS                 Delay between HTTP requests in ms (default: 900)
+    --retries N                Retries on timeout / 429 / 5xx errors (default: 2)
+    --isbn-only                Skip editions without an ISBN
+    --in-json <path>           Read edition rows from a local JSON file instead of Supabase
+    --retry-from <report.json> Re-run only fetch errors and not_found rows from a prior report
+    --include-reprints         With --retry-from, also re-check reprint_only rows
+    --debug                    Log HTTP status, final URL, hit count, and save sample HTML for all sources
+    --debug-nlai               Enable diagnostics & HTML capture specifically for opac.nlai.ir
+    --debug-dir <path>         Directory for captured debug HTML (default: ${DEFAULT_DEBUG_DIR})
+    --out <path>               Output report JSON (default: ${DEFAULT_OUT_JSON})
 
   node scripts/first-print-enrich.mjs apply [options]
-    --in <path>               Input report JSON (default: ${DEFAULT_OUT_JSON})
-    --out-sql <path>          Write guarded transactional SQL file (default: ${DEFAULT_OUT_SQL})
-    --fill-only               Only fill NULL publication_year_solar (do not replace later years)
-    --execute                 Apply approved updates directly via Supabase service key
+    --in <path>                Input report JSON (default: ${DEFAULT_OUT_JSON})
+    --out-sql <path>           Write guarded transactional SQL file (default: ${DEFAULT_OUT_SQL})
+    --fill-only                Only fill NULL publication_year_solar (do not replace later years)
+    --execute                  Apply approved updates directly via Supabase service key
 `);
 }
 
@@ -114,7 +173,7 @@ function getSupabaseCreds({ requireService = false } = {}) {
     throw new Error(
       requireService
         ? 'Both VITE_SUPABASE_URL and SUPABASE_SECRET_KEY (or SUPABASE_SERVICE_ROLE_KEY) are required for --execute.'
-        : 'Missing VITE_SUPABASE_URL or Supabase key in .env / .env.local (or pass --in-json <path>).'
+        : 'Missing VITE_SUPABASE_URL or Supabase key in .env / .env.local (or pass --in-json / --retry-from).'
     );
   }
   return { url, key };
@@ -170,11 +229,43 @@ async function fetchSupabaseEditions({ missingOnly, isbnOnly }) {
   return rows;
 }
 
+function createDebugSaver({ debugAll, debugNlai, debugDir }) {
+  const counts = new Map();
+  const MAX_SAVES_PER_SOURCE = 5;
+
+  const isEnabled = (source) => debugAll || (debugNlai && source === 'nlai');
+
+  return {
+    isEnabled,
+    log(source, message) {
+      if (!isEnabled(source)) return;
+      console.log(`[debug:${source}] ${message}`);
+    },
+    saveHtml(source, label, html, meta = {}) {
+      if (!isEnabled(source)) return;
+      const used = counts.get(source) || 0;
+      if (used >= MAX_SAVES_PER_SOURCE) return;
+      counts.set(source, used + 1);
+      try {
+        const absDir = path.resolve(process.cwd(), debugDir);
+        fs.mkdirSync(absDir, { recursive: true });
+        const safeLabel = String(label || 'page').replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 40);
+        const fileName = `${source}-${used + 1}-${safeLabel}.html`;
+        const metaHeader = `<!-- debug-meta: ${JSON.stringify(meta)} -->\n`;
+        fs.writeFileSync(path.join(absDir, fileName), metaHeader + String(html || ''), 'utf8');
+        console.log(`[debug:${source}] saved ${path.join(debugDir, fileName)} (${String(html || '').length} chars)`);
+      } catch (err) {
+        console.warn(`[debug:${source}] could not save HTML: ${formatError(err)}`);
+      }
+    },
+  };
+}
+
 /**
  * Minimal in-memory cookie jar that survives ArvanCloud 307 cookie redirects
  * and ASP.NET Core antiforgery cookies without external dependencies.
  */
-function createCookieJar() {
+function createCookieJar(maxRetries = 2) {
   const jar = new Map();
 
   function absorb(res) {
@@ -182,8 +273,8 @@ function createCookieJar() {
       typeof res.headers.getSetCookie === 'function'
         ? res.headers.getSetCookie()
         : res.headers.get('set-cookie')
-        ? [res.headers.get('set-cookie')]
-        : [];
+          ? [res.headers.get('set-cookie')]
+          : [];
     for (const raw of setCookies) {
       const first = String(raw).split(';')[0];
       const eq = first.indexOf('=');
@@ -199,7 +290,7 @@ function createCookieJar() {
     return [...jar.entries()].map(([k, v]) => `${k}=${v}`).join('; ');
   }
 
-  async function fetchWithCookies(url, options = {}, maxRedirects = 5) {
+  async function fetchOnce(url, options = {}, maxRedirects = 5) {
     let currentUrl = url;
     let currentOpts = { ...options };
 
@@ -220,32 +311,55 @@ function createCookieJar() {
 
       if ([301, 302, 303, 307, 308].includes(res.status)) {
         const loc = res.headers.get('location');
-        if (!loc) return res;
+        if (!loc) return { res, finalUrl: currentUrl };
         currentUrl = new URL(loc, currentUrl).toString();
         if (res.status === 303) {
           currentOpts = { method: 'GET', headers: currentOpts.headers };
         }
         continue;
       }
-      return res;
+      return { res, finalUrl: currentUrl };
     }
     throw new Error(`Too many redirects for ${url}`);
+  }
+
+  async function fetchWithCookies(url, options = {}, retries = maxRetries) {
+    let lastErr;
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      try {
+        const outcome = await fetchOnce(url, options);
+        if (isRetryableStatus(outcome.res.status) && attempt < retries) {
+          await sleep(1000 * Math.pow(2, attempt));
+          continue;
+        }
+        return outcome;
+      } catch (err) {
+        lastErr = err;
+        if (attempt < retries && isRetryableError(err)) {
+          await sleep(1000 * Math.pow(2, attempt));
+          continue;
+        }
+        throw err;
+      }
+    }
+    throw lastErr;
   }
 
   return { fetchWithCookies };
 }
 
 /**
- * Reusable ketab.ir session manager holding ArvanCloud cookies + ASP.NET Core CSRF token.
+ * Reusable ketab.ir session manager holding ArvanCloud cookies + ASP.NET Core CSRF token,
+ * plus optional detail-page lookup via parseKetabBookDetail when search cards omit print/year data.
  */
-function createKetabClient(delayMs) {
-  const { fetchWithCookies } = createCookieJar();
+function createKetabClient(delayMs, maxRetries, debug) {
+  const { fetchWithCookies } = createCookieJar(maxRetries);
   let csrfToken = '';
   let defaultDateTo = '1405/12/29';
   let initialized = false;
 
   async function initSession() {
-    const res = await fetchWithCookies(KETAB_ADV_URL, {
+    const { res } = await fetchWithCookies(KETAB_ADV_URL, {
       headers: { Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8' },
     });
     if (!res.ok) throw new Error(`ketab.ir session init failed (HTTP ${res.status})`);
@@ -275,7 +389,7 @@ function createKetabClient(delayMs) {
     if (authorLastName) body.set('Filter.AuthorLastName', authorLastName);
     if (firstPrintOnly) body.set('Filter.MaxVersionNumber', '1');
 
-    const res = await fetchWithCookies(KETAB_ADV_URL, {
+    const { res, finalUrl } = await fetchWithCookies(KETAB_ADV_URL, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',
@@ -286,12 +400,11 @@ function createKetabClient(delayMs) {
     });
 
     if (res.status === 400) {
-      // Refresh expired antiforgery token once and retry
       initialized = false;
       await sleep(delayMs);
       await initSession();
       body.set('__RequestVerificationToken', csrfToken);
-      const retry = await fetchWithCookies(KETAB_ADV_URL, {
+      const { res: retryRes } = await fetchWithCookies(KETAB_ADV_URL, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
@@ -300,12 +413,50 @@ function createKetabClient(delayMs) {
         },
         body: body.toString(),
       });
-      if (!retry.ok) throw new Error(`HTTP ${retry.status} on ketab.ir retry`);
-      return parseKetabAdvancedSearchCards(await retry.text());
+      if (!retryRes.ok) throw new Error(`HTTP ${retryRes.status} on ketab.ir retry`);
+      return parseKetabAdvancedSearchCards(await retryRes.text());
     }
 
     if (!res.ok) throw new Error(`HTTP ${res.status} on ketab.ir/advanced-search`);
-    return parseKetabAdvancedSearchCards(await res.text());
+    const html = await res.text();
+    const cards = parseKetabAdvancedSearchCards(html);
+    if (cards.length === 0) {
+      debug.log('ketab', `0 cards for title="${title}" pub="${publisher}" status=${res.status} url=${finalUrl} len=${html.length}`);
+    }
+    return cards;
+  }
+
+  async function enrichMissingDetail(target, card, errors) {
+    if (!card?.url || card.is_first_print || card.print_number >= 2) return card;
+    try {
+      await sleep(delayMs);
+      const { res } = await fetchWithCookies(card.url, {
+        headers: { Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8' },
+      });
+      if (!res.ok) {
+        errors.push(`ketab_detail: HTTP ${res.status} for ${card.url}`);
+        return card;
+      }
+      const parsed = parseKetabBookDetail(await res.text(), card.url);
+      if (parsed) {
+        debug.log(
+          'ketab',
+          `detail parsed ${card.url}: year=${parsed.first_print_year ?? 'null'} isbn=${parsed.isbn || 'none'} note=${parsed.note}`
+        );
+        return {
+          ...card,
+          isbn: parsed.isbn || card.isbn,
+          first_print_year: parsed.first_print_year ?? card.first_print_year,
+          is_first_print: parsed.is_first_print || card.is_first_print,
+          print_number: parsed.print_number ?? card.print_number,
+          later_years: parsed.later_years?.length ? parsed.later_years : card.later_years,
+          note: parsed.first_print_year ? `detail:${parsed.note}` : card.note,
+        };
+      }
+    } catch (err) {
+      errors.push(`ketab_detail: ${formatError(err)}`);
+    }
+    return card;
   }
 
   return {
@@ -338,20 +489,17 @@ function createKetabClient(delayMs) {
           const cards = await postSearch(params);
           candidates.push(...cards);
         } catch (err) {
-          errors.push(`ketab: ${err.cause?.code ? `${err.message} (${err.cause.code})` : err.message}`);
+          errors.push(`ketab: ${formatError(err)}`);
         }
       };
 
-      // 1. Narrow query: title + publisher + author last name + first print only
       if (pubClean) {
         await safeSearch({ title, publisher: pubClean, authorLastName, firstPrintOnly: true });
       }
-      // 2. If no verified first-print hit with publisher yet, query reprints too (detects reprint_only like مرگ یزدگرد)
       if (pubClean && !hasMatchedFirstPrint()) {
         await sleep(delayMs);
         await safeSearch({ title, publisher: pubClean, authorLastName, firstPrintOnly: false });
       }
-      // 3. If a book title contains a subtitle or colon (e.g., "عنوان: زیرعنوان"), try the lead segment
       const leadTitle = title.split(/[:：—–(]/)[0].trim();
       if (!hasAnyUsableMatch() && leadTitle && leadTitle.length >= 3 && leadTitle !== title) {
         if (pubClean) await sleep(delayMs);
@@ -361,7 +509,6 @@ function createKetabClient(delayMs) {
           await safeSearch({ title: leadTitle, publisher: pubClean, authorLastName, firstPrintOnly: false });
         }
       }
-      // 4. Fallback without publisher only if we have authorLastName (avoids Kestrel HTTP/1.1 0 on bare common titles)
       if (!hasAnyUsableMatch() && authorLastName) {
         if (pubClean) await sleep(delayMs);
         await safeSearch({ title: leadTitle || title, publisher: '', authorLastName, firstPrintOnly: true });
@@ -377,39 +524,181 @@ function createKetabClient(delayMs) {
         seen.add(c.url);
         uniq.push(c);
       }
+
+      // If no card has a verified first-print year yet, inspect up to 2 matching book detail pages
+      if (!uniq.some((c) => c.is_first_print && matchConfidence(target, c) !== 'low')) {
+        let inspected = 0;
+        for (let i = 0; i < uniq.length && inspected < 2; i++) {
+          const conf = matchConfidence(target, uniq[i]);
+          if (conf !== 'low' && conf !== 'isbn_mismatch' && !uniq[i].is_first_print && !(uniq[i].print_number >= 2)) {
+            uniq[i] = await enrichMissingDetail(target, uniq[i], errors);
+            inspected++;
+          }
+        }
+      }
+
       return { candidates: uniq, errors };
     },
   };
 }
 
-function createNlaiClient(delayMs) {
-  const { fetchWithCookies } = createCookieJar();
+/**
+ * Gisoom (gisoom.com) bibliographic lookup client.
+ * Searches by ISBN first, falls back to title search if needed, then parses /book/<id>/... detail pages.
+ */
+function createGisoomClient(delayMs, maxRetries, debug) {
+  const { fetchWithCookies } = createCookieJar(maxRetries);
+
+  async function searchQuery(q, label) {
+    const url = `${GISOOM_SEARCH_URL}${encodeURIComponent(q)}`;
+    const { res, finalUrl } = await fetchWithCookies(url, {
+      headers: { Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8' },
+    });
+    const contentType = res.headers.get('content-type') || '';
+    const html = await res.text();
+    const hits = res.ok ? parseGisoomSearchResults(html, 3) : [];
+    debug.log(
+      'gisoom',
+      `search(${label})="${q}" -> HTTP ${res.status} final=${finalUrl} type=${contentType} len=${html.length} hits=${hits.length}`
+    );
+    if (!res.ok) {
+      debug.saveHtml('gisoom', `search_http_${res.status}`, html, { url, finalUrl, status: res.status, contentType });
+      throw new Error(`HTTP ${res.status} on gisoom.com search`);
+    }
+    if (hits.length === 0) {
+      debug.saveHtml('gisoom', 'search_0_hits', html, { url, finalUrl, status: res.status, contentType, q });
+      const snippet = stripHtml(html).slice(0, 180);
+      debug.log('gisoom', `0-hit snippet: ${snippet}`);
+    }
+    return hits;
+  }
+
   return {
     async lookup(target) {
-      const { nlai_search_url } = buildManualSearchUrls(target);
       const candidates = [];
       const errors = [];
+      const cleanIsbn = normalizeIsbn(target.isbn);
+      const title = String(target.title_fa || '').trim();
+      if (!cleanIsbn && !title) return { candidates, errors };
+
+      let hits = [];
       try {
-        const res = await fetchWithCookies(nlai_search_url, {
-          headers: { Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8' },
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const hits = parseNlaiSearchResults(await res.text(), 3);
+        if (cleanIsbn) {
+          hits = await searchQuery(cleanIsbn, 'isbn');
+        }
+        if (hits.length === 0 && title) {
+          if (cleanIsbn) await sleep(delayMs);
+          hits = await searchQuery(title, 'title');
+        }
+      } catch (err) {
+        errors.push(`gisoom_search: ${formatError(err)}`);
+        return { candidates, errors };
+      }
+
+      for (const hit of hits) {
+        await sleep(delayMs);
+        try {
+          const { res, finalUrl } = await fetchWithCookies(hit.url, {
+            headers: { Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8' },
+          });
+          const html = await res.text();
+          if (!res.ok) {
+            errors.push(`gisoom_detail: HTTP ${res.status} for ${hit.url}`);
+            debug.saveHtml('gisoom', `detail_http_${res.status}`, html, { url: hit.url, finalUrl, status: res.status });
+            continue;
+          }
+          const parsed = parseGisoomBookDetail(html, hit.url);
+          if (parsed) {
+            candidates.push(parsed);
+          } else {
+            debug.log('gisoom', `detail unparsed: ${hit.url} len=${html.length}`);
+            debug.saveHtml('gisoom', 'detail_unparsed', html, { url: hit.url, finalUrl, status: res.status });
+          }
+        } catch (err) {
+          errors.push(`gisoom_detail: ${formatError(err)}`);
+        }
+      }
+
+      return { candidates, errors };
+    },
+  };
+}
+
+/**
+ * National Library of Iran OPAC (opac.nlai.ir) client with full diagnostics and ISBN->title fallback.
+ */
+function createNlaiClient(delayMs, maxRetries, debug) {
+  const { fetchWithCookies } = createCookieJar(maxRetries);
+
+  async function searchUrl(url, label) {
+    const { res, finalUrl } = await fetchWithCookies(url, {
+      headers: { Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8' },
+    });
+    const contentType = res.headers.get('content-type') || '';
+    const html = await res.text();
+    const hits = res.ok ? parseNlaiSearchResults(html, 3) : [];
+    debug.log(
+      'nlai',
+      `search(${label}) -> HTTP ${res.status} final=${finalUrl} type=${contentType} len=${html.length} hits=${hits.length}`
+    );
+    if (!res.ok) {
+      debug.saveHtml('nlai', `search_http_${res.status}`, html, { url, finalUrl, status: res.status, contentType });
+      throw new Error(`HTTP ${res.status}`);
+    }
+    if (hits.length === 0) {
+      debug.saveHtml('nlai', `search_0_hits_${label}`, html, { url, finalUrl, status: res.status, contentType });
+      debug.log('nlai', `0-hit snippet: ${stripHtml(html).slice(0, 180)}`);
+    }
+    return hits;
+  }
+
+  return {
+    async lookup(target) {
+      const candidates = [];
+      const errors = [];
+      const cleanIsbn = normalizeIsbn(target.isbn);
+      const title = String(target.title_fa || '').trim();
+
+      try {
+        const primary = buildManualSearchUrls({ title_fa: title, isbn: cleanIsbn }).nlai_search_url;
+        let hits = await searchUrl(primary, cleanIsbn ? 'isbn' : 'title');
+
+        // Fall back from ISBN search to title search when ISBN yields 0 results
+        if (hits.length === 0 && cleanIsbn && title) {
+          await sleep(delayMs);
+          const titleOnlyUrl = buildManualSearchUrls({ title_fa: title, isbn: '' }).nlai_search_url;
+          hits = await searchUrl(titleOnlyUrl, 'title_fallback');
+        }
+
         for (const hit of hits) {
           await sleep(delayMs);
           try {
-            const detailRes = await fetchWithCookies(hit.url, {
+            const { res: detailRes, finalUrl } = await fetchWithCookies(hit.url, {
               headers: { Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8' },
             });
-            if (!detailRes.ok) continue;
-            const parsed = parseNlaiFullView(await detailRes.text(), hit.url);
-            if (parsed) candidates.push(parsed);
+            const detailHtml = await detailRes.text();
+            if (!detailRes.ok) {
+              errors.push(`nlai_detail: HTTP ${detailRes.status} for ${hit.url}`);
+              debug.saveHtml('nlai', `detail_http_${detailRes.status}`, detailHtml, {
+                url: hit.url,
+                finalUrl,
+                status: detailRes.status,
+              });
+              continue;
+            }
+            const parsed = parseNlaiFullView(detailHtml, hit.url);
+            if (parsed) {
+              candidates.push(parsed);
+            } else {
+              debug.log('nlai', `detail unparsed: ${hit.url} len=${detailHtml.length}`);
+              debug.saveHtml('nlai', 'detail_unparsed', detailHtml, { url: hit.url, finalUrl });
+            }
           } catch (err) {
-            errors.push(`nlai_detail: ${err.message}`);
+            errors.push(`nlai_detail: ${formatError(err)}`);
           }
         }
       } catch (err) {
-        errors.push(`nlai_search: ${err.message}`);
+        errors.push(`nlai_search: ${formatError(err)}`);
       }
       return { candidates, errors };
     },
@@ -422,44 +711,70 @@ function writeReport(outPath, payload) {
   fs.writeFileSync(abs, JSON.stringify(payload, null, 2), 'utf8');
 }
 
+function normalizeEditionRow(r) {
+  return {
+    edition_id: r.edition_id || r.id,
+    work_id: r.work_id || null,
+    book_id: r.book_id || null,
+    title_fa: r.title_fa || '',
+    book_title_fa: r.book_title_fa || '',
+    book_is_collection: Boolean(r.book_is_collection || r.is_in_collection),
+    book_publisher: r.book_publisher || '',
+    book_isbn: r.book_isbn || '',
+    publisher: r.publisher || r.book_publisher || '',
+    isbn: r.isbn || r.book_isbn || '',
+    publication_year_solar:
+      r.publication_year_solar !== undefined ? r.publication_year_solar : (r.current_year_solar ?? null),
+    translator_fa: Array.isArray(r.translator_fa) ? r.translator_fa : [],
+    playwright_fa: Array.isArray(r.playwright_fa) ? r.playwright_fa : [],
+  };
+}
+
 async function runCommand(flags) {
-  const source = String(flags.source || 'ketab').toLowerCase();
-  if (!['both', 'nlai', 'ketab'].includes(source)) {
-    throw new Error('--source must be one of: ketab, nlai, both');
-  }
+  const sources = parseSources(flags.source);
+  const sourceLabel = [...sources].join(',');
   const delayMs = flags.delay != null ? Number(flags.delay) : 900;
+  const retries = flags.retries != null ? Math.max(0, Number(flags.retries)) : 2;
   const offset = flags.offset != null ? Number(flags.offset) : 0;
   const limit = flags.limit != null ? Number(flags.limit) : null;
   const missingOnly = Boolean(flags['missing-only']);
   const isbnOnly = Boolean(flags['isbn-only']);
+  const includeReprints = Boolean(flags['include-reprints']);
   const outPath = typeof flags.out === 'string' ? flags.out : DEFAULT_OUT_JSON;
+  const debug = createDebugSaver({
+    debugAll: Boolean(flags.debug),
+    debugNlai: Boolean(flags['debug-nlai']),
+    debugDir: typeof flags['debug-dir'] === 'string' ? flags['debug-dir'] : DEFAULT_DEBUG_DIR,
+  });
 
   let editions;
-  if (typeof flags['in-json'] === 'string') {
+  if (typeof flags['retry-from'] === 'string') {
+    const raw = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), flags['retry-from']), 'utf8'));
+    const list = Array.isArray(raw) ? raw : raw.items || [];
+    editions = list
+      .filter((r) => {
+        const hasErr = Array.isArray(r.errors) && r.errors.length > 0;
+        const notFound = r.status === 'not_found';
+        const isReprint = includeReprints && r.status === 'reprint_only';
+        return hasErr || notFound || isReprint;
+      })
+      .map(normalizeEditionRow)
+      .filter((r) => (!missingOnly || r.publication_year_solar == null) && (!isbnOnly || Boolean(normalizeIsbn(r.isbn))));
+    console.log(
+      `Retry filter loaded ${editions.length} record(s) from ${flags['retry-from']} (errors + not_found${
+        includeReprints ? ' + reprint_only' : ''
+      }).`
+    );
+  } else if (typeof flags['in-json'] === 'string') {
     const raw = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), flags['in-json']), 'utf8'));
     const list = Array.isArray(raw) ? raw : raw.items || raw.editions || [];
     editions = list
-      .map((r) => ({
-        edition_id: r.edition_id || r.id,
-        work_id: r.work_id || null,
-        book_id: r.book_id || null,
-        title_fa: r.title_fa || '',
-        book_title_fa: r.book_title_fa || '',
-        book_is_collection: Boolean(r.book_is_collection || r.is_in_collection),
-        book_publisher: r.book_publisher || '',
-        book_isbn: r.book_isbn || '',
-        publisher: r.publisher || r.book_publisher || '',
-        isbn: r.isbn || r.book_isbn || '',
-        publication_year_solar: r.publication_year_solar ?? null,
-        translator_fa: Array.isArray(r.translator_fa) ? r.translator_fa : [],
-        playwright_fa: Array.isArray(r.playwright_fa) ? r.playwright_fa : [],
-      }))
+      .map(normalizeEditionRow)
       .filter((r) => (!missingOnly || r.publication_year_solar == null) && (!isbnOnly || Boolean(normalizeIsbn(r.isbn))));
   } else {
     editions = await fetchSupabaseEditions({ missingOnly, isbnOnly });
   }
 
-  // Count how many editions share each book_id so multi-play collections are detected even if book_is_collection is false
   const bookCounts = new Map();
   const bookAuthors = new Map();
   for (const ed of editions) {
@@ -474,24 +789,34 @@ async function runCommand(flags) {
 
   const slice = editions.slice(offset, limit != null ? offset + limit : undefined);
   console.log(
-    `Loaded ${editions.length} candidate edition(s); processing ${slice.length} (source=${source}, delay=${delayMs}ms)...`
+    `Loaded ${editions.length} candidate edition(s); processing ${slice.length} (source=${sourceLabel}, delay=${delayMs}ms, retries=${retries})...`
   );
 
-  const ketabClient = source === 'ketab' || source === 'both' ? createKetabClient(delayMs) : null;
-  const nlaiClient = source === 'nlai' || source === 'both' ? createNlaiClient(delayMs) : null;
+  const ketabClient = sources.has('ketab') ? createKetabClient(delayMs, retries, debug) : null;
+  const gisoomClient = sources.has('gisoom') ? createGisoomClient(delayMs, retries, debug) : null;
+  const nlaiClient = sources.has('nlai') ? createNlaiClient(delayMs, retries, debug) : null;
   const bookLookupCache = new Map();
   let cacheHits = 0;
 
   const lookupSourceSet = async (queryTarget) => {
     const candidates = [];
     const errors = [];
+    let calledAny = false;
     if (ketabClient) {
       const res = await ketabClient.lookup(queryTarget);
       candidates.push(...res.candidates);
       errors.push(...res.errors);
+      calledAny = true;
+    }
+    if (gisoomClient) {
+      if (calledAny) await sleep(delayMs);
+      const res = await gisoomClient.lookup(queryTarget);
+      candidates.push(...res.candidates);
+      errors.push(...res.errors);
+      calledAny = true;
     }
     if (nlaiClient) {
-      if (ketabClient) await sleep(delayMs);
+      if (calledAny) await sleep(delayMs);
       const res = await nlaiClient.lookup(queryTarget);
       candidates.push(...res.candidates);
       errors.push(...res.errors);
@@ -553,7 +878,6 @@ async function runCommand(flags) {
         lookupMode = 'book_title';
       }
 
-      // If the cached/fresh book-title lookup had no usable match, fall back once to searching by edition title
       const evalFromBook = evaluateFirstPrintCandidate(target, allCandidates);
       if (evalFromBook.status === 'not_found' && hasDistinctBookTitle) {
         if (didNetworkCall) await sleep(delayMs);
@@ -572,7 +896,6 @@ async function runCommand(flags) {
 
     if (errors.length > 0) summary.fetch_errors++;
 
-    // Deduplicate combined candidates by URL before evaluation
     const seenUrls = new Set();
     const uniqueCandidates = [];
     for (const c of allCandidates) {
@@ -605,7 +928,7 @@ async function runCommand(flags) {
     if ((i + 1) % 10 === 0 || i + 1 === slice.length) {
       writeReport(outPath, {
         generated_at: new Date().toISOString(),
-        source,
+        source: sourceLabel,
         total_candidates: editions.length,
         processed_count: items.length,
         approved_count: items.filter((x) => x.approved).length,

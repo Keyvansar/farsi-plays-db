@@ -6,6 +6,8 @@ import {
   extractSolarYears,
   normalizeIsbn,
   normalizePersianText,
+  parseGisoomBookDetail,
+  parseGisoomSearchResults,
   parseKetabAdvancedSearchCards,
   parseKetabBookDetail,
   parseKetabSearchResults,
@@ -254,5 +256,53 @@ describe('firstPrintFinder helpers', () => {
     ]);
     expect(wrongPub.status).toBe('needs_review');
     expect(wrongPub.approved).toBe(false);
+  });
+
+  it('parses Gisoom search results and detail pages (table, JSON-LD, and reprint-only safety)', () => {
+    const searchHtml = `
+      <a href="/book/1123456/کتاب-پزشک-نازنین">پزشک نازنین</a>
+      <a href="https://www.gisoom.com/book/1123456/duplicate-slug">تکراری</a>
+      <a href="/book/7654321/کتاب-ادیپ">ادیپ</a>
+    `;
+    const hits = parseGisoomSearchResults(searchHtml);
+    expect(hits).toHaveLength(2);
+    expect(hits[0].id).toBe('1123456');
+    expect(hits[0].url).toContain('https://www.gisoom.com/book/1123456/');
+
+    const tableDetailHtml = `
+      <table>
+        <tr><th>عنوان</th><td>پزشک نازنین</td></tr>
+        <tr><th>نویسنده</th><td>نیل سایمون</td></tr>
+        <tr><th>ناشر</th><td>نشر نی</td></tr>
+        <tr><th>شابک</th><td>۹۷۸-۹۶۴-۱۸۵-۰۴۴-۱</td></tr>
+        <tr><th>نوبت چاپ</th><td>چاپ اول</td></tr>
+        <tr><th>سال نشر</th><td>۱۳۸۷</td></tr>
+      </table>
+    `;
+    const parsedTable = parseGisoomBookDetail(tableDetailHtml, hits[0].url);
+    expect(parsedTable.source).toBe('gisoom');
+    expect(parsedTable.first_print_year).toBe(1387);
+    expect(parsedTable.is_first_print).toBe(true);
+    expect(parsedTable.isbn).toBe('9789641850441');
+
+    const jsonLdReprintHtml = `
+      <script type="application/ld+json">
+        {
+          "@context": "https://schema.org",
+          "@type": "Book",
+          "name": "مرگ یزدگرد",
+          "author": [{ "@type": "Person", "name": "بهرام بیضایی" }],
+          "publisher": { "@type": "Organization", "name": "روشنگران" },
+          "isbn": "978-964-6751-10-7",
+          "bookEdition": "چاپ ششم",
+          "datePublished": "1399"
+        }
+      </script>
+    `;
+    const parsedReprint = parseGisoomBookDetail(jsonLdReprintHtml, hits[1].url);
+    expect(parsedReprint.is_first_print).toBe(false);
+    expect(parsedReprint.first_print_year).toBeNull();
+    expect(parsedReprint.print_number).toBe(6);
+    expect(parsedReprint.later_years).toContain(1399);
   });
 });
