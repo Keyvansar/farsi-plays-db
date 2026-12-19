@@ -111,12 +111,12 @@ function ProductionCard({
   );
 
   return (
-    <article className="catalog-card-item group relative surface-card surface-card-interactive rounded-xl p-5 has-[h3_button:focus-visible]:ring-2 has-[h3_button:focus-visible]:ring-accent">
+    <article className="catalog-card-item catalog-stagger-item group relative surface-card surface-card-interactive rounded-xl p-5 has-[h3_button:focus-visible]:ring-2 has-[h3_button:focus-visible]:ring-accent">
       {/* Header Row */}
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-2 sm:gap-3 mb-2.5">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
-            <h3 className="text-lg font-bold text-ink group-hover:text-accent transition-colors duration-150 line-clamp-2">
+            <h3 className="text-lg font-bold text-ink transition-colors duration-150 line-clamp-2">
               <button
                 type="button"
                 aria-label={`نمایش جزئیات اجرای ${edition.title_fa}`}
@@ -125,7 +125,9 @@ function ProductionCard({
                 onFocus={preloadPlayDetailModal}
                 className="text-start cursor-pointer after:content-[''] after:absolute after:inset-0 focus-visible:outline-none"
               >
-                <bdi>{edition.title_fa}</bdi>
+                <span className="editorial-title-text">
+                  <bdi>{edition.title_fa}</bdi>
+                </span>
               </button>
             </h3>
 

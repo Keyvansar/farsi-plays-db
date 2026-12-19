@@ -22,7 +22,7 @@ if (!rootEl) {
 
 createRoot(rootEl).render(
   <StrictMode>
-    <ErrorBoundary>
+    <ErrorBoundary boundaryName="GlobalApp" onReset={() => queryClient.clear()}>
       <QueryClientProvider client={queryClient}>
         <App />
       </QueryClientProvider>

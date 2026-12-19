@@ -32,6 +32,7 @@ export interface SearchResultsProps {
   onOpenLibrary?: (edition: Edition) => void;
   bookLibraryEntryMap?: Map<string, UserBookLibraryEntry>;
   onOpenBookLibrary?: (book: Book) => void;
+  transitionKey?: string;
 }
 
 export default function SearchResults({
@@ -58,6 +59,7 @@ export default function SearchResults({
   onOpenLibrary,
   bookLibraryEntryMap,
   onOpenBookLibrary,
+  transitionKey,
 }: SearchResultsProps) {
   if (loading) {
     return <SearchSkeleton count={5} />;
@@ -152,13 +154,26 @@ export default function SearchResults({
     );
   }
 
+  const firstItemId =
+    viewMode === 'books'
+      ? books[0]?.id ?? 'empty'
+      : viewMode === 'productions'
+        ? productions[0]?.id ?? 'empty'
+        : results[0]?.id ?? 'empty';
+  const stageKey = `${transitionKey ?? viewMode}:${firstItemId}`;
+
   const listClassName = isRefreshing
-    ? 'space-y-4 opacity-65 transition-opacity duration-150'
-    : 'space-y-4 transition-opacity duration-150';
+    ? 'space-y-4 opacity-60 transition-opacity duration-150'
+    : 'catalog-list-stage space-y-4 transition-opacity duration-150';
 
   if (viewMode === 'books') {
     return (
-      <div className={listClassName} aria-busy={isRefreshing ? 'true' : undefined}>
+      <div
+        key={stageKey}
+        data-testid="search-results-list"
+        className={listClassName}
+        aria-busy={isRefreshing ? 'true' : undefined}
+      >
         {books.map((book) => (
           <BookCard
             key={book.id}
@@ -175,7 +190,12 @@ export default function SearchResults({
 
   if (viewMode === 'productions') {
     return (
-      <div className={listClassName} aria-busy={isRefreshing ? 'true' : undefined}>
+      <div
+        key={stageKey}
+        data-testid="search-results-list"
+        className={listClassName}
+        aria-busy={isRefreshing ? 'true' : undefined}
+      >
         {productions.map((edition) => (
           <ProductionCard
             key={edition.id}
@@ -190,7 +210,12 @@ export default function SearchResults({
   }
 
   return (
-    <div className={listClassName} aria-busy={isRefreshing ? 'true' : undefined}>
+    <div
+      key={stageKey}
+      data-testid="search-results-list"
+      className={listClassName}
+      aria-busy={isRefreshing ? 'true' : undefined}
+    >
       {results.map((edition) => (
         <PlayCard
           key={edition.id}

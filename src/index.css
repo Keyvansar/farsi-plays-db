@@ -277,7 +277,29 @@ summary,
   transform: scaleX(var(--dir));
 }
 
-/* Forced-colors-safe elevated card surface */
+/* Forced-colors-safe elevated card surface & editorial motion presets */
+@keyframes catalog-card-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes editorial-drawer-reveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 @layer components {
   .surface-card {
     background-color: var(--color-surface);
@@ -290,13 +312,91 @@ summary,
     contain-intrinsic-size: auto 220px;
   }
 
+  /* Smooth staggered entrance on pagination, view-mode, and category transitions */
+  .catalog-list-stage > .catalog-stagger-item {
+    animation: catalog-card-enter 200ms var(--ease-out) both;
+  }
+
+  .catalog-list-stage > .catalog-stagger-item:nth-child(1) { animation-delay: 0ms; }
+  .catalog-list-stage > .catalog-stagger-item:nth-child(2) { animation-delay: 22ms; }
+  .catalog-list-stage > .catalog-stagger-item:nth-child(3) { animation-delay: 44ms; }
+  .catalog-list-stage > .catalog-stagger-item:nth-child(4) { animation-delay: 66ms; }
+  .catalog-list-stage > .catalog-stagger-item:nth-child(5) { animation-delay: 88ms; }
+  .catalog-list-stage > .catalog-stagger-item:nth-child(6) { animation-delay: 110ms; }
+  .catalog-list-stage > .catalog-stagger-item:nth-child(7) { animation-delay: 132ms; }
+  .catalog-list-stage > .catalog-stagger-item:nth-child(8) { animation-delay: 154ms; }
+  .catalog-list-stage > .catalog-stagger-item:nth-child(n + 9) { animation-delay: 160ms; }
+
+  /* Subtle fade-slide reveal for inline card drawers (versions list, anthology preview) */
+  .editorial-drawer-enter {
+    animation: editorial-drawer-reveal 170ms var(--ease-out) both;
+  }
+
+  .editorial-title-text {
+    transition: color 150ms var(--ease-out);
+  }
+
+  .editorial-chevron {
+    transition:
+      transform 170ms var(--ease-out),
+      color 150ms var(--ease-out);
+  }
+
+  .catalog-stack-edge {
+    transition:
+      border-color 150ms var(--ease-out),
+      background-color 150ms var(--ease-out);
+  }
+
+  /* Permanent catalog hover style: Crisp White Paper & Deep Ink Border (zero vertical lift) */
   @media (hover: hover) and (pointer: fine) {
     .surface-card-interactive {
-      transition: border-color 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
+      transition:
+        border-color 160ms var(--ease-out),
+        box-shadow 180ms var(--ease-out),
+        background-color 160ms var(--ease-out);
     }
+
     .surface-card-interactive:hover {
-      border-color: var(--color-accent);
-      box-shadow: var(--shadow-card-hover);
+      background-color: var(--color-surface);
+      border-color: color-mix(in oklch, var(--color-ink) 44%, var(--color-border));
+      box-shadow:
+        0 0 0 1px color-mix(in oklch, var(--color-ink) 20%, transparent),
+        0 2px 8px oklch(0.19 0.009 225 / 0.06);
+    }
+
+    :root[data-theme="dark"] .surface-card-interactive:hover {
+      background-color: oklch(0.19 0.009 226);
+      border-color: oklch(0.56 0.012 225);
+      box-shadow:
+        inset 0 1px 0 oklch(1 0 0 / 0.08),
+        0 0 0 1px oklch(0.94 0.005 225 / 0.14),
+        0 4px 14px oklch(0 0 0 / 0.36);
+    }
+
+    .group:hover .editorial-title-text {
+      color: var(--color-ink);
+    }
+
+    :root[data-theme="dark"] .group:hover .editorial-title-text {
+      color: oklch(0.98 0.003 225);
+    }
+
+    .group:hover .editorial-chevron {
+      color: var(--color-ink);
+      transform: translate3d(calc(2.5px * var(--dir)), 0, 0);
+    }
+
+    :root[data-theme="dark"] .group:hover .editorial-chevron {
+      color: oklch(0.98 0.003 225);
+    }
+
+    .group:hover .catalog-stack-edge {
+      border-color: color-mix(in oklch, var(--color-ink) 38%, var(--color-border));
+    }
+
+    :root[data-theme="dark"] .group:hover .catalog-stack-edge {
+      border-color: oklch(0.50 0.012 225);
     }
   }
 }

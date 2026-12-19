@@ -2,7 +2,7 @@ import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertTriangle,
+  AlertCircle,
   Check,
   CheckCircle2,
   ChevronLeft,
@@ -20,11 +20,13 @@ import { recordEditionInteraction } from '../../utils/editionPopularity';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { useLibraryEntryMap } from '../../hooks/useUserAccount';
 import { joinNamesFromArray } from '../../utils/textUtils';
-import { formatPersianNumber, formatPersianYear } from '../../utils/bilingual';
+import { formatPersianNumber, formatPersianYear, formatWrittenYear } from '../../utils/bilingual';
+import { getSourceLanguageLabel } from '../../constants/editionConstants';
 import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
 import EditHistorySection from './EditHistorySection';
 import PlayDetailBody from './PlayDetailBody';
 import BookAddIcon from '../ui/BookAddIcon';
+import ModalOverflowMenu, { type ModalOverflowMenuItem } from '../ui/ModalOverflowMenu';
 import { formatPlayLibraryLabel } from './playDetailHelpers';
 import type { Edition, Work } from '../../types';
 
@@ -41,6 +43,7 @@ interface OtherEditionRow {
   translator_fa: string[] | null;
   publisher: string | null;
   publication_year_solar: number | null;
+  page_count?: number | null;
   is_verified?: boolean;
 }
 
@@ -155,14 +158,20 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
 
   if (isLoading) {
     return (
-      <main className="max-w-4xl mx-auto space-y-4" dir="rtl" role="status" aria-live="polite">
-        <div className="h-6 w-48 bg-subtle rounded animate-pulse" />
-        <div className="surface-card rounded-2xl p-6 space-y-4 animate-pulse">
-          <div className="h-8 w-2/3 bg-subtle rounded" />
-          <div className="h-4 w-1/3 bg-subtle rounded" />
-          <div className="grid grid-cols-2 gap-4 pt-4">
-            <div className="h-16 bg-subtle rounded-xl" />
-            <div className="h-16 bg-subtle rounded-xl" />
+      <main className="max-w-6xl mx-auto space-y-4" dir="rtl" role="status" aria-live="polite">
+        <div className="h-5 w-44 bg-subtle rounded animate-pulse" />
+        <div className="surface-card rounded-2xl p-6 sm:p-8 space-y-6 animate-pulse">
+          <div className="space-y-2 pb-5 border-b border-border">
+            <div className="h-4 w-40 bg-subtle rounded" />
+            <div className="h-9 w-2/3 bg-subtle rounded" />
+            <div className="h-4 w-1/3 bg-subtle rounded" />
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px] gap-8">
+            <div className="space-y-4">
+              <div className="h-24 bg-subtle rounded-xl" />
+              <div className="h-32 bg-subtle rounded-xl" />
+            </div>
+            <div className="h-64 bg-subtle rounded-xl" />
           </div>
         </div>
       </main>
@@ -205,224 +214,338 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
   }
 
   const libraryEntry = libraryEntryMap.get(edition.id) || null;
+  const writtenYearLabel = formatWrittenYear(
+    edition.original_year,
+    work?.source_language,
+    edition.original_year_calendar
+  );
+  const primaryYear = edition.publication_year_solar
+    ? formatPersianYear(edition.publication_year_solar)
+    : edition.publication_year_gregorian
+      ? formatPersianYear(edition.publication_year_gregorian)
+      : writtenYearLabel || null;
+
+  const heroFacts: Array<{ label: string; value: string }> = [
+    primaryYear ? { label: 'سال ثبت / چاپ', value: primaryYear } : null,
+    edition.cast_total != null
+      ? {
+          label: 'بازیگران',
+          value:
+            edition.cast_total === 1
+              ? 'مونولوگ (۱ نفر)'
+              : `${formatPersianNumber(edition.cast_total)} نفر`,
+        }
+      : null,
+    edition.duration_minutes != null
+      ? { label: 'مدت تقریبی اجرا', value: `${formatPersianNumber(edition.duration_minutes)} دقیقه` }
+      : null,
+    edition.page_count || edition.book_total_page_count
+      ? {
+          label: 'حجم کتاب',
+          value: `${formatPersianNumber(edition.page_count || edition.book_total_page_count || 0)} صفحه`,
+        }
+      : null,
+  ].filter((item): item is { label: string; value: string } => Boolean(item));
+
+  const subtitleParts = [work?.original_title, work?.title_en].filter(
+    (v, idx, arr): v is string => Boolean(v) && arr.indexOf(v) === idx
+  );
+
+  const overflowItems: ModalOverflowMenuItem[] = [
+    {
+      key: 'flag',
+      label: 'گزارش خطا',
+      icon: <Flag className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />,
+      tone: 'warning',
+      onClick: () => setSuggestMode('flag'),
+    },
+    {
+      key: 'delete',
+      label: 'حذف',
+      icon: <Trash2 className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />,
+      tone: 'danger',
+      dividerBefore: true,
+      onClick: () => setShowDeleteModal(true),
+    },
+  ];
+
+  const otherEditionsBlock =
+    otherEditions.length > 0 ? (
+      <section className="pt-5 border-t border-border">
+        <div className="flex items-baseline justify-between gap-2 mb-3">
+          <h2 className="text-sm font-bold text-ink">نسخه‌های دیگر این اثر</h2>
+          <span className="text-xs text-ink-muted tabular-nums">
+            {formatPersianNumber(otherEditions.length)} نسخه
+          </span>
+        </div>
+        <div className="space-y-2">
+          {otherEditions.map((ed) => (
+            <Link
+              key={ed.id}
+              to={`/play/${ed.id}`}
+              className="group flex items-center justify-between gap-3 px-3.5 py-3 rounded-xl bg-surface border border-border surface-card-interactive transition-colors"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="editorial-title-text text-sm font-semibold text-ink flex items-start gap-1.5 min-w-0 leading-snug">
+                  <bdi className="line-clamp-2 break-words">{ed.title_fa}</bdi>
+                  {ed.is_verified && (
+                    <span
+                      title="تأییدشده"
+                      aria-label="تأییدشده"
+                      className="inline-flex items-center justify-center shrink-0 text-success mt-0.5"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                      <span className="sr-only">تأییدشده</span>
+                    </span>
+                  )}
+                </p>
+                <p className="text-xs text-ink-muted mt-1 tabular-nums leading-relaxed">
+                  {[
+                    ed.translator_fa?.length ? `ترجمهٔ ${joinNamesFromArray(ed.translator_fa)}` : null,
+                    ed.publisher,
+                    ed.publication_year_solar ? formatPersianYear(ed.publication_year_solar) : null,
+                    ed.page_count ? `${formatPersianNumber(ed.page_count)} صفحه` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+              </div>
+              <ChevronLeft
+                className="editorial-chevron w-4 h-4 text-ink-muted shrink-0"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+            </Link>
+          ))}
+        </div>
+      </section>
+    ) : null;
 
   return (
-    <main className="max-w-4xl mx-auto space-y-5 sm:space-y-6" dir="rtl">
+    <main className="max-w-6xl mx-auto space-y-5" dir="rtl">
       {/* Breadcrumb */}
       <nav aria-label="مسیر صفحه">
-        <ol className="flex items-center gap-2 text-sm text-ink-muted flex-wrap">
+        <ol className="flex items-center gap-2 text-xs sm:text-sm text-ink-muted flex-wrap">
           <li>
-            <Link to="/" className="hover:text-accent transition-colors">صفحه اصلی</Link>
+            <Link to="/" className="hover:text-ink transition-colors">
+              صفحه اصلی
+            </Link>
           </li>
           <li aria-hidden="true">/</li>
-          <li aria-current="page" className="text-ink font-semibold break-words">
+          <li aria-current="page" className="text-ink font-medium break-words">
             <bdi>{edition.title_fa}</bdi>
           </li>
         </ol>
       </nav>
 
-      {/* Main Play Sheet */}
-      <article className="surface-card rounded-2xl overflow-hidden">
-        <header className="p-4 sm:p-6 border-b border-border flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-          <div className="min-w-0 space-y-1.5">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-xl sm:text-3xl font-extrabold leading-snug text-ink break-words [text-wrap:balance]">
+      {/* Main Archival Dossier Sheet */}
+      <article className="surface-card rounded-2xl p-5 sm:p-8 space-y-6">
+        {/* Hero Header with unified actions, byline, and key facts strip */}
+        <header className="pb-5 border-b border-border space-y-4">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-ink-muted">
+            <span>{translatorNames.length > 0 ? 'نمایشنامهٔ ترجمه‌شده' : 'نمایشنامه'}</span>
+            {work?.source_language && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{getSourceLanguageLabel(work.source_language)}</span>
+              </>
+            )}
+            <span aria-hidden="true">·</span>
+            {edition.is_verified ? (
+              <span className="inline-flex items-center gap-1 font-medium text-success whitespace-nowrap">
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                <span>تأییدشده</span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 font-medium text-warning whitespace-nowrap">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                <span>تأییدنشده</span>
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <h1 className="text-2xl sm:text-3xl font-bold leading-tight text-ink break-words [text-wrap:balance]">
                 <bdi>{edition.title_fa}</bdi>
               </h1>
-              {edition.is_verified ? (
-                <span title="تأییدشده" aria-label="تأییدشده" className="text-success">
-                  <CheckCircle2 className="w-5 h-5" strokeWidth={2} aria-hidden="true" />
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-warning-soft border border-warning/30 text-warning text-xs font-semibold">
-                  <AlertTriangle className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
-                  <span>تأییدنشده</span>
-                </span>
-              )}
-            </div>
-            {(work?.original_title || work?.title_en) && (
-              <p className="text-sm text-ink-muted leading-relaxed break-words" dir="auto">
-                {[work.original_title, work.title_en]
-                  .filter((v, idx, arr) => Boolean(v) && arr.indexOf(v) === idx)
-                  .map((t, idx) => (
+              {subtitleParts.length > 0 && (
+                <p className="text-sm text-ink-muted leading-relaxed break-words" dir="auto">
+                  {subtitleParts.map((t, idx) => (
                     <React.Fragment key={t}>
                       {idx > 0 && ' — '}
                       <bdi>{t}</bdi>
                     </React.Fragment>
                   ))}
-              </p>
-            )}
-          </div>
+                </p>
+              )}
+              {(playwrightNames.length > 0 || translatorNames.length > 0) && (
+                <p className="text-sm text-ink leading-relaxed pt-1">
+                  {playwrightNames.length > 0 && (
+                    <>
+                      <span className="text-ink-muted">نوشتهٔ </span>
+                      {playwrightNames.map((name, idx) => (
+                        <React.Fragment key={name}>
+                          {idx > 0 && <span className="text-ink-muted">، </span>}
+                          <Link
+                            to={`/person/${encodeURIComponent(name)}`}
+                            className="font-semibold text-ink hover:text-accent hover:underline underline-offset-4 transition-colors"
+                          >
+                            <bdi>{name}</bdi>
+                          </Link>
+                        </React.Fragment>
+                      ))}
+                    </>
+                  )}
+                  {playwrightNames.length > 0 && translatorNames.length > 0 && (
+                    <span className="text-ink-muted mx-2" aria-hidden="true">
+                      ·
+                    </span>
+                  )}
+                  {translatorNames.length > 0 && (
+                    <>
+                      <span className="text-ink-muted">ترجمهٔ </span>
+                      {translatorNames.map((name, idx) => (
+                        <React.Fragment key={name}>
+                          {idx > 0 && <span className="text-ink-muted">، </span>}
+                          <Link
+                            to={`/person/${encodeURIComponent(name)}`}
+                            className="font-medium text-ink hover:text-accent hover:underline underline-offset-4 transition-colors"
+                          >
+                            <bdi>{name}</bdi>
+                          </Link>
+                        </React.Fragment>
+                      ))}
+                    </>
+                  )}
+                </p>
+              )}
+            </div>
 
-          <div className="w-full sm:w-auto flex flex-wrap items-center gap-2 shrink-0">
-            {user?.id ? (
+            {/* Unified Action Cluster */}
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {user?.id ? (
+                <button
+                  type="button"
+                  onClick={() => setShowLibraryModal(true)}
+                  className={`inline-flex items-center justify-center gap-2 min-h-[42px] sm:min-h-[40px] px-4 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
+                    libraryEntry
+                      ? 'border-accent/35 bg-accent-soft text-accent hover:border-accent'
+                      : 'border-transparent bg-accent text-accent-fg hover:bg-accent-hover'
+                  }`}
+                >
+                  {libraryEntry ? (
+                    <Library className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <BookAddIcon className="w-4 h-4 shrink-0" />
+                  )}
+                  <span>{formatPlayLibraryLabel(libraryEntry)}</span>
+                </button>
+              ) : (
+                <Link
+                  to="/login"
+                  className="inline-flex items-center justify-center gap-2 min-h-[42px] sm:min-h-[40px] px-4 rounded-lg bg-accent text-accent-fg hover:bg-accent-hover text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+                >
+                  <BookAddIcon className="w-4 h-4 shrink-0" />
+                  <span>افزودن به کتابخانه</span>
+                </Link>
+              )}
+
+              {canModerate && (
+                <button
+                  type="button"
+                  onClick={() => setShowEditModal(true)}
+                  className="inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-[40px] px-3.5 rounded-lg border border-border bg-surface text-ink text-xs font-medium hover:bg-subtle transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Pencil className="w-3.5 h-3.5 text-ink-muted shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span>ویرایش</span>
+                </button>
+              )}
+
+              {!canModerate && edition.can_edit_play && (
+                <button
+                  type="button"
+                  onClick={() => setShowOwnerEditModal(true)}
+                  className="inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-[40px] px-3.5 rounded-lg border border-border bg-surface text-ink text-xs font-medium hover:bg-subtle transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Pencil className="w-3.5 h-3.5 text-ink-muted shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span>ویرایش</span>
+                </button>
+              )}
+
               <button
                 type="button"
-                onClick={() => setShowLibraryModal(true)}
-                className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[42px] sm:min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
-                  libraryEntry
-                    ? 'border-accent/35 bg-accent-soft text-accent hover:border-accent'
-                    : 'border-border-strong bg-surface hover:border-accent hover:text-accent text-ink'
-                }`}
+                onClick={handleCopyPermalink}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[42px] sm:min-h-[40px] px-3.5 rounded-lg border border-border bg-surface text-ink-muted hover:text-ink hover:bg-subtle text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                {libraryEntry ? (
-                  <Library className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                {copied ? (
+                  <Check className="w-4 h-4 text-success shrink-0" strokeWidth={2} aria-hidden="true" />
                 ) : (
-                  <BookAddIcon className="w-4 h-4 shrink-0" />
+                  <Link2 className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 )}
-                <span className="truncate">{formatPlayLibraryLabel(libraryEntry)}</span>
+                <span>{copied ? 'کپی شد' : 'کپی لینک مستقیم'}</span>
               </button>
-            ) : (
-              <Link
-                to="/login"
-                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[42px] sm:min-h-[40px] px-3.5 py-2 rounded-xl border border-border-strong bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors"
-              >
-                <BookAddIcon className="w-4 h-4 shrink-0" />
-                <span className="truncate">افزودن به کتابخانه</span>
-              </Link>
-            )}
 
-            <button
-              type="button"
-              onClick={handleCopyPermalink}
-              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[42px] sm:min-h-[40px] px-3.5 py-2 rounded-xl border border-border-strong bg-surface hover:bg-subtle text-xs font-semibold text-ink transition-colors cursor-pointer shrink-0"
-            >
-              {copied ? (
-                <Check className="w-4 h-4 text-success shrink-0" strokeWidth={2} aria-hidden="true" />
-              ) : (
-                <Link2 className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              )}
-              <span className="whitespace-nowrap">{copied ? 'کپی شد' : 'کپی لینک مستقیم'}</span>
-            </button>
+              <ModalOverflowMenu
+                items={overflowItems}
+                label="کنش‌های بیشتر"
+                className=""
+                placement="bottom"
+              />
+            </div>
           </div>
+
+          {heroFacts.length > 0 && (
+            <dl className="pt-4 border-t border-border grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-3">
+              {heroFacts.map((fact) => (
+                <div key={fact.label} className="min-w-0">
+                  <dt className="text-[11px] text-ink-muted">{fact.label}</dt>
+                  <dd className="text-sm font-semibold text-ink tabular-nums mt-0.5 truncate">
+                    {fact.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
         </header>
 
-        {/* Body */}
-        <div className="p-4 sm:p-6 space-y-5 sm:space-y-6">
-          <PlayDetailBody
-            edition={edition}
-            user={user}
-            canModerate={canModerate}
-            variant="page"
-            inRouter
-            onProductionAdded={() => refreshData()}
-            onProductionChanged={() => refreshData()}
-            onCompleteField={(fieldKey) => {
-              setSuggestInitialField(fieldKey);
-              setSuggestMode('suggest');
-            }}
-            onCorrectExisting={
-              !canModerate && !edition.can_edit_play
-                ? () => {
-                    setSuggestInitialField('');
-                    setSuggestMode('suggest');
-                  }
+        {/* Body (70/30 asymmetric dossier layout) */}
+        <PlayDetailBody
+          edition={edition}
+          user={user}
+          canModerate={canModerate}
+          variant="page"
+          inRouter
+          onProductionAdded={() => refreshData()}
+          onProductionChanged={() => refreshData()}
+          onCompleteField={(fieldKey) => {
+            setSuggestInitialField(fieldKey);
+            setSuggestMode('suggest');
+          }}
+          onCorrectExisting={
+            !canModerate && !edition.can_edit_play
+              ? () => {
+                  setSuggestInitialField('');
+                  setSuggestMode('suggest');
+                }
+              : undefined
+          }
+          onOpenDirectEdit={
+            canModerate
+              ? () => setShowEditModal(true)
+              : edition.can_edit_play
+                ? () => setShowOwnerEditModal(true)
                 : undefined
-            }
-            onOpenDirectEdit={
-              canModerate
-                ? () => setShowEditModal(true)
-                : edition.can_edit_play
-                  ? () => setShowOwnerEditModal(true)
-                  : undefined
-            }
-          />
-
-          {/* Other Editions */}
-          {otherEditions.length > 0 && (
-            <section className="pt-4 border-t border-border">
-              <h2 className="text-sm font-bold text-accent mb-3">
-                نسخه‌های دیگر این اثر ({formatPersianNumber(otherEditions.length)})
-              </h2>
-              <div className="space-y-2">
-                {otherEditions.map((ed) => (
-                  <Link
-                    key={ed.id}
-                    to={`/play/${ed.id}`}
-                    className="flex items-start justify-between gap-3 p-3 rounded-xl bg-subtle hover:bg-accent-soft border border-border hover:border-accent/30 transition-colors"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-ink flex items-start gap-1.5 min-w-0 leading-snug">
-                        <bdi className="line-clamp-2 break-words">{ed.title_fa}</bdi>
-                        {ed.is_verified && (
-                          <span
-                            title="تأییدشده"
-                            aria-label="تأییدشده"
-                            className="inline-flex items-center justify-center shrink-0 text-success mt-0.5"
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-                            <span className="sr-only">تأییدشده</span>
-                          </span>
-                        )}
-                      </p>
-                      <p className="text-xs text-ink-muted mt-0.5 tabular-nums leading-relaxed">
-                        {[
-                          ed.translator_fa?.length ? joinNamesFromArray(ed.translator_fa) : null,
-                          ed.publisher,
-                          ed.publication_year_solar ? formatPersianYear(ed.publication_year_solar) : null,
-                        ]
-                          .filter(Boolean)
-                          .join(' • ')}
-                      </p>
-                    </div>
-                    <ChevronLeft className="w-4 h-4 text-ink-muted shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
-                  </Link>
-                ))}
-              </div>
-            </section>
-          )}
-
-          <EditHistorySection
-            editionId={edition.id}
-            createdAt={edition.created_at}
-            canModerate={canModerate}
-          />
-        </div>
-
-        {/* Action Footer */}
-        <footer className="px-4 py-3.5 sm:px-6 sm:py-4 border-t border-border bg-subtle/40 flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2 flex-wrap">
-            {canModerate && (
-              <button
-                type="button"
-                onClick={() => setShowEditModal(true)}
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl bg-accent text-accent-fg text-xs font-bold hover:bg-accent-hover transition-colors cursor-pointer"
-              >
-                <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-                <span>ویرایش</span>
-              </button>
-            )}
-            {!canModerate && edition.can_edit_play && (
-              <button
-                type="button"
-                onClick={() => setShowOwnerEditModal(true)}
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl bg-accent text-accent-fg text-xs font-bold hover:bg-accent-hover transition-colors cursor-pointer"
-              >
-                <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-                <span>ویرایش مشخصات نمایشنامه</span>
-              </button>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setSuggestMode('flag')}
-              className="inline-flex items-center gap-1 min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium text-warning hover:bg-warning-soft transition-colors cursor-pointer"
-            >
-              <Flag className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-              <span>گزارش خطا</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowDeleteModal(true)}
-              className="inline-flex items-center gap-1 min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium text-danger hover:bg-danger-soft transition-colors cursor-pointer"
-            >
-              <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-              <span>حذف</span>
-            </button>
-          </div>
-        </footer>
+          }
+          otherEditionsSection={otherEditionsBlock}
+          editHistorySection={
+            <EditHistorySection
+              editionId={edition.id}
+              createdAt={edition.created_at}
+              canModerate={canModerate}
+            />
+          }
+        />
       </article>
 
       {/* Modals */}

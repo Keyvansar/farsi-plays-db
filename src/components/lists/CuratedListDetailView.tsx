@@ -483,7 +483,7 @@ export default function CuratedListDetailView({ user, canModerate }: CuratedList
           </div>
 
           {debouncedAddSearch.trim().length >= 2 && (
-            <div className="rounded-xl border border-border bg-surface divide-y divide-border overflow-hidden">
+            <div className="editorial-drawer-enter rounded-xl border border-border bg-surface divide-y divide-border overflow-hidden">
               {addCandidatesQuery.isPending ? (
                 <p className="p-3 text-xs text-ink-muted">در حال جست‌وجو…</p>
               ) : (addCandidatesQuery.data?.results || []).length === 0 ? (
@@ -552,7 +552,15 @@ export default function CuratedListDetailView({ user, canModerate }: CuratedList
           </div>
         ) : (
           <>
-            <div className="space-y-3">
+            <div
+              key={`${list.slug}:p${page}:${dynamicResults[0]?.id ?? 'empty'}`}
+              className={
+                dynamicQuery.isFetching && !dynamicQuery.isPending
+                  ? 'space-y-3 opacity-60 transition-opacity duration-150'
+                  : 'catalog-list-stage space-y-3 transition-opacity duration-150'
+              }
+              aria-busy={dynamicQuery.isFetching && !dynamicQuery.isPending ? 'true' : undefined}
+            >
               {dynamicResults.map((ed) =>
                 dynamicParams?.viewMode === 'productions' ? (
                   <ProductionCard
@@ -599,9 +607,9 @@ export default function CuratedListDetailView({ user, canModerate }: CuratedList
           )}
         </div>
       ) : (
-        <ol className="space-y-4">
+        <ol key={list.slug} className="catalog-list-stage space-y-4">
           {editorialItems.map((item, idx) => (
-            <li key={item.id} className="space-y-2">
+            <li key={item.id} className="catalog-stagger-item space-y-2">
               <div className="flex items-center justify-between gap-2 px-1">
                 <span className="text-xs font-bold text-ink-subtle tabular-nums">
                   {formatPersianNumber(idx + 1)}.
@@ -662,7 +670,7 @@ export default function CuratedListDetailView({ user, canModerate }: CuratedList
               />
 
               {editingNoteId === item.id ? (
-                <div className="p-3 rounded-xl border border-accent/35 bg-surface space-y-2">
+                <div className="editorial-drawer-enter p-3 rounded-xl border border-accent/35 bg-surface space-y-2">
                   <textarea
                     rows={2}
                     value={noteDraft}

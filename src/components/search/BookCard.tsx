@@ -106,7 +106,7 @@ function BookCard({
     : 'افزودن به کتابخانه';
 
   return (
-    <article className="catalog-card-item group relative surface-card surface-card-interactive rounded-xl p-4 sm:p-5 has-[h3_button:focus-visible]:ring-2 has-[h3_button:focus-visible]:ring-accent">
+    <article className="catalog-card-item catalog-stagger-item group relative surface-card surface-card-interactive rounded-xl p-4 sm:p-5 has-[h3_button:focus-visible]:ring-2 has-[h3_button:focus-visible]:ring-accent">
       {/* Quiet Editorial Top Metadata Kicker (Zero-Pill) */}
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2 text-xs tabular-nums">
         {book.is_collection ? (
@@ -128,7 +128,7 @@ function BookCard({
 
       {/* Primary Title */}
       <div className="mb-3">
-        <h3 className="text-lg sm:text-[1.2rem] font-extrabold leading-snug text-ink text-balance group-hover:text-accent transition-colors duration-150 line-clamp-3 break-words">
+        <h3 className="text-lg sm:text-[1.2rem] font-extrabold leading-snug text-ink text-balance transition-colors duration-150 line-clamp-3 break-words">
           <button
             type="button"
             aria-label={`نمایش جزئیات کتاب ${book.title_fa}`}
@@ -137,7 +137,9 @@ function BookCard({
             onFocus={preloadBookDetailModal}
             className="text-start cursor-pointer after:content-[''] after:absolute after:inset-0 focus-visible:outline-none"
           >
-            <bdi>{book.title_fa}</bdi>
+            <span className="editorial-title-text">
+              <bdi>{book.title_fa}</bdi>
+            </span>
           </button>
         </h3>
       </div>
@@ -230,7 +232,7 @@ function BookCard({
 
           {/* Focused Inline Play Mini-Card Preview */}
           {expandedPlay && (
-            <div className="rounded-xl border border-border bg-canvas p-3.5 space-y-3">
+            <div className="editorial-drawer-enter rounded-xl border border-border bg-canvas p-3.5 space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <h4 className="text-sm font-bold text-ink leading-snug break-words">
                   <bdi>{expandedPlay.title_fa}</bdi>

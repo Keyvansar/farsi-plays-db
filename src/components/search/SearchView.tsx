@@ -765,6 +765,7 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
                   onOpenLibrary={user?.id ? handleOpenLibrary : undefined}
                   bookLibraryEntryMap={user?.id ? bookLibraryEntryMap : undefined}
                   onOpenBookLibrary={user?.id ? handleOpenBookLibrary : undefined}
+                  transitionKey={`${viewMode}:${page}:${sortBy}:${groupByWork ? 'g' : 'f'}`}
                 />
 
                 {/* Bottom Footer: Page Size Selector + Pagination */}

@@ -71,7 +71,7 @@ function PlayVersionsDrawer({
 
   return (
     <div
-      className="relative z-10 mt-3 pt-3 border-t border-border space-y-2.5"
+      className="editorial-drawer-enter relative z-10 mt-3 pt-3 border-t border-border space-y-2.5"
       onClick={(e) => e.stopPropagation()}
     >
       <div className="flex items-center justify-between gap-2">
@@ -362,13 +362,13 @@ function PlayCard({
   );
 
   return (
-    <div className={isGroupedMultiEdition ? 'group catalog-card-item' : 'catalog-card-item'}>
+    <div className={isGroupedMultiEdition ? 'group catalog-card-item catalog-stagger-item' : 'catalog-card-item catalog-stagger-item'}>
       <article className={`${isGroupedMultiEdition ? '' : 'group '}relative surface-card surface-card-interactive rounded-xl p-4 sm:p-5 has-[h3_button:focus-visible]:ring-2 has-[h3_button:focus-visible]:ring-accent`}>
       {/* Line 1: Title + verification badge | Plain language, year & status at end */}
       <div className="mb-3">
         <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1.5 sm:gap-3">
           <div className="flex items-center gap-2 flex-wrap min-w-0">
-            <h3 className="text-lg sm:text-[1.2rem] font-extrabold leading-snug text-ink text-balance group-hover:text-accent transition-colors duration-150 line-clamp-3 break-words">
+            <h3 className="text-lg sm:text-[1.2rem] font-extrabold leading-snug text-ink text-balance transition-colors duration-150 line-clamp-3 break-words">
               <button
                 type="button"
                 aria-label={`نمایش جزئیات نمایشنامه ${edition.title_fa}`}
@@ -377,7 +377,9 @@ function PlayCard({
                 onFocus={preloadPlayDetailModal}
                 className="text-start cursor-pointer after:content-[''] after:absolute after:inset-0 focus-visible:outline-none"
               >
-                <bdi>{edition.title_fa}</bdi>
+                <span className="editorial-title-text">
+                  <bdi>{edition.title_fa}</bdi>
+                </span>
               </button>
             </h3>
             {edition.is_verified ? (
@@ -672,7 +674,7 @@ function PlayCard({
         <div
           aria-hidden="true"
           data-testid="grouped-card-stack-edge"
-          className="pointer-events-none mx-3.5 h-1.5 rounded-b-lg border-x border-b border-border bg-subtle/80 group-hover:border-accent/40 transition-colors duration-150"
+          className="catalog-stack-edge pointer-events-none mx-3.5 h-1.5 rounded-b-lg border-x border-b border-border bg-subtle/80"
         />
       )}
     </div>

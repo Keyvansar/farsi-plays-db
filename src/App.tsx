@@ -184,29 +184,29 @@ function AppContent() {
 
         <Suspense fallback={<RouteLoader />}>
           <Routes>
-            <Route path="/" element={<ErrorBoundary><HomePage /></ErrorBoundary>} />
-            <Route path="/works" element={<ErrorBoundary><SearchView user={user} canModerate={canModerate} /></ErrorBoundary>} />
-            <Route path="/lists" element={<ErrorBoundary><CuratedListsView user={user} canModerate={canModerate} /></ErrorBoundary>} />
-            <Route path="/lists/:slug" element={<ErrorBoundary><CuratedListDetailView user={user} canModerate={canModerate} /></ErrorBoundary>} />
-            <Route path="/about" element={<ErrorBoundary><AboutView /></ErrorBoundary>} />
-            <Route path="/people" element={<ErrorBoundary><PeopleDirectoryView /></ErrorBoundary>} />
-            <Route path="/person/:name" element={<ErrorBoundary><PersonProfileView initialRole="all" user={user} canModerate={canModerate} /></ErrorBoundary>} />
-            <Route path="/playwright/:name" element={<ErrorBoundary><PersonProfileView initialRole="playwright" user={user} canModerate={canModerate} /></ErrorBoundary>} />
-            <Route path="/translator/:name" element={<ErrorBoundary><PersonProfileView initialRole="translator" user={user} canModerate={canModerate} /></ErrorBoundary>} />
-            <Route path="/director/:name" element={<ErrorBoundary><PersonProfileView initialRole="director" user={user} canModerate={canModerate} /></ErrorBoundary>} />
-            <Route path="/publishers" element={<ErrorBoundary><PublishersDirectoryView /></ErrorBoundary>} />
-            <Route path="/publishers/:name" element={<ErrorBoundary><PublisherProfileView user={user} canModerate={canModerate} /></ErrorBoundary>} />
-            <Route path="/play/:id" element={<ErrorBoundary><PlayPageView user={user} canModerate={canModerate} /></ErrorBoundary>} />
-            <Route path="/book/:id" element={<ErrorBoundary><BookPageView user={user} canModerate={canModerate} /></ErrorBoundary>} />
-            <Route path="/stats" element={<ErrorBoundary><StatsView /></ErrorBoundary>} />
-            <Route path="/submit" element={<ErrorBoundary><SubmitView user={user} /></ErrorBoundary>} />
+            <Route path="/" element={<ErrorBoundary boundaryName="HomePage" resetKeys={[location.pathname, location.search]}><HomePage /></ErrorBoundary>} />
+            <Route path="/works" element={<ErrorBoundary boundaryName="SearchView" resetKeys={[location.pathname, location.search]}><SearchView user={user} canModerate={canModerate} /></ErrorBoundary>} />
+            <Route path="/lists" element={<ErrorBoundary boundaryName="CuratedListsView" resetKeys={[location.pathname, location.search]}><CuratedListsView user={user} canModerate={canModerate} /></ErrorBoundary>} />
+            <Route path="/lists/:slug" element={<ErrorBoundary boundaryName="CuratedListDetailView" resetKeys={[location.pathname, location.search]}><CuratedListDetailView user={user} canModerate={canModerate} /></ErrorBoundary>} />
+            <Route path="/about" element={<ErrorBoundary boundaryName="AboutView" resetKeys={[location.pathname, location.search]}><AboutView /></ErrorBoundary>} />
+            <Route path="/people" element={<ErrorBoundary boundaryName="PeopleDirectoryView" resetKeys={[location.pathname, location.search]}><PeopleDirectoryView /></ErrorBoundary>} />
+            <Route path="/person/:name" element={<ErrorBoundary boundaryName="PersonProfileView" resetKeys={[location.pathname, location.search]}><PersonProfileView initialRole="all" user={user} canModerate={canModerate} /></ErrorBoundary>} />
+            <Route path="/playwright/:name" element={<ErrorBoundary boundaryName="PersonProfileView" resetKeys={[location.pathname, location.search]}><PersonProfileView initialRole="playwright" user={user} canModerate={canModerate} /></ErrorBoundary>} />
+            <Route path="/translator/:name" element={<ErrorBoundary boundaryName="PersonProfileView" resetKeys={[location.pathname, location.search]}><PersonProfileView initialRole="translator" user={user} canModerate={canModerate} /></ErrorBoundary>} />
+            <Route path="/director/:name" element={<ErrorBoundary boundaryName="PersonProfileView" resetKeys={[location.pathname, location.search]}><PersonProfileView initialRole="director" user={user} canModerate={canModerate} /></ErrorBoundary>} />
+            <Route path="/publishers" element={<ErrorBoundary boundaryName="PublishersDirectoryView" resetKeys={[location.pathname, location.search]}><PublishersDirectoryView /></ErrorBoundary>} />
+            <Route path="/publishers/:name" element={<ErrorBoundary boundaryName="PublisherProfileView" resetKeys={[location.pathname, location.search]}><PublisherProfileView user={user} canModerate={canModerate} /></ErrorBoundary>} />
+            <Route path="/play/:id" element={<ErrorBoundary boundaryName="PlayPageView" resetKeys={[location.pathname, location.search]}><PlayPageView user={user} canModerate={canModerate} /></ErrorBoundary>} />
+            <Route path="/book/:id" element={<ErrorBoundary boundaryName="BookPageView" resetKeys={[location.pathname, location.search]}><BookPageView user={user} canModerate={canModerate} /></ErrorBoundary>} />
+            <Route path="/stats" element={<ErrorBoundary boundaryName="StatsView" resetKeys={[location.pathname, location.search]}><StatsView /></ErrorBoundary>} />
+            <Route path="/submit" element={<ErrorBoundary boundaryName="SubmitView" resetKeys={[location.pathname, location.search]}><SubmitView user={user} /></ErrorBoundary>} />
             <Route
               path="/moderate"
               element={
                 authLoading || (user && roleLoading) ? (
                   <RouteLoader />
                 ) : user && canModerate ? (
-                  <ErrorBoundary><ModerationView /></ErrorBoundary>
+                  <ErrorBoundary boundaryName="ModerationView" resetKeys={[location.pathname, location.search]}><ModerationView /></ErrorBoundary>
                 ) : (
                   <Navigate to="/" replace />
                 )
@@ -218,7 +218,7 @@ function AppContent() {
                 authLoading || (user && roleLoading) ? (
                   <RouteLoader />
                 ) : user && isAdmin ? (
-                  <ErrorBoundary><AdminView user={user} /></ErrorBoundary>
+                  <ErrorBoundary boundaryName="AdminView" resetKeys={[location.pathname, location.search]}><AdminView user={user} /></ErrorBoundary>
                 ) : (
                   <Navigate to="/" replace />
                 )
@@ -230,7 +230,7 @@ function AppContent() {
                 authLoading ? (
                   <RouteLoader />
                 ) : user ? (
-                  <ErrorBoundary><LibraryPageView user={user} /></ErrorBoundary>
+                  <ErrorBoundary boundaryName="LibraryPageView" resetKeys={[location.pathname, location.search]}><LibraryPageView user={user} /></ErrorBoundary>
                 ) : (
                   <Navigate to="/login" replace />
                 )
@@ -238,7 +238,7 @@ function AppContent() {
             />
             <Route
               path="/reader/:userId"
-              element={<ErrorBoundary><PublicReaderProfileView /></ErrorBoundary>}
+              element={<ErrorBoundary boundaryName="PublicReaderProfileView" resetKeys={[location.pathname, location.search]}><PublicReaderProfileView /></ErrorBoundary>}
             />
             <Route
               path="/account"
@@ -246,18 +246,18 @@ function AppContent() {
                 authLoading ? (
                   <RouteLoader />
                 ) : user ? (
-                  <ErrorBoundary><AccountView user={user} onThemeApplied={setTheme} /></ErrorBoundary>
+                  <ErrorBoundary boundaryName="AccountView" resetKeys={[location.pathname, location.search]}><AccountView user={user} onThemeApplied={setTheme} /></ErrorBoundary>
                 ) : (
                   <Navigate to="/" replace />
                 )
               }
             />
-            <Route path="/reset-password" element={<ErrorBoundary><ResetPasswordView /></ErrorBoundary>} />
-            <Route path="/first-print-review" element={<ErrorBoundary><FirstPrintReviewTab standalone /></ErrorBoundary>} />
+            <Route path="/reset-password" element={<ErrorBoundary boundaryName="ResetPasswordView" resetKeys={[location.pathname, location.search]}><ResetPasswordView /></ErrorBoundary>} />
+            <Route path="/first-print-review" element={<ErrorBoundary boundaryName="FirstPrintReviewTab" resetKeys={[location.pathname, location.search]}><FirstPrintReviewTab standalone /></ErrorBoundary>} />
             <Route
               path="/login"
               element={
-                user ? <Navigate to="/" replace /> : <ErrorBoundary><LoginForm /></ErrorBoundary>
+                user ? <Navigate to="/" replace /> : <ErrorBoundary boundaryName="LoginForm" resetKeys={[location.pathname, location.search]}><LoginForm /></ErrorBoundary>
               }
             />
             <Route

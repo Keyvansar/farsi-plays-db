@@ -16,12 +16,14 @@ interface ModalOverflowMenuProps {
   items: ModalOverflowMenuItem[];
   label?: string;
   className?: string;
+  placement?: 'top' | 'bottom';
 }
 
 export default function ModalOverflowMenu({
   items,
   label = 'گزینه‌های بیشتر',
   className = 'sm:hidden',
+  placement = 'top',
 }: ModalOverflowMenuProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -83,7 +85,9 @@ export default function ModalOverflowMenu({
         <div
           role="menu"
           aria-label={label}
-          className="absolute bottom-full end-0 mb-2 w-56 rounded-xl border border-border bg-overlay shadow-lg py-1.5 z-30"
+          className={`absolute end-0 w-56 rounded-xl border border-border bg-overlay shadow-[var(--shadow-overlay)] py-1.5 z-30 ${
+            placement === 'bottom' ? 'top-full mt-2' : 'bottom-full mb-2'
+          }`}
         >
           {items.map((item) => {
             const itemClasses = `w-full min-h-[44px] px-3.5 py-2 flex items-center gap-2.5 text-start text-sm font-medium transition-colors duration-150 cursor-pointer ${toneClass(item.tone)}`;

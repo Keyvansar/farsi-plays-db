@@ -206,8 +206,9 @@ export default function CuratedListsView({ user, canModerate }: CuratedListsView
         </div>
       ) : (
         <section
+          key={selectedCategory}
           aria-label="فهرست‌های موجود"
-          className="grid grid-cols-1 md:grid-cols-2 gap-4"
+          className="catalog-list-stage grid grid-cols-1 md:grid-cols-2 gap-4"
         >
           {filteredLists.map((item) => {
             const isDynamic = item.list_type === 'dynamic';
@@ -217,7 +218,7 @@ export default function CuratedListsView({ user, canModerate }: CuratedListsView
               <Link
                 key={item.slug}
                 to={`/lists/${item.slug}`}
-                className="group flex flex-col justify-between p-5 rounded-2xl border border-border bg-surface hover:border-accent/45 hover:shadow-sm transition-all duration-150"
+                className="catalog-card-item catalog-stagger-item group flex flex-col justify-between p-5 rounded-2xl surface-card surface-card-interactive"
               >
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -256,8 +257,8 @@ export default function CuratedListsView({ user, canModerate }: CuratedListsView
                     )}
                   </div>
 
-                  <h2 className="text-base sm:text-lg font-bold text-ink group-hover:text-accent transition-colors leading-snug">
-                    {item.title}
+                  <h2 className="text-base sm:text-lg font-bold text-ink transition-colors leading-snug">
+                    <span className="editorial-title-text">{item.title}</span>
                   </h2>
 
                   {item.subtitle && (
@@ -285,7 +286,7 @@ export default function CuratedListsView({ user, canModerate }: CuratedListsView
                   <span className="inline-flex items-center gap-1 text-xs font-semibold text-accent shrink-0">
                     <span>مشاهده</span>
                     <ChevronLeft
-                      className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform"
+                      className="editorial-chevron w-3.5 h-3.5"
                       strokeWidth={2}
                       aria-hidden="true"
                     />
