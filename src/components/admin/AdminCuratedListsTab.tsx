@@ -51,11 +51,11 @@ export default function AdminCuratedListsTab({ userId }: AdminCuratedListsTabPro
 
   const listsQuery = useQuery({
     queryKey: ['admin', 'curated_lists'],
-    queryFn: () => fetchCuratedLists({ includeUnpublished: true }),
+    queryFn: () => fetchCuratedLists(true),
   });
 
   const sortedLists = useMemo(() => {
-    const items = listsQuery.data || [];
+    const items = listsQuery.data?.lists || [];
     return [...items].sort((a, b) => {
       if (a.display_order !== b.display_order) return a.display_order - b.display_order;
       return a.title.localeCompare(b.title, 'fa');
