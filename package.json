@@ -21,6 +21,8 @@
     "enrich:wikidata:apply": "node scripts/wikidata-enrich.mjs apply",
     "enrich:phaseb:run": "node scripts/phaseB-enrich.mjs run",
     "enrich:phaseb:apply": "node scripts/phaseB-enrich.mjs apply",
+    "enrich:phasec:run": "node scripts/phaseC-enrich.mjs run",
+    "enrich:phasec:apply": "node scripts/phaseC-enrich.mjs apply",
     "enrich:first-print:run": "node scripts/first-print-enrich.mjs run",
     "enrich:first-print:apply": "node scripts/first-print-enrich.mjs apply"
   },
