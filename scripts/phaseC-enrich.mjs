@@ -1,33 +1,33 @@
 #!/usr/bin/env node
 /**
- * Phase C CLI: Concord Theatricals & Dramatists Play Service Theatrical Metrics Backfill
- * Queries Concord Theatricals and/or Dramatists Play Service for works with Latin/English titles
- * that still have missing cast_total or duration_minutes, generating fill-empty-only idempotent SQL for:
+ * Phase C CLI: Concord Theatricals (incl. Dramatists Play Service, Samuel French, Playscripts)
+ * theatrical metrics backfill.
+ *
+ * Dynamically discovers Concord's public Algolia search config from concordtheatricals.com
+ * and queries `production_us_products_perform` JSON directly (dramatists.com now redirects
+ * to Concord and its catalog lives inside the same index).
+ *
+ * Generates fill-empty-only idempotent SQL for:
  *   - farsi_editions.cast_men / cast_women / cast_nonspecific / cast_total (only when all 4 are NULL)
- *   - farsi_editions.duration_minutes (only when NULL)
- *   - external_references (verified Concord / DPS show pages)
+ *   - farsi_editions.duration_minutes (only when NULL and exact/narrow approximation)
+ *   - external_references (verified Concord / DPS / Samuel French / Playscripts pages)
  *
  * Usage:
- *   node scripts/phaseC-enrich.mjs run [--limit 20] [--offset 0] [--source concord,dps] [--delay 800] [--retries 2] [--debug] [--include-complete] [--retry-from backups/phasec.json] [--out backups/phasec.json] [--sql backups/phasec.sql] [--cache backups/phasec-cache.json] [--no-cache]
+ *   node scripts/phaseC-enrich.mjs run [--limit 20] [--offset 0] [--delay 350] [--retries 2] [--debug] [--include-complete] [--retry-from backups/phasec.json] [--out backups/phasec.json] [--sql backups/phasec.sql] [--cache backups/phasec-cache.json] [--no-cache]
  *   node scripts/phaseC-enrich.mjs apply [--in backups/phasec.json] [--sql backups/phasec.sql]
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  buildConcordSearchUrl,
-  buildDpsSearchUrl,
   buildPhaseCSql,
-  extractConcordSearchResults,
-  extractConcordShowMetadata,
-  extractDpsPlayMetadata,
-  extractDpsSearchResults,
-  stripHtml,
+  CONCORD_BASE_URL,
+  extractConcordAlgoliaConfig,
+  extractConcordAlgoliaHit,
 } from './phaseCEnricher.mjs';
 
 const USER_AGENT =
   'Mozilla/5.0 (compatible; FarsiPlaysDB/1.0; +https://farsiplays.netlify.app; theatrical-metadata-enrichment)';
-const VALID_SOURCES = new Set(['concord', 'dps']);
 
 function loadEnv() {
   for (const file of ['.env.local', '.env']) {
@@ -48,27 +48,13 @@ function loadEnv() {
   }
 }
 
-function parseSources(raw) {
-  if (!raw || raw === 'all') return ['concord', 'dps'];
-  const list = String(raw)
-    .split(',')
-    .map((s) => s.trim().toLowerCase())
-    .filter(Boolean);
-  const valid = [...new Set(list.filter((s) => VALID_SOURCES.has(s)))];
-  if (valid.length === 0) {
-    throw new Error(`Invalid --source "${raw}". Expected concord, dps, or concord,dps`);
-  }
-  return valid;
-}
-
 function parseArgs(argv) {
   const args = {
     cmd: argv[0] || 'run',
     limit: 0,
     offset: 0,
-    delay: 800,
+    delay: 350,
     retries: 2,
-    sources: ['concord', 'dps'],
     out: 'backups/phasec.json',
     sql: 'backups/phasec.sql',
     in: 'backups/phasec.json',
@@ -111,9 +97,8 @@ function parseArgs(argv) {
       }
       if (flag === '--limit') args.limit = Math.max(0, Number(value) || 0);
       else if (flag === '--offset') args.offset = Math.max(0, Number(value) || 0);
-      else if (flag === '--delay') args.delay = Math.max(150, Number(value) || 800);
+      else if (flag === '--delay') args.delay = Math.max(100, Number(value) || 350);
       else if (flag === '--retries') args.retries = Math.max(0, Math.min(5, Number(value) || 0));
-      else if (flag === '--source') args.sources = parseSources(value);
       else if (flag === '--out') args.out = value;
       else if (flag === '--sql') args.sql = value;
       else if (flag === '--in') args.in = value;
@@ -133,68 +118,98 @@ function formatError(err) {
 }
 
 function createDebugger(enabled) {
-  const counts = { concord: 0, dps: 0 };
-  const dir = path.resolve(process.cwd(), 'backups', 'debug');
-
-  function ensureDir() {
-    if (enabled) fs.mkdirSync(dir, { recursive: true });
-  }
-
   return {
-    log(source, msg) {
-      if (enabled) console.log(`[debug:${source}] ${msg}`);
-    },
-    saveHtml(source, label, html, meta = {}) {
-      if (!enabled) return;
-      counts[source] = (counts[source] || 0) + 1;
-      if (counts[source] > 6) return;
-      ensureDir();
-      const safeLabel = String(label).replace(/[^a-z0-9_-]+/gi, '_').slice(0, 40);
-      const file = path.join(dir, `${source}-${counts[source]}-${safeLabel}.html`);
-      const header = `<!-- url: ${meta.url || ''} | status: ${meta.status ?? ''} | len: ${String(html || '').length} -->\n`;
-      fs.writeFileSync(file, header + String(html || ''), 'utf8');
-      console.log(`[debug:${source}] saved ${path.relative(process.cwd(), file)} (${String(html || '').length} chars)`);
+    log(msg) {
+      if (enabled) console.log(`[debug:concord] ${msg}`);
     },
   };
 }
 
-function detectBlockPage(status, html) {
-  if (status === 403 || status === 503) {
-    if (/cloudflare|cf-challenge|just a moment|attention required/i.test(html)) return 'cloudflare_challenge';
-  }
-  if (/just a moment\.\.\.|checking your browser before accessing/i.test(html)) return 'cloudflare_challenge';
-  return null;
-}
-
-async function fetchHtmlWithRetry(url, maxRetries = 2) {
+async function fetchWithRetry(url, init = {}, maxRetries = 2) {
   let lastErr = null;
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
       const res = await fetch(url, {
-        headers: {
-          'User-Agent': USER_AGENT,
-          Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-          'Accept-Language': 'en-US,en;q=0.9',
-        },
+        ...init,
         signal: AbortSignal.timeout(15000),
       });
-      const html = await res.text();
-      if (res.status === 429 || res.status === 502 || res.status === 504) {
+      if (res.status === 429 || res.status === 502 || res.status === 503 || res.status === 504) {
         lastErr = new Error(`HTTP ${res.status} for ${url}`);
         if (attempt < maxRetries) {
-          await sleep(1200 * (attempt + 1));
+          await sleep(1000 * (attempt + 1));
           continue;
         }
       }
-      return { res, html, finalUrl: res.url || url };
+      return res;
     } catch (err) {
       lastErr = err;
       if (attempt < maxRetries) {
-        await sleep(900 * (attempt + 1));
+        await sleep(800 * (attempt + 1));
       }
     }
   }
   throw lastErr || new Error(`Failed to fetch ${url}`);
+}
+
+async function discoverConcordAlgoliaConfig(retries, debug) {
+  const res = await fetchWithRetry(
+    `${CONCORD_BASE_URL}/search`,
+    {
+      headers: {
+        'User-Agent': USER_AGENT,
+        Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8',
+      },
+    },
+    retries
+  );
+  if (!res.ok) {
+    throw new Error(`Failed to load Concord search page to discover Algolia config: HTTP ${res.status}`);
+  }
+  const html = await res.text();
+  const cfg = extractConcordAlgoliaConfig(html);
+  if (!cfg) {
+    throw new Error('Could not find algoliaAppId/algoliaSearchKey in Concord HTML');
+  }
+  debug.log(`discovered Algolia index=${cfg.indexProducts} appId=${cfg.appId}`);
+  return cfg;
+}
+
+async function queryAlgolia(cfg, query, retries, debug) {
+  const hosts = [
+    `https://${cfg.appId}-dsn.algolia.net`,
+    `https://${cfg.appId}.algolianet.com`,
+  ];
+  let lastError = null;
+  for (const host of hosts) {
+    const url = `${host}/1/indexes/${encodeURIComponent(cfg.indexProducts)}/query`;
+    const res = await fetchWithRetry(
+      url,
+      {
+        method: 'POST',
+        headers: {
+          'X-Algolia-Application-Id': cfg.appId,
+          'X-Algolia-API-Key': cfg.searchKey,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          Origin: CONCORD_BASE_URL,
+          Referer: `${CONCORD_BASE_URL}/search`,
+          'User-Agent': USER_AGENT,
+        },
+        body: JSON.stringify({ query, hitsPerPage: 8 }),
+      },
+      retries
+    );
+    if (res.ok) {
+      const data = await res.json();
+      return Array.isArray(data?.hits) ? data.hits : [];
+    }
+    const body = (await res.text().catch(() => '')).replace(/\s+/g, ' ').trim().slice(0, 200);
+    if (debug) debug.log(`Algolia ${res.status} on ${host}: ${body || '(empty body)'}`);
+    lastError = new Error(`Algolia HTTP ${res.status} for query "${query}"${body ? ` — ${body}` : ''}`);
+    // Do not retry alternate host on 400; only retry on 403/network-level issues
+    if (res.status !== 403) break;
+  }
+  throw lastError || new Error(`Algolia request failed for query "${query}"`);
 }
 
 function loadCache(cachePath, disabled) {
@@ -285,128 +300,39 @@ function loadRetryFilterIds(retryFromPath) {
   return ids;
 }
 
-async function lookupFromSource(source, targetTitle, targetAuthors, opts) {
-  const { delayMs, retries, debug } = opts;
-  const isConcord = source === 'concord';
-  const searchUrl = isConcord ? buildConcordSearchUrl(targetTitle) : buildDpsSearchUrl(targetTitle);
-  const errors = [];
-
-  try {
-    const { res, html, finalUrl } = await fetchHtmlWithRetry(searchUrl, retries);
-    const blocked = detectBlockPage(res.status, html);
-    if (blocked) {
-      debug.log(source, `BLOCKED (${blocked}) HTTP ${res.status} on ${searchUrl}`);
-      debug.saveHtml(source, `blocked_${res.status}`, html, { url: finalUrl, status: res.status });
-      return { match: null, errors: [`${source}_search: ${blocked} (HTTP ${res.status})`] };
-    }
-    if (!res.ok) {
-      debug.log(source, `search HTTP ${res.status} for "${targetTitle}"`);
-      debug.saveHtml(source, `search_http_${res.status}`, html, { url: finalUrl, status: res.status });
-      return { match: null, errors: [`${source}_search: HTTP ${res.status}`] };
-    }
-
-    const candidates = isConcord
-      ? extractConcordSearchResults(html, 3)
-      : extractDpsSearchResults(html, 3);
-    debug.log(source, `search "${targetTitle}" -> HTTP ${res.status} len=${html.length} hits=${candidates.length}`);
-
-    if (candidates.length === 0) {
-      debug.saveHtml(source, 'search_0_hits', html, { url: finalUrl, status: res.status });
-      if (debug) {
-        debug.log(source, `0-hit snippet: ${stripHtml(html).slice(0, 140)}`);
-      }
-      return { match: null, errors };
-    }
-
-    for (const candidate of candidates) {
-      await sleep(delayMs);
-      const detail = await fetchHtmlWithRetry(candidate.url, retries);
-      const detailBlocked = detectBlockPage(detail.res.status, detail.html);
-      if (detailBlocked) {
-        debug.log(source, `detail BLOCKED (${detailBlocked}) HTTP ${detail.res.status} for ${candidate.url}`);
-        debug.saveHtml(source, `detail_blocked_${detail.res.status}`, detail.html, {
-          url: detail.finalUrl,
-          status: detail.res.status,
-        });
-        errors.push(`${source}_detail: ${detailBlocked} (HTTP ${detail.res.status})`);
-        break;
-      }
-      if (!detail.res.ok) {
-        errors.push(`${source}_detail: HTTP ${detail.res.status} for ${candidate.url}`);
-        continue;
-      }
-      const parsed = isConcord
-        ? extractConcordShowMetadata(detail.html, detail.finalUrl, { targetTitle, targetAuthors })
-        : extractDpsPlayMetadata(detail.html, detail.finalUrl, { targetTitle, targetAuthors });
-      debug.log(
-        source,
-        `detail ${candidate.url} -> ${parsed ? `MATCH cast=${parsed.cast_total} dur=${parsed.duration_minutes} (${parsed.verification})` : 'rejected (title/author mismatch)'}`
-      );
-      if (parsed) {
-        if (parsed.cast_total === null && parsed.duration_minutes === null) {
-          debug.saveHtml(source, 'detail_no_metrics', detail.html, {
-            url: detail.finalUrl,
-            status: detail.res.status,
-          });
-        }
-        return { match: parsed, errors };
-      }
-    }
-  } catch (err) {
-    errors.push(`${source}: ${formatError(err)}`);
-    debug.log(source, `FAILED: ${formatError(err)}`);
-  }
-
-  return { match: null, errors };
+function scoreMatch(match) {
+  let score = 0;
+  if (match.cast_men !== null && match.cast_women !== null) score += 4;
+  else if (match.cast_total !== null) score += 2;
+  if (match.duration_minutes !== null) score += 2;
+  else if (match.duration_raw) score += 1;
+  if (/dramatists play service|samuel french/i.test(match.imprint || '')) score += 1;
+  return score;
 }
 
-function mergeMetrics(matches) {
-  let cast = {
-    cast_men: null,
-    cast_women: null,
-    cast_nonspecific: null,
-    cast_total: null,
-    cast_raw: null,
+function buildSearchQueries(targetTitle, targetAuthors) {
+  const queries = [];
+  const seen = new Set();
+  const push = (q) => {
+    const clean = String(q || '').replace(/\s+/g, ' ').trim();
+    if (!clean || seen.has(clean.toLowerCase())) return;
+    seen.add(clean.toLowerCase());
+    queries.push(clean);
   };
-  let duration = { duration_minutes: null, duration_raw: null };
-  const references = [];
-  const sourcesMatched = [];
 
-  for (const m of matches) {
-    if (!m) continue;
-    sourcesMatched.push(m.source);
-    if (m.url) {
-      references.push({
-        ref_type: 'article',
-        title: `${m.title} (${m.source === 'concord' ? 'Concord Theatricals' : 'Dramatists Play Service'})`,
-        url: m.url,
-      });
-    }
-    if (m.cast_total !== null) {
-      const hasNewBreakdown = m.cast_men !== null && m.cast_women !== null;
-      const hasOldBreakdown = cast.cast_men !== null && cast.cast_women !== null;
-      if (cast.cast_total === null || (!hasOldBreakdown && hasNewBreakdown)) {
-        cast = {
-          cast_men: m.cast_men,
-          cast_women: m.cast_women,
-          cast_nonspecific: m.cast_nonspecific,
-          cast_total: m.cast_total,
-          cast_raw: m.cast_raw,
-        };
-      }
-    }
-    if (duration.duration_minutes === null && m.duration_minutes !== null) {
-      duration = {
-        duration_minutes: m.duration_minutes,
-        duration_raw: m.duration_raw,
-      };
-    }
-  }
+  push(targetTitle);
+  const stripped = targetTitle.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
+  if (stripped && stripped !== targetTitle) push(stripped);
 
-  return { ...cast, ...duration, references, sources_matched: [...new Set(sourcesMatched)] };
+  const firstAuthor = targetAuthors[0] || '';
+  const authorParts = firstAuthor.split(/\s+/).filter(Boolean);
+  const surname = authorParts[authorParts.length - 1] || '';
+  if (surname.length >= 3) push(`${stripped || targetTitle} ${surname}`);
+
+  return queries;
 }
 
-async function enrichWork(work, opts) {
+async function enrichWork(work, cfg, opts) {
   const targetTitle = (work.title_en || work.original_title || '').trim();
   const targetAuthors = Array.isArray(work.playwright_latin)
     ? work.playwright_latin.filter(Boolean)
@@ -414,27 +340,58 @@ async function enrichWork(work, opts) {
       ? [work.playwright_latin]
       : [];
 
-  const matches = [];
+  const queries = buildSearchQueries(targetTitle, targetAuthors);
+  const verifiedMatches = [];
+  const seenUrls = new Set();
   const errors = [];
 
-  for (let i = 0; i < opts.sources.length; i++) {
-    const source = opts.sources[i];
+  for (let i = 0; i < queries.length; i++) {
+    const q = queries[i];
     if (i > 0) await sleep(opts.delayMs);
-    const { match, errors: srcErrors } = await lookupFromSource(source, targetTitle, targetAuthors, opts);
-    errors.push(...srcErrors);
-    if (match) matches.push(match);
-    // Skip secondary source if we already have BOTH a full cast breakdown and duration
-    const merged = mergeMetrics(matches);
-    const hasComplete =
-      merged.cast_total !== null &&
-      merged.cast_men !== null &&
-      merged.duration_minutes !== null;
-    if (hasComplete) break;
+    try {
+      const hits = await queryAlgolia(cfg, q, opts.retries, opts.debug);
+      opts.debug.log(`query "${q}" -> ${hits.length} hit(s)`);
+      for (const hit of hits) {
+        const parsed = extractConcordAlgoliaHit(hit, {
+          targetTitle,
+          targetAuthors,
+        });
+        if (!parsed) continue;
+        const key = parsed.url || parsed.title;
+        if (seenUrls.has(key)) continue;
+        seenUrls.add(key);
+        verifiedMatches.push(parsed);
+      }
+      if (verifiedMatches.length > 0) break;
+    } catch (err) {
+      errors.push(`concord_algolia: ${formatError(err)}`);
+      opts.debug.log(`FAILED "${q}": ${formatError(err)}`);
+      break;
+    }
   }
 
-  const merged = mergeMetrics(matches);
-  const hasMetrics = merged.cast_total !== null || merged.duration_minutes !== null;
-  const approved = hasMetrics || merged.references.length > 0;
+  verifiedMatches.sort((a, b) => scoreMatch(b) - scoreMatch(a));
+  const best = verifiedMatches[0] || null;
+
+  if (best) {
+    opts.debug.log(
+      `MATCH "${targetTitle}" -> "${best.title}" [${best.imprint}] cast=${best.cast_total} (${best.cast_men}M/${best.cast_women}W/${best.cast_nonspecific}X) dur=${best.duration_minutes ?? best.duration_raw ?? 'null'}`
+    );
+  } else {
+    opts.debug.log(`no verified match for "${targetTitle}" (authors: ${targetAuthors.join(', ') || 'none'})`);
+  }
+
+  const references = best?.url
+    ? [
+        {
+          ref_type: 'article',
+          title: `${best.title} (${best.imprint || 'Concord Theatricals'})`,
+          url: best.url,
+        },
+      ]
+    : [];
+
+  const approved = Boolean(best);
 
   return {
     approved,
@@ -443,15 +400,17 @@ async function enrichWork(work, opts) {
     title_fa: work.editions[0]?.title_fa || null,
     title_en: targetTitle,
     playwright_latin: targetAuthors,
-    sources_matched: merged.sources_matched,
-    cast_men: merged.cast_men,
-    cast_women: merged.cast_women,
-    cast_nonspecific: merged.cast_nonspecific,
-    cast_total: merged.cast_total,
-    cast_raw: merged.cast_raw,
-    duration_minutes: merged.duration_minutes,
-    duration_raw: merged.duration_raw,
-    references: merged.references,
+    sources_matched: best ? ['concord'] : [],
+    imprint: best?.imprint || null,
+    matched_title: best?.title || null,
+    cast_men: best?.cast_men ?? null,
+    cast_women: best?.cast_women ?? null,
+    cast_nonspecific: best?.cast_nonspecific ?? null,
+    cast_total: best?.cast_total ?? null,
+    cast_raw: best?.cast_raw ?? null,
+    duration_minutes: best?.duration_minutes ?? null,
+    duration_raw: best?.duration_raw ?? null,
+    references,
     errors,
   };
 }
@@ -476,7 +435,14 @@ function summarize(items) {
     if (item.cast_total === null && item.duration_minutes === null) refsOnly += 1;
   }
 
-  return { approved, with_cast: withCast, with_duration: withDuration, refs_only: refsOnly, not_found: notFound, fetch_errors: fetchErrors };
+  return {
+    approved,
+    with_cast: withCast,
+    with_duration: withDuration,
+    refs_only: refsOnly,
+    not_found: notFound,
+    fetch_errors: fetchErrors,
+  };
 }
 
 async function main() {
@@ -505,6 +471,7 @@ async function main() {
   }
 
   const debug = createDebugger(args.debug);
+  const algoliaCfg = await discoverConcordAlgoliaConfig(args.retries, debug);
   const retryIds = loadRetryFilterIds(args.retryFrom);
   if (retryIds) {
     console.log(`Retry filter loaded ${retryIds.size} work(s) from ${args.retryFrom} (errors + not_found).`);
@@ -519,11 +486,11 @@ async function main() {
   const sliced = allTargets.slice(args.offset);
   const targets = args.limit > 0 ? sliced.slice(0, args.limit) : sliced;
   console.log(
-    `Loaded ${allTargets.length} candidate work(s); processing ${targets.length} (source=${args.sources.join(',')}, delay=${args.delay}ms, retries=${args.retries})...`
+    `Loaded ${allTargets.length} candidate work(s); processing ${targets.length} via Concord Algolia (${algoliaCfg.indexProducts}, delay=${args.delay}ms, retries=${args.retries})...`
   );
 
   const cache = loadCache(args.cache, args.noCache);
-  const cacheKeyPrefix = `${args.sources.join(',')}:`;
+  const cacheKeyPrefix = 'concord-algolia:';
   const items = [];
   let cacheHits = 0;
 
@@ -535,8 +502,7 @@ async function main() {
       rec = { ...cache[cacheKey], edition_ids: work.editions.map((e) => e.id) };
       cacheHits += 1;
     } else {
-      rec = await enrichWork(work, {
-        sources: args.sources,
+      rec = await enrichWork(work, algoliaCfg, {
         delayMs: args.delay,
         retries: args.retries,
         debug,
@@ -549,7 +515,7 @@ async function main() {
 
     items.push(rec);
 
-    if ((i + 1) % 10 === 0 || i + 1 === targets.length) {
+    if ((i + 1) % 25 === 0 || i + 1 === targets.length) {
       const s = summarize(items);
       console.log(
         `Progress: ${i + 1}/${targets.length} | approved=${s.approved} | cast=${s.with_cast} | duration=${s.with_duration} | cache_hits=${cacheHits} | errors=${s.fetch_errors}`
@@ -567,7 +533,8 @@ async function main() {
     JSON.stringify(
       {
         generated_at: new Date().toISOString(),
-        sources: args.sources,
+        source: 'concord_algolia',
+        index: algoliaCfg.indexProducts,
         total_candidates: allTargets.length,
         processed_count: targets.length,
         summary,

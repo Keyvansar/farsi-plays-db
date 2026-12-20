@@ -534,6 +534,178 @@ export function extractDpsPlayMetadata(html, url, { targetTitle, targetAuthors }
   };
 }
 
+/**
+ * Dynamically extracts Concord Theatricals' public Algolia search config from homepage HTML.
+ * Avoids hardcoding keys that could rotate.
+ */
+export function extractConcordAlgoliaConfig(html) {
+  if (!html || typeof html !== 'string') return null;
+  const unescape = (v) => String(v || '').replace(/\\\//g, '/').trim();
+  const appId = html.match(/"algoliaAppId"\s*:\s*"([^"]+)"/)?.[1];
+  const searchKey = html.match(/"algoliaSearchKey"\s*:\s*"([^"]+)"/)?.[1];
+  const indexProducts =
+    html.match(/"algoliaIndexProducts"\s*:\s*"([^"]+)"/)?.[1] || 'production_us_products_perform';
+  if (!appId || !searchKey) return null;
+  return {
+    appId: unescape(appId),
+    searchKey: unescape(searchKey),
+    indexProducts: unescape(indexProducts),
+  };
+}
+
+/**
+ * Parses Concord's DurationApproximations string (e.g. "120 minutes (2 hours)", "75 Minutes", "90-110 minutes").
+ * Intentionally returns duration_minutes: null for open-ended bounds ("More than 120 minutes",
+ * "Less than 30 minutes", "Over 2 hours", "Under 60 minutes") while preserving duration_raw.
+ */
+export function parseConcordDurationApproximation(raw) {
+  if (!raw || typeof raw !== 'string') {
+    return { duration_minutes: null, duration_raw: null };
+  }
+  const clean = raw.replace(/\s+/g, ' ').trim();
+  if (!clean) return { duration_minutes: null, duration_raw: null };
+
+  if (/\b(?:more\s+than|less\s+than|over|under|at\s+least|up\s+to|varies|tbd)\b/i.test(clean)) {
+    return { duration_minutes: null, duration_raw: clean };
+  }
+
+  const parsed = parseDurationMinutesFromText(clean);
+  return {
+    duration_minutes: parsed.duration_minutes,
+    duration_raw: clean,
+  };
+}
+
+function stripTrailingParenthetical(title) {
+  return String(title || '')
+    .replace(/\s*\([^)]*\)\s*$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function toOptionalCount(val) {
+  return Number.isInteger(val) && val >= 0 && val <= 60 ? val : null;
+}
+
+/**
+ * Parses and verifies a single Concord Theatricals Algolia hit from `production_us_products_perform`
+ * (which includes Dramatists Play Service, Samuel French, Playscripts, etc.).
+ * Returns null if title or author does not verify against targetTitle/targetAuthors.
+ */
+export function extractConcordAlgoliaHit(hit, { targetTitle, targetAuthors } = {}) {
+  if (!hit || typeof hit !== 'object') return null;
+  const rawName = String(hit.Name || '').trim();
+  if (!rawName) return null;
+
+  const model = hit.TitleAttributeDisplayModel || {};
+  const playType = String(model.Type || '').trim();
+  if (playType && !/play|musical|revue|opera|monologue|theater|theatre|collection/i.test(playType)) {
+    return null;
+  }
+
+  const titleCandidates = [rawName, stripTrailingParenthetical(rawName)].filter(Boolean);
+  const titleMatched = targetTitle
+    ? titleCandidates.some((cand) => titleMatchesTarget(cand, targetTitle))
+    : true;
+  if (!titleMatched) return null;
+
+  const authors = Array.isArray(hit.TitleAuthors)
+    ? hit.TitleAuthors.map((a) => (typeof a === 'string' ? a : a?.FullName || '')).filter(Boolean)
+    : [];
+
+  if (Array.isArray(targetAuthors) && targetAuthors.length > 0) {
+    if (authors.length === 0 || !authorMatchesTarget(authors, targetAuthors)) {
+      return null;
+    }
+  }
+
+  const cs = model.CastSize && typeof model.CastSize === 'object' ? model.CastSize : null;
+  let cast = {
+    cast_men: null,
+    cast_women: null,
+    cast_nonspecific: null,
+    cast_total: null,
+    cast_raw: typeof hit.TitleCasting === 'string' && hit.TitleCasting.trim() ? hit.TitleCasting.trim() : null,
+  };
+
+  if (cs) {
+    const men = toOptionalCount(cs.Men);
+    const boys = toOptionalCount(cs.Boys);
+    const women = toOptionalCount(cs.Women);
+    const girls = toOptionalCount(cs.Girls);
+    const anyAdult = toOptionalCount(cs.AnyGenderAdult);
+    const anyYouth = toOptionalCount(cs.AnyGenderYouth);
+    const gncAdult = toOptionalCount(cs.GenderNonConformingAdult);
+    const gncYouth = toOptionalCount(cs.GenderNonConformingYouth);
+    const hasAnyComponent =
+      men !== null ||
+      boys !== null ||
+      women !== null ||
+      girls !== null ||
+      anyAdult !== null ||
+      anyYouth !== null ||
+      gncAdult !== null ||
+      gncYouth !== null;
+    const totalField = isValidCastTotal(cs.TotalCastSize) ? cs.TotalCastSize : null;
+
+    if (hasAnyComponent) {
+      const mTotal = (men ?? 0) + (boys ?? 0);
+      const wTotal = (women ?? 0) + (girls ?? 0);
+      const nTotal = (anyAdult ?? 0) + (anyYouth ?? 0) + (gncAdult ?? 0) + (gncYouth ?? 0);
+      const sum = mTotal + wTotal + nTotal;
+      if (isValidCastTotal(sum) && (totalField === null || totalField === sum)) {
+        cast = {
+          cast_men: mTotal,
+          cast_women: wTotal,
+          cast_nonspecific: nTotal,
+          cast_total: sum,
+          cast_raw: cast.cast_raw || `${mTotal}m, ${wTotal}w, ${nTotal}x`,
+        };
+      } else if (totalField !== null) {
+        cast = {
+          cast_men: null,
+          cast_women: null,
+          cast_nonspecific: null,
+          cast_total: totalField,
+          cast_raw: cast.cast_raw || String(totalField),
+        };
+      }
+    } else if (totalField !== null) {
+      cast = {
+        cast_men: null,
+        cast_women: null,
+        cast_nonspecific: null,
+        cast_total: totalField,
+        cast_raw: cast.cast_raw || String(totalField),
+      };
+    }
+  }
+
+  if (cast.cast_total === null && cast.cast_raw) {
+    const parsedCasting = parseDetailedCastFromText(cast.cast_raw);
+    if (parsedCasting.cast_total !== null) {
+      cast = { ...parsedCasting, cast_raw: cast.cast_raw };
+    }
+  }
+
+  const duration = parseConcordDurationApproximation(model.DurationApproximations);
+  const objectId = String(hit.objectID || '').trim();
+  const seName = String(hit.SeName || '').trim();
+  const url = objectId && seName ? `${CONCORD_BASE_URL}/p/${objectId}/${seName}` : null;
+  const imprint = String(hit.PublicImprint || '').trim() || 'Concord Theatricals';
+
+  return {
+    source: 'concord',
+    imprint,
+    url,
+    title: rawName,
+    authors,
+    verification: 'author_verified',
+    ...cast,
+    ...duration,
+  };
+}
+
 function sqlLiteral(value) {
   if (value === null || value === undefined) return 'NULL';
   if (typeof value === 'number') {

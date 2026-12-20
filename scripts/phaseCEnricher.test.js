@@ -3,10 +3,13 @@ import {
   buildConcordSearchUrl,
   buildDpsSearchUrl,
   buildPhaseCSql,
+  extractConcordAlgoliaConfig,
+  extractConcordAlgoliaHit,
   extractConcordSearchResults,
   extractConcordShowMetadata,
   extractDpsPlayMetadata,
   extractDpsSearchResults,
+  parseConcordDurationApproximation,
   parseDetailedCastFromText,
   parseDurationMinutesFromText,
 } from './phaseCEnricher.mjs';
@@ -284,5 +287,93 @@ describe('phaseCEnricher', () => {
     expect(sql).not.toContain('88888888-8888-4888-8888-888888888888');
     expect(sql).not.toContain('66666666-6666-4666-8666-666666666666');
     expect(sql).toContain('COMMIT;');
+  });
+
+  it('extracts Concord Algolia config and parses structured CastSize + durations safely', () => {
+    const html = `
+      <script>
+        window.__cfg = {"url":"https:\\/\\/www.concordtheatricals.com","algoliaAppId":"ABC123","algoliaSearchKey":"readonly_key","algoliaIndexProducts":"production_us_products_perform"};
+      </script>
+    `;
+    expect(extractConcordAlgoliaConfig(html)).toEqual({
+      appId: 'ABC123',
+      searchKey: 'readonly_key',
+      indexProducts: 'production_us_products_perform',
+    });
+
+    expect(parseConcordDurationApproximation('120 minutes (2 hours)')).toEqual({
+      duration_minutes: 120,
+      duration_raw: '120 minutes (2 hours)',
+    });
+    expect(parseConcordDurationApproximation('More than 120 minutes (2 hours)')).toEqual({
+      duration_minutes: null,
+      duration_raw: 'More than 120 minutes (2 hours)',
+    });
+
+    const bernarda = extractConcordAlgoliaHit(
+      {
+        objectID: '14549',
+        SeName: 'the-house-of-bernarda-alba-mann-trans',
+        Name: 'The House of Bernarda Alba (Mann, trans.)',
+        PublicImprint: 'Dramatists Play Service',
+        TitleAuthors: [{ FullName: 'Emily Mann' }, { FullName: 'Federico García Lorca' }],
+        TitleCasting: '12w, 1g',
+        TitleAttributeDisplayModel: {
+          Type: 'Play',
+          DurationApproximations: '120 minutes (2 hours)',
+          CastSize: { Men: null, Boys: null, Women: 12, Girls: 1, TotalCastSize: 13 },
+        },
+      },
+      { targetTitle: 'The House of Bernarda Alba', targetAuthors: ['Federico Garcia Lorca'] }
+    );
+    expect(bernarda).toMatchObject({
+      source: 'concord',
+      imprint: 'Dramatists Play Service',
+      url: 'https://www.concordtheatricals.com/p/14549/the-house-of-bernarda-alba-mann-trans',
+      cast_men: 0,
+      cast_women: 13,
+      cast_nonspecific: 0,
+      cast_total: 13,
+      duration_minutes: 120,
+    });
+
+    const godot = extractConcordAlgoliaHit(
+      {
+        objectID: '98125',
+        SeName: 'waiting-for-godot',
+        Name: 'Waiting for Godot',
+        PublicImprint: 'Dramatists Play Service',
+        TitleAuthors: [{ FullName: 'Samuel Beckett' }],
+        TitleCasting: '4m, 1b',
+        TitleAttributeDisplayModel: {
+          Type: 'Play',
+          DurationApproximations: 'More than 120 minutes (2 hours)',
+          CastSize: { Men: 4, Boys: 1, Women: null, Girls: null, TotalCastSize: 5 },
+        },
+      },
+      { targetTitle: 'Waiting for Godot', targetAuthors: ['Samuel Beckett'] }
+    );
+    expect(godot).toMatchObject({
+      cast_men: 5,
+      cast_women: 0,
+      cast_nonspecific: 0,
+      cast_total: 5,
+      duration_minutes: null,
+      duration_raw: 'More than 120 minutes (2 hours)',
+    });
+
+    // Rejects wrong author
+    expect(
+      extractConcordAlgoliaHit(
+        {
+          objectID: '999',
+          SeName: 'antigone',
+          Name: 'Antigone',
+          TitleAuthors: [{ FullName: 'Jean Anouilh' }],
+          TitleAttributeDisplayModel: { Type: 'Play' },
+        },
+        { targetTitle: 'Antigone', targetAuthors: ['Sophocles'] }
+      )
+    ).toBeNull();
   });
 });
