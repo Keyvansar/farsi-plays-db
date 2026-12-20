@@ -16,13 +16,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   buildFirstPrintSql,
+  buildGisoomAjaxBody,
   buildManualSearchUrls,
   evaluateFirstPrintCandidate,
   matchConfidence,
   normalizeIsbn,
   normalizePersianText,
+  parseGisoomAjaxSearchResponse,
   parseGisoomBookDetail,
-  parseGisoomSearchResults,
   parseKetabAdvancedSearchCards,
   parseKetabBookDetail,
   parseNlaiFullView,
@@ -530,6 +531,31 @@ function createKetabClient(delayMs, maxRetries, debug) {
         await safeSearch({ title, publisher: '', authorLastName: '', firstPrintOnly: true });
       }
 
+      const ellipsisCleanTitle = title.replace(/\.{2,}|…+/g, ' ').replace(/\s+/g, ' ').trim();
+      if (
+        !hasAnyUsableMatch() &&
+        ellipsisCleanTitle &&
+        ellipsisCleanTitle.length >= 3 &&
+        ellipsisCleanTitle !== title &&
+        ellipsisCleanTitle !== leadTitle
+      ) {
+        await sleep(delayMs);
+        await safeSearch({ title: ellipsisCleanTitle, publisher: pubClean, authorLastName, firstPrintOnly: true });
+        if (!hasAnyUsableMatch() && pubClean) {
+          await sleep(delayMs);
+          await safeSearch({ title: ellipsisCleanTitle, publisher: '', authorLastName, firstPrintOnly: true });
+        }
+      }
+      if (!hasAnyUsableMatch() && authorLastName) {
+        await sleep(delayMs);
+        await safeSearch({
+          title: ellipsisCleanTitle || leadTitle || title,
+          publisher: '',
+          authorLastName: '',
+          firstPrintOnly: true,
+        });
+      }
+
       // Deduplicate by book URL
       const seen = new Set();
       const uniq = [];
@@ -556,71 +582,156 @@ function createKetabClient(delayMs, maxRetries, debug) {
   };
 }
 
+const GISOOM_AJAX_FALLBACK_URL = 'https://www.gisoom.com/ajax/';
+
 /**
  * Gisoom (gisoom.com) bibliographic lookup client.
- * Searches by ISBN first, falls back to title search if needed, then parses /book/<id>/... detail pages.
+ * Warms session cookies on /search/book/?q=..., then posts the exact AJAX form payload
+ * used by /js/search/page.js loadpage() (with recent=0 to search all editions, falling back to recent=1 if empty).
+ * Merges /book/<gid>/<slug>/ detail metadata over AJAX fields when needed.
  */
 function createGisoomClient(delayMs, maxRetries, debug) {
   const { fetchWithCookies } = createCookieJar(maxRetries);
-  let capturedSearchJs = false;
-  let detectedJsShell = false;
+  let sessionWarmed = false;
+  let mainScriptPath = '/js/main.js';
+  let preferredEndpoint = null; // 'page' | 'ajax'
+  let capturedDebugMainJs = false;
+  let capturedDebugAjaxResp = false;
 
-  async function captureSearchScriptOnce(html) {
-    if (capturedSearchJs || !debug.isEnabled('gisoom')) return;
-    capturedSearchJs = true;
-    const match = String(html).match(/<script[^>]+src=["']([^"']*\/js\/search\/page\.js[^"']*)["']/i);
-    const scriptPath = match ? match[1] : '/js/search/page.js?adrs=book';
-    const scriptUrl = new URL(scriptPath.replace(/&amp;/gi, '&'), 'https://www.gisoom.com').toString();
+  async function captureMainScriptOnce() {
+    if (capturedDebugMainJs || !debug.isEnabled('gisoom')) return;
+    capturedDebugMainJs = true;
+    const scriptUrl = new URL(mainScriptPath.replace(/&amp;/gi, '&'), 'https://www.gisoom.com').toString();
     try {
       const { res } = await fetchWithCookies(scriptUrl, {
         headers: { Accept: 'application/javascript,text/javascript,*/*;q=0.8' },
       });
       if (!res.ok) {
-        debug.log('gisoom', `could not fetch search script ${scriptUrl} (HTTP ${res.status})`);
+        debug.log('gisoom', `could not fetch main script ${scriptUrl} (HTTP ${res.status})`);
         return;
       }
       const js = await res.text();
-      debug.saveRaw('gisoom', 'gisoom-search-page.js', `/* source: ${scriptUrl} */\n${js}`);
+      debug.saveRaw('gisoom', 'gisoom-main.js', `/* source: ${scriptUrl} */\n${js}`);
     } catch (err) {
-      debug.log('gisoom', `search script fetch failed: ${formatError(err)}`);
+      debug.log('gisoom', `main script fetch failed: ${formatError(err)}`);
     }
   }
 
-  async function searchQuery(q, label) {
-    const url = `${GISOOM_SEARCH_URL}${encodeURIComponent(q)}`;
+  async function warmSession(seedQuery) {
+    if (sessionWarmed) return;
+    const url = `${GISOOM_SEARCH_URL}${encodeURIComponent(seedQuery || 'نمایشنامه')}`;
     const { res, finalUrl } = await fetchWithCookies(url, {
       headers: { Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8' },
     });
-    const contentType = res.headers.get('content-type') || '';
     const html = await res.text();
-    const hits = res.ok ? parseGisoomSearchResults(html, 3) : [];
-    const isJsShell = /id=["']searchres["']/i.test(html) && hits.length === 0;
+    const mainMatch = html.match(/<script[^>]+src=["']([^"']*\/js\/main\.js[^"']*)["']/i);
+    if (mainMatch) mainScriptPath = mainMatch[1];
+    debug.log('gisoom', `warm GET -> HTTP ${res.status} final=${finalUrl} len=${html.length}`);
+    sessionWarmed = true;
+  }
+
+  function looksLikeValidAjaxPayload(text) {
+    const trimmed = String(text || '').trim();
+    if (!trimmed) return false;
+    if (/class=["'][^"']*searchresult[^"']*["']/i.test(trimmed)) return true;
+    if (trimmed.startsWith('[') && trimmed.endsWith(']')) return true;
+    return false;
+  }
+
+  async function postAjax(endpointUrl, query, searchType, recent) {
+    const body = buildGisoomAjaxBody({ query, searchType, recent, page: 0, act: 'seturl' });
+    const referer = `${GISOOM_SEARCH_URL}${encodeURIComponent(query)}`;
+    const { res, finalUrl } = await fetchWithCookies(endpointUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+        'X-Requested-With': 'XMLHttpRequest',
+        Origin: 'https://www.gisoom.com',
+        Referer: referer,
+        Accept: 'text/html,application/json,text/javascript,*/*;q=0.01',
+      },
+      body,
+    });
+    const contentType = res.headers.get('content-type') || '';
+    const text = await res.text();
+    const validShape = res.ok && looksLikeValidAjaxPayload(text);
+    const hits = res.ok ? parseGisoomAjaxSearchResponse(text, 3) : [];
     debug.log(
       'gisoom',
-      `search(${label})="${q}" -> HTTP ${res.status} final=${finalUrl} type=${contentType} len=${html.length} hits=${hits.length}${isJsShell ? ' [JS_SHELL]' : ''}`
+      `ajax(${searchType}, recent=${recent}) ${endpointUrl} -> HTTP ${res.status} final=${finalUrl} type=${contentType} len=${text.length} valid=${validShape} hits=${hits.length}`
     );
-    if (!res.ok) {
-      debug.saveHtml('gisoom', `search_http_${res.status}`, html, { url, finalUrl, status: res.status, contentType });
-      throw new Error(`HTTP ${res.status} on gisoom.com search`);
-    }
-    if (isJsShell) {
-      if (!detectedJsShell) {
-        detectedJsShell = true;
-        debug.log(
-          'gisoom',
-          'search page HTML has an empty <div id="searchres"></div> — results load dynamically via /js/search/page.js.'
-        );
-        debug.saveHtml('gisoom', 'search_js_shell', html, { url, finalUrl, status: res.status, contentType, q });
-        await captureSearchScriptOnce(html);
+    return { res, text, hits, validShape, contentType, finalUrl };
+  }
+
+  async function ajaxSearch(query, searchType, recent = 0) {
+    await warmSession(query);
+    const pageUrl = `${GISOOM_SEARCH_URL}${encodeURIComponent(query)}`;
+    const endpoints =
+      preferredEndpoint === 'ajax'
+        ? [{ key: 'ajax', url: GISOOM_AJAX_FALLBACK_URL }]
+        : preferredEndpoint === 'page'
+          ? [{ key: 'page', url: pageUrl }]
+          : [
+              { key: 'page', url: pageUrl },
+              { key: 'ajax', url: GISOOM_AJAX_FALLBACK_URL },
+            ];
+
+    let lastOutcome = null;
+    for (let i = 0; i < endpoints.length; i++) {
+      const ep = endpoints[i];
+      if (i > 0) await sleep(delayMs);
+      const outcome = await postAjax(ep.url, query, searchType, recent);
+      lastOutcome = outcome;
+
+      if (outcome.validShape || outcome.hits.length > 0) {
+        preferredEndpoint = ep.key;
+        return { hits: outcome.hits, validShape: outcome.validShape };
       }
-      return [];
+      if (!outcome.res.ok && i === endpoints.length - 1) {
+        debug.saveRaw(
+          'gisoom',
+          `gisoom-ajax-http-${outcome.res.status}.txt`,
+          `/* url: ${ep.url} final: ${outcome.finalUrl} status: ${outcome.res.status} type: ${outcome.contentType} */\n${outcome.text}`
+        );
+        throw new Error(`HTTP ${outcome.res.status} on gisoom.com AJAX search`);
+      }
     }
-    if (hits.length === 0) {
-      debug.saveHtml('gisoom', 'search_0_hits', html, { url, finalUrl, status: res.status, contentType, q });
-      const snippet = stripHtml(html).slice(0, 180);
-      debug.log('gisoom', `0-hit snippet: ${snippet}`);
+
+    if (lastOutcome && !lastOutcome.validShape) {
+      const snippet = stripHtml(lastOutcome.text).slice(0, 180);
+      debug.log('gisoom', `AJAX response lacked .searchresult JSON; snippet: ${snippet}`);
+      if (!capturedDebugAjaxResp) {
+        capturedDebugAjaxResp = true;
+        debug.saveRaw(
+          'gisoom',
+          'gisoom-ajax-response.txt',
+          `/* query: ${query} searchType: ${searchType} status: ${lastOutcome.res.status} type: ${lastOutcome.contentType} */\n${lastOutcome.text}`
+        );
+        await captureMainScriptOnce();
+      }
     }
-    return hits;
+
+    return { hits: lastOutcome?.hits || [], validShape: Boolean(lastOutcome?.validShape) };
+  }
+
+  function mergeDetailOverAjax(ajaxHit, detail) {
+    if (!detail) return ajaxHit;
+    if (!ajaxHit || !ajaxHit.source) return detail;
+    return {
+      ...ajaxHit,
+      title: detail.title || ajaxHit.title,
+      author: detail.author || ajaxHit.author,
+      publisher: detail.publisher || ajaxHit.publisher,
+      isbn: detail.isbn || ajaxHit.isbn,
+      first_print_year: detail.first_print_year ?? ajaxHit.first_print_year,
+      is_first_print: Boolean(detail.is_first_print || ajaxHit.is_first_print),
+      print_number: detail.print_number ?? ajaxHit.print_number,
+      later_years:
+        Array.isArray(detail.later_years) && detail.later_years.length > 0
+          ? [...new Set([...(ajaxHit.later_years || []), ...detail.later_years])]
+          : ajaxHit.later_years || [],
+      note: detail.first_print_year != null ? detail.note : ajaxHit.note,
+    };
   }
 
   return {
@@ -632,13 +743,36 @@ function createGisoomClient(delayMs, maxRetries, debug) {
       if (!cleanIsbn && !title) return { candidates, errors };
 
       let hits = [];
+      let didQuery = false;
+      const trySearch = async (query, searchType, recent = 0) => {
+        if (!query) return { hits: [], validShape: false };
+        if (didQuery) await sleep(delayMs);
+        didQuery = true;
+        return ajaxSearch(query, searchType, recent);
+      };
+
       try {
         if (cleanIsbn) {
-          hits = await searchQuery(cleanIsbn, 'isbn');
+          const out = await trySearch(cleanIsbn, 'isbn', 0);
+          hits = out.hits;
         }
         if (hits.length === 0 && title) {
-          if (cleanIsbn) await sleep(delayMs);
-          hits = await searchQuery(title, 'title');
+          const out = await trySearch(title, 'name', 0);
+          hits = out.hits;
+          if (hits.length === 0 && out.validShape) {
+            const kwOut = await trySearch(title, 'keyword', 0);
+            hits = kwOut.hits;
+          }
+          const ellipsisCleanTitle = title.replace(/\.{2,}|…+/g, ' ').replace(/\s+/g, ' ').trim();
+          if (hits.length === 0 && out.validShape && ellipsisCleanTitle && ellipsisCleanTitle !== title) {
+            const cleanOut = await trySearch(ellipsisCleanTitle, 'keyword', 0);
+            hits = cleanOut.hits;
+          }
+          // Fall back once to recent=1 only if recent=0 responded with valid empty .searchresult
+          if (hits.length === 0 && out.validShape) {
+            const recentOut = await trySearch(title, 'keyword', 1);
+            hits = recentOut.hits;
+          }
         }
       } catch (err) {
         errors.push(`gisoom_search: ${formatError(err)}`);
@@ -646,6 +780,11 @@ function createGisoomClient(delayMs, maxRetries, debug) {
       }
 
       for (const hit of hits) {
+        const needsDetail = !hit.source || !hit.isbn || !hit.is_first_print;
+        if (!needsDetail) {
+          candidates.push(hit);
+          continue;
+        }
         await sleep(delayMs);
         try {
           const { res, finalUrl } = await fetchWithCookies(hit.url, {
@@ -655,17 +794,20 @@ function createGisoomClient(delayMs, maxRetries, debug) {
           if (!res.ok) {
             errors.push(`gisoom_detail: HTTP ${res.status} for ${hit.url}`);
             debug.saveHtml('gisoom', `detail_http_${res.status}`, html, { url: hit.url, finalUrl, status: res.status });
+            if (hit.source) candidates.push(hit);
             continue;
           }
           const parsed = parseGisoomBookDetail(html, hit.url);
           if (parsed) {
-            candidates.push(parsed);
+            candidates.push(mergeDetailOverAjax(hit, parsed));
           } else {
             debug.log('gisoom', `detail unparsed: ${hit.url} len=${html.length}`);
             debug.saveHtml('gisoom', 'detail_unparsed', html, { url: hit.url, finalUrl, status: res.status });
+            if (hit.source) candidates.push(hit);
           }
         } catch (err) {
           errors.push(`gisoom_detail: ${formatError(err)}`);
+          if (hit.source) candidates.push(hit);
         }
       }
 

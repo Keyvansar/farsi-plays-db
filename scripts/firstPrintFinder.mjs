@@ -536,6 +536,125 @@ export function parseGisoomSearchResults(html, maxResults = 5) {
   return results;
 }
 
+/**
+ * Build the exact form-urlencoded payload sent by Gisoom's mos_ajax() + /js/search/page.js loadpage().
+ * mos_ajax() deletes `data.url` (using it as the POST URL) and sends `{ data }` (`data[...]`).
+ */
+export function buildGisoomAjaxBody({
+  query = '',
+  searchType = 'keyword',
+  recent = 0,
+  page = 0,
+  act = 'seturl',
+} = {}) {
+  const cleanQuery = String(query || '').trim();
+  const labelMap = {
+    isbn: 'شابک',
+    name: 'نام کتاب',
+    keyword: 'کلیدواژه',
+  };
+  const fieldId = labelMap[searchType] ? searchType : 'keyword';
+  const params = new URLSearchParams();
+  params.set('data[act]', act);
+  params.set('data[darsad]', '');
+  params.set('data[page]', String(page));
+  params.set('data[param][recent][id]', 'recent');
+  params.set('data[param][recent][val]', String(recent));
+  if (cleanQuery) {
+    params.set('data[param][0][id]', fieldId);
+    params.set('data[param][0][val]', cleanQuery);
+    params.set('data[param][0][tozih]', `${labelMap[fieldId]}-${cleanQuery}`);
+  }
+  return params.toString();
+}
+
+/**
+ * Parse the AJAX response returned by Gisoom's search endpoint.
+ * Extracts the JSON array inside `.searchresult` (or a raw JSON array if returned directly)
+ * and maps { gid, name, urlname, nasher, author, nobat, sal } into candidate records.
+ */
+export function parseGisoomAjaxSearchResponse(responseText, maxResults = 5) {
+  if (!responseText) return [];
+  const raw = String(responseText).trim();
+  let jsonCandidate = '';
+
+  const divMatch = raw.match(/class=["'][^"']*searchresult[^"']*["'][^>]*>([\s\S]*?)<\/[a-z]+>/i);
+  if (divMatch) {
+    jsonCandidate = divMatch[1].trim();
+  } else if (raw.startsWith('[') && raw.endsWith(']')) {
+    jsonCandidate = raw;
+  }
+
+  if (!jsonCandidate) {
+    // Fallback in case the AJAX HTML fragment contains direct /book/<id>/... anchors
+    return parseGisoomSearchResults(raw, maxResults);
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(jsonCandidate);
+  } catch {
+    try {
+      parsed = JSON.parse(decodeHtmlEntities(jsonCandidate));
+    } catch {
+      return parseGisoomSearchResults(raw, maxResults);
+    }
+  }
+
+  if (!Array.isArray(parsed)) return [];
+
+  const seenIds = new Set();
+  const results = [];
+  for (const row of parsed) {
+    if (!row || typeof row !== 'object') continue;
+    const gid = String(row.gid || '').trim();
+    if (!gid || seenIds.has(gid)) continue;
+    seenIds.add(gid);
+
+    const slug = String(row.urlname || '').trim();
+    const url = slug
+      ? `https://www.gisoom.com/book/${encodeURIComponent(gid)}/${encodeURIComponent(slug)}/`
+      : `https://www.gisoom.com/book/${encodeURIComponent(gid)}/`;
+    const title = stripHtml(String(row.name || '')).trim();
+    const publisher = stripHtml(String(row.nasher || '')).trim();
+    const author = stripHtml(String(row.author || '')).trim();
+    const printNumRaw = Number(toAsciiDigits(row.nobat));
+    const printNumber =
+      Number.isInteger(printNumRaw) && printNumRaw >= 1 && printNumRaw <= 500 ? printNumRaw : null;
+    const yearRaw = Number(toAsciiDigits(row.sal));
+    const validYear =
+      Number.isInteger(yearRaw) && yearRaw >= SOLAR_YEAR_MIN && yearRaw <= SOLAR_YEAR_MAX
+        ? yearRaw
+        : null;
+
+    results.push({
+      id: gid,
+      source: 'gisoom',
+      url,
+      title,
+      author,
+      publisher,
+      isbn: '',
+      first_print_year: printNumber === 1 && validYear != null ? validYear : null,
+      is_first_print: printNumber === 1 && validYear != null,
+      print_number: printNumber,
+      later_years: printNumber != null && printNumber >= 2 && validYear != null ? [validYear] : [],
+      note:
+        printNumber === 1 && validYear != null
+          ? 'gisoom_ajax_print_1'
+          : printNumber != null && printNumber >= 2
+            ? `reprint_only_print_${printNumber}`
+            : validYear != null
+              ? 'gisoom_ajax_missing_print_num'
+              : 'gisoom_ajax_missing_year',
+    });
+
+    if (results.length >= maxResults) break;
+  }
+
+  return results;
+}
+
 function extractBookJsonLd(html) {
   const blocks = [];
   const re = /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;

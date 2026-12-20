@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildFirstPrintSql,
+  buildGisoomAjaxBody,
   buildManualSearchUrls,
   evaluateFirstPrintCandidate,
   extractFirstPrintFromText,
   extractSolarYears,
   normalizeIsbn,
   normalizePersianText,
+  parseGisoomAjaxSearchResponse,
   parseGisoomBookDetail,
   parseGisoomSearchResults,
   parseKetabAdvancedSearchCards,
@@ -308,5 +310,61 @@ describe('firstPrintFinder helpers', () => {
     expect(parsedReprint.first_print_year).toBeNull();
     expect(parsedReprint.print_number).toBe(6);
     expect(parsedReprint.later_years).toContain(1399);
+  });
+
+  it('builds Gisoom AJAX payloads and parses .searchresult JSON, raw JSON, and HTML fallbacks', () => {
+    const body = buildGisoomAjaxBody({
+      query: 'روسپی بزرگوار',
+      searchType: 'name',
+      page: 0,
+      act: 'seturl',
+    });
+    const parsedParams = new URLSearchParams(body);
+    expect(parsedParams.get('data[act]')).toBe('seturl');
+    expect(parsedParams.get('data[url]')).toBeNull();
+    expect(parsedParams.get('data[param][recent][id]')).toBe('recent');
+    expect(parsedParams.get('data[param][recent][val]')).toBe('0');
+    expect(parsedParams.get('data[param][0][id]')).toBe('name');
+    expect(parsedParams.get('data[param][0][val]')).toBe('روسپی بزرگوار');
+    expect(parsedParams.get('data[param][0][tozih]')).toBe('نام کتاب-روسپی بزرگوار');
+
+    const ajaxHtml = `
+      <span class="url">/search/book/?q=روسپی</span>
+      <div class="searchresult hide">
+        [
+          {"gid":1001,"name":"روسپی بزرگوار","urlname":"روسپی-بزرگوار","nasher":"فرخی","author":"ژان پل سارتر","nobat":1,"sal":1357},
+          {"gid":1002,"name":"روسپی بزرگوار","urlname":"روسپی-بزرگوار-2","nasher":"قطره","author":"ژان پل سارتر","nobat":"۴","sal":"۱۳۹۸"},
+          {"gid":1003,"name":"چاپ نامعتبر","urlname":"invalid-year","nasher":"فرخی","author":"","nobat":1,"sal":0}
+        ]
+      </div>
+    `;
+    const fromDiv = parseGisoomAjaxSearchResponse(ajaxHtml);
+    expect(fromDiv).toHaveLength(3);
+    expect(fromDiv[0].source).toBe('gisoom');
+    expect(fromDiv[0].is_first_print).toBe(true);
+    expect(fromDiv[0].first_print_year).toBe(1357);
+    expect(fromDiv[0].publisher).toBe('فرخی');
+    expect(fromDiv[0].url).toContain('/book/1001/');
+
+    expect(fromDiv[1].is_first_print).toBe(false);
+    expect(fromDiv[1].first_print_year).toBeNull();
+    expect(fromDiv[1].print_number).toBe(4);
+    expect(fromDiv[1].later_years).toEqual([1398]);
+
+    expect(fromDiv[2].is_first_print).toBe(false);
+    expect(fromDiv[2].first_print_year).toBeNull();
+    expect(fromDiv[2].note).toBe('gisoom_ajax_missing_year');
+
+    const rawJson = JSON.stringify([
+      { gid: 2001, name: 'هملت', urlname: 'هملت', nasher: 'هرمس', author: 'شکسپیر', nobat: 1, sal: 1384 },
+    ]);
+    const fromRaw = parseGisoomAjaxSearchResponse(rawJson);
+    expect(fromRaw).toHaveLength(1);
+    expect(fromRaw[0].first_print_year).toBe(1384);
+
+    const htmlFallback = `<a href="/book/33333/کتاب-تست">تست</a>`;
+    const fromFallback = parseGisoomAjaxSearchResponse(htmlFallback);
+    expect(fromFallback).toHaveLength(1);
+    expect(fromFallback[0].id).toBe('33333');
   });
 });
