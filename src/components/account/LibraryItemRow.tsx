@@ -7,6 +7,7 @@ import {
   Calendar,
   CheckCircle2,
   ExternalLink,
+  Handshake,
   Library,
   Pencil,
   StickyNote,
@@ -146,11 +147,12 @@ export default function LibraryItemRow({
               item.entry.lending_status &&
               item.entry.lending_status !== 'private' && (
                 <span
-                  className={`text-xs font-medium ${
+                  className={`inline-flex items-center gap-1 text-xs font-semibold ${
                     item.entry.lending_status === 'available' ? 'text-accent' : 'text-warning'
                   }`}
                 >
-                  · {getLendingStatusLabel(item.entry.lending_status)}
+                  <Handshake className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  <span>{getLendingStatusLabel(item.entry.lending_status)}</span>
                 </span>
               )}
 
@@ -274,7 +276,7 @@ export default function LibraryItemRow({
             className="min-h-[36px] px-2.5 py-1 rounded-lg border border-border-strong bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink inline-flex items-center gap-1 cursor-pointer"
           >
             <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-            <span>دسته‌بندی، برچسب و تاریخ</span>
+            <span>{isPlay ? 'برچسب، تاریخ و امانت' : 'دسته‌بندی، برچسب و تاریخ'}</span>
           </button>
 
           <Link

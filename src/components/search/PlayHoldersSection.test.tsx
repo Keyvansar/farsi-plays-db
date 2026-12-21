@@ -8,10 +8,12 @@ import type { Edition, EditionHolder } from '../../types';
 
 const mockFetchEditionHolders = vi.fn();
 const mockSubmitBorrowRequest = vi.fn();
+const mockFetchMyContactRequests = vi.fn();
 
 vi.mock('../account/accountActions', () => ({
   fetchEditionHolders: (...args: unknown[]) => mockFetchEditionHolders(...args),
   submitBorrowRequest: (...args: unknown[]) => mockSubmitBorrowRequest(...args),
+  fetchMyContactRequests: (...args: unknown[]) => mockFetchMyContactRequests(...args),
   isAccountMigrationMissingError: () => false,
 }));
 
@@ -58,7 +60,8 @@ const SAMPLE_HOLDERS: EditionHolder[] = [
 ];
 
 function renderWithProviders(
-  user: { id?: string; email?: string; email_confirmed_at?: string | null } | null
+  user: { id?: string; email?: string; email_confirmed_at?: string | null } | null,
+  onManageLibrary?: () => void
 ) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -66,7 +69,7 @@ function renderWithProviders(
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <PlayHoldersSection edition={BASE_EDITION} user={user} />
+        <PlayHoldersSection edition={BASE_EDITION} user={user} onManageLibrary={onManageLibrary} />
       </MemoryRouter>
     </QueryClientProvider>
   );
@@ -75,6 +78,7 @@ function renderWithProviders(
 describe('PlayHoldersSection', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockFetchMyContactRequests.mockResolvedValue({ incoming: [], outgoing: [] });
   });
 
   it('renders nothing when no opt-in holders exist', async () => {
@@ -84,7 +88,7 @@ describe('PlayHoldersSection', () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it('shows login link for guests and disables button for lent copies', async () => {
+  it('shows login link for guests and muted label for lent copies', async () => {
     mockFetchEditionHolders.mockResolvedValue(SAMPLE_HOLDERS);
     renderWithProviders(null);
 
@@ -92,16 +96,73 @@ describe('PlayHoldersSection', () => {
     expect(screen.getByText('سارا کریمی')).toBeInTheDocument();
     expect(screen.getByText('تهران')).toBeInTheDocument();
     expect(screen.getByText('تحویل در محدودهٔ انقلاب، امانت دو هفته‌ای')).toBeInTheDocument();
-    expect(screen.getByText('فعلاً امانت داده شده')).toBeInTheDocument();
+    expect(screen.getByText('فعلاً در دست امانت')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'مدیریت در کتابخانه' })).toHaveAttribute('href', '/library');
     expect(screen.getByRole('link', { name: 'ورود برای درخواست امانت' })).toHaveAttribute('href', '/login');
   });
 
-  it('prompts unconfirmed users to confirm email before borrowing', async () => {
+  it('switches heading when only lent copies exist and invokes inline onManageLibrary callback', async () => {
+    mockFetchEditionHolders.mockResolvedValue([
+      SAMPLE_HOLDERS[1],
+      { ...SAMPLE_HOLDERS[2], lending_status: 'lent' },
+    ]);
+    const onManage = vi.fn();
+    renderWithProviders(
+      { id: 'u-self', email: 'me@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' },
+      onManage
+    );
+
+    expect(await screen.findByText('نسخه‌های ثبت‌شده برای امانت')).toBeInTheDocument();
+    const manageBtn = screen.getByRole('button', { name: 'مدیریت وضعیت امانت' });
+    fireEvent.click(manageBtn);
+    expect(onManage).toHaveBeenCalledTimes(1);
+  });
+
+  it('links unconfirmed users to account settings before borrowing', async () => {
     mockFetchEditionHolders.mockResolvedValue([SAMPLE_HOLDERS[0]]);
     renderWithProviders({ id: 'u-1', email: 'u@example.com', email_confirmed_at: null });
 
-    expect(await screen.findByText('نیازمند تأیید ایمیل')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('link', { name: 'تأیید ایمیل برای درخواست امانت' })
+    ).toHaveAttribute('href', '/account?tab=settings');
+    expect(screen.queryByRole('button', { name: 'درخواست امانت' })).not.toBeInTheDocument();
+  });
+
+  it('shows pending request link when user already sent a borrow_copy request for this edition', async () => {
+    mockFetchEditionHolders.mockResolvedValue([SAMPLE_HOLDERS[0]]);
+    mockFetchMyContactRequests.mockResolvedValue({
+      incoming: [],
+      outgoing: [
+        {
+          id: 'req-pending-1',
+          person_name: 'سارا کریمی',
+          person_role: 'holder',
+          edition_id: 'ed-1',
+          edition_title: 'مرگ یزدگرد',
+          subject_type: 'borrow_copy',
+          requester_name: 'کاربر',
+          requester_group: null,
+          requester_contact: null,
+          message: 'درخواست تست',
+          status: 'pending',
+          response_message: null,
+          shared_contact: null,
+          created_at: '2026-12-20T10:00:00Z',
+          responded_at: null,
+        },
+      ],
+    });
+
+    renderWithProviders({
+      id: 'u-2',
+      email: 'reader@example.com',
+      email_confirmed_at: '2026-01-01T00:00:00Z',
+    });
+
+    expect(await screen.findByRole('link', { name: 'درخواست ارسال شده' })).toHaveAttribute(
+      'href',
+      '/account?tab=contacts'
+    );
     expect(screen.queryByRole('button', { name: 'درخواست امانت' })).not.toBeInTheDocument();
   });
 

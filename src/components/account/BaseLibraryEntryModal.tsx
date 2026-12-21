@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link, useInRouterContext } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Bookmark,
@@ -64,6 +65,7 @@ export interface BaseLibraryEntryModalProps {
   initialEntry?: LibraryEntryInitialData | null;
   defaultIsOwned: boolean;
   enableLending?: boolean;
+  showLendingProfileHint?: boolean;
   lists: UserReadingList[];
   tags?: UserPersonalTag[];
   autoFillDates?: boolean;
@@ -78,7 +80,7 @@ export interface BaseLibraryEntryModalProps {
   removedSuccessMessage: string;
   saveErrorFallback: string;
   removeErrorFallback: string;
-  onPersist: (payload: LibraryEntryFormState) => Promise<{ removed: boolean }>;
+  onPersist: (payload: LibraryEntryFormState) => Promise<{ removed: boolean; successMessage?: string }>;
   onClose: () => void;
   onSaved?: () => void;
 }
@@ -96,6 +98,7 @@ export default function BaseLibraryEntryModal({
   initialEntry,
   defaultIsOwned,
   enableLending = false,
+  showLendingProfileHint = false,
   lists,
   tags = [],
   autoFillDates = true,
@@ -115,6 +118,7 @@ export default function BaseLibraryEntryModal({
   onSaved,
 }: BaseLibraryEntryModalProps) {
   const queryClient = useQueryClient();
+  const inRouter = useInRouterContext();
   const [readingStatus, setReadingStatus] = useState<ReadingStatus | null>(
     initialEntry?.reading_status ?? null
   );
@@ -211,7 +215,9 @@ export default function BaseLibraryEntryModal({
         finishedAt: effectiveFinishedAt,
       });
       invalidateAccountQueries(queryClient);
-      toast.success(res.removed ? removedSuccessMessage : saveSuccessMessage);
+      toast.success(
+        res.removed ? removedSuccessMessage : res.successMessage || saveSuccessMessage
+      );
       onSaved?.();
       onClose();
     } catch (err) {
@@ -348,14 +354,7 @@ export default function BaseLibraryEntryModal({
             <input
               type="checkbox"
               checked={isOwned}
-              onChange={(e) => {
-                const checked = e.target.checked;
-                setIsOwned(checked);
-                if (!checked) {
-                  setLendingStatus('private');
-                  setLendingNote('');
-                }
-              }}
+              onChange={(e) => setIsOwned(e.target.checked)}
               className="mt-0.5 w-4 h-4 rounded accent-accent"
             />
             <div className="min-w-0">
@@ -370,24 +369,32 @@ export default function BaseLibraryEntryModal({
           {enableLending && isOwned && (
             <div className="rounded-xl border border-border bg-subtle/35 p-3.5 space-y-3">
               <div className="space-y-0.5">
-                <p className="text-sm font-semibold text-ink inline-flex items-center gap-1.5">
+                <p
+                  id={`${idPrefix}-lending-heading`}
+                  className="text-sm font-semibold text-ink inline-flex items-center gap-1.5"
+                >
                   <Handshake className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <span>اشتراک‌گذاری و امانت نسخه</span>
                 </p>
                 <p className="text-xs text-ink-muted leading-relaxed">
-                  به‌صورت پیش‌فرض خصوصی است؛ تنها با انتخاب «موجود برای امانت»، نام نمایشی و شهر شما در صفحهٔ نمایشنامه دیده می‌شود.
+                  به‌صورت پیش‌فرض خصوصی است؛ در وضعیت‌های «موجود برای امانت» و «امانت داده شده»، نام نمایشی، شهر و یادداشت امانت شما در صفحهٔ نمایشنامه نمایش داده می‌شود.
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div
+                role="radiogroup"
+                aria-labelledby={`${idPrefix}-lending-heading`}
+                className="grid grid-cols-1 sm:grid-cols-3 gap-2"
+              >
                 {LENDING_STATUS_OPTIONS.map((opt) => {
                   const active = lendingStatus === opt.value;
                   return (
                     <button
                       key={opt.value}
                       type="button"
+                      role="radio"
+                      aria-checked={active}
                       onClick={() => setLendingStatus(opt.value)}
-                      aria-pressed={active}
                       className={`min-h-[38px] px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
                         active
                           ? 'bg-accent-soft text-accent border-accent/40'
@@ -400,23 +407,50 @@ export default function BaseLibraryEntryModal({
                 })}
               </div>
 
+              <p className="text-xs text-ink-muted leading-relaxed">
+                {LENDING_STATUS_OPTIONS.find((opt) => opt.value === lendingStatus)?.description}
+              </p>
+
               {lendingStatus !== 'private' && (
-                <div>
-                  <label
-                    htmlFor={`${idPrefix}-lending-note`}
-                    className="block text-xs font-semibold text-ink mb-1"
-                  >
-                    یادداشت شرایط امانت (عمومی، اختیاری)
-                  </label>
-                  <input
-                    id={`${idPrefix}-lending-note`}
-                    type="text"
-                    maxLength={300}
-                    value={lendingNote}
-                    onChange={(e) => setLendingNote(e.target.value)}
-                    placeholder="مثلاً: فقط در محدودهٔ تهران، یا امانت دو هفته‌ای به گروه‌های دانشجویی"
-                    className="w-full min-h-[38px] px-3 py-1.5 text-xs border border-border-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted focus:border-accent"
-                  />
+                <div className="space-y-2.5">
+                  <div>
+                    <label
+                      htmlFor={`${idPrefix}-lending-note`}
+                      className="block text-xs font-semibold text-ink mb-1"
+                    >
+                      یادداشت شرایط امانت (عمومی، اختیاری)
+                    </label>
+                    <input
+                      id={`${idPrefix}-lending-note`}
+                      type="text"
+                      maxLength={300}
+                      value={lendingNote}
+                      onChange={(e) => setLendingNote(e.target.value)}
+                      placeholder="مثلاً: فقط در محدودهٔ تهران، یا امانت دو هفته‌ای به گروه‌های دانشجویی"
+                      className="w-full min-h-[38px] px-3 py-1.5 text-xs border border-border-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted focus:border-accent"
+                    />
+                    <div className="flex justify-end text-[11px] text-ink-muted mt-1 tabular-nums">
+                      <span>{lendingNote.length} / 300</span>
+                    </div>
+                  </div>
+
+                  {showLendingProfileHint && (
+                    <p className="text-xs text-ink-muted bg-surface/80 border border-border rounded-lg px-3 py-2 leading-relaxed">
+                      برای اینکه متقاضیان امانت نام و شهر شما را ببینند،{' '}
+                      {inRouter ? (
+                        <Link
+                          to="/account?tab=profile"
+                          onClick={onClose}
+                          className="font-semibold text-accent hover:underline"
+                        >
+                          پروفایل کاربری خود را تکمیل کنید
+                        </Link>
+                      ) : (
+                        <span className="font-semibold text-ink">پروفایل کاربری خود را تکمیل کنید</span>
+                      )}
+                      .
+                    </p>
+                  )}
                 </div>
               )}
             </div>

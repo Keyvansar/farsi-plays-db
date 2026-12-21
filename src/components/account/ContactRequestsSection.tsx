@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   CheckCircle2,
   Clock,
+  Handshake,
   Inbox,
   Mail,
   RotateCcw,
@@ -15,6 +16,7 @@ import { useMyContactRequests } from '../../hooks/useUserAccount';
 import {
   isAccountMigrationMissingError,
   respondPersonContactRequest,
+  updateEditionLendingStatus,
 } from './accountActions';
 import {
   getContactSubjectLabel,
@@ -24,7 +26,7 @@ import {
 import { formatPersianNumber } from '../../utils/bilingual';
 import { invalidateAccountQueries } from '../../utils/cacheInvalidation';
 import { extractErrorMessage } from '../../utils/formErrorUtils';
-import type { PersonContactRequest, PersonProfileClaim } from '../../types';
+import type { MyLibraryResponse, PersonContactRequest, PersonProfileClaim } from '../../types';
 
 interface ContactRequestsSectionProps {
   userId: string;
@@ -67,6 +69,8 @@ export default function ContactRequestsSection({
   const [responseMessage, setResponseMessage] = useState('');
   const [sharedContact, setSharedContact] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [markingLentId, setMarkingLentId] = useState<string | null>(null);
+  const [markedLentEditionIds, setMarkedLentEditionIds] = useState<Set<string>>(() => new Set());
 
   const { data, isLoading, isError, error, refetch } = useMyContactRequests(userId, true);
 
@@ -112,6 +116,37 @@ export default function ContactRequestsSection({
     }
   };
 
+  const cachedLibrary = queryClient.getQueryData<MyLibraryResponse>(['my_library', userId]);
+  const isEditionMarkedLent = (editionId: number | string | null | undefined) => {
+    if (!editionId) return false;
+    const key = String(editionId);
+    if (markedLentEditionIds.has(key)) return true;
+    const entry = cachedLibrary?.entries?.find((e) => String(e.edition_id) === key);
+    return entry?.lending_status === 'lent';
+  };
+
+  const handleMarkAsLent = async (req: PersonContactRequest) => {
+    if (!req.edition_id || markingLentId) return;
+    setMarkingLentId(req.id);
+    try {
+      await updateEditionLendingStatus({
+        editionId: req.edition_id,
+        lendingStatus: 'lent',
+      });
+      setMarkedLentEditionIds((prev) => {
+        const next = new Set(prev);
+        next.add(String(req.edition_id));
+        return next;
+      });
+      invalidateAccountQueries(queryClient);
+      toast.success('وضعیت نسخه به «امانت داده شده» تغییر کرد.');
+    } catch (err) {
+      toast.error(extractErrorMessage(err, 'خطا در تغییر وضعیت امانت نسخه'));
+    } finally {
+      setMarkingLentId(null);
+    }
+  };
+
   const handleTabKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault();
@@ -124,7 +159,7 @@ export default function ContactRequestsSection({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="contact-requests-heading" className="text-lg font-bold text-ink">
-            درخواست‌های تماس
+            درخواست‌های تماس و امانت
           </h2>
           <p className="text-xs text-ink-muted mt-0.5 leading-relaxed">
             مدیریت درخواست‌های ارتباط با نویسندگان و مترجمان و درخواست‌های امانت نسخه، بدون انتشار عمومی اطلاعات تماس.
@@ -197,14 +232,14 @@ export default function ContactRequestsSection({
       ) : isError ? (
         isAccountMigrationMissingError(error) ? (
           <div className="p-4 rounded-xl bg-subtle border border-border text-xs text-ink-muted leading-relaxed">
-            بخش درخواست‌های تماس پس از اعمال مایگریشن جدید پایگاه داده فعال می‌شود.
+            بخش درخواست‌های تماس و امانت پس از اعمال مایگریشن جدید پایگاه داده فعال می‌شود.
           </div>
         ) : (
           <div
             role="alert"
             className="p-4 rounded-xl bg-danger-soft/70 border border-danger/25 flex items-center justify-between gap-3 text-xs text-danger"
           >
-            <span>{extractErrorMessage(error, 'خطا در دریافت درخواست‌های تماس')}</span>
+            <span>{extractErrorMessage(error, 'خطا در دریافت درخواست‌های تماس و امانت')}</span>
             <button
               type="button"
               onClick={() => refetch()}
@@ -249,21 +284,38 @@ export default function ContactRequestsSection({
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-ink-muted tabular-nums">
-                        {[
-                          getContactSubjectLabel(req.subject_type),
-                          req.subject_type === 'borrow_copy'
-                            ? req.edition_title
-                              ? `نسخه: ${req.edition_title}`
-                              : 'امانت نسخهٔ چاپی'
-                            : `برای صفحهٔ ${req.person_name}`,
-                          req.subject_type !== 'borrow_copy' && req.edition_title
-                            ? `اثر: ${req.edition_title}`
-                            : null,
-                          new Date(req.created_at).toLocaleDateString('fa-IR'),
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
+                      <p className="text-xs text-ink-muted tabular-nums flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                        <span>{getContactSubjectLabel(req.subject_type)}</span>
+                        <span aria-hidden="true">·</span>
+                        {req.subject_type === 'borrow_copy' ? (
+                          req.edition_title ? (
+                            req.edition_id ? (
+                              <span>
+                                نسخه:{' '}
+                                <Link
+                                  to={`/play/${req.edition_id}`}
+                                  className="font-semibold text-accent hover:underline"
+                                >
+                                  <bdi>{req.edition_title}</bdi>
+                                </Link>
+                              </span>
+                            ) : (
+                              <span>نسخه: {req.edition_title}</span>
+                            )
+                          ) : (
+                            <span>امانت نسخهٔ چاپی</span>
+                          )
+                        ) : (
+                          <span>برای صفحهٔ {req.person_name}</span>
+                        )}
+                        {req.subject_type !== 'borrow_copy' && req.edition_title && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span>اثر: {req.edition_title}</span>
+                          </>
+                        )}
+                        <span aria-hidden="true">·</span>
+                        <span>{new Date(req.created_at).toLocaleDateString('fa-IR')}</span>
                       </p>
                     </div>
                     <ContactStatusLabel status={req.status} />
@@ -288,7 +340,9 @@ export default function ContactRequestsSection({
                         disabled={isBusy}
                         className="min-h-[36px] px-3.5 py-1.5 rounded-lg bg-accent text-accent-fg text-xs font-semibold hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-50"
                       >
-                        پاسخ و ارسال راه ارتباطی
+                        {req.subject_type === 'borrow_copy'
+                          ? 'پاسخ به درخواست امانت'
+                          : 'پاسخ و ارسال راه ارتباطی'}
                       </button>
                       <button
                         type="button"
@@ -380,6 +434,32 @@ export default function ContactRequestsSection({
                       )}
                     </div>
                   )}
+                  {req.status === 'responded' &&
+                    req.subject_type === 'borrow_copy' &&
+                    req.edition_id && (
+                      <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                        {isEditionMarkedLent(req.edition_id) ? (
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-warning">
+                            <Handshake className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                            <span>ثبت شد: امانت داده شده</span>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => void handleMarkAsLent(req)}
+                            disabled={markingLentId === req.id}
+                            className="min-h-[34px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface hover:border-warning hover:text-warning text-xs font-semibold text-ink inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                          >
+                            <Handshake className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                            <span>
+                              {markingLentId === req.id
+                                ? 'در حال ثبت…'
+                                : 'علامت به‌عنوان امانت داده شده'}
+                            </span>
+                          </button>
+                        )}
+                      </div>
+                    )}
                 </li>
               );
             })}
@@ -388,16 +468,24 @@ export default function ContactRequestsSection({
       ) : outgoing.length === 0 ? (
         <div className="py-10 text-center space-y-2">
           <Send className="w-8 h-8 text-ink-muted/60 mx-auto" strokeWidth={1.5} aria-hidden="true" />
-          <p className="text-sm font-medium text-ink">هنوز درخواست تماسی ارسال نکرده‌اید.</p>
+          <p className="text-sm font-medium text-ink">هنوز درخواست تماس یا امانتی ارسال نکرده‌اید.</p>
           <p className="text-xs text-ink-muted max-w-md mx-auto leading-relaxed">
-            در صفحهٔ نویسندگان و مترجمانی که عضو تاییدشدهٔ سامانه هستند، می‌توانید دکمهٔ «درخواست تماس» را انتخاب کنید.
+            در صفحهٔ نویسندگان و مترجمان تاییدشده می‌توانید «درخواست تماس» بفرستید و در صفحهٔ نمایشنامه‌های دارای نسخهٔ قابل امانت، درخواست امانت ثبت کنید.
           </p>
-          <Link
-            to="/people"
-            className="inline-block text-xs font-semibold text-accent hover:underline pt-1"
-          >
-            مرور فهرست نویسندگان و مترجمان
-          </Link>
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 pt-1">
+            <Link
+              to="/people"
+              className="inline-block text-xs font-semibold text-accent hover:underline"
+            >
+              مرور فهرست نویسندگان و مترجمان
+            </Link>
+            <Link
+              to="/"
+              className="inline-block text-xs font-semibold text-accent hover:underline"
+            >
+              جست‌وجو در کاتالوگ نمایشنامه‌ها
+            </Link>
+          </div>
         </div>
       ) : (
         <ul className="divide-y divide-border">

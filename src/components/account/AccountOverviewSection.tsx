@@ -214,7 +214,7 @@ export default function AccountOverviewSection({
           <p className="text-2xl font-bold text-ink tabular-nums">
             {formatPersianNumber(contactStats.pending_incoming + contactStats.outgoing_total)}
           </p>
-          <p className="text-xs font-semibold text-ink mt-0.5">درخواست‌های تماس</p>
+          <p className="text-xs font-semibold text-ink mt-0.5">درخواست‌های تماس و امانت</p>
           <p className="text-xs text-ink-muted mt-1 tabular-nums">
             {contactStats.pending_incoming > 0
               ? `${formatPersianNumber(contactStats.pending_incoming)} دریافتی جدید`

@@ -60,7 +60,7 @@ export default function BorrowRequestModal({
       });
       invalidateAccountQueries(queryClient);
       toast.success(
-        'درخواست امانت ثبت شد. پاسخ دارنده در بخش «درخواست‌های تماس» حساب کاربری نمایش داده می‌شود.'
+        'درخواست امانت ثبت شد. پاسخ دارنده در بخش «درخواست‌های تماس و امانت» حساب کاربری نمایش داده می‌شود.'
       );
       onSubmitted?.();
       onClose();
@@ -155,6 +155,9 @@ export default function BorrowRequestModal({
             placeholder="ایمیل یا شناسهٔ ارتباطی شما"
             className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent"
           />
+          <p className="text-xs text-ink-muted mt-1 leading-relaxed">
+            اگر این کادر را خالی بگذارید ایمیل شما با دارنده به اشتراک گذاشته نمی‌شود؛ پاسخ در هر حال در داشبورد حساب کاربری شما ثبت می‌شود.
+          </p>
         </div>
 
         <div>

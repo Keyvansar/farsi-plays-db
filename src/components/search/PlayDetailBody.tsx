@@ -35,6 +35,7 @@ interface PlayDetailBodyProps {
   onCompleteField?: (fieldKey: string) => void;
   onCorrectExisting?: () => void;
   onOpenDirectEdit?: () => void;
+  onManageLibrary?: () => void;
   otherEditionsSection?: React.ReactNode;
   editHistorySection?: React.ReactNode;
 }
@@ -142,6 +143,7 @@ export default function PlayDetailBody({
   onCompleteField,
   onCorrectExisting,
   onOpenDirectEdit,
+  onManageLibrary,
   otherEditionsSection,
   editHistorySection,
 }: PlayDetailBodyProps) {
@@ -509,7 +511,11 @@ export default function PlayDetailBody({
             <PlayScriptAndContactSection edition={edition} user={user} />
 
             {/* Opt-in Physical Copy Holders & Borrow Relay */}
-            <PlayHoldersSection edition={edition} user={user} />
+            <PlayHoldersSection
+              edition={edition}
+              user={user}
+              onManageLibrary={onManageLibrary}
+            />
 
             {/* Stage Productions Timeline */}
             <ProductionsSection
@@ -620,7 +626,11 @@ export default function PlayDetailBody({
       <PlayScriptAndContactSection edition={edition} user={user} />
 
       {/* Opt-in Physical Copy Holders & Borrow Relay */}
-      <PlayHoldersSection edition={edition} user={user} />
+      <PlayHoldersSection
+        edition={edition}
+        user={user}
+        onManageLibrary={onManageLibrary}
+      />
 
       {/* Stage Productions Timeline */}
       <ProductionsSection

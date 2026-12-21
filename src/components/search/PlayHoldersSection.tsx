@@ -1,25 +1,33 @@
 import React, { Suspense, lazy, useState } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
-import { Handshake, MapPin, ShieldCheck } from 'lucide-react';
-import { useEditionHolders } from '../../hooks/useUserAccount';
+import { useQueryClient } from '@tanstack/react-query';
+import { Clock, Handshake, MapPin, ShieldCheck } from 'lucide-react';
+import { useEditionHolders, useMyContactRequests } from '../../hooks/useUserAccount';
 import { getLendingStatusLabel } from '../../constants/editionConstants';
 import { formatPersianNumber } from '../../utils/bilingual';
-import type { Edition, EditionHolder } from '../../types';
+import type { AccountOverviewResponse, Edition, EditionHolder } from '../../types';
 
 const BorrowRequestModal = lazy(() => import('./BorrowRequestModal'));
 
 interface PlayHoldersSectionProps {
   edition: Pick<Edition, 'id' | 'title_fa'>;
   user?: { id?: string; email?: string; email_confirmed_at?: string | null } | null;
+  onManageLibrary?: () => void;
 }
 
 export default function PlayHoldersSection({
   edition,
   user = null,
+  onManageLibrary,
 }: PlayHoldersSectionProps) {
   const inRouter = useInRouterContext();
+  const queryClient = useQueryClient();
   const [selectedHolder, setSelectedHolder] = useState<EditionHolder | null>(null);
   const { data: holders = [] } = useEditionHolders(edition.id, user?.id ?? null, Boolean(edition.id));
+  const { data: contactRequests } = useMyContactRequests(
+    user?.id ?? null,
+    Boolean(user?.id && holders.some((h) => !h.is_self && h.lending_status === 'available'))
+  );
 
   if (holders.length === 0) {
     return null;
@@ -27,6 +35,18 @@ export default function PlayHoldersSection({
 
   const availableCount = holders.filter((h) => h.lending_status === 'available').length;
   const isEmailConfirmed = Boolean(user?.id && user?.email_confirmed_at);
+  const hasPendingBorrowForEdition = Boolean(
+    contactRequests?.outgoing?.some(
+      (req) =>
+        req.subject_type === 'borrow_copy' &&
+        req.edition_id === edition.id &&
+        req.status === 'pending'
+    )
+  );
+  const cachedOverview = user?.id
+    ? queryClient.getQueryData<AccountOverviewResponse | null>(['account_overview', user.id])
+    : null;
+  const defaultRequesterName = cachedOverview?.profile?.display_name?.trim() || '';
 
   return (
     <section
@@ -39,7 +59,9 @@ export default function PlayHoldersSection({
           className="text-sm font-bold text-ink flex items-center gap-2"
         >
           <Handshake className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
-          <span>نسخه‌های در دسترس برای امانت</span>
+          <span>
+            {availableCount > 0 ? 'نسخه‌های در دسترس برای امانت' : 'نسخه‌های ثبت‌شده برای امانت'}
+          </span>
           <span className="text-xs font-medium text-ink-muted tabular-nums">
             · {formatPersianNumber(holders.length)} دارنده
             {availableCount > 0 ? ` (${formatPersianNumber(availableCount)} موجود)` : ''}
@@ -87,7 +109,15 @@ export default function PlayHoldersSection({
 
               <div className="shrink-0">
                 {holder.is_self ? (
-                  inRouter ? (
+                  onManageLibrary ? (
+                    <button
+                      type="button"
+                      onClick={onManageLibrary}
+                      className="inline-flex items-center min-h-[36px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors cursor-pointer"
+                    >
+                      مدیریت وضعیت امانت
+                    </button>
+                  ) : inRouter ? (
                     <Link
                       to="/library"
                       className="inline-flex items-center min-h-[36px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors"
@@ -96,9 +126,24 @@ export default function PlayHoldersSection({
                     </Link>
                   ) : null
                 ) : !isAvailable ? (
-                  <span className="inline-flex items-center min-h-[36px] px-3 py-1.5 rounded-lg bg-subtle text-xs font-medium text-ink-muted">
-                    فعلاً امانت داده شده
+                  <span className="inline-flex items-center min-h-[36px] px-3 py-1.5 text-xs font-medium text-ink-muted">
+                    فعلاً در دست امانت
                   </span>
+                ) : hasPendingBorrowForEdition ? (
+                  inRouter ? (
+                    <Link
+                      to="/account?tab=contacts"
+                      className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg border border-warning/30 bg-warning-soft/60 text-warning text-xs font-semibold hover:opacity-90 transition-opacity"
+                    >
+                      <Clock className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                      <span>درخواست ارسال شده</span>
+                    </Link>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg border border-warning/30 bg-warning-soft/60 text-warning text-xs font-semibold">
+                      <Clock className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                      <span>درخواست ارسال شده</span>
+                    </span>
+                  )
                 ) : isEmailConfirmed ? (
                   <button
                     type="button"
@@ -109,9 +154,18 @@ export default function PlayHoldersSection({
                     <span>درخواست امانت</span>
                   </button>
                 ) : user?.id ? (
-                  <span className="inline-flex items-center min-h-[36px] px-3 py-1.5 rounded-lg bg-warning-soft/70 text-warning text-xs font-medium">
-                    نیازمند تأیید ایمیل
-                  </span>
+                  inRouter ? (
+                    <Link
+                      to="/account?tab=settings"
+                      className="inline-flex items-center min-h-[36px] px-3 py-1.5 rounded-lg bg-warning-soft/70 text-warning text-xs font-medium hover:underline"
+                    >
+                      تأیید ایمیل برای درخواست امانت
+                    </Link>
+                  ) : (
+                    <span className="inline-flex items-center min-h-[36px] px-3 py-1.5 rounded-lg bg-warning-soft/70 text-warning text-xs font-medium">
+                      نیازمند تأیید ایمیل
+                    </span>
+                  )
                 ) : inRouter ? (
                   <Link
                     to="/login"
@@ -136,6 +190,7 @@ export default function PlayHoldersSection({
           <BorrowRequestModal
             holder={selectedHolder}
             editionTitle={edition.title_fa}
+            defaultRequesterName={defaultRequesterName}
             defaultRequesterEmail={user?.email || ''}
             onClose={() => setSelectedHolder(null)}
           />

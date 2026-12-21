@@ -1,6 +1,10 @@
+import { useQueryClient } from '@tanstack/react-query';
 import BaseLibraryEntryModal from './BaseLibraryEntryModal';
 import { updateEditionLendingStatus, upsertLibraryEntry } from './accountActions';
+import { invalidateAccountQueries } from '../../utils/cacheInvalidation';
+import { extractErrorMessage } from '../../utils/formErrorUtils';
 import type {
+  AccountOverviewResponse,
   UserLibraryEntry,
   UserPersonalTag,
   UserReadingList,
@@ -29,6 +33,16 @@ export default function LibraryEntryModal({
   onClose,
   onSaved,
 }: LibraryEntryModalProps) {
+  const queryClient = useQueryClient();
+  const cachedOverview = queryClient.getQueryData<AccountOverviewResponse | null>([
+    'account_overview',
+    userId,
+  ]);
+  const showLendingProfileHint = Boolean(
+    cachedOverview &&
+      (!cachedOverview.profile?.display_name?.trim() || !cachedOverview.profile?.city?.trim())
+  );
+
   return (
     <BaseLibraryEntryModal
       userId={userId}
@@ -36,6 +50,7 @@ export default function LibraryEntryModal({
       initialEntry={initialEntry}
       defaultIsOwned={false}
       enableLending
+      showLendingProfileHint={showLendingProfileHint}
       lists={lists}
       tags={tags}
       autoFillDates={autoFillDates}
@@ -60,13 +75,44 @@ export default function LibraryEntryModal({
         const prevStatus = initialEntry?.lending_status ?? 'private';
         const prevNote = initialEntry?.lending_note ?? null;
         const nextNote = lendingStatus === 'private' ? null : lendingNote;
+        const lendingChanged =
+          !res.removed &&
+          entryPayload.isOwned &&
+          (lendingStatus !== prevStatus || nextNote !== prevNote);
 
-        if (!res.removed && entryPayload.isOwned && (lendingStatus !== prevStatus || nextNote !== prevNote)) {
-          await updateEditionLendingStatus({
-            editionId,
-            lendingStatus,
-            lendingNote: nextNote,
-          });
+        if (lendingChanged) {
+          try {
+            await updateEditionLendingStatus({
+              editionId,
+              lendingStatus,
+              lendingNote: nextNote,
+            });
+          } catch (err) {
+            // Library row was already persisted above — refresh UI state before surfacing the partial error.
+            invalidateAccountQueries(queryClient);
+            const reason = extractErrorMessage(err, 'خطا در به‌روزرسانی وضعیت امانت');
+            throw new Error(
+              `تغییرات کتابخانه ذخیره شد، اما وضعیت امانت به‌روزرسانی نشد: ${reason}`
+            );
+          }
+
+          if (lendingStatus === 'available') {
+            return {
+              ...res,
+              successMessage:
+                'ذخیره شد؛ این نسخه اکنون برای امانت در صفحهٔ نمایشنامه قابل مشاهده است.',
+            };
+          }
+          if (lendingStatus === 'lent') {
+            return {
+              ...res,
+              successMessage: 'ذخیره شد؛ وضعیت نسخه به «امانت داده شده» تغییر کرد.',
+            };
+          }
+          return {
+            ...res,
+            successMessage: 'ذخیره شد؛ اشتراک‌گذاری امانت این نسخه غیرفعال شد.',
+          };
         }
 
         return res;

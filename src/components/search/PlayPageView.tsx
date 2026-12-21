@@ -537,6 +537,7 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
                 ? () => setShowOwnerEditModal(true)
                 : undefined
           }
+          onManageLibrary={user?.id ? () => setShowLibraryModal(true) : undefined}
           otherEditionsSection={otherEditionsBlock}
           editHistorySection={
             <EditHistorySection

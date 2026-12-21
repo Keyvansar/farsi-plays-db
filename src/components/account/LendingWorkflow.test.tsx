@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { toast } from 'sonner';
 import LibraryEntryModal from './LibraryEntryModal';
 import ContactRequestsSection from './ContactRequestsSection';
 import type { PersonContactRequest, UserLibraryEntry } from '../../types';
@@ -91,10 +92,17 @@ describe('Lending UI workflow', () => {
     );
 
     expect(screen.getByText('اشتراک‌گذاری و امانت نسخه')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'موجود برای امانت' }));
+    expect(screen.getAllByRole('radiogroup').length).toBeGreaterThanOrEqual(1);
+    const availableRadio = screen.getByRole('radio', { name: 'موجود برای امانت' });
+    fireEvent.click(availableRadio);
+    expect(availableRadio).toHaveAttribute('aria-checked', 'true');
+    expect(
+      screen.getByText(/نام نمایشی، شهر و یادداشت امانت شما در صفحهٔ نمایشنامه نمایش داده می‌شود/)
+    ).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/یادداشت شرایط امانت/), {
       target: { value: 'فقط تهران' },
     });
+    expect(screen.getByText('9 / 300')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'ذخیره در کتابخانه' }));
 
@@ -109,7 +117,7 @@ describe('Lending UI workflow', () => {
     });
   });
 
-  it('hides lending controls when ownership is unchecked', () => {
+  it('preserves lending status and note when ownership is unchecked and rechecked', () => {
     renderWithQuery(
       <LibraryEntryModal
         userId="u-1"
@@ -121,9 +129,48 @@ describe('Lending UI workflow', () => {
       />
     );
 
-    expect(screen.getByText('اشتراک‌گذاری و امانت نسخه')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('checkbox', { name: /این کتاب \/ نسخه را دارم/ }));
+    fireEvent.click(screen.getByRole('radio', { name: 'موجود برای امانت' }));
+    fireEvent.change(screen.getByLabelText(/یادداشت شرایط امانت/), {
+      target: { value: 'تحویل در انقلاب' },
+    });
+
+    const ownedCheckbox = screen.getByRole('checkbox', { name: /این کتاب \/ نسخه را دارم/ });
+    fireEvent.click(ownedCheckbox);
     expect(screen.queryByText('اشتراک‌گذاری و امانت نسخه')).not.toBeInTheDocument();
+
+    fireEvent.click(ownedCheckbox);
+    expect(screen.getByRole('radio', { name: 'موجود برای امانت' })).toHaveAttribute(
+      'aria-checked',
+      'true'
+    );
+    expect(screen.getByLabelText(/یادداشت شرایط امانت/)).toHaveValue('تحویل در انقلاب');
+  });
+
+  it('surfaces an explicit partial-save error when lending status update fails', async () => {
+    mockUpsertLibraryEntry.mockResolvedValue({ removed: false, edition_id: 'ed-1' });
+    mockUpdateEditionLendingStatus.mockRejectedValue(new Error('network down'));
+
+    const onClose = vi.fn();
+    renderWithQuery(
+      <LibraryEntryModal
+        userId="u-1"
+        editionId="ed-1"
+        editionTitle="هملت"
+        initialEntry={OWNED_ENTRY}
+        lists={[]}
+        onClose={onClose}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('radio', { name: 'موجود برای امانت' }));
+    fireEvent.click(screen.getByRole('button', { name: 'ذخیره در کتابخانه' }));
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith(
+        expect.stringContaining('تغییرات کتابخانه ذخیره شد، اما وضعیت امانت به‌روزرسانی نشد')
+      );
+    });
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('renders incoming and outgoing borrow_copy requests safely inside ContactRequestsSection', async () => {
@@ -156,15 +203,41 @@ describe('Lending UI workflow', () => {
       shared_contact: 'arash@example.com',
     };
 
+    const respondedIncomingBorrow: PersonContactRequest = {
+      ...incomingBorrow,
+      id: 'cr-in-2',
+      requester_name: 'مریم کاظمی',
+      edition_id: 'ed-77',
+      edition_title: 'سفر سبز در سبز',
+      status: 'responded',
+      response_message: 'فردا تحویل می‌دهم.',
+    };
+
     mockFetchMyContactRequests.mockResolvedValue({
-      incoming: [incomingBorrow],
+      incoming: [incomingBorrow, respondedIncomingBorrow],
       outgoing: [outgoingBorrow],
+    });
+    mockUpdateEditionLendingStatus.mockResolvedValue({
+      edition_id: 'ed-77',
+      lending_status: 'lent',
+      lending_note: null,
     });
 
     renderWithQuery(<ContactRequestsSection userId="u-1" />);
 
     expect(await screen.findByText('نیما حسینی')).toBeInTheDocument();
-    expect(screen.getByText(/درخواست امانت نسخهٔ چاپی · نسخه: مرگ یزدگرد/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'مرگ یزدگرد' })).toHaveAttribute('href', '/play/ed-99');
+    expect(screen.getByRole('button', { name: 'پاسخ به درخواست امانت' })).toBeInTheDocument();
+
+    const markLentBtn = screen.getByRole('button', { name: 'علامت به‌عنوان امانت داده شده' });
+    fireEvent.click(markLentBtn);
+    await waitFor(() => {
+      expect(mockUpdateEditionLendingStatus).toHaveBeenCalledWith({
+        editionId: 'ed-77',
+        lendingStatus: 'lent',
+      });
+    });
+    expect(await screen.findByText('ثبت شد: امانت داده شده')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('tab', { name: /درخواست‌های ارسالی من/ }));
 

@@ -37,7 +37,7 @@ import type {
   UserPersonalTag,
 } from '../../types';
 
-type ShelfFilter = 'all' | 'owned' | ReadingStatus;
+type ShelfFilter = 'all' | 'owned' | 'lendable' | 'lent' | ReadingStatus;
 type ItemTypeFilter = 'all' | 'plays' | 'books';
 type LibraryViewTab = 'list' | 'stats';
 type LibrarySortMode = 'updated' | 'read_date' | 'title';
@@ -52,6 +52,8 @@ interface PersonalLibrarySectionProps {
 const SHELF_TABS: Array<{ id: ShelfFilter; label: string }> = [
   { id: 'all', label: 'همه' },
   { id: 'owned', label: 'دارم' },
+  { id: 'lendable', label: 'موجود برای امانت' },
+  { id: 'lent', label: 'امانت داده شده' },
   { id: 'reading', label: 'در حال خواندن' },
   { id: 'want_to_read', label: 'می‌خواهم بخوانم' },
   { id: 'read', label: 'خوانده‌ام' },
@@ -151,6 +153,8 @@ export default function PersonalLibrarySection({
     const c: Record<ShelfFilter, number> = {
       all: unifiedItems.length,
       owned: 0,
+      lendable: 0,
+      lent: 0,
       want_to_read: 0,
       reading: 0,
       read: 0,
@@ -158,6 +162,10 @@ export default function PersonalLibrarySection({
     };
     for (const item of unifiedItems) {
       if (item.entry.is_owned) c.owned += 1;
+      if (item.kind === 'play' && item.entry.is_owned) {
+        if (item.entry.lending_status === 'available') c.lendable += 1;
+        if (item.entry.lending_status === 'lent') c.lent += 1;
+      }
       if (item.entry.reading_status) c[item.entry.reading_status] += 1;
     }
     return c;
@@ -177,7 +185,27 @@ export default function PersonalLibrarySection({
       if (activeListId && !entry.list_ids.includes(activeListId)) return false;
       if (activeTagId && !entryTagIds.includes(activeTagId)) return false;
       if (shelf === 'owned' && !entry.is_owned) return false;
-      if (shelf !== 'all' && shelf !== 'owned' && entry.reading_status !== shelf) return false;
+      if (
+        shelf === 'lendable' &&
+        !(item.kind === 'play' && item.entry.is_owned && item.entry.lending_status === 'available')
+      ) {
+        return false;
+      }
+      if (
+        shelf === 'lent' &&
+        !(item.kind === 'play' && item.entry.is_owned && item.entry.lending_status === 'lent')
+      ) {
+        return false;
+      }
+      if (
+        shelf !== 'all' &&
+        shelf !== 'owned' &&
+        shelf !== 'lendable' &&
+        shelf !== 'lent' &&
+        entry.reading_status !== shelf
+      ) {
+        return false;
+      }
 
       if (q) {
         const listNames = entry.list_ids.map((id) => listNameById.get(id) || '');
@@ -274,6 +302,13 @@ export default function PersonalLibrarySection({
   };
 
   const handleTogglePlayOwned = async (entry: UserLibraryEntry) => {
+    if (entry.is_owned && entry.lending_status && entry.lending_status !== 'private') {
+      setEditTarget(entry);
+      toast.info(
+        'این نسخه برای امانت ثبت شده است؛ برای حذف مالکیت یا تغییر وضعیت امانت از این پنجره استفاده کنید.'
+      );
+      return;
+    }
     setUpdatingKey(`play:${entry.edition_id}`);
     try {
       await upsertLibraryEntry({

@@ -117,7 +117,7 @@ export default function AccountView({ user, onThemeApplied }: AccountViewProps) 
     },
     {
       id: 'contacts',
-      label: 'درخواست‌های تماس',
+      label: 'درخواست‌های تماس و امانت',
       icon: Mail,
       count: pendingIncomingContacts > 0 ? pendingIncomingContacts : undefined,
     },
@@ -151,7 +151,7 @@ export default function AccountView({ user, onThemeApplied }: AccountViewProps) 
         <div>
           <h1 className="text-2xl font-bold text-ink">حساب کاربری</h1>
           <p className="text-xs text-ink-muted mt-0.5">
-            مدیریت کتابخانهٔ شخصی، درخواست‌های تماس، جست‌وجوهای ذخیره‌شده، مشارکت‌ها و تنظیمات حساب.
+            مدیریت کتابخانهٔ شخصی، درخواست‌های تماس و امانت، جست‌وجوهای ذخیره‌شده، مشارکت‌ها و تنظیمات حساب.
           </p>
         </div>
 
