@@ -51,16 +51,29 @@ export default function AutocompleteSelect({
     resolveFnRef.current = resolveValuesFn;
   }, [searchFn, resolveValuesFn]);
 
-  // Close dropdown on outside click
+  // Close dropdown on outside click or Escape key
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (containerRef.current && e.target instanceof Node && !containerRef.current.contains(e.target)) {
         setIsOpen(false);
+        setHighlightIndex(-1);
+      }
+    };
+    const handleDocumentKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsOpen(false);
+        setHighlightIndex(-1);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+    if (isOpen) {
+      document.addEventListener('keydown', handleDocumentKeyDown);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleDocumentKeyDown);
+    };
+  }, [isOpen]);
 
   // Resolve any selected values whose labels aren't cached yet (e.g., tags loaded from URL UUIDs)
   useEffect(() => {
@@ -142,6 +155,14 @@ export default function AutocompleteSelect({
     setIsOpen(true);
   };
 
+  const handleContainerBlur = (e: React.FocusEvent<HTMLDivElement>) => {
+    const nextTarget = e.relatedTarget as Node | null;
+    if (!nextTarget || !e.currentTarget.contains(nextTarget)) {
+      setIsOpen(false);
+      setHighlightIndex(-1);
+    }
+  };
+
   const toggleSelect = (optionValue: string) => {
     const isSelected = selectedValues.includes(optionValue);
     if (isSelected) {
@@ -174,7 +195,16 @@ export default function AutocompleteSelect({
         toggleSelect(availableOptions[highlightIndex].value);
       }
     } else if (e.key === 'Escape') {
+      if (isOpen) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.nativeEvent.stopImmediatePropagation();
+        setIsOpen(false);
+        setHighlightIndex(-1);
+      }
+    } else if (e.key === 'Tab') {
       setIsOpen(false);
+      setHighlightIndex(-1);
     } else if (e.key === 'Backspace' && searchTerm === '' && selectedValues.length > 0) {
       removeChip(selectedValues[selectedValues.length - 1]);
     }
@@ -193,13 +223,16 @@ export default function AutocompleteSelect({
         </label>
       )}
 
-      <div ref={containerRef} className="relative">
+      <div ref={containerRef} className="relative" onBlur={handleContainerBlur}>
         {/* Selected Chips + Input Container */}
         <div
           className={`min-h-[44px] w-full px-3 py-1.5 border rounded-lg bg-surface focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/30 transition-colors duration-150 cursor-text ${
             isOpen ? 'border-accent' : 'border-border-strong'
           }`}
-          onClick={() => inputRef.current?.focus()}
+          onClick={() => {
+            inputRef.current?.focus();
+            setIsOpen(true);
+          }}
         >
           <div className="flex flex-wrap gap-1.5 items-center">
             {selectedValues.map((val) => {
@@ -240,11 +273,14 @@ export default function AutocompleteSelect({
               }
               dir="rtl"
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                if (!isOpen) setIsOpen(true);
+              }}
               onFocus={handleFocus}
               onKeyDown={handleKeyDown}
               placeholder={selectedValues.length === 0 ? placeholder : ''}
-              className="flex-1 min-w-[80px] outline-none bg-transparent text-sm text-ink text-start placeholder:text-ink-muted py-1"
+              className="flex-1 min-w-[80px] outline-none focus:outline-none focus-visible:outline-none bg-transparent text-sm text-ink text-start placeholder:text-ink-muted py-1"
               aria-label={label}
               autoComplete="off"
             />
@@ -256,7 +292,8 @@ export default function AutocompleteSelect({
           <div
             id={listboxId}
             role="listbox"
-            className="absolute z-20 mt-1 w-full bg-overlay border border-border rounded-xl shadow-lg max-h-64 overflow-y-auto"
+            onMouseDown={(e) => e.preventDefault()}
+            className="absolute z-30 mt-1 w-full bg-overlay border border-border rounded-xl shadow-lg max-h-64 overflow-y-auto"
           >
             {loading ? (
               <div role="status" className="p-3 text-sm text-ink-muted text-center">
@@ -274,6 +311,8 @@ export default function AutocompleteSelect({
                   role="option"
                   aria-selected={index === highlightIndex}
                   type="button"
+                  tabIndex={-1}
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={() => toggleSelect(opt.value)}
                   onMouseEnter={() => setHighlightIndex(index)}
                   className={`w-full text-start px-3 py-2 text-sm transition-colors duration-150 cursor-pointer ${

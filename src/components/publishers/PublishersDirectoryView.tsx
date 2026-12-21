@@ -173,7 +173,7 @@ export default function PublishersDirectoryView() {
               id="publishers-sort"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as PublisherSortKey)}
-              className="min-h-[40px] px-3 py-2 border border-border-strong rounded-xl bg-surface text-ink text-xs font-semibold focus:border-accent cursor-pointer"
+              className="min-h-[40px] px-3 py-2 border border-border-strong rounded-xl bg-surface text-ink text-xs font-semibold focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 cursor-pointer"
             >
               {SORT_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>

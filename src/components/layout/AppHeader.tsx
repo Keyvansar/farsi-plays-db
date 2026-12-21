@@ -4,6 +4,13 @@ import type { User as SupabaseUser } from '@supabase/supabase-js';
 import type { LucideIcon } from 'lucide-react';
 import CuratedListsIcon from '../ui/CuratedListsIcon';
 import {
+  getFocusableElements,
+  getMenuItems,
+  handleMenuPanelKeyDown,
+  shouldCloseOnContainerBlur,
+  trapTabKeyInElements,
+} from '../../utils/menuKeyboard';
+import {
   BarChart3,
   BookMarked,
   BookOpen,
@@ -111,10 +118,13 @@ export default function AppHeader({
   const [menuOpenPath, setMenuOpenPath] = useState<string | null>(null);
   const mobileMenuOpen = menuOpenPath === location.pathname;
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const mobileDrawerRef = useRef<HTMLDivElement | null>(null);
   const [profileMenuOpenPath, setProfileMenuOpenPath] = useState<string | null>(null);
   const profileMenuOpen = profileMenuOpenPath === location.pathname;
   const profileMenuRef = useRef<HTMLDivElement | null>(null);
+  const profileMenuPanelRef = useRef<HTMLElement | null>(null);
   const profileButtonRef = useRef<HTMLButtonElement | null>(null);
+  const pendingProfileFocusRef = useRef<'first' | 'last' | null>(null);
 
   const closeMobileMenu = () => setMenuOpenPath(null);
   const closeProfileMenu = () => setProfileMenuOpenPath(null);
@@ -128,8 +138,18 @@ export default function AppHeader({
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
         setMenuOpenPath(null);
         menuButtonRef.current?.focus();
+        return;
+      }
+      if (event.key === 'Tab') {
+        const drawerItems = getFocusableElements(mobileDrawerRef.current);
+        const focusable = menuButtonRef.current
+          ? [menuButtonRef.current, ...drawerItems]
+          : drawerItems;
+        trapTabKeyInElements(event, focusable);
       }
     };
 
@@ -141,17 +161,29 @@ export default function AppHeader({
       if (event.matches) setMenuOpenPath(null);
     };
 
-    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('keydown', handleKeyDown, true);
     mediaQuery?.addEventListener?.('change', handleBreakpointChange);
     return () => {
       document.body.style.overflow = previousOverflow;
-      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('keydown', handleKeyDown, true);
       mediaQuery?.removeEventListener?.('change', handleBreakpointChange);
     };
   }, [mobileMenuOpen]);
 
   useEffect(() => {
-    if (!profileMenuOpen) return;
+    if (!profileMenuOpen) {
+      pendingProfileFocusRef.current = null;
+      return;
+    }
+
+    if (pendingProfileFocusRef.current) {
+      const targetPos = pendingProfileFocusRef.current;
+      pendingProfileFocusRef.current = null;
+      const items = getMenuItems(profileMenuPanelRef.current);
+      if (items.length > 0) {
+        (targetPos === 'last' ? items[items.length - 1] : items[0])?.focus();
+      }
+    }
 
     const handlePointerDown = (event: MouseEvent) => {
       if (profileMenuRef.current && !profileMenuRef.current.contains(event.target as Node)) {
@@ -160,16 +192,18 @@ export default function AppHeader({
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
         setProfileMenuOpenPath(null);
         profileButtonRef.current?.focus();
       }
     };
 
     document.addEventListener('mousedown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('keydown', handleKeyDown, true);
     return () => {
       document.removeEventListener('mousedown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('keydown', handleKeyDown, true);
     };
   }, [profileMenuOpen]);
 
@@ -352,10 +386,22 @@ export default function AppHeader({
                 <span>ورود / ثبت‌نام</span>
               </Link>
             ) : (
-              <div ref={profileMenuRef} className="relative hidden sm:block">
+              <div
+                ref={profileMenuRef}
+                className="relative hidden sm:block"
+                onBlur={(event) => {
+                  if (
+                    profileMenuOpen &&
+                    shouldCloseOnContainerBlur(profileMenuRef.current, event.relatedTarget)
+                  ) {
+                    setProfileMenuOpenPath(null);
+                  }
+                }}
+              >
                 <button
                   ref={profileButtonRef}
                   type="button"
+                  aria-haspopup="menu"
                   aria-expanded={profileMenuOpen}
                   aria-controls="profile-dropdown-menu"
                   aria-label="منوی حساب کاربری"
@@ -364,6 +410,21 @@ export default function AppHeader({
                       prev === location.pathname ? null : location.pathname,
                     )
                   }
+                  onKeyDown={(event) => {
+                    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                      event.preventDefault();
+                      const targetPos = event.key === 'ArrowUp' ? 'last' : 'first';
+                      if (!profileMenuOpen) {
+                        pendingProfileFocusRef.current = targetPos;
+                        setProfileMenuOpenPath(location.pathname);
+                      } else {
+                        const items = getMenuItems(profileMenuPanelRef.current);
+                        if (items.length > 0) {
+                          (targetPos === 'last' ? items[items.length - 1] : items[0])?.focus();
+                        }
+                      }
+                    }
+                  }}
                   className={`inline-flex items-center gap-1.5 min-h-[38px] px-2.5 py-1.5 rounded-lg border text-sm font-medium whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer ${
                     profileMenuOpen ||
                     isActive('/account') ||
@@ -389,11 +450,18 @@ export default function AppHeader({
                 </button>
 
                 <nav
+                  ref={profileMenuPanelRef}
                   id="profile-dropdown-menu"
                   aria-label="منوی پروفایل"
                   data-open={profileMenuOpen ? 'true' : 'false'}
                   aria-hidden={!profileMenuOpen}
                   inert={!profileMenuOpen}
+                  onKeyDown={(event) => handleMenuPanelKeyDown(event, profileMenuPanelRef.current)}
+                  onMouseDown={(event) => {
+                    if (!(event.target instanceof HTMLElement) || !event.target.closest('a, button')) {
+                      event.preventDefault();
+                    }
+                  }}
                   className="dropdown-menu-panel absolute end-0 mt-1.5 w-52 rounded-xl border border-border bg-elevated shadow-lg py-1.5 z-50"
                 >
                   <Link
@@ -508,6 +576,7 @@ export default function AppHeader({
 
         {/* Grouped GPU-Composited Overlay Drawer for Tablet & Mobile (below lg) */}
         <div
+          ref={mobileDrawerRef}
           id="mobile-nav-drawer"
           data-open={mobileMenuOpen ? 'true' : 'false'}
           aria-hidden={!mobileMenuOpen}

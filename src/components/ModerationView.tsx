@@ -1,28 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import {
-  AlertTriangle,
-  CalendarCheck,
-  Check,
-  ChevronDown,
-  ExternalLink,
-  FileEdit,
-  FilePlus2,
-  Flag,
-  Inbox,
-  RefreshCw,
-  Search,
-  Tag,
-  Trash2,
-  UserCheck,
-  X,
-} from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { formatPersianNumber, mirrorHorizontalInRTL } from '../utils/bilingual';
 import { normalizeFarsi } from '../utils/textUtils';
-import { getPersonProfilePath } from '../constants/editionConstants';
-import Modal from './ui/Modal';
 import { invalidateAccountQueries, invalidateCatalogQueries } from '../utils/cacheInvalidation';
 import {
   fetchPersonClaimsForModeration,
@@ -32,10 +14,17 @@ import {
 import { extractErrorMessage } from '../utils/formErrorUtils';
 import { toast } from 'sonner';
 import TaxonomyModerationTab from './moderation/TaxonomyModerationTab';
-import SubmissionPayloadDetails from './moderation/SubmissionPayloadDetails';
 import FlaggedEditionsTab from './moderation/FlaggedEditionsTab';
 import PersonClaimsTab from './moderation/PersonClaimsTab';
 import FirstPrintReviewTab from './moderation/FirstPrintReviewTab';
+import { MODERATION_TABS, getSubmissionRowMeta } from './moderation/moderationHelpers';
+import {
+  ModerationHeader,
+  ModerationSkeleton,
+  ModerationTabNav,
+} from './moderation/ModerationNavAndHeader';
+import ModerationSubmissionQueue from './moderation/ModerationSubmissionQueue';
+import ModerationRejectModal from './moderation/ModerationRejectModal';
 import type { FlaggedEditionItem, PendingSubmission, PersonProfileClaim } from '../types';
 
 interface MutationResultItem {
@@ -47,36 +36,6 @@ interface MutationResultItem {
 interface ModerationContext {
   previousSubmissions?: PendingSubmission[];
 }
-
-interface TabItem {
-  key: string;
-  label: string;
-  group: 'queue' | 'tools';
-  icon: React.ComponentType<{ className?: string; strokeWidth?: number; 'aria-hidden'?: boolean | 'true' }>;
-}
-
-const TABS: TabItem[] = [
-  { key: 'all', label: 'همه درخواست‌ها', group: 'queue', icon: Inbox },
-  { key: 'edit_suggestion', label: 'پیشنهاد ویرایش', group: 'queue', icon: FileEdit },
-  { key: 'new_submission', label: 'ثبت جدید', group: 'queue', icon: FilePlus2 },
-  { key: 'delete_suggestion', label: 'پیشنهاد حذف', group: 'queue', icon: Trash2 },
-  { key: 'flag', label: 'گزارش خطا', group: 'queue', icon: Flag },
-  { key: 'flagged_editions', label: 'اجراهای گزارش‌شده', group: 'queue', icon: AlertTriangle },
-  { key: 'person_claims', label: 'اتصال پروفایل', group: 'queue', icon: UserCheck },
-  { key: 'taxonomy', label: 'استانداردسازی برچسب‌ها', group: 'tools', icon: Tag },
-  { key: 'first_print_review', label: 'سال چاپ اول (JSON)', group: 'tools', icon: CalendarCheck },
-];
-
-const QUEUE_TABS = TABS.filter((t) => t.group === 'queue');
-const TOOL_TABS = TABS.filter((t) => t.group === 'tools');
-
-const TYPE_STYLES: Record<string, { text: string; label: string }> = {
-  direct_edit: { text: 'text-success', label: 'ویرایش مستقیم' },
-  edit_suggestion: { text: 'text-accent', label: 'پیشنهاد ویرایش' },
-  new_submission: { text: 'text-accent', label: 'ثبت اثر جدید' },
-  delete_suggestion: { text: 'text-warning', label: 'پیشنهاد حذف' },
-  flag: { text: 'text-danger', label: 'گزارش خطا' },
-};
 
 const PENDING_QUERY_KEY = ['pending_submissions'];
 const FLAGGED_EDITIONS_QUERY_KEY = ['flagged_editions'];
@@ -103,113 +62,6 @@ async function fetchFlaggedEditions(): Promise<FlaggedEditionItem[]> {
   const { data, error } = await supabase.rpc('get_flagged_editions');
   if (error) throw error;
   return (data || []) as FlaggedEditionItem[];
-}
-
-function getSubmissionRowMeta(sub: PendingSubmission) {
-  const payload = sub.payload && typeof sub.payload === 'object' ? sub.payload : undefined;
-  const bookTitle =
-    payload?.book && typeof payload.book === 'object'
-      ? (payload.book as { title_fa?: string }).title_fa
-      : undefined;
-  const stagedPlayTitle =
-    payload?.play && typeof payload.play === 'object'
-      ? (payload.play as { title_fa?: string }).title_fa
-      : undefined;
-  const bookEditTitle =
-    typeof payload?.book_title === 'string' ? payload.book_title : undefined;
-  const bookEditId =
-    typeof payload?.book_id === 'string' ? payload.book_id : undefined;
-  const isBookEditSub = payload?.submission_kind === 'book_edit';
-  const isPersonEditSub = payload?.submission_kind === 'person_profile_edit';
-  const personEditName =
-    typeof payload?.person_name === 'string' ? payload.person_name : undefined;
-  const submitterName =
-    typeof payload?.submitter_name === 'string' ? payload.submitter_name.trim() : '';
-  const submitterEmail =
-    typeof payload?.submitter_email === 'string' ? payload.submitter_email.trim() : '';
-  const fieldLabel =
-    typeof payload?.field_label === 'string' ? payload.field_label.trim() : '';
-
-  const rowTitle = String(
-    personEditName ||
-      payload?.title_fa ||
-      stagedPlayTitle ||
-      bookTitle ||
-      bookEditTitle ||
-      fieldLabel ||
-      sub.field_name ||
-      '—'
-  );
-
-  const targetPageHref =
-    isPersonEditSub && personEditName
-      ? getPersonProfilePath(personEditName)
-      : isBookEditSub && bookEditId
-        ? `/book/${bookEditId}`
-        : sub.edition_id
-          ? `/play/${sub.edition_id}`
-          : null;
-  const targetPageLabel =
-    isPersonEditSub && personEditName
-      ? 'صفحهٔ پدیدآورنده'
-      : isBookEditSub && bookEditId
-        ? 'صفحهٔ کتاب'
-        : 'صفحهٔ اثر';
-
-  const typeStyle = TYPE_STYLES[sub.action_type] || TYPE_STYLES.new_submission;
-  const typeLabel = isPersonEditSub
-    ? 'مشخصات پدیدآورنده'
-    : isBookEditSub
-      ? 'ویرایش کتاب'
-      : typeStyle.label;
-
-  return {
-    rowTitle,
-    fieldLabel: fieldLabel || sub.field_name || '',
-    submitterName,
-    submitterEmail,
-    targetPageHref,
-    targetPageLabel,
-    typeTextClass: typeStyle.text,
-    typeLabel,
-    hasInlineDiff:
-      (sub.action_type === 'edit_suggestion' || sub.action_type === 'direct_edit') &&
-      Boolean(payload?.current_value !== undefined || payload?.new_value !== undefined),
-    currentValue: payload?.current_value,
-    newValue: payload?.new_value,
-  };
-}
-
-function formatCompactValue(val: unknown): string {
-  if (val === null || val === undefined || val === '') return '(خالی)';
-  if (Array.isArray(val)) return val.length === 0 ? '(خالی)' : val.map(String).join('، ');
-  return String(val).trim() || '(خالی)';
-}
-
-function ModerationSkeleton() {
-  return (
-    <main className="surface-card rounded-xl p-5 sm:p-6" dir="rtl">
-      <div role="status" aria-live="polite" className="space-y-6">
-        <div className="space-y-2">
-          <div className="h-7 w-40 rounded-lg bg-subtle animate-pulse" />
-          <div className="h-4 w-72 rounded-md bg-subtle animate-pulse" />
-        </div>
-        <div className="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-6">
-          <div className="hidden lg:block space-y-2">
-            {[1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="h-10 rounded-lg bg-subtle animate-pulse" />
-            ))}
-          </div>
-          <div className="space-y-3">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="h-28 rounded-xl border border-border bg-subtle/60 animate-pulse" />
-            ))}
-          </div>
-        </div>
-        <span className="sr-only">در حال بارگذاری کارتابل بررسی…</span>
-      </div>
-    </main>
-  );
 }
 
 const DESKTOP_MEDIA_QUERY = '(min-width: 1024px)';
@@ -573,13 +425,16 @@ export default function ModerationView() {
   };
 
   const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, tabKey: string) => {
-    const idx = TABS.findIndex((t) => t.key === tabKey);
+    const idx = MODERATION_TABS.findIndex((t) => t.key === tabKey);
     if (idx === -1) return;
     const dir = mirrorHorizontalInRTL(e.key, e.currentTarget);
     if (dir === 'next' || dir === 'prev') {
       e.preventDefault();
-      const nextIdx = dir === 'next' ? (idx + 1) % TABS.length : (idx - 1 + TABS.length) % TABS.length;
-      handleTabSelect(TABS[nextIdx].key);
+      const nextIdx =
+        dir === 'next'
+          ? (idx + 1) % MODERATION_TABS.length
+          : (idx - 1 + MODERATION_TABS.length) % MODERATION_TABS.length;
+      handleTabSelect(MODERATION_TABS[nextIdx].key);
     }
   };
 
@@ -607,143 +462,42 @@ export default function ModerationView() {
     );
   }
 
-  const activeTabMeta = TABS.find((t) => t.key === activeTab) || TABS[0];
-
-  const renderTabButton = (tab: TabItem, layout: 'sidebar' | 'mobile') => {
-    const count = tabCounts[tab.key] || 0;
-    const isSelected = activeTab === tab.key;
-    const Icon = tab.icon;
-
-    if (layout === 'mobile') {
-      return (
-        <button
-          key={tab.key}
-          type="button"
-          role="tab"
-          aria-selected={isSelected}
-          onClick={() => handleTabSelect(tab.key)}
-          onKeyDown={(e) => handleTabKeyDown(e, tab.key)}
-          className={`min-h-[40px] px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors duration-150 cursor-pointer ${
-            isSelected
-              ? 'bg-accent text-accent-fg'
-              : 'bg-subtle text-ink-muted hover:text-ink'
-          }`}
-        >
-          <Icon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-          <span>{tab.label}</span>
-          {count > 0 && (
-            <span
-              className={`tabular-nums text-xs ${
-                isSelected ? 'text-accent-fg/90 font-semibold' : 'text-ink-muted'
-              }`}
-            >
-              ({formatPersianNumber(count)})
-            </span>
-          )}
-        </button>
-      );
-    }
-
-    return (
-      <button
-        key={tab.key}
-        type="button"
-        role="tab"
-        aria-selected={isSelected}
-        onClick={() => handleTabSelect(tab.key)}
-        onKeyDown={(e) => handleTabKeyDown(e, tab.key)}
-        className={`w-full min-h-[40px] px-3 py-2 rounded-lg text-sm font-medium flex items-center justify-between gap-2 text-start transition-colors duration-150 cursor-pointer whitespace-nowrap ${
-          isSelected
-            ? 'bg-accent-soft text-accent font-semibold'
-            : 'text-ink-muted hover:text-ink hover:bg-subtle'
-        }`}
-      >
-        <span className="inline-flex items-center gap-2 min-w-0 truncate">
-          <Icon className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-          <span className="truncate">{tab.label}</span>
-        </span>
-        {count > 0 && (
-          <span
-            className={`text-xs tabular-nums shrink-0 ${
-              isSelected ? 'text-accent font-bold' : 'text-ink-muted'
-            }`}
-          >
-            {formatPersianNumber(count)}
-          </span>
-        )}
-      </button>
-    );
-  };
+  const activeTabMeta = MODERATION_TABS.find((t) => t.key === activeTab) || MODERATION_TABS[0];
 
   return (
     <main className="surface-card rounded-xl p-5 sm:p-6 space-y-6" dir="rtl">
-      {/* Header & Refresh */}
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-border pb-5">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-bold text-ink text-balance">کارتابل بررسی</h1>
-          <p className="text-sm text-ink-muted tabular-nums">
-            {totalOpenTasks > 0
-              ? `${formatPersianNumber(totalOpenTasks)} مورد باز در صف بررسی`
-              : 'همهٔ صف‌های بررسی در حال حاضر خالی هستند.'}
-          </p>
-        </div>
+      <ModerationHeader
+        totalOpenTasks={totalOpenTasks}
+        submissionsCount={submissions.length}
+        flaggedEditionsCount={flaggedEditions.length}
+        personClaimsCount={personClaims.length}
+        isRefreshing={isRefreshing}
+        onRefreshAll={handleRefreshAll}
+      />
 
-        <div className="flex flex-wrap items-center gap-4 text-xs text-ink-muted tabular-nums">
-          <div className="flex items-center gap-x-3 gap-y-1 flex-wrap">
-            <span>
-              درخواست‌ها: <strong className="text-ink font-semibold">{formatPersianNumber(submissions.length)}</strong>
-            </span>
-            <span aria-hidden="true" className="text-border-strong">·</span>
-            <span>
-              گزارش‌شده: <strong className={flaggedEditions.length > 0 ? 'text-danger font-semibold' : 'text-ink font-semibold'}>{formatPersianNumber(flaggedEditions.length)}</strong>
-            </span>
-            <span aria-hidden="true" className="text-border-strong">·</span>
-            <span>
-              اتصال پروفایل: <strong className="text-ink font-semibold">{formatPersianNumber(personClaims.length)}</strong>
-            </span>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleRefreshAll}
-            disabled={isRefreshing}
-            className="min-h-[38px] px-3.5 py-1.5 rounded-lg border border-border-strong bg-surface text-ink text-xs font-semibold hover:border-accent hover:text-accent disabled:opacity-60 inline-flex items-center gap-1.5 transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
-          >
-            <RefreshCw
-              className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`}
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
-            <span>به‌روزرسانی</span>
-          </button>
-        </div>
-      </header>
-
-      {/* Mobile horizontal tab strip */}
       {!isDesktop && (
-        <div
-          role="tablist"
-          aria-label="بخش‌های کارتابل بررسی"
-          className="flex gap-2 overflow-x-auto pb-2 -mx-1 px-1"
-        >
-          {TABS.map((tab) => renderTabButton(tab, 'mobile'))}
-        </div>
+        <ModerationTabNav
+          layout="mobile"
+          activeTab={activeTab}
+          tabCounts={tabCounts}
+          onSelectTab={handleTabSelect}
+          onTabKeyDown={handleTabKeyDown}
+        />
       )}
 
-      {/* Desktop 2-column workspace: sidebar rail + focused queue */}
-      <div className={`grid gap-6 items-start ${isDesktop ? 'grid-cols-1 lg:grid-cols-[232px_minmax(0,1fr)]' : 'grid-cols-1'}`}>
+      <div
+        className={`grid gap-6 items-start ${
+          isDesktop ? 'grid-cols-1 lg:grid-cols-[232px_minmax(0,1fr)]' : 'grid-cols-1'
+        }`}
+      >
         {isDesktop && (
-          <aside className="sticky top-20 space-y-5" aria-label="ناوبری کارتابل بررسی">
-            <div role="tablist" aria-orientation="vertical" aria-label="صف‌های بررسی" className="space-y-1">
-              <p className="px-3 pb-1 text-xs font-semibold text-ink-muted">صف‌های بررسی</p>
-              {QUEUE_TABS.map((tab) => renderTabButton(tab, 'sidebar'))}
-            </div>
-
-            <div className="border-t border-border pt-4 space-y-1" role="tablist" aria-orientation="vertical" aria-label="ابزارهای ویراستاری">
-              <p className="px-3 pb-1 text-xs font-semibold text-ink-muted">ابزارهای ویراستاری</p>
-              {TOOL_TABS.map((tab) => renderTabButton(tab, 'sidebar'))}
-            </div>
-          </aside>
+          <ModerationTabNav
+            layout="sidebar"
+            activeTab={activeTab}
+            tabCounts={tabCounts}
+            onSelectTab={handleTabSelect}
+            onTabKeyDown={handleTabKeyDown}
+          />
         )}
 
         <section className="min-w-0 space-y-4">
@@ -795,307 +549,38 @@ export default function ModerationView() {
           ) : activeTab === 'first_print_review' ? (
             <FirstPrintReviewTab />
           ) : (
-            <>
-              {/* Compact search + selection & bulk toolbar */}
-              {tabCounts[activeTab] > 0 && (
-                <div className="space-y-3 pb-3 border-b border-border">
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
-                    <div className="relative flex-1 min-w-0">
-                      <Search
-                        className="w-4 h-4 text-ink-muted absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                        strokeWidth={1.75}
-                        aria-hidden="true"
-                      />
-                      <input
-                        type="search"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="جستجو بر اساس عنوان، فیلد یا نام ثبت‌کننده…"
-                        aria-label="جستجو در درخواست‌ها"
-                        className="w-full min-h-[38px] ps-9 pe-3 py-1.5 rounded-lg border border-border-strong bg-canvas text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
-                      />
-                    </div>
-
-                    {filtered.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={toggleExpandAll}
-                        className="min-h-[38px] px-3 py-1.5 rounded-lg border border-border bg-surface text-xs font-medium text-ink-muted hover:text-ink hover:border-border-strong whitespace-nowrap shrink-0 cursor-pointer"
-                      >
-                        {allVisibleExpanded ? 'بستن جزئیات همه' : 'نمایش جزئیات همه'}
-                      </button>
-                    )}
-                  </div>
-
-                  {filtered.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-3 text-xs">
-                      <label className="inline-flex items-center gap-2 cursor-pointer text-ink">
-                        <input
-                          type="checkbox"
-                          checked={selectedIds.size === filtered.length && filtered.length > 0}
-                          onChange={toggleSelectAll}
-                          className="w-4 h-4 rounded accent-accent"
-                        />
-                        <span>انتخاب همه</span>
-                      </label>
-
-                      {selectedIds.size > 0 && (
-                        <>
-                          <span aria-hidden="true" className="text-border-strong">·</span>
-                          <span className="text-ink font-semibold tabular-nums">
-                            {formatPersianNumber(selectedIds.size)} انتخاب‌شده
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => bulkApprove([...selectedIds])}
-                            disabled={processingIds.size > 0}
-                            className="min-h-[34px] px-3 py-1 bg-success text-accent-fg rounded-lg font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity cursor-pointer tabular-nums"
-                          >
-                            تایید انتخاب‌شده‌ها
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => bulkReject([...selectedIds])}
-                            disabled={processingIds.size > 0}
-                            className="min-h-[34px] px-3 py-1 bg-danger text-accent-fg rounded-lg font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity cursor-pointer tabular-nums"
-                          >
-                            رد انتخاب‌شده‌ها
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setSelectedIds(new Set())}
-                            className="min-h-[34px] px-2.5 py-1 text-ink-muted hover:text-ink font-medium cursor-pointer"
-                          >
-                            لغو انتخاب
-                          </button>
-                        </>
-                      )}
-
-                      <div className="flex items-center gap-3 ms-auto">
-                        <button
-                          type="button"
-                          onClick={() => bulkApprove(filtered.map((s) => s.id))}
-                          disabled={processingIds.size > 0}
-                          className="min-h-[34px] px-2.5 py-1 text-success hover:underline font-semibold disabled:opacity-50 cursor-pointer tabular-nums"
-                        >
-                          تایید همه ({formatPersianNumber(filtered.length)})
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => bulkReject(filtered.map((s) => s.id))}
-                          disabled={processingIds.size > 0}
-                          className="min-h-[34px] px-2.5 py-1 text-danger hover:underline font-semibold disabled:opacity-50 cursor-pointer tabular-nums"
-                        >
-                          رد همه ({formatPersianNumber(filtered.length)})
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {filtered.length === 0 ? (
-                <div className="text-center py-12 px-4 text-sm text-ink-muted border border-dashed border-border-strong rounded-xl space-y-2">
-                  <p>{searchQuery.trim() ? 'درخواستی مطابق عبارت جستجو پیدا نشد.' : 'موردی برای بررسی وجود ندارد.'}</p>
-                  {searchQuery.trim() && (
-                    <button
-                      type="button"
-                      onClick={() => setSearchQuery('')}
-                      className="text-xs font-semibold text-accent hover:underline cursor-pointer"
-                    >
-                      پاک کردن جستجو
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <div className="divide-y divide-border border border-border rounded-xl bg-surface overflow-hidden">
-                  {filtered.map((sub) => {
-                    const isExpanded = expandedIds.has(sub.id);
-                    const isSelected = selectedIds.has(sub.id);
-                    const isProcessing = processingIds.has(sub.id);
-                    const meta = getSubmissionRowMeta(sub);
-
-                    return (
-                      <article
-                        key={sub.id}
-                        className={`p-4 transition-colors duration-150 ${
-                          isSelected ? 'bg-accent-soft/25' : 'bg-surface hover:bg-subtle/35'
-                        }`}
-                      >
-                        <div className="flex items-start gap-3">
-                          <input
-                            type="checkbox"
-                            aria-label={`انتخاب ${meta.rowTitle === '—' ? 'درخواست' : meta.rowTitle}`}
-                            checked={isSelected}
-                            onChange={() => toggleSelect(sub.id)}
-                            className="w-4 h-4 mt-1 rounded accent-accent shrink-0 cursor-pointer"
-                          />
-
-                          <div className="min-w-0 flex-1 space-y-2.5">
-                            {/* Header line: unboxed semantic type · title · date */}
-                            <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => toggleExpand(sub.id)}
-                                aria-expanded={isExpanded}
-                                className="min-w-0 text-start cursor-pointer group"
-                              >
-                                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                                  <span className={`text-xs font-semibold shrink-0 ${meta.typeTextClass}`}>
-                                    {meta.typeLabel}
-                                  </span>
-                                  <span aria-hidden="true" className="text-border-strong text-xs">·</span>
-                                  <span className="font-bold text-ink text-sm sm:text-[15px] group-hover:text-accent transition-colors break-words">
-                                    <bdi>{meta.rowTitle}</bdi>
-                                  </span>
-                                  {meta.fieldLabel && meta.fieldLabel !== meta.rowTitle && (
-                                    <>
-                                      <span aria-hidden="true" className="text-border-strong text-xs">·</span>
-                                      <span className="text-xs text-ink-muted">{meta.fieldLabel}</span>
-                                    </>
-                                  )}
-                                </div>
-                              </button>
-
-                              <span className="text-xs text-ink-muted tabular-nums shrink-0">
-                                {new Date(sub.submitted_at).toLocaleString('fa-IR')}
-                              </span>
-                            </div>
-
-                            {/* Compact inline diff preview when collapsed */}
-                            {!isExpanded && meta.hasInlineDiff && (
-                              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs tabular-nums">
-                                <span className="text-ink-muted line-through decoration-danger/60 break-words">
-                                  {formatCompactValue(meta.currentValue)}
-                                </span>
-                                <span aria-hidden="true" className="text-border-strong">←</span>
-                                <span className="text-success font-semibold break-words">
-                                  {formatCompactValue(meta.newValue)}
-                                </span>
-                              </div>
-                            )}
-
-                            {/* Expanded full payload details */}
-                            {isExpanded && (
-                              <div className="pt-2 border-t border-border/70">
-                                <SubmissionPayloadDetails submission={sub} />
-                              </div>
-                            )}
-
-                            {/* Compact action bar */}
-                            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => bulkApprove([sub.id])}
-                                  disabled={isProcessing}
-                                  className="min-h-[36px] px-3.5 py-1.5 bg-success text-accent-fg rounded-lg font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                                >
-                                  <Check className="w-3.5 h-3.5" strokeWidth={2.25} aria-hidden="true" />
-                                  <span>{isProcessing ? 'در حال ثبت…' : 'تایید'}</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => bulkReject([sub.id])}
-                                  disabled={isProcessing}
-                                  className="min-h-[36px] px-3.5 py-1.5 bg-surface text-danger border border-danger/30 rounded-lg font-semibold hover:bg-danger-soft disabled:opacity-50 transition-colors text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                                >
-                                  <X className="w-3.5 h-3.5" strokeWidth={2.25} aria-hidden="true" />
-                                  <span>{isProcessing ? 'در حال ثبت…' : 'رد'}</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => toggleExpand(sub.id)}
-                                  aria-expanded={isExpanded}
-                                  className="min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-medium text-ink-muted hover:text-ink hover:bg-subtle inline-flex items-center gap-1 transition-colors cursor-pointer"
-                                >
-                                  <span>{isExpanded ? 'بستن جزئیات' : 'جزئیات'}</span>
-                                  <ChevronDown
-                                    className={`w-3.5 h-3.5 transition-transform duration-150 ${isExpanded ? 'rotate-180' : ''}`}
-                                    strokeWidth={1.75}
-                                    aria-hidden="true"
-                                  />
-                                </button>
-                              </div>
-
-                              <div className="flex flex-wrap items-center gap-3 text-xs">
-                                {meta.submitterName && (
-                                  <span className="text-ink-muted">
-                                    ثبت‌کننده: <span className="text-ink font-medium">{meta.submitterName}</span>
-                                  </span>
-                                )}
-                                {meta.targetPageHref && (
-                                  <a
-                                    href={meta.targetPageHref}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="text-accent font-medium hover:underline inline-flex items-center gap-1 whitespace-nowrap"
-                                  >
-                                    <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-                                    <span>{meta.targetPageLabel}</span>
-                                  </a>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-              )}
-            </>
+            <ModerationSubmissionQueue
+              activeTabCount={tabCounts[activeTab] || 0}
+              filtered={filtered}
+              searchQuery={searchQuery}
+              onSearchQueryChange={setSearchQuery}
+              allVisibleExpanded={allVisibleExpanded}
+              onToggleExpandAll={toggleExpandAll}
+              selectedIds={selectedIds}
+              expandedIds={expandedIds}
+              processingIds={processingIds}
+              onToggleSelect={toggleSelect}
+              onToggleSelectAll={toggleSelectAll}
+              onClearSelection={() => setSelectedIds(new Set())}
+              onToggleExpand={toggleExpand}
+              onBulkApprove={bulkApprove}
+              onBulkReject={bulkReject}
+            />
           )}
         </section>
       </div>
 
       {rejectModalIds && (
-        <Modal
+        <ModerationRejectModal
+          rejectCount={rejectModalIds.length}
+          rejectReason={rejectReason}
+          onReasonChange={setRejectReason}
           onClose={() => {
             setRejectModalIds(null);
             setRejectReason('');
           }}
-          title={
-            rejectModalIds.length > 1
-              ? `رد ${formatPersianNumber(rejectModalIds.length)} مورد انتخاب‌شده`
-              : 'رد درخواست'
-          }
-          maxWidth="max-w-md"
-        >
-          <form onSubmit={handleConfirmReject} className="p-6 space-y-4">
-            <div>
-              <label htmlFor="moderation-reject-reason" className="block text-sm font-medium text-ink mb-1.5">
-                دلیل رد کردن (اختیاری)
-              </label>
-              <textarea
-                id="moderation-reject-reason"
-                rows={3}
-                value={rejectReason}
-                onChange={(e) => setRejectReason(e.target.value)}
-                placeholder="در صورت نیاز، توضیح کوتاهی بنویسید…"
-                className="w-full px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface text-ink focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors text-sm"
-              />
-            </div>
-            <div className="flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setRejectModalIds(null);
-                  setRejectReason('');
-                }}
-                className="min-h-[40px] px-4 py-2 rounded-lg border border-border text-sm font-medium text-ink hover:bg-subtle transition-colors cursor-pointer"
-              >
-                انصراف
-              </button>
-              <button
-                type="submit"
-                className="min-h-[40px] px-4 py-2 rounded-lg bg-danger text-accent-fg text-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer"
-              >
-                تایید و رد درخواست
-              </button>
-            </div>
-          </form>
-        </Modal>
+          onSubmit={handleConfirmReject}
+        />
       )}
     </main>
   );

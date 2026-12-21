@@ -1,8 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { ChevronDown, Download, FileJson, FileSpreadsheet, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { ExportFormat } from '../../utils/catalogExport';
 import { formatPersianNumber } from '../../utils/bilingual';
+import {
+  getMenuItems,
+  handleMenuPanelKeyDown,
+  shouldCloseOnContainerBlur,
+} from '../../utils/menuKeyboard';
 import type { CatalogViewMode, SortOption } from '../../hooks/useSearch';
 import type { SearchFilters, SearchScope } from '../../types';
 
@@ -42,10 +47,26 @@ export default function ExportMenu({
   const [progress, setProgress] = useState<{ loaded: number; target: number } | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const pendingFocusRef = useRef<'first' | 'last' | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const menuId = useId();
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      pendingFocusRef.current = null;
+      return;
+    }
+
+    if (pendingFocusRef.current) {
+      const targetPos = pendingFocusRef.current;
+      pendingFocusRef.current = null;
+      const items = getMenuItems(menuRef.current);
+      if (items.length > 0) {
+        (targetPos === 'last' ? items[items.length - 1] : items[0])?.focus();
+      }
+    }
+
     const handlePointerDown = (event: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
         setOpen(false);
@@ -53,15 +74,17 @@ export default function ExportMenu({
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
         setOpen(false);
         triggerRef.current?.focus();
       }
     };
     document.addEventListener('mousedown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('keydown', handleKeyDown, true);
     return () => {
       document.removeEventListener('mousedown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('keydown', handleKeyDown, true);
     };
   }, [open]);
 
@@ -119,13 +142,22 @@ export default function ExportMenu({
   };
 
   return (
-    <div ref={containerRef} className="relative">
+    <div
+      ref={containerRef}
+      className="relative"
+      onBlur={(event) => {
+        if (open && shouldCloseOnContainerBlur(containerRef.current, event.relatedTarget)) {
+          setOpen(false);
+        }
+      }}
+    >
       <button
         ref={triggerRef}
         type="button"
         disabled={isButtonDisabled}
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-controls={menuId}
         onMouseEnter={() => {
           void loadCatalogExport();
         }}
@@ -133,6 +165,21 @@ export default function ExportMenu({
           void loadCatalogExport();
         }}
         onClick={() => setOpen((prev) => !prev)}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            const targetPos = event.key === 'ArrowUp' ? 'last' : 'first';
+            if (!open) {
+              pendingFocusRef.current = targetPos;
+              setOpen(true);
+            } else {
+              const items = getMenuItems(menuRef.current);
+              if (items.length > 0) {
+                (targetPos === 'last' ? items[items.length - 1] : items[0])?.focus();
+              }
+            }
+          }
+        }}
         className="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-lg border border-border bg-surface text-xs font-semibold text-ink hover:border-accent/50 hover:text-accent disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer"
       >
         {isExporting ? (
@@ -155,11 +202,19 @@ export default function ExportMenu({
       </button>
 
       <div
+        ref={menuRef}
+        id={menuId}
         role="menu"
         aria-label="قالب فایل خروجی"
         data-open={open && !isExporting ? 'true' : 'false'}
         aria-hidden={!(open && !isExporting)}
         inert={!(open && !isExporting)}
+        onKeyDown={(event) => handleMenuPanelKeyDown(event, menuRef.current)}
+        onMouseDown={(event) => {
+          if (!(event.target instanceof HTMLElement) || !event.target.closest('button')) {
+            event.preventDefault();
+          }
+        }}
         className="dropdown-menu-panel absolute end-0 mt-1.5 w-60 rounded-xl border border-border bg-surface shadow-lg py-1.5 z-20"
       >
         <div className="px-3 py-1.5 text-[11px] text-ink-muted border-b border-border tabular-nums">

@@ -89,7 +89,7 @@ export default function ProfileSetupGate({ onSignOut }: ProfileSetupGateProps) {
               required
               value={setupName}
               onChange={(e) => setSetupName(e.target.value)}
-              className="w-full px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface text-ink focus:border-accent transition-colors"
+              className="w-full px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors"
               placeholder="مثال: بهرام بیضایی"
             />
           </div>
@@ -106,7 +106,7 @@ export default function ProfileSetupGate({ onSignOut }: ProfileSetupGateProps) {
               minLength={6}
               value={setupPassword}
               onChange={(e) => setSetupPassword(e.target.value)}
-              className="w-full px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface text-ink focus:border-accent transition-colors"
+              className="w-full px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors"
               placeholder="حداقل ۶ کاراکتر"
               dir="ltr"
             />
@@ -124,7 +124,7 @@ export default function ProfileSetupGate({ onSignOut }: ProfileSetupGateProps) {
               minLength={6}
               value={setupPasswordConfirm}
               onChange={(e) => setSetupPasswordConfirm(e.target.value)}
-              className="w-full px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface text-ink focus:border-accent transition-colors"
+              className="w-full px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors"
               placeholder="تکرار رمز عبور"
               dir="ltr"
             />

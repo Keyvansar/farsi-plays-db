@@ -443,7 +443,7 @@ export default function BaseLibraryEntryModal({
                       value={lendingNote}
                       onChange={(e) => setLendingNote(e.target.value)}
                       placeholder="مثلاً: فقط در محدودهٔ تهران، یا امانت دو هفته‌ای به گروه‌های دانشجویی"
-                      className="w-full min-h-[38px] px-3 py-1.5 text-xs border border-border-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted focus:border-accent"
+                      className="w-full min-h-[38px] px-3 py-1.5 text-xs border border-border-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
                     />
                     <div className="flex justify-end text-[11px] text-ink-muted mt-1 tabular-nums">
                       <span>

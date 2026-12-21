@@ -63,6 +63,7 @@ export default function OptionalFields({
   const isLocked = (name: string) => Boolean(lockedFields[name]);
   const [publisherSuggestions, setPublisherSuggestions] = useState<string[]>([]);
   const [publisherFocused, setPublisherFocused] = useState(false);
+  const [publisherActiveIndex, setPublisherActiveIndex] = useState(-1);
   const publisherValue = String(useWatch({ control, name: 'publisher' }) ?? '');
 
   const normalizedPublisherQuery = normalizeFarsi(publisherValue).trim().toLowerCase();
@@ -83,6 +84,13 @@ export default function OptionalFields({
       filteredPublishers.length = 0;
     }
   }
+
+  const publisherListOpen =
+    publisherFocused && !isLocked('publisher') && filteredPublishers.length > 0;
+  const clampedPublisherIndex =
+    publisherListOpen && publisherActiveIndex >= 0
+      ? Math.min(publisherActiveIndex, filteredPublishers.length - 1)
+      : -1;
 
   const publisherField = register('publisher');
 
@@ -162,12 +170,53 @@ export default function OptionalFields({
               <input
                 id="publisher"
                 type="text"
+                role="combobox"
+                aria-expanded={publisherListOpen}
+                aria-controls="publisher-suggestions-listbox"
+                aria-autocomplete="list"
+                aria-activedescendant={
+                  clampedPublisherIndex >= 0
+                    ? `publisher-suggestion-${clampedPublisherIndex}`
+                    : undefined
+                }
                 autoComplete="off"
                 {...publisherField}
+                onChange={(e) => {
+                  publisherField.onChange(e);
+                  setPublisherActiveIndex(-1);
+                }}
                 onFocus={() => setPublisherFocused(true)}
                 onBlur={(e) => {
                   publisherField.onBlur(e);
                   setPublisherFocused(false);
+                  setPublisherActiveIndex(-1);
+                }}
+                onKeyDown={(e) => {
+                  if (!publisherListOpen) return;
+                  if (e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setPublisherFocused(false);
+                    setPublisherActiveIndex(-1);
+                  } else if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    setPublisherActiveIndex((prev) =>
+                      prev < 0 || prev >= filteredPublishers.length - 1 ? 0 : prev + 1,
+                    );
+                  } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    setPublisherActiveIndex((prev) =>
+                      prev <= 0 ? filteredPublishers.length - 1 : prev - 1,
+                    );
+                  } else if (e.key === 'Enter' && clampedPublisherIndex >= 0) {
+                    e.preventDefault();
+                    setValue('publisher', filteredPublishers[clampedPublisherIndex], {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    });
+                    setPublisherFocused(false);
+                    setPublisherActiveIndex(-1);
+                  }
                 }}
                 disabled={isLocked('publisher')}
                 aria-invalid={Boolean(errors.publisher)}
@@ -175,27 +224,43 @@ export default function OptionalFields({
                 className={fieldClass(isLocked('publisher'))}
                 placeholder="مثال: نشر نی، انتشارات نیلا، نشر نوروز هنر"
               />
-              {publisherFocused && !isLocked('publisher') && filteredPublishers.length > 0 && (
+              {publisherListOpen && (
                 <ul
+                  id="publisher-suggestions-listbox"
                   role="listbox"
                   aria-label="پیشنهادهای ناشر"
                   className="absolute inset-x-0 top-full mt-1 z-30 max-h-48 overflow-y-auto rounded-xl border border-border bg-overlay shadow-lg py-1"
                 >
-                  {filteredPublishers.map((pubName) => (
-                    <li key={pubName} role="option" aria-selected={false}>
-                      <button
-                        type="button"
-                        onMouseDown={(e) => {
-                          e.preventDefault();
-                          setValue('publisher', pubName, { shouldDirty: true, shouldValidate: true });
-                          setPublisherFocused(false);
-                        }}
-                        className="w-full text-start px-3.5 py-2 text-sm text-ink hover:bg-subtle hover:text-accent transition-colors cursor-pointer"
+                  {filteredPublishers.map((pubName, idx) => {
+                    const isHighlighted = idx === clampedPublisherIndex;
+                    return (
+                      <li
+                        key={pubName}
+                        id={`publisher-suggestion-${idx}`}
+                        role="option"
+                        aria-selected={isHighlighted}
                       >
-                        <bdi>{pubName}</bdi>
-                      </button>
-                    </li>
-                  ))}
+                        <button
+                          type="button"
+                          tabIndex={-1}
+                          onMouseEnter={() => setPublisherActiveIndex(idx)}
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            setValue('publisher', pubName, { shouldDirty: true, shouldValidate: true });
+                            setPublisherFocused(false);
+                            setPublisherActiveIndex(-1);
+                          }}
+                          className={`w-full text-start px-3.5 py-2 text-sm transition-colors cursor-pointer ${
+                            isHighlighted
+                              ? 'bg-accent-soft text-accent font-medium'
+                              : 'text-ink hover:bg-subtle hover:text-accent'
+                          }`}
+                        >
+                          <bdi>{pubName}</bdi>
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
               <FieldError id="publisher-error" message={getErrorMessage('publisher')} />

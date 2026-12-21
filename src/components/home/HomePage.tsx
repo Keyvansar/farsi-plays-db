@@ -6,6 +6,11 @@ import { usePageMeta } from '../../hooks/usePageMeta';
 import { formatPersianNumber } from '../../utils/bilingual';
 import { formatJalaliDate } from '../../utils/jalaliDate';
 import {
+  getMenuItems,
+  handleMenuPanelKeyDown,
+  shouldCloseOnContainerBlur,
+} from '../../utils/menuKeyboard';
+import {
   buildScopedSearchPath,
   clearRecentHomeSearches,
   fetchRandomPlayId,
@@ -81,6 +86,9 @@ export default function HomePage() {
   const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const scopeMenuRef = useRef<HTMLDivElement | null>(null);
+  const scopeTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const scopeListRef = useRef<HTMLDivElement | null>(null);
+  const pendingScopeFocusRef = useRef<'first' | 'last' | null>(null);
 
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState<HomeSearchScope>('works');
@@ -119,9 +127,21 @@ export default function HomePage() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Close inline scope selector on click outside or Escape
+  // Close inline scope selector on click outside or Escape, and honor pending Arrow-key focus
   useEffect(() => {
-    if (!scopeMenuOpen) return;
+    if (!scopeMenuOpen) {
+      pendingScopeFocusRef.current = null;
+      return;
+    }
+
+    if (pendingScopeFocusRef.current) {
+      const targetPos = pendingScopeFocusRef.current;
+      pendingScopeFocusRef.current = null;
+      const items = getMenuItems(scopeListRef.current);
+      if (items.length > 0) {
+        (targetPos === 'last' ? items[items.length - 1] : items[0])?.focus();
+      }
+    }
 
     const handlePointerDown = (event: MouseEvent | TouchEvent) => {
       if (scopeMenuRef.current && !scopeMenuRef.current.contains(event.target as Node)) {
@@ -130,17 +150,20 @@ export default function HomePage() {
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
         setScopeMenuOpen(false);
+        scopeTriggerRef.current?.focus();
       }
     };
 
     document.addEventListener('mousedown', handlePointerDown);
     document.addEventListener('touchstart', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('keydown', handleKeyDown, true);
     return () => {
       document.removeEventListener('mousedown', handlePointerDown);
       document.removeEventListener('touchstart', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('keydown', handleKeyDown, true);
     };
   }, [scopeMenuOpen]);
 
@@ -225,12 +248,40 @@ export default function HomePage() {
             />
 
             {/* Compact Scope Dropdown Inside Search Bar */}
-            <div ref={scopeMenuRef} className="relative shrink-0 ms-1">
+            <div
+              ref={scopeMenuRef}
+              className="relative shrink-0 ms-1"
+              onBlur={(event) => {
+                if (
+                  scopeMenuOpen &&
+                  shouldCloseOnContainerBlur(scopeMenuRef.current, event.relatedTarget)
+                ) {
+                  setScopeMenuOpen(false);
+                }
+              }}
+            >
               <button
+                ref={scopeTriggerRef}
                 type="button"
                 onClick={() => setScopeMenuOpen((prev) => !prev)}
+                onKeyDown={(event) => {
+                  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                    event.preventDefault();
+                    const targetPos = event.key === 'ArrowUp' ? 'last' : 'first';
+                    if (!scopeMenuOpen) {
+                      pendingScopeFocusRef.current = targetPos;
+                      setScopeMenuOpen(true);
+                    } else {
+                      const items = getMenuItems(scopeListRef.current);
+                      if (items.length > 0) {
+                        (targetPos === 'last' ? items[items.length - 1] : items[0])?.focus();
+                      }
+                    }
+                  }
+                }}
                 aria-haspopup="listbox"
                 aria-expanded={scopeMenuOpen}
+                aria-controls="home-search-scope-listbox"
                 aria-label={`دامنهٔ جست‌وجو: ${activeScopeMeta.label}`}
                 className="inline-flex items-center gap-1 min-h-[36px] px-2 py-1 rounded-lg text-xs font-medium text-ink-muted hover:text-ink hover:bg-subtle/75 transition-colors duration-150 cursor-pointer whitespace-nowrap"
               >
@@ -246,8 +297,11 @@ export default function HomePage() {
 
               {scopeMenuOpen && (
                 <div
+                  ref={scopeListRef}
+                  id="home-search-scope-listbox"
                   role="listbox"
                   aria-label="دامنهٔ جست‌وجو"
+                  onKeyDown={(event) => handleMenuPanelKeyDown(event, scopeListRef.current)}
                   className="absolute start-0 top-full mt-2 w-44 rounded-xl border border-border bg-overlay shadow-lg py-1 z-30"
                 >
                   {SCOPE_OPTIONS.map((item) => {

@@ -105,6 +105,21 @@ export const DEFAULT_SQL_RULES: SqlExportRules = {
   includeComments: true,
 };
 
+export function sqlRulesEqual(a: SqlExportRules, b: SqlExportRules): boolean {
+  return (
+    a.includeFillMissing === b.includeFillMissing &&
+    a.includeEarlierFirstPrint === b.includeEarlierFirstPrint &&
+    a.includeLaterOrManual === b.includeLaterOrManual &&
+    a.minConfidence === b.minConfidence &&
+    a.maxYearJump === b.maxYearJump &&
+    a.targetScope === b.targetScope &&
+    a.transactionMode === b.transactionMode &&
+    a.skipSuspiciousIsbn === b.skipSuspiciousIsbn &&
+    a.skipFetchErrors === b.skipFetchErrors &&
+    a.includeComments === b.includeComments
+  );
+}
+
 export const SQL_PRESETS: Array<{
   id: 'all' | 'fill_only' | 'safe';
   label: string;

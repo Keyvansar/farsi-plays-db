@@ -3,24 +3,70 @@ import { Link, useSearchParams } from 'react-router-dom';
 import type { User } from '@supabase/supabase-js';
 import { User as UserIcon } from 'lucide-react';
 import { usePageMeta } from '../../hooks/usePageMeta';
-import PersonalLibrarySection from './PersonalLibrarySection';
+import PersonalLibrarySection, { type LibraryViewTab } from './PersonalLibrarySection';
+import type { LendingDashboardSubView } from './LibraryLendingSection';
 
 export interface LibraryPageViewProps {
   user: User;
 }
 
+function resolveLibraryTab(raw: string | null): LibraryViewTab {
+  if (raw === 'stats') return 'stats';
+  if (raw === 'lending') return 'lending';
+  return 'list';
+}
+
+function resolveLendingSubView(raw: string | null): LendingDashboardSubView {
+  return raw === 'borrowed' ? 'borrowed' : 'lent';
+}
+
 export default function LibraryPageView({ user }: LibraryPageViewProps) {
-  const [searchParams] = useSearchParams();
-  const initialView = searchParams.get('tab') === 'stats' ? 'stats' : 'list';
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialView = resolveLibraryTab(searchParams.get('tab'));
+  const initialLendingSubView = resolveLendingSubView(searchParams.get('view'));
   const displayName =
     typeof user.user_metadata?.display_name === 'string'
       ? user.user_metadata.display_name.trim()
       : undefined;
 
+  const handleViewChange = (nextView: LibraryViewTab) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (nextView === 'list') {
+          next.delete('tab');
+        } else {
+          next.set('tab', nextView);
+        }
+        if (nextView !== 'lending') {
+          next.delete('view');
+        }
+        return next;
+      },
+      { replace: true }
+    );
+  };
+
+  const handleLendingSubViewChange = (nextSubView: LendingDashboardSubView) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('tab', 'lending');
+        if (nextSubView === 'borrowed') {
+          next.set('view', 'borrowed');
+        } else {
+          next.delete('view');
+        }
+        return next;
+      },
+      { replace: true }
+    );
+  };
+
   usePageMeta({
     title: 'کتابخانهٔ شخصی من',
     description:
-      'مدیریت نمایشنامه‌های کتابخانهٔ شخصی، ثبت تاریخ‌های مطالعه، هدف سالانه و گزارش‌های آماری در بانک اطلاعات نمایشنامه‌های فارسی.',
+      'مدیریت نمایشنامه‌های کتابخانهٔ شخصی، پیگیری نسخه‌های امانت‌داده‌شده و امانت‌گرفته‌شده، ثبت تاریخ‌های مطالعه، هدف سالانه و گزارش‌های آماری در بانک اطلاعات نمایشنامه‌های فارسی.',
   });
 
   return (
@@ -46,6 +92,9 @@ export default function LibraryPageView({ user }: LibraryPageViewProps) {
       <PersonalLibrarySection
         userId={user.id}
         initialView={initialView}
+        onViewChange={handleViewChange}
+        initialLendingSubView={initialLendingSubView}
+        onLendingSubViewChange={handleLendingSubViewChange}
         ownerDisplayName={displayName}
       />
     </main>

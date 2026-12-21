@@ -1,23 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useForm, FormProvider, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
-import {
-  AlertTriangle,
-  CheckCircle2,
-  ExternalLink,
-  FileText,
-  Mail,
-  RotateCcw,
-  ScrollText,
-  Upload,
-  X,
-} from 'lucide-react';
+import { Mail } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   MIN_UNPRODUCED_SYNOPSIS_LENGTH,
-  MAX_UNPRODUCED_SYNOPSIS_LENGTH,
   unproducedPlaySchema,
   type UnproducedPlayFormData,
 } from '../../schemas/unproducedPlaySchema';
@@ -27,18 +15,24 @@ import { usePersonSuggestions, useResolvedLatinNames } from '../../hooks/usePers
 import { readStoredDraft, removeStoredDraft, useAutoSaveDraft } from '../../hooks/useSubmitDraft';
 import { createUnproducedPlayDirect, queueUnproducedPlay } from './submitActions';
 import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
-import { CAST_AGE_GROUP_OPTIONS, SOURCE_LANGUAGE_OPTIONS } from '../../constants/editionConstants';
-import { formatPersianNumber } from '../../utils/bilingual';
+import { CAST_AGE_GROUP_OPTIONS } from '../../constants/editionConstants';
 import { extractErrorMessage, extractFormErrorItems } from '../../utils/formErrorUtils';
 import {
   deleteScriptSamplePdf,
-  formatFileSizeKb,
   uploadScriptSamplePdf,
   validateScriptSampleFile,
 } from '../../utils/scriptSampleUpload';
 import TagsSection from './TagsSection';
 import FieldError from '../ui/FieldError';
 import FormErrorSummary from '../ui/FormErrorSummary';
+import {
+  PlaySubmitCastGrid,
+  PlaySubmitDraftBanner,
+  PlaySubmitGuestAttribution,
+  PlaySubmitIdentitySection,
+  PlaySubmitModeBanner,
+} from './PlaySubmitSharedSections';
+import UnproducedScriptSampleSection from './UnproducedScriptSampleSection';
 
 const UNPRODUCED_DRAFT_KEY = 'farsi_plays_unproduced_draft_v1';
 
@@ -88,8 +82,8 @@ const EMPTY_UNPRODUCED_VALUES: UnproducedPlayFormData = {
   submitter_email: '',
 };
 
-const inputClass =
-  'w-full min-h-[42px] px-3 py-2 border border-border-strong rounded-xl text-sm bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors';
+const INPUT_CLASS =
+  'w-full min-h-[42px] px-3 py-2 border border-border-strong rounded-xl text-sm bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors';
 
 function readUnproducedDraft(): { values: UnproducedPlayFormData; restored: boolean } {
   const parsed = readStoredDraft<UnproducedPlayFormData>(UNPRODUCED_DRAFT_KEY);
@@ -250,6 +244,16 @@ export default function UnproducedPlaySubmitForm({
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
+  const resetEntireForm = (toastMessage?: string) => {
+    clearDraft();
+    clearSelectedFile();
+    lastAutoLatinRef.current = '';
+    lastAutoTranslatorLatinRef.current = '';
+    skipNextSaveRef.current = true;
+    reset(EMPTY_UNPRODUCED_VALUES);
+    if (toastMessage) toast.info(toastMessage);
+  };
+
   const toggleAgeGroup = (groupValue: string) => {
     const current = Array.isArray(castAgeGroups) ? castAgeGroups : [];
     const next = current.includes(groupValue)
@@ -284,12 +288,7 @@ export default function UnproducedPlaySubmitForm({
         toast.success('پیشنهاد نمایشنامهٔ اجرانشده برای بررسی ویراستاران ثبت شد.');
       }
 
-      clearDraft();
-      clearSelectedFile();
-      lastAutoLatinRef.current = '';
-      lastAutoTranslatorLatinRef.current = '';
-      skipNextSaveRef.current = true;
-      reset(EMPTY_UNPRODUCED_VALUES);
+      resetEntireForm();
     } catch (err) {
       if (uploadedSamplePath) {
         await deleteScriptSamplePdf(uploadedSamplePath);
@@ -316,476 +315,49 @@ export default function UnproducedPlaySubmitForm({
         <FormErrorSummary items={errorSummaryItems} focusTrigger={errorFocusTrigger} />
 
         {draftRestored && (
-          <div className="p-3 rounded-xl border border-accent/25 bg-accent-soft/50 text-xs text-ink flex items-center justify-between gap-3 flex-wrap">
-            <span>پیش‌نویس ذخیره‌شدهٔ قبلی شما بازیابی شد.</span>
-            <button
-              type="button"
-              onClick={() => {
-                clearDraft();
-                clearSelectedFile();
-                lastAutoLatinRef.current = '';
-                lastAutoTranslatorLatinRef.current = '';
-                skipNextSaveRef.current = true;
-                reset(EMPTY_UNPRODUCED_VALUES);
-                toast.info('پیش‌نویس پاک شد.');
-              }}
-              className="inline-flex items-center gap-1 text-accent font-semibold hover:underline cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-              <span>پاک کردن پیش‌نویس</span>
-            </button>
-          </div>
+          <PlaySubmitDraftBanner onClearDraft={() => resetEntireForm('پیش‌نویس پاک شد.')} />
         )}
 
-        {/* Publication Mode Banner */}
-        {canModerate ? (
-          <div className="p-3.5 rounded-xl border border-success/30 bg-success-soft text-success text-xs sm:text-sm flex items-start gap-2.5">
-            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={2} aria-hidden="true" />
-            <span>به‌عنوان ویراستار، این نمایشنامهٔ اجرانشده بلافاصله به‌صورت تأییدشده منتشر خواهد شد.</span>
-          </div>
-        ) : canPublishDirect ? (
-          <div className="p-3.5 rounded-xl border border-accent/25 bg-accent-soft text-ink text-xs sm:text-sm flex items-start gap-2.5 leading-relaxed">
-            <ScrollText className="w-4 h-4 shrink-0 mt-0.5 text-accent" strokeWidth={1.75} aria-hidden="true" />
-            <span>
-              حساب مشارکت‌کنندهٔ شما تأیید شده است. متن اجرانشده بلافاصله با برچسب{' '}
-              <strong className="text-warning">«تأییدنشده»</strong> در ویترین کاتالوگ نمایش داده می‌شود و کارگردان‌ها می‌توانند از طریق سامانهٔ پیام امن با شما تماس بگیرند.
-            </span>
-          </div>
-        ) : (
-          <div className="p-3.5 rounded-xl border border-warning/30 bg-warning-soft text-ink text-xs sm:text-sm flex items-start gap-2.5 leading-relaxed">
-            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-warning" strokeWidth={1.75} aria-hidden="true" />
-            <span>
-              {user ? (
-                <>ایمیل حساب شما هنوز تأیید نشده است؛ ثبت شما به صف بررسی ویراستاران ارسال خواهد شد.</>
-              ) : (
-                <>
-                  به‌عنوان مهمان ثبت می‌کنید (نیاز به بررسی ویراستاران). برای انتشار فوری در ویترین نمایشنامه‌نویسان، پیوست نمونهٔ PDF و دریافت درخواست مطالعهٔ متن،{' '}
-                  <Link to="/login" className="text-accent font-semibold hover:underline">
-                    وارد شوید یا ثبت‌نام کنید
-                  </Link>
-                  .
-                </>
-              )}
-            </span>
-          </div>
-        )}
+        <PlaySubmitModeBanner
+          variant="unproduced"
+          canModerate={canModerate}
+          canPublishDirect={canPublishDirect}
+          hasUser={Boolean(user)}
+        />
 
-        {/* Section 1: Play Identity */}
-        <section className="space-y-4">
-          <h2 className="text-sm font-bold text-ink border-b border-border pb-2">
-            ۱. مشخصات نمایشنامه
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label htmlFor="unproduced-title-fa" className="block text-sm font-semibold text-ink mb-1.5">
-                عنوان نمایشنامه <span className="text-danger">*</span>
-              </label>
-              <input
-                id="unproduced-title-fa"
-                type="text"
-                {...register('title_fa')}
-                className={inputClass}
-                placeholder="عنوان فارسی نمایشنامه"
-              />
-              <FieldError id="unproduced-title-error" message={errors.title_fa?.message} />
-              {dup.isCheckingDuplicate && (
-                <p role="status" className="mt-1 text-xs text-accent">در حال بررسی آثار مشابه…</p>
-              )}
-            </div>
+        <PlaySubmitIdentitySection
+          idPrefix="unproduced"
+          sourceLanguage={sourceLanguage}
+          playwrightLatin={playwrightLatin}
+          translatorLatin={translatorLatin}
+          playwrightSuggestions={playwrightSuggestions}
+          translatorSuggestions={translatorSuggestions}
+          playwrightLatinAutoJoined={playwrightLatinLookup.latinJoined}
+          translatorLatinAutoJoined={translatorLatinLookup.latinJoined}
+          isCheckingDuplicate={dup.isCheckingDuplicate}
+          duplicateMatches={dup.duplicateMatches}
+          duplicateWarningText="آثار مشابهی در پایگاه داده یافت شد (پیش از ثبت مطمئن شوید اثر تکراری نیست):"
+          playwrightLatinPlaceholder="e.g. Mohammad Charmshir"
+          yearPlaceholder="مثلاً ۱۴۰۴"
+        />
 
-            {dup.duplicateMatches.length > 0 && (
-              <div className="sm:col-span-2 p-3.5 rounded-xl border border-warning/35 bg-warning-soft/60 space-y-2">
-                <p className="text-xs font-bold text-warning">
-                  آثار مشابهی در پایگاه داده یافت شد (پیش از ثبت مطمئن شوید اثر تکراری نیست):
-                </p>
-                <ul className="space-y-1.5">
-                  {dup.duplicateMatches.slice(0, 4).map((m) => (
-                    <li
-                      key={m.id}
-                      className="flex items-center justify-between gap-2 text-xs bg-surface/80 px-3 py-2 rounded-lg border border-border"
-                    >
-                      <span className="min-w-0 truncate text-ink">
-                        <strong><bdi>{m.title_fa}</bdi></strong>
-                        {m.works?.playwright_fa?.length ? (
-                          <span className="text-ink-muted"> · <bdi>{m.works.playwright_fa.join('، ')}</bdi></span>
-                        ) : null}
-                      </span>
-                      <Link
-                        to={`/play/${m.id}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-accent font-semibold hover:underline shrink-0"
-                      >
-                        <span>باز کردن اثر</span>
-                        <ExternalLink className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+        <UnproducedScriptSampleSection
+          synopsisTrimmedLength={synopsisTrimmedLength}
+          synopsisReady={synopsisReady}
+          canUploadPdf={canUploadPdf}
+          fileInputRef={fileInputRef}
+          sampleFile={sampleFile}
+          sampleFileError={sampleFileError}
+          onFileChange={handleFileChange}
+          onClearSelectedFile={clearSelectedFile}
+        />
 
-            <div>
-              <label htmlFor="unproduced-playwright-fa" className="block text-sm font-semibold text-ink mb-1.5">
-                نمایشنامه‌نویس <span className="text-danger">*</span>
-              </label>
-              <input
-                id="unproduced-playwright-fa"
-                type="text"
-                list="unproduced-playwright-suggestions"
-                {...register('playwright_fa')}
-                className={inputClass}
-                placeholder="نام نویسنده (چند نویسنده با ویرگول)"
-              />
-              <datalist id="unproduced-playwright-suggestions">
-                {playwrightSuggestions.map((name) => (
-                  <option key={name} value={name} />
-                ))}
-              </datalist>
-              <FieldError id="unproduced-playwright-error" message={errors.playwright_fa?.message} />
-            </div>
-
-            <div>
-              <label htmlFor="unproduced-playwright-latin" className="block text-sm font-semibold text-ink mb-1.5">
-                نام لاتین نویسنده{' '}
-                <span className="text-xs font-normal text-ink-muted">(اختیاری — تکمیل خودکار)</span>
-              </label>
-              <input
-                id="unproduced-playwright-latin"
-                type="text"
-                dir="ltr"
-                {...register('playwright_latin')}
-                className={`${inputClass} text-start`}
-                placeholder="e.g. Mohammad Charmshir"
-              />
-              {playwrightLatinLookup.latinJoined && playwrightLatin === playwrightLatinLookup.latinJoined && (
-                <p className="mt-1 text-xs text-success">
-                  نام لاتین به‌صورت خودکار از نمایهٔ ثبت‌شده وصل شد.
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label htmlFor="unproduced-source-lang" className="block text-sm font-semibold text-ink mb-1.5">
-                زبان اصلی اثر
-              </label>
-              <select
-                id="unproduced-source-lang"
-                {...register('source_language')}
-                className={inputClass}
-              >
-                {SOURCE_LANGUAGE_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {sourceLanguage !== 'fa' && (
-              <div>
-                <label htmlFor="unproduced-translator-fa" className="block text-sm font-semibold text-ink mb-1.5">
-                  مترجم <span className="text-danger">*</span>
-                </label>
-                <input
-                  id="unproduced-translator-fa"
-                  type="text"
-                  list="unproduced-translator-suggestions"
-                  {...register('translator_fa')}
-                  className={inputClass}
-                  placeholder="نام مترجم"
-                />
-                <datalist id="unproduced-translator-suggestions">
-                  {translatorSuggestions.map((name) => (
-                    <option key={name} value={name} />
-                  ))}
-                </datalist>
-                <FieldError id="unproduced-translator-error" message={errors.translator_fa?.message} />
-              </div>
-            )}
-
-            {sourceLanguage !== 'fa' && (
-              <div>
-                <label htmlFor="unproduced-translator-latin" className="block text-sm font-semibold text-ink mb-1.5">
-                  نام لاتین مترجم{' '}
-                  <span className="text-xs font-normal text-ink-muted">(اختیاری — تکمیل خودکار)</span>
-                </label>
-                <input
-                  id="unproduced-translator-latin"
-                  type="text"
-                  dir="ltr"
-                  {...register('translator_latin')}
-                  className={`${inputClass} text-start`}
-                  placeholder="e.g. Najaf Daryabandari"
-                />
-                {translatorLatinLookup.latinJoined && translatorLatin === translatorLatinLookup.latinJoined && (
-                  <p className="mt-1 text-xs text-success">
-                    نام لاتین به‌صورت خودکار از نمایهٔ ثبت‌شده وصل شد.
-                  </p>
-                )}
-              </div>
-            )}
-
-            {sourceLanguage !== 'fa' && (
-              <div>
-                <label htmlFor="unproduced-original-title" className="block text-sm font-semibold text-ink mb-1.5">
-                  عنوان اصلی (زبان مبدأ)
-                </label>
-                <input
-                  id="unproduced-original-title"
-                  type="text"
-                  dir="auto"
-                  {...register('original_title')}
-                  className={inputClass}
-                  placeholder="Original Title"
-                />
-              </div>
-            )}
-
-            <div>
-              <label htmlFor="unproduced-orig-year" className="block text-sm font-semibold text-ink mb-1.5">
-                سال نگارش (اختیاری)
-              </label>
-              <div className="flex gap-2">
-                <input
-                  id="unproduced-orig-year"
-                  type="text"
-                  inputMode="numeric"
-                  dir="ltr"
-                  {...register('original_year')}
-                  className={`${inputClass} tabular-nums text-center`}
-                  placeholder="مثلاً ۱۴۰۴"
-                />
-                <select
-                  aria-label="تقویم سال نگارش"
-                  {...register('original_year_calendar')}
-                  className="min-h-[42px] px-2.5 border border-border-strong rounded-xl text-xs font-semibold bg-surface text-ink focus:border-accent"
-                >
-                  <option value="solar">شمسی</option>
-                  <option value="gregorian">میلادی</option>
-                  <option value="bce">پیش از میلاد (ق.م)</option>
-                </select>
-              </div>
-              <FieldError id="unproduced-orig-year-error" message={errors.original_year?.message} />
-            </div>
-          </div>
-        </section>
-
-        {/* Section 2: Mandatory Synopsis & Optional PDF Script Sample */}
-        <section className="space-y-4">
-          <h2 className="text-sm font-bold text-ink border-b border-border pb-2">
-            ۲. خلاصهٔ داستان و نمونهٔ متن (ویترین خوانش)
-          </h2>
-
-          <div>
-            <div className="flex items-center justify-between gap-2 mb-1.5">
-              <label htmlFor="unproduced-synopsis" className="block text-sm font-semibold text-ink">
-                خلاصهٔ داستان <span className="text-danger">*</span>
-              </label>
-              <span
-                className={`text-xs tabular-nums ${
-                  synopsisReady ? 'text-success font-medium' : 'text-ink-muted'
-                }`}
-              >
-                {formatPersianNumber(synopsisTrimmedLength)} /{' '}
-                {formatPersianNumber(MAX_UNPRODUCED_SYNOPSIS_LENGTH)} کاراکتر (حداقل{' '}
-                {formatPersianNumber(MIN_UNPRODUCED_SYNOPSIS_LENGTH)})
-              </span>
-            </div>
-            <textarea
-              id="unproduced-synopsis"
-              rows={5}
-              {...register('synopsis')}
-              className="w-full px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface text-ink text-sm placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 leading-relaxed"
-              placeholder="شرح روشن از موقعیت دراماتیک، شخصیت‌های اصلی، فضا و مضمون نمایشنامه تا کارگردان‌ها و گروه‌های اجرایی بتوانند متن شما را بهتر بشناسند…"
-            />
-            <FieldError id="unproduced-synopsis-error" message={errors.synopsis?.message} />
-          </div>
-
-          {/* Optional PDF Sample Upload */}
-          <div className="p-4 rounded-xl border border-border bg-subtle/40 space-y-3">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h3 className="text-sm font-semibold text-ink flex items-center gap-2">
-                  <FileText className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                  <span>فایل نمونهٔ متن (PDF — اختیاری)</span>
-                </h3>
-                <p className="text-xs text-ink-muted mt-1 leading-relaxed">
-                  می‌توانید چند صفحهٔ منتخب (مثلاً ۵ تا ۱۵ صفحهٔ ابتدایی) را با فرمت PDF (حداکثر ۵ مگابایت) برای خوانش عمومی بارگذاری کنید. متن کامل را می‌توانید فقط در صورت تمایل پس از دریافت درخواست ارسال کنید.
-                </p>
-              </div>
-            </div>
-
-            {canUploadPdf ? (
-              <div className="space-y-3">
-                <input
-                  ref={fileInputRef}
-                  id="unproduced-sample-file"
-                  type="file"
-                  accept=".pdf,application/pdf"
-                  onChange={(e) => {
-                    void handleFileChange(e);
-                  }}
-                  className="sr-only"
-                />
-
-                {sampleFile ? (
-                  <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-accent/30 bg-surface">
-                    <div className="min-w-0 flex items-center gap-2.5">
-                      <FileText className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold text-ink truncate" dir="auto">
-                          {sampleFile.name}
-                        </p>
-                        <p className="text-[11px] text-ink-muted tabular-nums">
-                          {formatFileSizeKb(sampleFile.size)}
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={clearSelectedFile}
-                      className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-danger hover:bg-danger-soft/40 transition-colors cursor-pointer"
-                      aria-label="حذف فایل انتخاب‌شده"
-                    >
-                      <X className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-                    </button>
-                  </div>
-                ) : (
-                  <label
-                    htmlFor="unproduced-sample-file"
-                    className="flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl border border-dashed border-border-strong bg-surface hover:border-accent hover:bg-accent-soft/20 text-xs sm:text-sm font-semibold text-ink cursor-pointer transition-colors"
-                  >
-                    <Upload className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                    <span>انتخاب فایل PDF نمونهٔ متن (حداکثر ۵ مگابایت)</span>
-                  </label>
-                )}
-
-                {sampleFileError && (
-                  <p role="alert" className="text-xs text-danger font-medium">
-                    {sampleFileError}
-                  </p>
-                )}
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label
-                      htmlFor="unproduced-sample-pages"
-                      className="block text-xs font-semibold text-ink mb-1"
-                    >
-                      تعداد صفحات نمونه (اختیاری)
-                    </label>
-                    <input
-                      id="unproduced-sample-pages"
-                      type="text"
-                      inputMode="numeric"
-                      dir="ltr"
-                      {...register('script_sample_page_count')}
-                      className={`${inputClass} tabular-nums text-center`}
-                      placeholder="مثلاً ۱۰"
-                    />
-                    <FieldError
-                      id="unproduced-sample-pages-error"
-                      message={errors.script_sample_page_count?.message}
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <label
-                      htmlFor="unproduced-sample-note"
-                      className="block text-xs font-semibold text-ink mb-1"
-                    >
-                      توضیح کوتاه دربارهٔ نمونهٔ متن (اختیاری)
-                    </label>
-                    <input
-                      id="unproduced-sample-note"
-                      type="text"
-                      {...register('script_sample_note')}
-                      className={inputClass}
-                      placeholder="مثلاً پردهٔ اول (صحنه‌های ۱ و ۲) — نسخهٔ بازنگری ۱۴۰۴"
-                    />
-                    <FieldError
-                      id="unproduced-sample-note-error"
-                      message={errors.script_sample_note?.message}
-                    />
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <p className="text-xs text-ink-muted bg-surface border border-border rounded-lg px-3 py-2.5">
-                بارگذاری فایل PDF نمونهٔ متن برای اعضای دارای حساب کاربری تأییدشده فعال است. پس از ورود و تأیید ایمیل می‌توانید فایل نمونه را در همین فرم یا هنگام ویرایش اثر اضافه کنید.
-              </p>
-            )}
-          </div>
-        </section>
-
-        {/* Section 3: Cast, Age Groups, Duration & Tags */}
         <section className="space-y-4">
           <h2 className="text-sm font-bold text-ink border-b border-border pb-2">
             ۳. مشخصات اجرایی (بازیگران، ردهٔ سنی، مدت زمان و برچسب‌ها)
           </h2>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div>
-              <label htmlFor="unproduced-cast-women" className="block text-xs font-semibold text-ink mb-1">
-                بازیگر زن
-              </label>
-              <input
-                id="unproduced-cast-women"
-                type="text"
-                inputMode="numeric"
-                dir="ltr"
-                disabled={castUnknown}
-                {...register('cast_women')}
-                className={`${inputClass} tabular-nums text-center`}
-                placeholder="۰"
-              />
-            </div>
-            <div>
-              <label htmlFor="unproduced-cast-men" className="block text-xs font-semibold text-ink mb-1">
-                بازیگر مرد
-              </label>
-              <input
-                id="unproduced-cast-men"
-                type="text"
-                inputMode="numeric"
-                dir="ltr"
-                disabled={castUnknown}
-                {...register('cast_men')}
-                className={`${inputClass} tabular-nums text-center`}
-                placeholder="۰"
-              />
-            </div>
-            <div>
-              <label htmlFor="unproduced-cast-nonsp" className="block text-xs font-semibold text-ink mb-1">
-                نامشخص
-              </label>
-              <input
-                id="unproduced-cast-nonsp"
-                type="text"
-                inputMode="numeric"
-                dir="ltr"
-                disabled={castUnknown}
-                {...register('cast_nonspecific')}
-                className={`${inputClass} tabular-nums text-center`}
-                placeholder="۰"
-              />
-            </div>
-            <div>
-              <label htmlFor="unproduced-cast-total" className="block text-xs font-semibold text-ink mb-1">
-                جمع کل
-              </label>
-              <input
-                id="unproduced-cast-total"
-                type="text"
-                inputMode="numeric"
-                dir="ltr"
-                disabled={castUnknown}
-                {...register('cast_total')}
-                className={`${inputClass} tabular-nums text-center font-semibold`}
-                placeholder="خودکار"
-              />
-            </div>
-          </div>
+          <PlaySubmitCastGrid idPrefix="unproduced" disabled={Boolean(castUnknown)} />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
             <div>
@@ -798,7 +370,7 @@ export default function UnproducedPlaySubmitForm({
                 inputMode="numeric"
                 dir="ltr"
                 {...register('duration_minutes')}
-                className={`${inputClass} tabular-nums text-center`}
+                className={`${INPUT_CLASS} tabular-nums text-center`}
                 placeholder="مثلاً ۶۵"
               />
               <FieldError id="unproduced-duration-error" message={errors.duration_minutes?.message} />
@@ -834,7 +406,6 @@ export default function UnproducedPlaySubmitForm({
           <TagsSection />
         </section>
 
-        {/* Section 4: Privacy-Preserving Contact Relay Preference */}
         {canPublishDirect && (
           <section className="p-4 rounded-xl border border-border bg-subtle/40">
             <label className="flex items-start gap-3 cursor-pointer">
@@ -856,51 +427,12 @@ export default function UnproducedPlaySubmitForm({
           </section>
         )}
 
-        {/* Guest Attribution */}
-        {!user && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-warning-soft border border-warning/25 rounded-xl">
-            <div>
-              <label htmlFor="unproduced-guest-name" className="block text-sm font-semibold text-ink mb-1.5">
-                نام شما (اختیاری)
-              </label>
-              <input
-                id="unproduced-guest-name"
-                type="text"
-                {...register('submitter_name')}
-                className={inputClass}
-                placeholder="نام و نام خانوادگی"
-              />
-            </div>
-            <div>
-              <label htmlFor="unproduced-guest-email" className="block text-sm font-semibold text-ink mb-1.5">
-                ایمیل شما (اختیاری)
-              </label>
-              <input
-                id="unproduced-guest-email"
-                type="email"
-                dir="ltr"
-                {...register('submitter_email')}
-                className={`${inputClass} text-start`}
-                placeholder="example@email.com"
-              />
-              <FieldError id="unproduced-guest-email-error" message={errors.submitter_email?.message} />
-            </div>
-          </div>
-        )}
+        {!user && <PlaySubmitGuestAttribution idPrefix="unproduced" />}
 
-        {/* Form Actions */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-border">
           <button
             type="button"
-            onClick={() => {
-              clearDraft();
-              clearSelectedFile();
-              lastAutoLatinRef.current = '';
-              lastAutoTranslatorLatinRef.current = '';
-              skipNextSaveRef.current = true;
-              reset(EMPTY_UNPRODUCED_VALUES);
-              toast.info('فرم پاک شد.');
-            }}
+            onClick={() => resetEntireForm('فرم پاک شد.')}
             className="min-h-[44px] px-4 py-2.5 bg-surface hover:bg-subtle border border-border-strong text-ink-muted hover:text-ink rounded-xl text-sm font-semibold transition-colors cursor-pointer"
           >
             پاک کردن فرم

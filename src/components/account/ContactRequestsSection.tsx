@@ -439,10 +439,18 @@ export default function ContactRequestsSection({
                     req.edition_id && (
                       <div className="flex flex-wrap items-center gap-2 pt-0.5">
                         {isEditionMarkedLent(req.edition_id) ? (
-                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-warning">
-                            <Handshake className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-                            <span>ثبت شد: امانت داده شده</span>
-                          </span>
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
+                            <span className="inline-flex items-center gap-1.5 font-semibold text-warning">
+                              <Handshake className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                              <span>ثبت شد: امانت داده شده</span>
+                            </span>
+                            <Link
+                              to="/library?tab=lending"
+                              className="font-semibold text-accent hover:underline"
+                            >
+                              مدیریت در داشبورد امانت‌ها
+                            </Link>
+                          </div>
                         ) : (
                           <button
                             type="button"

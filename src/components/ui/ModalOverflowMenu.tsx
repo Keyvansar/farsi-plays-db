@@ -1,6 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MoreHorizontal } from 'lucide-react';
+import {
+  getMenuItems,
+  handleMenuPanelKeyDown,
+  shouldCloseOnContainerBlur,
+} from '../../utils/menuKeyboard';
 
 export interface ModalOverflowMenuItem {
   key: string;
@@ -27,9 +32,25 @@ export default function ModalOverflowMenu({
 }: ModalOverflowMenuProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const pendingFocusRef = useRef<'first' | 'last' | null>(null);
+  const menuId = useId();
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      pendingFocusRef.current = null;
+      return;
+    }
+
+    if (pendingFocusRef.current) {
+      const targetPos = pendingFocusRef.current;
+      pendingFocusRef.current = null;
+      const items = getMenuItems(menuRef.current);
+      if (items.length > 0) {
+        (targetPos === 'last' ? items[items.length - 1] : items[0])?.focus();
+      }
+    }
 
     const handlePointerDown = (event: MouseEvent | TouchEvent) => {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
@@ -40,8 +61,10 @@ export default function ModalOverflowMenu({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.stopPropagation();
+        event.stopImmediatePropagation();
         event.preventDefault();
         setOpen(false);
+        triggerRef.current?.focus();
       }
     };
 
@@ -65,13 +88,38 @@ export default function ModalOverflowMenu({
   };
 
   return (
-    <div ref={containerRef} className={`relative shrink-0 ${className}`}>
+    <div
+      ref={containerRef}
+      className={`relative shrink-0 ${className}`}
+      onBlur={(event) => {
+        if (open && shouldCloseOnContainerBlur(containerRef.current, event.relatedTarget)) {
+          setOpen(false);
+        }
+      }}
+    >
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen((prev) => !prev)}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            const targetPos = event.key === 'ArrowUp' ? 'last' : 'first';
+            if (!open) {
+              pendingFocusRef.current = targetPos;
+              setOpen(true);
+            } else {
+              const items = getMenuItems(menuRef.current);
+              if (items.length > 0) {
+                (targetPos === 'last' ? items[items.length - 1] : items[0])?.focus();
+              }
+            }
+          }
+        }}
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-controls={menuId}
         className={`w-11 h-11 inline-flex items-center justify-center rounded-xl border transition-colors duration-150 cursor-pointer ${
           open
             ? 'border-accent bg-accent-soft text-accent'
@@ -83,8 +131,16 @@ export default function ModalOverflowMenu({
 
       {open && (
         <div
+          ref={menuRef}
+          id={menuId}
           role="menu"
           aria-label={label}
+          onKeyDown={(event) => handleMenuPanelKeyDown(event, menuRef.current)}
+          onMouseDown={(event) => {
+            if (!(event.target instanceof HTMLElement) || !event.target.closest('a, button')) {
+              event.preventDefault();
+            }
+          }}
           className={`absolute end-0 w-56 rounded-xl border border-border bg-overlay shadow-[var(--shadow-overlay)] py-1.5 z-30 ${
             placement === 'bottom' ? 'top-full mt-2' : 'bottom-full mb-2'
           }`}

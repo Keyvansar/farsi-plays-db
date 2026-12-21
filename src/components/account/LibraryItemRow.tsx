@@ -244,7 +244,7 @@ export default function LibraryItemRow({
                 onQuickBookStatusChange(item.entry, nextVal);
               }
             }}
-            className="min-h-[36px] px-2.5 py-1 text-xs font-medium border border-border-strong rounded-lg bg-surface text-ink focus:border-accent"
+            className="min-h-[36px] px-2.5 py-1 text-xs font-medium border border-border-strong rounded-lg bg-surface text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           >
             <option value="">بدون وضعیت</option>
             {READING_STATUS_OPTIONS.map((opt) => (

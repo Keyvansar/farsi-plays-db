@@ -1,16 +1,7 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import {
-  BarChart3,
-  CalendarClock,
-  FolderPlus,
-  Library,
-  ListFilter,
-  RotateCcw,
-  Search,
-  Tag,
-} from 'lucide-react';
+import { Library, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { useMyLibrary } from '../../hooks/useUserAccount';
 import {
@@ -21,11 +12,17 @@ import {
 } from './accountActions';
 import LibraryEntryModal from './LibraryEntryModal';
 import BookLibraryEntryModal from './BookLibraryEntryModal';
+import LibraryLendingSection, { type LendingDashboardSubView } from './LibraryLendingSection';
 import LibraryStatsSection from './LibraryStatsSection';
 import LibraryCreateForms from './LibraryCreateForms';
 import LibraryTaxonomyFilters from './LibraryTaxonomyFilters';
 import LibraryItemRow, { type UnifiedLibraryItem } from './LibraryItemRow';
-import { formatPersianNumber, mirrorHorizontalInRTL } from '../../utils/bilingual';
+import LibraryHeaderAndTabs from './LibraryHeaderAndTabs';
+import LibraryShelfToolbar, {
+  type ItemTypeFilter,
+  type LibrarySortMode,
+  type ShelfFilter,
+} from './LibraryShelfToolbar';
 import { getTodayIsoDate } from '../../utils/jalaliDate';
 import { normalizeFarsi } from '../../utils/textUtils';
 import { invalidateAccountQueries } from '../../utils/cacheInvalidation';
@@ -37,28 +34,17 @@ import type {
   UserPersonalTag,
 } from '../../types';
 
-type ShelfFilter = 'all' | 'owned' | 'lendable' | 'lent' | ReadingStatus;
-type ItemTypeFilter = 'all' | 'plays' | 'books';
-type LibraryViewTab = 'list' | 'stats';
-type LibrarySortMode = 'updated' | 'read_date' | 'title';
+export type LibraryViewTab = 'list' | 'lending' | 'stats';
 
 interface PersonalLibrarySectionProps {
   userId: string;
   compactHeader?: boolean;
   initialView?: LibraryViewTab;
+  onViewChange?: (view: LibraryViewTab) => void;
+  initialLendingSubView?: LendingDashboardSubView;
+  onLendingSubViewChange?: (subView: LendingDashboardSubView) => void;
   ownerDisplayName?: string;
 }
-
-const SHELF_TABS: Array<{ id: ShelfFilter; label: string }> = [
-  { id: 'all', label: 'همه' },
-  { id: 'owned', label: 'دارم' },
-  { id: 'lendable', label: 'موجود برای امانت' },
-  { id: 'lent', label: 'امانت داده شده' },
-  { id: 'reading', label: 'در حال خواندن' },
-  { id: 'want_to_read', label: 'می‌خواهم بخوانم' },
-  { id: 'read', label: 'خوانده‌ام' },
-  { id: 'dropped', label: 'رها شده' },
-];
 
 function computeAutoFillDates(
   autoFillEnabled: boolean,
@@ -89,11 +75,24 @@ export default function PersonalLibrarySection({
   userId,
   compactHeader = false,
   initialView = 'list',
+  onViewChange,
+  initialLendingSubView = 'lent',
+  onLendingSubViewChange,
   ownerDisplayName,
 }: PersonalLibrarySectionProps) {
   const queryClient = useQueryClient();
   const { data, isLoading, isError, error, refetch } = useMyLibrary(userId);
-  const [activeView, setActiveView] = useState<LibraryViewTab>(initialView);
+  const [uncontrolledView, setUncontrolledView] = useState<LibraryViewTab>(initialView);
+  const activeView = onViewChange ? initialView : uncontrolledView;
+
+  const setActiveView = (nextView: LibraryViewTab) => {
+    if (onViewChange) {
+      onViewChange(nextView);
+    } else {
+      setUncontrolledView(nextView);
+    }
+  };
+
   const [itemType, setItemType] = useState<ItemTypeFilter>('all');
   const [shelf, setShelf] = useState<ShelfFilter>('all');
   const [activeListId, setActiveListId] = useState<string | null>(null);
@@ -107,9 +106,6 @@ export default function PersonalLibrarySection({
 
   const [showNewListForm, setShowNewListForm] = useState(false);
   const [showNewTagForm, setShowNewTagForm] = useState(false);
-
-  const shelfRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const viewTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const entries = useMemo(() => data?.entries || [], [data]);
   const bookEntries = useMemo(() => data?.book_entries || [], [data]);
@@ -153,8 +149,6 @@ export default function PersonalLibrarySection({
     const c: Record<ShelfFilter, number> = {
       all: unifiedItems.length,
       owned: 0,
-      lendable: 0,
-      lent: 0,
       want_to_read: 0,
       reading: 0,
       read: 0,
@@ -162,10 +156,6 @@ export default function PersonalLibrarySection({
     };
     for (const item of unifiedItems) {
       if (item.entry.is_owned) c.owned += 1;
-      if (item.kind === 'play' && item.entry.is_owned) {
-        if (item.entry.lending_status === 'available') c.lendable += 1;
-        if (item.entry.lending_status === 'lent') c.lent += 1;
-      }
       if (item.entry.reading_status) c[item.entry.reading_status] += 1;
     }
     return c;
@@ -173,6 +163,11 @@ export default function PersonalLibrarySection({
 
   const readPlaysCount = useMemo(
     () => entries.filter((e) => e.reading_status === 'read').length,
+    [entries]
+  );
+
+  const checkedOutPlaysCount = useMemo(
+    () => entries.filter((e) => e.is_owned && e.lending_status === 'lent').length,
     [entries]
   );
 
@@ -185,25 +180,7 @@ export default function PersonalLibrarySection({
       if (activeListId && !entry.list_ids.includes(activeListId)) return false;
       if (activeTagId && !entryTagIds.includes(activeTagId)) return false;
       if (shelf === 'owned' && !entry.is_owned) return false;
-      if (
-        shelf === 'lendable' &&
-        !(item.kind === 'play' && item.entry.is_owned && item.entry.lending_status === 'available')
-      ) {
-        return false;
-      }
-      if (
-        shelf === 'lent' &&
-        !(item.kind === 'play' && item.entry.is_owned && item.entry.lending_status === 'lent')
-      ) {
-        return false;
-      }
-      if (
-        shelf !== 'all' &&
-        shelf !== 'owned' &&
-        shelf !== 'lendable' &&
-        shelf !== 'lent' &&
-        entry.reading_status !== shelf
-      ) {
+      if (shelf !== 'all' && shelf !== 'owned' && entry.reading_status !== shelf) {
         return false;
       }
 
@@ -252,26 +229,6 @@ export default function PersonalLibrarySection({
     }
     return matched;
   }, [unifiedItems, shelf, activeListId, activeTagId, searchTerm, sortMode, listNameById, tagById]);
-
-  const handleViewTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
-    const dir = mirrorHorizontalInRTL(e.key, e.currentTarget);
-    if (!dir) return;
-    e.preventDefault();
-    const nextIdx = (idx + 1) % 2;
-    const nextView: LibraryViewTab = nextIdx === 0 ? 'list' : 'stats';
-    setActiveView(nextView);
-    viewTabRefs.current[nextIdx]?.focus();
-  };
-
-  const handleShelfKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
-    const dir = mirrorHorizontalInRTL(e.key, e.currentTarget);
-    if (!dir) return;
-    e.preventDefault();
-    const nextIdx =
-      dir === 'next' ? (idx + 1) % SHELF_TABS.length : (idx - 1 + SHELF_TABS.length) % SHELF_TABS.length;
-    setShelf(SHELF_TABS[nextIdx].id);
-    shelfRefs.current[nextIdx]?.focus();
-  };
 
   const handleQuickPlayStatusChange = async (
     entry: UserLibraryEntry,
@@ -400,114 +357,24 @@ export default function PersonalLibrarySection({
 
   return (
     <section className="space-y-5" dir="rtl" aria-labelledby="personal-library-heading">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <div>
-          {compactHeader ? (
-            <h2 id="personal-library-heading" className="text-lg font-bold text-ink">
-              کتابخانهٔ شخصی من
-            </h2>
-          ) : (
-            <h1 id="personal-library-heading" className="text-2xl font-bold text-ink">
-              کتابخانهٔ شخصی من
-            </h1>
-          )}
-          <p className="text-xs text-ink-muted mt-0.5">
-            مدیریت نمایشنامه‌ها و کتاب‌های شخصی با دسته‌بندی‌ها، برچسب‌های خصوصی، تاریخ مطالعهٔ شمسی و گزارش‌های تحلیلی.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {activeView === 'list' && (
-            <>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowNewListForm((prev) => !prev);
-                  setShowNewTagForm(false);
-                }}
-                className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-border-strong bg-surface hover:bg-subtle text-xs font-semibold text-ink inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <FolderPlus className="w-3.5 h-3.5 text-accent" strokeWidth={1.75} aria-hidden="true" />
-                <span>دسته‌بندی جدید</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowNewTagForm((prev) => !prev);
-                  setShowNewListForm(false);
-                }}
-                className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-border-strong bg-surface hover:bg-subtle text-xs font-semibold text-ink inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <Tag className="w-3.5 h-3.5 text-accent" strokeWidth={1.75} aria-hidden="true" />
-                <span>برچسب جدید</span>
-              </button>
-            </>
-          )}
-          <Link
-            to="/"
-            className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-accent text-accent-fg hover:bg-accent-hover text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
-          >
-            <Search className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
-            <span>افزودن از کاتالوگ</span>
-          </Link>
-        </div>
-      </div>
-
-      {/* Top-Level Library Mode Tabs: فهرست کتابخانه | آمار و گزارش‌ها */}
-      {!migrationMissing && !isError && (
-        <div
-          role="tablist"
-          aria-label="بخش‌های کتابخانهٔ شخصی"
-          className="inline-flex items-center rounded-xl bg-subtle border border-border p-1 gap-1 print:hidden"
-        >
-          <button
-            ref={(el) => {
-              viewTabRefs.current[0] = el;
-            }}
-            type="button"
-            role="tab"
-            aria-selected={activeView === 'list'}
-            tabIndex={activeView === 'list' ? 0 : -1}
-            onClick={() => setActiveView('list')}
-            onKeyDown={(e) => handleViewTabKeyDown(e, 0)}
-            className={`min-h-[38px] px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
-              activeView === 'list'
-                ? 'bg-surface text-ink shadow-xs'
-                : 'text-ink-muted hover:text-ink'
-            }`}
-          >
-            <Library className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            <span>فهرست کتابخانه</span>
-            {!isLoading && (
-              <span className="text-xs opacity-75">({formatPersianNumber(totalLibraryItems)})</span>
-            )}
-          </button>
-
-          <button
-            ref={(el) => {
-              viewTabRefs.current[1] = el;
-            }}
-            type="button"
-            role="tab"
-            aria-selected={activeView === 'stats'}
-            tabIndex={activeView === 'stats' ? 0 : -1}
-            onClick={() => setActiveView('stats')}
-            onKeyDown={(e) => handleViewTabKeyDown(e, 1)}
-            className={`min-h-[38px] px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
-              activeView === 'stats'
-                ? 'bg-surface text-ink shadow-xs'
-                : 'text-ink-muted hover:text-ink'
-            }`}
-          >
-            <BarChart3 className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            <span>آمار و گزارش‌ها</span>
-            {!isLoading && readPlaysCount > 0 && (
-              <span className="text-xs opacity-75">({formatPersianNumber(readPlaysCount)})</span>
-            )}
-          </button>
-        </div>
-      )}
+      <LibraryHeaderAndTabs
+        compactHeader={compactHeader}
+        activeView={activeView}
+        onSelectView={setActiveView}
+        showTabs={!migrationMissing && !isError}
+        isLoading={isLoading}
+        totalLibraryItems={totalLibraryItems}
+        checkedOutPlaysCount={checkedOutPlaysCount}
+        readPlaysCount={readPlaysCount}
+        onToggleNewListForm={() => {
+          setShowNewListForm((prev) => !prev);
+          setShowNewTagForm(false);
+        }}
+        onToggleNewTagForm={() => {
+          setShowNewTagForm((prev) => !prev);
+          setShowNewListForm(false);
+        }}
+      />
 
       {activeView === 'list' && (
         <LibraryCreateForms
@@ -519,7 +386,6 @@ export default function PersonalLibrarySection({
         />
       )}
 
-      {/* Migration Pending / Error State */}
       {migrationMissing ? (
         <div role="alert" className="surface-card rounded-xl p-5 space-y-2 border-warning/40">
           <p className="text-sm font-bold text-warning">
@@ -544,6 +410,28 @@ export default function PersonalLibrarySection({
             <span>تلاش مجدد</span>
           </button>
         </div>
+      ) : activeView === 'lending' ? (
+        isLoading ? (
+          <div className="space-y-4 animate-pulse" role="status" aria-live="polite">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="h-24 rounded-xl bg-subtle" />
+              <div className="h-24 rounded-xl bg-subtle" />
+              <div className="h-24 rounded-xl bg-subtle" />
+              <div className="h-24 rounded-xl bg-subtle" />
+            </div>
+            <div className="h-52 rounded-xl bg-subtle" />
+            <div className="h-44 rounded-xl bg-subtle" />
+          </div>
+        ) : (
+          <LibraryLendingSection
+            userId={userId}
+            entries={entries}
+            onEditEntry={setEditTarget}
+            onSwitchToLibraryList={() => setActiveView('list')}
+            initialSubView={initialLendingSubView}
+            onSubViewChange={onLendingSubViewChange}
+          />
+        )
       ) : activeView === 'stats' ? (
         isLoading ? (
           <div className="space-y-4 animate-pulse" role="status" aria-live="polite">
@@ -577,124 +465,24 @@ export default function PersonalLibrarySection({
         )
       ) : (
         <div className="surface-card rounded-xl p-4 sm:p-5 space-y-4">
-          {/* Item Type Switcher (All / Plays / Books) + Shelf Filter Tabs */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-border">
-            <div
-              role="tablist"
-              aria-label="قفسه‌های کتابخانه"
-              className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0"
-            >
-              {SHELF_TABS.map((tab, idx) => {
-                const active = shelf === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    ref={(el) => {
-                      shelfRefs.current[idx] = el;
-                    }}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    tabIndex={active ? 0 : -1}
-                    onClick={() => setShelf(tab.id)}
-                    onKeyDown={(e) => handleShelfKeyDown(e, idx)}
-                    className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors cursor-pointer tabular-nums ${
-                      active
-                        ? 'bg-accent-soft text-accent'
-                        : 'text-ink-muted hover:text-ink hover:bg-subtle'
-                    }`}
-                  >
-                    <span>{tab.label}</span>
-                    {!isLoading && (
-                      <span className="text-xs opacity-75">
-                        ({formatPersianNumber(counts[tab.id])})
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div
-              role="group"
-              aria-label="فیلتر نوع اثر در کتابخانه"
-              className="inline-flex items-center rounded-lg bg-subtle border border-border p-0.5 gap-0.5 self-start sm:self-auto shrink-0"
-            >
-              {(
-                [
-                  { id: 'all', label: 'همه', count: totalLibraryItems },
-                  { id: 'plays', label: 'نمایشنامه‌ها', count: entries.length },
-                  { id: 'books', label: 'کتاب‌ها', count: bookEntries.length },
-                ] as const
-              ).map((opt) => {
-                const active = itemType === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setItemType(opt.id)}
-                    className={`min-h-[32px] px-2.5 py-1 rounded-md text-xs font-semibold whitespace-nowrap tabular-nums transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-surface text-ink shadow-xs'
-                        : 'text-ink-muted hover:text-ink'
-                    }`}
-                  >
-                    {opt.label}
-                    {!isLoading && (
-                      <span className="ms-1 opacity-75">({formatPersianNumber(opt.count)})</span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Search + Sort + Auto-Fill Dates Row */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div className="relative flex-1 max-w-md">
-              <Search
-                className="w-4 h-4 text-ink-muted absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="جست‌وجو در عنوان، نویسنده، برچسب، دسته‌بندی یا یادداشت..."
-                className="w-full min-h-[40px] ps-9 pe-3 py-2 text-xs sm:text-sm border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20"
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex items-center gap-1.5">
-                <ListFilter className="w-3.5 h-3.5 text-ink-muted shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                <select
-                  aria-label="مرتب‌سازی کتابخانه"
-                  value={sortMode}
-                  onChange={(e) => setSortMode(e.target.value as LibrarySortMode)}
-                  className="min-h-[38px] px-2.5 py-1 text-xs font-medium border border-border-strong rounded-lg bg-surface text-ink focus:border-accent"
-                >
-                  <option value="updated">آخرین تغییر</option>
-                  <option value="read_date">جدیدترین تاریخ مطالعه</option>
-                  <option value="title">عنوان (الفبایی)</option>
-                </select>
-              </div>
-
-              <label className="inline-flex items-center gap-1.5 min-h-[38px] px-2.5 py-1 rounded-lg border border-border bg-subtle/40 text-xs text-ink-muted cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={preferences.auto_fill_reading_dates}
-                  disabled={savingAutoFill}
-                  onChange={() => void handleToggleAutoFillDates()}
-                  className="w-3.5 h-3.5 rounded accent-accent"
-                />
-                <CalendarClock className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                <span className="whitespace-nowrap">ثبت خودکار تاریخ مطالعه</span>
-              </label>
-            </div>
-          </div>
+          <LibraryShelfToolbar
+            isLoading={isLoading}
+            shelf={shelf}
+            onSelectShelf={setShelf}
+            counts={counts}
+            itemType={itemType}
+            onSelectItemType={setItemType}
+            totalLibraryItems={totalLibraryItems}
+            playsCount={entries.length}
+            booksCount={bookEntries.length}
+            searchTerm={searchTerm}
+            onSearchTermChange={setSearchTerm}
+            sortMode={sortMode}
+            onSortModeChange={setSortMode}
+            autoFillDates={preferences.auto_fill_reading_dates}
+            savingAutoFill={savingAutoFill}
+            onToggleAutoFillDates={() => void handleToggleAutoFillDates()}
+          />
 
           <LibraryTaxonomyFilters
             lists={lists}
@@ -705,7 +493,6 @@ export default function PersonalLibrarySection({
             onSelectTagId={setActiveTagId}
           />
 
-          {/* Unified Entries List (Plays & Books) */}
           {isLoading ? (
             <div className="space-y-3 animate-pulse" role="status" aria-live="polite">
               <div className="h-20 rounded-xl bg-subtle" />

@@ -46,7 +46,7 @@ export default function Modal({
       if (dialog && typeof dialog.close === 'function' && dialog.open) {
         dialog.close();
       }
-      if (previouslyFocused.current instanceof HTMLElement) {
+      if (previouslyFocused.current instanceof HTMLElement && previouslyFocused.current.isConnected) {
         previouslyFocused.current.focus();
       }
     };
@@ -66,6 +66,13 @@ export default function Modal({
       onCancel={(e) => {
         e.preventDefault();
         if (!hideClose) onClose();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && !e.defaultPrevented && !hideClose) {
+          e.preventDefault();
+          e.stopPropagation();
+          onClose();
+        }
       }}
       onClick={handleBackdropClick}
       className={`app-dialog rounded-2xl ${maxWidth} w-[calc(100vw-1rem)] sm:w-[calc(100vw-2rem)] overflow-hidden`}

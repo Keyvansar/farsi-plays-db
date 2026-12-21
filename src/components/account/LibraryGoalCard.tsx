@@ -124,7 +124,7 @@ export default function LibraryGoalCard({
                 onChange={(e) => setGoalPlaysInput(e.target.value)}
                 placeholder="مثلاً ۲۴"
                 required
-                className="w-full min-h-[40px] px-3 py-2 text-sm border border-border-strong rounded-lg bg-surface text-ink tabular-nums focus:border-accent"
+                className="w-full min-h-[40px] px-3 py-2 text-sm border border-border-strong rounded-lg bg-surface text-ink tabular-nums focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
               />
             </div>
             <div>
@@ -138,7 +138,7 @@ export default function LibraryGoalCard({
                 value={goalPagesInput}
                 onChange={(e) => setGoalPagesInput(e.target.value)}
                 placeholder="مثلاً ۲۵۰۰"
-                className="w-full min-h-[40px] px-3 py-2 text-sm border border-border-strong rounded-lg bg-surface text-ink tabular-nums focus:border-accent"
+                className="w-full min-h-[40px] px-3 py-2 text-sm border border-border-strong rounded-lg bg-surface text-ink tabular-nums focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
               />
             </div>
           </div>

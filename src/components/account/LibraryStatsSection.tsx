@@ -145,7 +145,7 @@ export default function LibraryStatsSection({
               setSelectedYear(v === 'all' ? 'all' : Number(v));
               setHighlightedMonthKey(null);
             }}
-            className="min-h-[40px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface text-xs sm:text-sm font-semibold text-ink tabular-nums focus:border-accent"
+            className="min-h-[40px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface text-xs sm:text-sm font-semibold text-ink tabular-nums focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           >
             {report.availableYears.map((y) => (
               <option key={y} value={String(y)}>

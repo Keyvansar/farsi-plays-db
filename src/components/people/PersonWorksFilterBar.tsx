@@ -70,7 +70,7 @@ export default function PersonWorksFilterBar({
                 : 'فیلتر در عنوان، ناشر، نویسنده یا مترجم…'
             }
             aria-label="فیلتر متنی در آثار"
-            className="w-full min-h-[38px] ps-9 pe-10 py-1.5 border border-border rounded-lg bg-surface text-sm text-ink placeholder:text-ink-muted focus:border-accent"
+            className="w-full min-h-[38px] ps-9 pe-10 py-1.5 border border-border rounded-lg bg-surface text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           />
           {filterText && (
             <button
@@ -89,7 +89,7 @@ export default function PersonWorksFilterBar({
             value={filterPublisher}
             onChange={(e) => onFilterPublisherChange(e.target.value)}
             aria-label="فیلتر بر اساس ناشر"
-            className="min-h-[38px] px-2.5 py-1.5 border border-border rounded-lg text-xs font-medium bg-surface text-ink focus:border-accent cursor-pointer"
+            className="min-h-[38px] px-2.5 py-1.5 border border-border rounded-lg text-xs font-medium bg-surface text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 cursor-pointer"
           >
             <option value="">همهٔ ناشران</option>
             {publisherOptions.map((pub) => (
@@ -106,7 +106,7 @@ export default function PersonWorksFilterBar({
               value={filterStatus}
               onChange={(e) => onFilterStatusChange(e.target.value)}
               aria-label="فیلتر بر اساس وضعیت انتشار"
-              className="min-h-[38px] px-2.5 py-1.5 border border-border rounded-lg text-xs font-medium bg-surface text-ink focus:border-accent cursor-pointer"
+              className="min-h-[38px] px-2.5 py-1.5 border border-border rounded-lg text-xs font-medium bg-surface text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 cursor-pointer"
             >
               <option value="all">همهٔ وضعیت‌ها</option>
               {PUBLICATION_STATUS_OPTIONS.map((opt) => (

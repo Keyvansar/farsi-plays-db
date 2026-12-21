@@ -18,12 +18,14 @@ const createPersonalTagMock = vi.fn();
 const deletePersonalTagMock = vi.fn();
 const upsertReadingGoalMock = vi.fn();
 const upsertUserProfileMock = vi.fn();
+const fetchMyContactRequestsMock = vi.fn();
 
 vi.mock('sonner', () => ({
   toast: {
     error: vi.fn(),
     success: vi.fn(),
     warning: vi.fn(),
+    info: vi.fn(),
   },
 }));
 
@@ -32,6 +34,7 @@ vi.mock('./accountActions', async () => {
   return {
     ...actual,
     fetchMyLibrary: () => fetchMyLibraryMock(),
+    fetchMyContactRequests: () => fetchMyContactRequestsMock(),
     upsertLibraryEntry: (...args: unknown[]) => upsertLibraryEntryMock(...args),
     upsertBookLibraryEntry: (...args: unknown[]) => upsertBookLibraryEntryMock(...args),
     createReadingList: (...args: unknown[]) => createReadingListMock(...args),
@@ -214,6 +217,7 @@ describe('PersonalLibrarySection', () => {
     });
     upsertReadingGoalMock.mockResolvedValue({ solar_year: 1405, target_plays: 24, target_pages: null });
     upsertUserProfileMock.mockResolvedValue({ user_id: 'user-1', show_reading_stats_publicly: true });
+    fetchMyContactRequestsMock.mockResolvedValue({ success: true, incoming: [], outgoing: [] });
   });
 
   it('renders plays and books, and filters by shelf status and owned mark', async () => {
@@ -399,5 +403,19 @@ describe('PersonalLibrarySection', () => {
     expect(csv).toContain('برچسب‌های شخصی');
     expect(csv).toContain('مونولوگ‌های تمرین');
     expect(csv).toContain('#کمدی سیاه');
+  });
+
+  it('opens the dedicated lending dashboard tab and shows owned physical copies', async () => {
+    const user = userEvent.setup();
+    renderLibrary();
+
+    expect(await screen.findByText('مرگ یزدگرد')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: /امانت‌ها/ }));
+
+    expect(screen.getByRole('heading', { name: /نسخه‌های امانت‌داده‌شده/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /مدیریت وضعیت امانت نسخه‌های شخصی/ })).toBeInTheDocument();
+    expect(screen.getByText('مرگ یزدگرد')).toBeInTheDocument();
+    expect(screen.getByText('در انتظار گودو')).toBeInTheDocument();
   });
 });

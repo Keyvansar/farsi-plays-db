@@ -273,7 +273,7 @@ function LoginForm() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted focus:border-accent transition-colors duration-150 text-start"
+                className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors duration-150 text-start"
               />
             </div>
 
@@ -366,7 +366,7 @@ function LoginForm() {
               required
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted focus:border-accent transition-colors duration-150"
+              className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors duration-150"
             />
           </div>
         )}
@@ -384,7 +384,7 @@ function LoginForm() {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted focus:border-accent transition-colors duration-150 text-start"
+            className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors duration-150 text-start"
           />
         </div>
 
@@ -416,7 +416,7 @@ function LoginForm() {
             minLength={isSignup ? 6 : undefined}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted focus:border-accent transition-colors duration-150 text-start"
+            className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors duration-150 text-start"
           />
         </div>
 
@@ -435,7 +435,7 @@ function LoginForm() {
               minLength={6}
               value={passwordConfirm}
               onChange={(e) => setPasswordConfirm(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted focus:border-accent transition-colors duration-150 text-start"
+              className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors duration-150 text-start"
             />
           </div>
         )}

@@ -222,7 +222,7 @@ export default function QuickSearchModal({ onClose }: QuickSearchModalProps) {
       if (dialog && typeof dialog.close === 'function' && dialog.open) {
         dialog.close();
       }
-      if (previouslyFocused.current instanceof HTMLElement) {
+      if (previouslyFocused.current instanceof HTMLElement && previouslyFocused.current.isConnected) {
         previouslyFocused.current.focus();
       }
     };
@@ -271,6 +271,14 @@ export default function QuickSearchModal({ onClose }: QuickSearchModalProps) {
       if (flatItems.length === 0) return;
       e.preventDefault();
       setActiveIndex((prev) => (prev - 1 + flatItems.length) % flatItems.length);
+    } else if (e.key === 'Home') {
+      if (flatItems.length === 0) return;
+      e.preventDefault();
+      setActiveIndex(0);
+    } else if (e.key === 'End') {
+      if (flatItems.length === 0) return;
+      e.preventDefault();
+      setActiveIndex(flatItems.length - 1);
     } else if (e.key === 'Enter') {
       e.preventDefault();
       const target = flatItems[clampedIndex];
@@ -307,9 +315,12 @@ export default function QuickSearchModal({ onClose }: QuickSearchModalProps) {
             return (
               <button
                 key={item.id}
+                id={`quick-search-opt-${idx}`}
                 type="button"
                 role="option"
+                tabIndex={-1}
                 aria-selected={active}
+                onMouseDown={(e) => e.preventDefault()}
                 onMouseEnter={() => setActiveIndex(idx)}
                 onClick={() => selectItem(item)}
                 className={`w-full px-4 py-2.5 text-start flex items-center justify-between gap-3 transition-colors duration-100 cursor-pointer ${
@@ -371,6 +382,13 @@ export default function QuickSearchModal({ onClose }: QuickSearchModalProps) {
         e.preventDefault();
         onClose();
       }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && !e.defaultPrevented) {
+          e.preventDefault();
+          e.stopPropagation();
+          onClose();
+        }
+      }}
       onClick={handleBackdropClick}
       className="app-dialog rounded-2xl max-w-xl w-[calc(100vw-2rem)] overflow-hidden"
     >
@@ -388,6 +406,10 @@ export default function QuickSearchModal({ onClose }: QuickSearchModalProps) {
             role="combobox"
             aria-expanded="true"
             aria-controls="quick-search-listbox"
+            aria-autocomplete="list"
+            aria-activedescendant={
+              flatItems.length > 0 ? `quick-search-opt-${clampedIndex}` : undefined
+            }
             aria-label="جست‌وجوی سریع در نمایشنامه‌ها، پدیدآورندگان و ناشران"
             value={query}
             onChange={(e) => {
@@ -441,9 +463,12 @@ export default function QuickSearchModal({ onClose }: QuickSearchModalProps) {
                 return (
                   <button
                     key={sc.id}
+                    id={`quick-search-opt-${idx}`}
                     type="button"
                     role="option"
+                    tabIndex={-1}
                     aria-selected={active}
+                    onMouseDown={(e) => e.preventDefault()}
                     onMouseEnter={() => setActiveIndex(idx)}
                     onClick={() => selectItem(sc)}
                     className={`w-full px-4 py-2.5 text-start flex items-center justify-between gap-3 transition-colors duration-100 cursor-pointer ${
@@ -481,9 +506,12 @@ export default function QuickSearchModal({ onClose }: QuickSearchModalProps) {
               {allResultsItem && (
                 <div className="py-1.5">
                   <button
+                    id={`quick-search-opt-${allResultsIdx}`}
                     type="button"
                     role="option"
+                    tabIndex={-1}
                     aria-selected={allResultsIdx === clampedIndex}
+                    onMouseDown={(e) => e.preventDefault()}
                     onMouseEnter={() => setActiveIndex(allResultsIdx)}
                     onClick={() => selectItem(allResultsItem)}
                     className={`w-full px-4 py-2.5 text-start flex items-center justify-between gap-3 text-xs font-semibold transition-colors duration-100 cursor-pointer ${
