@@ -148,7 +148,7 @@ export default function LibraryItemRow({
               item.entry.lending_status !== 'private' && (
                 <span
                   className={`inline-flex items-center gap-1 text-xs font-semibold ${
-                    item.entry.lending_status === 'available' ? 'text-accent' : 'text-warning'
+                    item.entry.lending_status === 'available' ? 'text-success' : 'text-warning'
                   }`}
                 >
                   <Handshake className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />

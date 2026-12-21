@@ -127,7 +127,7 @@ export default function AdminUsersTab({
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="جستجو بر اساس نام، ایمیل یا شهر…"
             aria-label="جستجو در کاربران"
-            className="w-full min-h-[40px] ps-9 pe-3 py-1.5 rounded-lg border border-border-strong bg-canvas text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:border-accent"
+            className="w-full min-h-[40px] ps-9 pe-3 py-1.5 rounded-lg border border-border-strong bg-canvas text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           />
         </div>
 
@@ -154,7 +154,7 @@ export default function AdminUsersTab({
               >
                 {item.label}
                 {typeof count === 'number' && (
-                  <span className="ms-1 text-ink-subtle">({formatPersianNumber(count)})</span>
+                  <span className="ms-1 text-ink-muted">({formatPersianNumber(count)})</span>
                 )}
               </button>
             );
@@ -214,7 +214,7 @@ export default function AdminUsersTab({
                       <div className="font-semibold text-ink flex items-center gap-1.5">
                         <bdi>{u.display_name}</bdi>
                         {isSelf && (
-                          <span className="text-xs font-normal text-ink-subtle">(شما)</span>
+                          <span className="text-xs font-normal text-ink-muted">(شما)</span>
                         )}
                       </div>
                       <div className="text-xs text-ink-muted break-all">
@@ -352,7 +352,7 @@ export default function AdminUsersTab({
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="مثلاً: همکاری فعال در ویرایش و بررسی آثار…"
-                className="w-full px-3 py-2 border border-border-strong rounded-lg bg-canvas text-ink text-sm focus:outline-none focus:border-accent"
+                className="w-full px-3 py-2 border border-border-strong rounded-lg bg-canvas text-ink text-sm focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
               />
             </div>
 

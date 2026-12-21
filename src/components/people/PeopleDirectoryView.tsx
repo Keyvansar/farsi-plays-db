@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { usePageMeta } from '../../hooks/usePageMeta';
 import { useSearchSuggestions } from '../../hooks/useSearchSuggestions';
 import { getPersonProfilePath, getPersonRoleLabel } from '../../constants/editionConstants';
 import { formatPersianNumber, mirrorHorizontalInRTL } from '../../utils/bilingual';
@@ -167,6 +168,11 @@ export default function PeopleDirectoryView() {
   const searchTerm = searchParams.get('q') ?? '';
   const debouncedSearch = useDebouncedValue(searchTerm, 250);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  usePageMeta({
+    title: 'پدیدآورندگان و هنرمندان',
+    description: 'فهرست نمایشنامه‌نویسان، مترجمان و کارگردانان در بانک اطلاعات نمایشنامه‌های فارسی.',
+  });
 
   const updateParams = (
     nextRole: DirectoryRoleTab,

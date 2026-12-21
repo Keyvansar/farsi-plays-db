@@ -356,7 +356,6 @@ export default function AppHeader({
                 <button
                   ref={profileButtonRef}
                   type="button"
-                  aria-haspopup="menu"
                   aria-expanded={profileMenuOpen}
                   aria-controls="profile-dropdown-menu"
                   aria-label="منوی حساب کاربری"
@@ -389,9 +388,8 @@ export default function AppHeader({
                   />
                 </button>
 
-                <div
+                <nav
                   id="profile-dropdown-menu"
-                  role="menu"
                   aria-label="منوی پروفایل"
                   data-open={profileMenuOpen ? 'true' : 'false'}
                   aria-hidden={!profileMenuOpen}
@@ -400,7 +398,6 @@ export default function AppHeader({
                 >
                   <Link
                     to="/library"
-                    role="menuitem"
                     onClick={closeProfileMenu}
                     className={`flex items-center gap-2.5 px-3.5 py-2.5 text-sm font-medium transition-colors ${
                       isActive('/library')
@@ -414,7 +411,6 @@ export default function AppHeader({
 
                   <Link
                     to="/account"
-                    role="menuitem"
                     onClick={closeProfileMenu}
                     className={`flex items-center gap-2.5 px-3.5 py-2.5 text-sm font-medium transition-colors ${
                       isActive('/account')
@@ -428,15 +424,14 @@ export default function AppHeader({
 
                   {(canModerate || isAdmin) && (
                     <>
-                      <div className="my-1 border-t border-border" role="separator" />
-                      <p className="px-3.5 pt-1 pb-0.5 text-[11px] font-semibold text-ink-subtle">
+                      <div className="my-1 border-t border-border" aria-hidden="true" />
+                      <p className="px-3.5 pt-1 pb-0.5 text-[11px] font-semibold text-ink-muted">
                         {isAdmin ? 'مدیریت و نظارت' : 'نظارت'}
                       </p>
 
                       {canModerate && (
                         <Link
                           to="/moderate"
-                          role="menuitem"
                           onClick={closeProfileMenu}
                           className={`flex items-center gap-2.5 px-3.5 py-2.5 text-sm font-medium transition-colors ${
                             isActive('/moderate')
@@ -452,7 +447,6 @@ export default function AppHeader({
                       {isAdmin && (
                         <Link
                           to="/admin"
-                          role="menuitem"
                           onClick={closeProfileMenu}
                           className={`flex items-center gap-2.5 px-3.5 py-2.5 text-sm font-medium transition-colors ${
                             isActive('/admin')
@@ -467,11 +461,10 @@ export default function AppHeader({
                     </>
                   )}
 
-                  <div className="my-1 border-t border-border" role="separator" />
+                  <div className="my-1 border-t border-border" aria-hidden="true" />
 
                   <button
                     type="button"
-                    role="menuitem"
                     onClick={() => {
                       closeProfileMenu();
                       void onSignOut();
@@ -481,7 +474,7 @@ export default function AppHeader({
                     <LogOut className="w-4 h-4 shrink-0 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
                     <span>خروج</span>
                   </button>
-                </div>
+                </nav>
               </div>
             )}
 
@@ -528,7 +521,7 @@ export default function AppHeader({
             >
               {/* Explore group */}
               <div className="space-y-1">
-                <p className="px-2.5 text-[11px] font-bold text-ink-subtle">کاوش</p>
+                <p className="px-2.5 text-[11px] font-bold text-ink-muted">کاوش</p>
 
                 <Link
                   to="/works"
@@ -597,7 +590,7 @@ export default function AppHeader({
               {/* Personal group */}
               {user && (
                 <div className="space-y-1 pt-2.5 border-t border-border">
-                  <p className="px-2.5 text-[11px] font-bold text-ink-subtle">شخصی</p>
+                  <p className="px-2.5 text-[11px] font-bold text-ink-muted">شخصی</p>
                   <Link
                     to="/library"
                     onClick={closeMobileMenu}
@@ -623,7 +616,7 @@ export default function AppHeader({
               {/* Moderation & Admin group */}
               {user && (canModerate || isAdmin) && (
                 <div className="space-y-1 pt-2.5 border-t border-border">
-                  <p className="px-2.5 text-[11px] font-bold text-ink-subtle">
+                  <p className="px-2.5 text-[11px] font-bold text-ink-muted">
                     {isAdmin ? 'مدیریت و نظارت' : 'نظارت'}
                   </p>
                   {canModerate && (
@@ -662,7 +655,7 @@ export default function AppHeader({
 
               {/* Contribution & Info group */}
               <div className="space-y-1 pt-2.5 border-t border-border">
-                <p className="px-2.5 text-[11px] font-bold text-ink-subtle">مشارکت و اطلاعات</p>
+                <p className="px-2.5 text-[11px] font-bold text-ink-muted">مشارکت و اطلاعات</p>
                 <Link
                   to="/submit"
                   onClick={closeMobileMenu}

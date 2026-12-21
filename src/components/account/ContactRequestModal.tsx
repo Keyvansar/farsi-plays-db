@@ -74,7 +74,7 @@ export default function ContactRequestModal({
         editionId,
       });
       invalidateAccountQueries(queryClient);
-      toast.success('درخواست تماس شما ثبت شد. پاسخ در بخش «درخواست‌های تماس» حساب کاربری نمایش داده می‌شود.');
+      toast.success('درخواست تماس شما ثبت شد. پاسخ در بخش «درخواست‌های تماس و امانت» حساب کاربری نمایش داده می‌شود.');
       onSubmitted?.();
       onClose();
     } catch (err) {
@@ -133,7 +133,7 @@ export default function ContactRequestModal({
             id="contact-subject"
             value={subjectType}
             onChange={(e) => setSubjectType(e.target.value as ContactSubjectType)}
-            className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent"
+            className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           >
             {CONTACT_SUBJECT_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -156,7 +156,7 @@ export default function ContactRequestModal({
               value={requesterName}
               onChange={(e) => setRequesterName(e.target.value)}
               placeholder="مثلاً سارا کریمی"
-              className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent"
+              className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
             />
           </div>
 
@@ -171,7 +171,7 @@ export default function ContactRequestModal({
               value={requesterGroup}
               onChange={(e) => setRequesterGroup(e.target.value)}
               placeholder="مثلاً گروه تئاتر صحنه"
-              className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent"
+              className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
             />
           </div>
         </div>
@@ -188,7 +188,7 @@ export default function ContactRequestModal({
             value={requesterContact}
             onChange={(e) => setRequesterContact(e.target.value)}
             placeholder="ایمیل یا شناسهٔ ارتباطی شما"
-            className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent"
+            className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           />
           <p className="text-xs text-ink-muted mt-1">
             پاسخ علاوه بر این مسیر، در داشبورد حساب کاربری شما نیز ثبت می‌شود.
@@ -207,7 +207,7 @@ export default function ContactRequestModal({
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             placeholder="توضیح مختصری دربارهٔ خود، هدف تماس، زمان یا شهر اجرا و اطلاعاتی که لازم دارید بنویسید…"
-            className="w-full px-3 py-2.5 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent resize-y"
+            className="w-full px-3 py-2.5 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 resize-y"
           />
           <div className="flex justify-between text-xs text-ink-muted mt-1 tabular-nums">
             <span>دست‌کم ۱۰ کاراکتر</span>

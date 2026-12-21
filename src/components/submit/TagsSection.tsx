@@ -178,7 +178,7 @@ export default function TagsSection({ lockedFields = {} }: TagsSectionProps) {
             }
           }}
           placeholder="جستجو در برچسب‌های استاندارد یا نوشتن برچسب دلخواه (مثلاً: تراژدی، ابزورد، تک‌پرده‌ای)..."
-          className="flex-1 min-w-0 min-h-[40px] px-3 py-2 border border-border-strong rounded-lg bg-surface text-ink text-sm placeholder:text-ink-muted focus:outline-none focus:border-accent disabled:opacity-60"
+          className="flex-1 min-w-0 min-h-[40px] px-3 py-2 border border-border-strong rounded-lg bg-surface text-ink text-sm placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 disabled:opacity-60"
         />
         <button
           type="button"

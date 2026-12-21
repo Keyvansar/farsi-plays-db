@@ -9,6 +9,7 @@ import { editionSchema, type EditionFormData } from '../schemas/editionSchema';
 import { useCastTotal } from '../hooks/useCastTotal';
 import { useSubmitDraft } from '../hooks/useSubmitDraft';
 import { useDuplicateDetection, type DuplicateMode } from '../hooks/useDuplicateDetection';
+import { usePageMeta } from '../hooks/usePageMeta';
 import { useUserRole } from '../hooks/useUserRole';
 import {
   getUserRole,
@@ -115,6 +116,10 @@ export default function SubmitView({ user }: SubmitViewProps) {
   const { handleSubmit, watch, reset, setValue, control, getValues } = methods;
 
   // ===== HOOKS =====
+  usePageMeta({
+    title: 'ثبت اثر جدید',
+    description: 'افزودن نمایشنامه، مجموعه نمایشنامه یا اجرای صحنه‌ای جدید به بانک اطلاعات نمایشنامه‌های فارسی.',
+  });
   useCastTotal(control, setValue);
 
   const draft = useSubmitDraft(watch, reset, EMPTY_FORM_VALUES);

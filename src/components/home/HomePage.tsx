@@ -94,9 +94,8 @@ export default function HomePage() {
   const { stats, statsLoading, latestUpdate } = useHomeCatalogMeta();
 
   usePageMeta({
-    title: 'بانک اطلاعات نمایشنامه‌های فارسی',
     description:
-      'آرشیو آزاد و قابل جستجوی نمایشنامه‌های فارسی؛ برای پژوهشگران، دانشجویان و دراماتورژها.',
+      'آرشیو آزاد و قابل جست‌وجوی نمایشنامه‌های فارسی؛ برای پژوهشگران، دانشجویان و دراماتورژها.',
   });
 
   useEffect(() => {
@@ -212,15 +211,15 @@ export default function HomePage() {
           <p className="mt-3 text-sm sm:text-base text-ink-muted leading-relaxed text-balance">
             {isReturningUser
               ? 'آرشیو آزاد و قابل جست‌وجو برای پژوهشگران، دانشجویان و فعالان تئاتری'
-              : 'آرشیو آزاد و قابل جستجوی نمایشنامه‌های فارسی؛ برای پژوهشگران، دانشجویان و دراماتورژها'}
+              : 'آرشیو آزاد و قابل جست‌وجوی نمایشنامه‌های فارسی؛ برای پژوهشگران، دانشجویان و دراماتورژها'}
           </p>
         </header>
 
         {/* Primary Card Catalog Search Box with Inline Scope Menu */}
-        <form onSubmit={handleSubmit} role="search" aria-label="جستجو در پایگاه" className="w-full">
+        <form onSubmit={handleSubmit} role="search" aria-label="جست‌وجو در پایگاه" className="w-full">
           <div className="relative flex items-center rounded-xl border border-border bg-surface shadow-[0_1px_2px_oklch(0.19_0.009_225/0.04)] focus-within:border-accent/65 focus-within:ring-2 focus-within:ring-accent/12 transition-[border-color,box-shadow] duration-150">
             <Search
-              className="w-4 h-4 text-ink-muted/80 shrink-0 ms-3.5 pointer-events-none"
+              className="w-4 h-4 text-ink-muted shrink-0 ms-3.5 pointer-events-none"
               strokeWidth={1.75}
               aria-hidden="true"
             />
@@ -232,12 +231,12 @@ export default function HomePage() {
                 onClick={() => setScopeMenuOpen((prev) => !prev)}
                 aria-haspopup="listbox"
                 aria-expanded={scopeMenuOpen}
-                aria-label={`دامنهٔ جستجو: ${activeScopeMeta.label}`}
+                aria-label={`دامنهٔ جست‌وجو: ${activeScopeMeta.label}`}
                 className="inline-flex items-center gap-1 min-h-[36px] px-2 py-1 rounded-lg text-xs font-medium text-ink-muted hover:text-ink hover:bg-subtle/75 transition-colors duration-150 cursor-pointer whitespace-nowrap"
               >
                 <span>{activeScopeMeta.shortLabel}</span>
                 <ChevronDown
-                  className={`w-3.5 h-3.5 text-ink-muted/80 transition-transform duration-150 ${
+                  className={`w-3.5 h-3.5 text-ink-muted transition-transform duration-150 ${
                     scopeMenuOpen ? 'rotate-180' : ''
                   }`}
                   strokeWidth={1.75}
@@ -248,7 +247,7 @@ export default function HomePage() {
               {scopeMenuOpen && (
                 <div
                   role="listbox"
-                  aria-label="دامنهٔ جستجو"
+                  aria-label="دامنهٔ جست‌وجو"
                   className="absolute start-0 top-full mt-2 w-44 rounded-xl border border-border bg-overlay shadow-lg py-1 z-30"
                 >
                   {SCOPE_OPTIONS.map((item) => {
@@ -292,7 +291,7 @@ export default function HomePage() {
               data-placeholder-full={activeScopeMeta.placeholderFull}
               data-placeholder-short={activeScopeMeta.placeholderShort}
               aria-label={activeScopeMeta.placeholderFull}
-              className="flex-1 min-w-0 bg-transparent py-3.5 ps-2 pe-3 sm:pe-2 text-sm sm:text-[15px] text-ink placeholder:text-ink-muted/70 focus:outline-none"
+              className="flex-1 min-w-0 bg-transparent py-3.5 ps-2 pe-3 sm:pe-2 text-sm sm:text-[15px] text-ink placeholder:text-ink-muted focus:outline-none"
             />
 
             {hasQuery ? (
@@ -303,7 +302,7 @@ export default function HomePage() {
                     setQuery('');
                     inputRef.current?.focus();
                   }}
-                  aria-label="پاک کردن عبارت جستجو"
+                  aria-label="پاک کردن عبارت جست‌وجو"
                   className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-subtle transition-colors cursor-pointer shrink-0"
                 >
                   <X className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
@@ -312,13 +311,13 @@ export default function HomePage() {
                   type="submit"
                   className="m-1.5 min-h-[38px] px-4 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer"
                 >
-                  جستجو
+                  جست‌وجو
                 </button>
               </>
             ) : (
               <kbd
                 title="برای فوکوس سریع کلید / را بزنید"
-                className="hidden sm:inline-flex items-center justify-center w-7 h-7 me-3 rounded-md border border-border/80 bg-subtle/50 text-xs font-mono text-ink-muted/80 select-none shrink-0"
+                className="hidden sm:inline-flex items-center justify-center w-7 h-7 me-3 rounded-md border border-border/80 bg-subtle/50 text-xs font-mono text-ink-muted select-none shrink-0"
               >
                 /
               </kbd>
@@ -331,7 +330,7 @@ export default function HomePage() {
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             {recentSearches.length > 0 ? (
               <>
-                <span className="text-ink-muted/90">جستجوهای اخیر:</span>
+                <span className="text-ink-muted">جست‌وجوهای اخیر:</span>
                 {recentSearches.map((item) => (
                   <Link
                     key={`${item.scope}:${item.term}`}
@@ -347,14 +346,14 @@ export default function HomePage() {
                 <button
                   type="button"
                   onClick={handleClearRecent}
-                  className="min-h-[32px] px-1.5 py-1 text-ink-muted/80 hover:text-danger transition-colors cursor-pointer whitespace-nowrap"
+                  className="min-h-[32px] px-1.5 py-1 text-ink-muted hover:text-danger transition-colors cursor-pointer whitespace-nowrap"
                 >
                   پاک کردن
                 </button>
               </>
             ) : (
               <>
-                <span className="text-ink-muted/90">نمونه جستجو:</span>
+                <span className="text-ink-muted">نمونه جست‌وجو:</span>
                 {SAMPLE_QUERIES.map((chip) => (
                   <Link
                     key={chip.label}
@@ -387,14 +386,14 @@ export default function HomePage() {
             <p className="text-xs text-ink-muted tabular-nums leading-relaxed flex flex-col sm:flex-row items-center justify-center gap-y-1 sm:gap-x-1.5">
               <span className="whitespace-nowrap">
                 <span>آخرین به‌روزرسانی: </span>
-                <time dateTime={latestUpdate?.latestCreatedAt || undefined} className="text-ink/85 font-medium">
+                <time dateTime={latestUpdate?.latestCreatedAt || undefined} className="text-ink font-medium">
                   {formattedLatestDate}
                 </time>
               </span>
               {recentCount30d > 0 && (
                 <>
                   <span aria-hidden="true" className="hidden sm:inline text-border-strong">·</span>
-                  <span className="whitespace-nowrap text-ink-muted/90">
+                  <span className="whitespace-nowrap text-ink-muted">
                     افزودن {formatPersianNumber(recentCount30d)} نمایشنامه در ۳۰ روز گذشته
                   </span>
                 </>
@@ -409,7 +408,7 @@ export default function HomePage() {
                 className="h-3.5 w-52 rounded bg-subtle animate-pulse"
               />
             ) : totals ? (
-              <p className="text-xs text-ink-muted/85 tabular-nums flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
+              <p className="text-xs text-ink-muted tabular-nums flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
                 <span className="whitespace-nowrap">{formatPersianNumber(totals.editions)} نمایشنامه</span>
                 <span aria-hidden="true" className="text-border-strong">·</span>
                 <span className="whitespace-nowrap">{formatPersianNumber(creatorsCount)} پدیدآورنده</span>
@@ -419,7 +418,7 @@ export default function HomePage() {
             ) : null}
           </div>
 
-          <div className="pt-1.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-xs text-ink-muted/80">
+          <div className="pt-1.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-xs text-ink-muted">
             <Link
               to="/stats"
               className="hover:text-accent transition-colors whitespace-nowrap"

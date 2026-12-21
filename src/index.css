@@ -442,6 +442,26 @@ summary,
   }
 }
 
+/* Polished RTL/LTR chevron styling for native <select> controls */
+select:not([multiple]) {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-inline-end: 2.15rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23505f6c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: left 0.65rem center;
+  background-size: 0.95rem 0.95rem;
+}
+
+:root:dir(ltr) select:not([multiple]),
+select:not([multiple])[dir="ltr"] {
+  background-position: right 0.65rem center;
+}
+
+:root[data-theme="dark"] select:not([multiple]) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23a8b6c2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
 /* Dark mode recessed form fields & elevated chrome */
 :root[data-theme="dark"] :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea).bg-surface {
   background-color: oklch(0.145 0.009 227);

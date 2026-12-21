@@ -181,7 +181,7 @@ export default function AdminCuratedListsTab({ userId }: AdminCuratedListsTabPro
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="جستجو در عنوان، نشانی یا دستهٔ فهرست…"
             aria-label="جستجو در فهرست‌های برگزیده"
-            className="w-full min-h-[40px] ps-9 pe-3 py-1.5 rounded-lg border border-border-strong bg-canvas text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:border-accent"
+            className="w-full min-h-[40px] ps-9 pe-3 py-1.5 rounded-lg border border-border-strong bg-canvas text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           />
         </div>
 

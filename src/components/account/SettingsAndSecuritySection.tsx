@@ -256,7 +256,7 @@ export default function SettingsAndSecuritySection({
                 onChange={(e) =>
                   setDefaultViewMode(e.target.value as 'editions' | 'books' | 'productions')
                 }
-                className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent"
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
               >
                 <option value="editions">نمایشنامه‌ها</option>
                 <option value="books">کتاب‌ها و مجموعه‌ها</option>
@@ -272,7 +272,7 @@ export default function SettingsAndSecuritySection({
                 id="pref-page-size"
                 value={defaultPageSize}
                 onChange={(e) => setDefaultPageSize(Number(e.target.value) as 20 | 50 | 100)}
-                className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink tabular-nums focus:outline-none focus:border-accent"
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink tabular-nums focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
               >
                 {PAGE_SIZES.map((size) => (
                   <option key={size} value={size}>
@@ -331,7 +331,7 @@ export default function SettingsAndSecuritySection({
                     value={contactGuidance}
                     onChange={(e) => setContactGuidance(e.target.value)}
                     placeholder="مثلاً: لطفاً در درخواست‌های مجوز اجرا، شهر و زمان تقریبی اجرا را ذکر کنید."
-                    className="w-full px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent resize-y"
+                    className="w-full px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 resize-y"
                   />
                 </div>
               )}
@@ -407,7 +407,7 @@ export default function SettingsAndSecuritySection({
                 value={newEmail}
                 onChange={(e) => setNewEmail(e.target.value)}
                 placeholder="new-email@example.com"
-                className="w-full min-h-[40px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink text-left focus:outline-none focus:border-accent"
+                className="w-full min-h-[40px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink text-left focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
               />
             </div>
             <button
@@ -441,7 +441,7 @@ export default function SettingsAndSecuritySection({
                 minLength={8}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                className="w-full min-h-[40px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent"
+                className="w-full min-h-[40px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
               />
             </div>
 
@@ -457,7 +457,7 @@ export default function SettingsAndSecuritySection({
                 minLength={8}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full min-h-[40px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent"
+                className="w-full min-h-[40px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
               />
             </div>
           </div>

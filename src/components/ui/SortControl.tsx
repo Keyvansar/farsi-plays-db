@@ -113,7 +113,7 @@ export default function SortControl({
 
   return (
     <div className={`inline-flex items-center gap-1.5 text-xs text-ink-muted ${className}`}>
-      <label htmlFor={selectId} className="whitespace-nowrap">
+      <label htmlFor={selectId} className="sr-only sm:not-sr-only whitespace-nowrap">
         {label}
       </label>
       <div className="inline-flex items-center gap-1">
@@ -121,7 +121,7 @@ export default function SortControl({
           id={selectId}
           value={field.key}
           onChange={(e) => handleFieldChange(e.target.value)}
-          className="min-h-[34px] px-2.5 py-1 border border-border rounded-lg text-xs font-semibold bg-surface text-ink focus:border-accent cursor-pointer"
+          className="min-h-[40px] sm:min-h-[36px] ps-2.5 py-1 border border-border rounded-lg text-xs font-semibold bg-surface text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 cursor-pointer"
         >
           {availableFields.map((opt) => (
             <option key={opt.key} value={opt.key}>
@@ -134,7 +134,7 @@ export default function SortControl({
           onClick={handleToggleDirection}
           title={toggleLabel}
           aria-label={toggleLabel}
-          className="min-h-[34px] min-w-[34px] inline-flex items-center justify-center border border-border rounded-lg bg-surface text-ink hover:border-accent hover:text-accent transition-colors duration-150 cursor-pointer"
+          className="min-h-[40px] min-w-[40px] sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center border border-border rounded-lg bg-surface text-ink hover:border-accent hover:text-accent transition-colors duration-150 cursor-pointer"
         >
           {isDesc ? (
             <ArrowDown className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />

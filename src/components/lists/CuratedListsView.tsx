@@ -134,7 +134,7 @@ export default function CuratedListsView({ user, canModerate }: CuratedListsView
           <span>همه</span>
           <span
             className={`text-[11px] tabular-nums ${
-              selectedCategory === 'all' ? 'text-accent-fg/85' : 'text-ink-subtle'
+              selectedCategory === 'all' ? 'text-accent-fg/85' : 'text-ink-muted'
             }`}
           >
             {formatPersianNumber(categoryCounts.all)}
@@ -160,7 +160,7 @@ export default function CuratedListsView({ user, canModerate }: CuratedListsView
               <span>{cat.label}</span>
               <span
                 className={`text-[11px] tabular-nums ${
-                  active ? 'text-accent-fg/85' : 'text-ink-subtle'
+                  active ? 'text-accent-fg/85' : 'text-ink-muted'
                 }`}
               >
                 {formatPersianNumber(count)}
@@ -226,7 +226,7 @@ export default function CuratedListsView({ user, canModerate }: CuratedListsView
                       <span className="text-accent">
                         {getCuratedListCategoryLabel(item.category)}
                       </span>
-                      <span className="text-ink-subtle" aria-hidden="true">
+                      <span className="text-ink-muted" aria-hidden="true">
                         ·
                       </span>
                       <span className="inline-flex items-center gap-1 text-ink-muted">
@@ -279,7 +279,7 @@ export default function CuratedListsView({ user, canModerate }: CuratedListsView
                       </span>
                     ))}
                     {!isDynamic && item.item_count === 0 && (
-                      <span className="text-[11px] text-ink-subtle">در انتظار افزودن آثار</span>
+                      <span className="text-[11px] text-ink-muted">در انتظار افزودن آثار</span>
                     )}
                   </div>
 

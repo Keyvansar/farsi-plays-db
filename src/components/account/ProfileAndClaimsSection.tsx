@@ -441,7 +441,7 @@ export default function ProfileAndClaimsSection({
                     setIsProfileDirty(true);
                   }}
                   placeholder="نامی که در حساب کاربری نمایش داده می‌شود"
-                  className={`w-full min-h-[42px] ps-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent ${
+                  className={`w-full min-h-[42px] ps-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 ${
                     displayName ? 'pe-10' : 'pe-3'
                   }`}
                 />
@@ -479,7 +479,7 @@ export default function ProfileAndClaimsSection({
                     setIsProfileDirty(true);
                   }}
                   placeholder="مثلاً تهران، اصفهان، مشهد"
-                  className={`w-full min-h-[42px] ps-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent ${
+                  className={`w-full min-h-[42px] ps-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 ${
                     city ? 'pe-10' : 'pe-3'
                   }`}
                 />
@@ -545,7 +545,7 @@ export default function ProfileAndClaimsSection({
                 setIsProfileDirty(true);
               }}
               placeholder="پیشینهٔ تئاتری، گروه نمایشی یا حوزه‌های پژوهشی خود را بنویسید…"
-              className="w-full px-3 py-2.5 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent resize-y"
+              className="w-full px-3 py-2.5 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 resize-y"
             />
           </div>
 
@@ -564,7 +564,7 @@ export default function ProfileAndClaimsSection({
                   setIsProfileDirty(true);
                 }}
                 placeholder="https://example.com"
-                className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink text-left focus:outline-none focus:border-accent"
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink text-left focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
               />
             </div>
 
@@ -582,7 +582,7 @@ export default function ProfileAndClaimsSection({
                   setIsProfileDirty(true);
                 }}
                 placeholder="https://instagram.com/..."
-                className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink text-left focus:outline-none focus:border-accent"
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink text-left focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
               />
             </div>
           </div>
@@ -759,7 +759,7 @@ export default function ProfileAndClaimsSection({
                 id="claim-role"
                 value={claimRole}
                 onChange={(e) => setClaimRole(e.target.value as PersonRole)}
-                className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent"
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
               >
                 <option value="playwright">نمایشنامه‌نویس</option>
                 <option value="translator">مترجم</option>
@@ -779,7 +779,7 @@ export default function ProfileAndClaimsSection({
                 value={claimPersonName}
                 onChange={(e) => setClaimPersonName(e.target.value)}
                 placeholder="جست‌وجو یا تایپ نام دقیق نویسنده، مترجم یا کارگردان…"
-                className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent"
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
               />
               <datalist id={personListId}>
                 {personSuggestions.map((name) => (
@@ -801,7 +801,7 @@ export default function ProfileAndClaimsSection({
               value={claimNote}
               onChange={(e) => setClaimNote(e.target.value)}
               placeholder="مثلاً معرفی آثار منتشرشده یا راهی که ویراستاران می‌توانند هویت شما را تأیید کنند…"
-              className="w-full px-3 py-2.5 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent resize-y"
+              className="w-full px-3 py-2.5 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 resize-y"
             />
           </div>
 
@@ -816,7 +816,7 @@ export default function ProfileAndClaimsSection({
               value={claimUrl}
               onChange={(e) => setClaimUrl(e.target.value)}
               placeholder="https://..."
-              className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink text-left focus:outline-none focus:border-accent"
+              className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink text-left focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
             />
           </div>
 

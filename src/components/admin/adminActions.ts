@@ -14,7 +14,7 @@ export const ROLE_TEXT_CLASSES: Record<string, string> = {
   admin: 'text-danger font-semibold',
   moderator: 'text-success font-semibold',
   contributor: 'text-ink-muted font-medium',
-  guest: 'text-ink-subtle font-medium',
+  guest: 'text-ink-muted font-medium',
 };
 
 export const ASSIGNABLE_ROLES: AssignableRole[] = ['contributor', 'moderator', 'admin'];

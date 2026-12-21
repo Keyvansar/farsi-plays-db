@@ -144,7 +144,7 @@ export default function AdminAuditLogTab({
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="جستجو در نام اقدام‌کننده، اثر یا یادداشت…"
             aria-label="جستجو در تاریخچهٔ تغییرات"
-            className="w-full min-h-[40px] ps-9 pe-3 py-1.5 rounded-lg border border-border-strong bg-canvas text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:border-accent"
+            className="w-full min-h-[40px] ps-9 pe-3 py-1.5 rounded-lg border border-border-strong bg-canvas text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           />
         </div>
 
@@ -251,7 +251,7 @@ export default function AdminAuditLogTab({
                     {entry.actor_email && (
                       <>
                         <span aria-hidden="true" className="mx-1.5 text-border-strong">·</span>
-                        <bdi dir="ltr" className="text-ink-subtle">{entry.actor_email}</bdi>
+                        <bdi dir="ltr" className="text-ink-muted">{entry.actor_email}</bdi>
                       </>
                     )}
                   </span>

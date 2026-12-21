@@ -13,6 +13,7 @@ import {
   Users,
 } from 'lucide-react';
 import type { User as SupabaseUser } from '@supabase/supabase-js';
+import { usePageMeta } from '../hooks/usePageMeta';
 import { formatPersianNumber, mirrorHorizontalInRTL } from '../utils/bilingual';
 import {
   fetchAdminAuditLog,
@@ -74,6 +75,11 @@ function useIsDesktop(): boolean {
 export default function AdminView({ user }: AdminViewProps) {
   const isDesktop = useIsDesktop();
   const queryClient = useQueryClient();
+
+  usePageMeta({
+    title: 'مدیریت سیستم',
+    description: 'پنل مدیریت کیفیت داده، ادغام تکراری‌ها، کاربران و تاریخچهٔ تغییرات.',
+  });
 
   const [activeTab, setActiveTab] = useState<AdminTabKey>('quality');
   const [mergeDraft, setMergeDraft] = useState<{ key: number; draft: MergeInitialDraft } | null>(null);

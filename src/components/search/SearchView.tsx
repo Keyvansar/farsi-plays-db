@@ -7,6 +7,7 @@ import { PAGE_SIZE_OPTIONS, useSearch } from '../../hooks/useSearch';
 import { useSearchBooks } from '../../hooks/useSearchBooks';
 import { useSearchProductions } from '../../hooks/useSearchProductions';
 import { useSearchSuggestions } from '../../hooks/useSearchSuggestions';
+import { usePageMeta } from '../../hooks/usePageMeta';
 import { useAccountOverview, useLibraryEntryMap } from '../../hooks/useUserAccount';
 import { createSavedSearch } from '../account/accountActions';
 import { getEditionFull } from '../submit/submitActions';
@@ -62,6 +63,17 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
+
+  usePageMeta({
+    title:
+      viewMode === 'books'
+        ? 'کتاب‌ها و مجموعه‌ها'
+        : viewMode === 'productions'
+          ? 'اجراهای صحنه‌ای'
+          : 'فهرست آثار و نمایشنامه‌ها',
+    description:
+      'جست‌وجو و فیلتر پیشرفته در کاتالوگ نمایشنامه‌های فارسی، کتاب‌ها، ترجمه‌ها و اجراهای صحنه‌ای.',
+  });
   const [selectedEdition, setSelectedEdition] = useState<Edition | null>(null);
   const [selectedBook, setSelectedBook] = useState<{ id: string; initialBook: Book | null } | null>(null);
   const [compareTarget, setCompareTarget] = useState<{ work: Work; currentEditionId: string } | null>(null);
@@ -443,16 +455,16 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
             e.preventDefault();
             activeRefetch();
           }}
-          className="surface-card p-3 sm:p-4 rounded-xl flex flex-col sm:flex-row gap-3 mb-5"
+          className="surface-card p-2.5 sm:p-4 rounded-xl flex flex-row items-center gap-2 sm:gap-3 mb-3 sm:mb-5"
         >
           {!isProductionsView && (
-            <div className="sm:w-36 shrink-0">
+            <div className="w-[106px] sm:w-36 shrink-0">
               <label htmlFor="search-scope" className="sr-only">محدودهٔ جست‌وجو</label>
               <select
                 id="search-scope"
                 value={searchScope}
                 onChange={(e) => setSearchScope(e.target.value as SearchScope)}
-                className="w-full min-h-[44px] px-3 py-2.5 border border-border-strong rounded-lg text-sm bg-surface text-ink focus:border-accent"
+                className="w-full min-h-[44px] ps-2.5 sm:ps-3 py-2 border border-border-strong rounded-xl text-xs sm:text-sm bg-surface text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
               >
                 <option value="all">همه فیلدها</option>
                 <option value="title">عنوان</option>
@@ -463,7 +475,7 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
               </select>
             </div>
           )}
-          <div className="flex-1 flex items-center gap-1 p-1 border border-border-strong rounded-xl bg-surface focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/25 transition-colors duration-150">
+          <div className="flex-1 min-w-0 flex items-center gap-1 p-1 border border-border-strong rounded-xl bg-surface focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/25 transition-colors duration-150">
             <label htmlFor="catalog-search-input" className="sr-only">جست‌وجو در نمایشنامه‌ها</label>
             <input
               ref={searchInputRef}
@@ -535,14 +547,14 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
         </form>
 
         {/* Mobile / Tablet Collapsible Filters */}
-        <div className="lg:hidden mb-4">
+        <div className="lg:hidden mb-3">
           <div className="surface-card rounded-xl overflow-hidden">
             <button
               type="button"
               aria-expanded={mobileFiltersOpen}
               aria-controls="mobile-filters-panel"
               onClick={() => setMobileFiltersOpen((prev) => !prev)}
-              className="w-full min-h-[44px] px-4 py-3 cursor-pointer font-semibold text-sm text-ink flex items-center justify-between hover:bg-subtle/60 transition-colors duration-150"
+              className="w-full min-h-[42px] px-3.5 py-2 cursor-pointer font-semibold text-sm text-ink flex items-center justify-between hover:bg-subtle/60 transition-colors duration-150"
             >
               <span className="inline-flex items-center gap-2">
                 <SlidersHorizontal className="w-4 h-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
@@ -610,11 +622,11 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
 
           return (
             <>
-              <div className="pb-3 border-b border-border flex items-center justify-between gap-3 flex-wrap">
+              <div className="pb-2.5 sm:pb-3 border-b border-border flex items-center justify-between gap-2.5 sm:gap-3 flex-wrap">
                 <div
                   role="tablist"
                   aria-label="نحوهٔ نمایش نتایج"
-                  className="inline-flex bg-surface border border-border p-1 rounded-xl gap-1"
+                  className="w-full sm:w-auto grid grid-cols-3 sm:inline-flex bg-surface border border-border p-1 rounded-xl gap-1"
                 >
                   {VIEW_MODES.map(({ id, label, Icon }, idx) => {
                     const active = viewMode === id;
@@ -633,13 +645,13 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
                           setPage(1);
                         }}
                         onKeyDown={(e) => handleViewTabKeyDown(e, idx)}
-                        className={`inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold transition-colors duration-150 cursor-pointer ${
+                        className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-2.5 sm:px-3 py-1 rounded-lg text-xs font-semibold transition-colors duration-150 cursor-pointer ${
                           active
                             ? 'bg-accent text-accent-fg'
                             : 'text-ink-muted hover:text-ink hover:bg-subtle'
                         }`}
                       >
-                        <Icon className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        <Icon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                         <span>{label}</span>
                       </button>
                     );
@@ -647,7 +659,7 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
                 </div>
 
                 <div className="flex items-center gap-2.5 flex-wrap">
-                  <p className="text-sm font-medium text-ink-muted tabular-nums whitespace-nowrap" role="status" aria-live="polite">
+                  <p className="text-xs sm:text-sm font-medium text-ink-muted tabular-nums whitespace-nowrap" role="status" aria-live="polite">
                     {countLabel}
                   </p>
                   {hasActiveSearchOrFilter && (
@@ -674,7 +686,7 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
                             setSaveSearchName(defaultLabel);
                             setSaveSearchOpen(true);
                           }}
-                          className="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-lg border border-border bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                          className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-3 py-1 rounded-lg border border-border bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors cursor-pointer whitespace-nowrap shrink-0"
                         >
                           <BookmarkPlus className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                           <span>ذخیرهٔ جست‌وجو</span>
@@ -686,26 +698,28 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
               </div>
 
               {/* Row 2: Grouping Toggle (start) + Sort Control (end) */}
-              <div className="pt-3 mb-4 flex items-center justify-between gap-3 flex-wrap">
+              <div className="pt-2.5 sm:pt-3 mb-3 sm:mb-4 flex items-center justify-between gap-2 sm:gap-3 flex-wrap">
                 {viewMode === 'editions' ? (
                   <button
                     type="button"
                     role="switch"
                     aria-checked={groupByWork}
+                    aria-label="تجمیع همهٔ نسخه‌ها"
                     onClick={() => setGroupByWork(!groupByWork)}
                     title={
                       groupByWork
                         ? 'در حالت روشن، ترجمه‌ها و چاپ‌های هر نمایشنامه در یک کارت ادغام می‌شوند؛ برای دیدن جداگانهٔ همهٔ نسخه‌ها خاموش کنید'
                         : 'همهٔ ترجمه‌ها و چاپ‌ها جداگانه نمایش داده می‌شوند؛ برای تجمیع نسخه‌های هر نمایشنامه روشن کنید'
                     }
-                    className={`inline-flex items-center gap-2 min-h-[34px] ps-3 pe-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 sm:gap-2 min-h-[40px] sm:min-h-[36px] ps-2.5 sm:ps-3 pe-2 sm:pe-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
                       groupByWork
                         ? 'bg-accent-soft border-accent/35 text-accent'
                         : 'bg-surface border-border text-ink-muted hover:text-ink hover:border-border-strong'
                     }`}
                   >
                     <Layers className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                    <span>تجمیع همهٔ نسخه‌ها</span>
+                    <span className="sm:hidden" aria-hidden="true">تجمیع نسخه‌ها</span>
+                    <span className="hidden sm:inline" aria-hidden="true">تجمیع همهٔ نسخه‌ها</span>
                     <span
                       dir="ltr"
                       aria-hidden="true"
@@ -975,7 +989,7 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
                 value={saveSearchName}
                 onChange={(e) => setSaveSearchName(e.target.value)}
                 placeholder="مثلاً مونولوگ‌های زن بالای ۳۰ دقیقه"
-                className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent"
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
               />
             </div>
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">

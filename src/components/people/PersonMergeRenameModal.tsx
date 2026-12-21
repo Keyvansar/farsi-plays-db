@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, GitMerge, Search, X } from 'lucide-react';
+import { AlertTriangle, GitMerge, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatPersianNumber } from '../../utils/bilingual';
+import Modal from '../ui/Modal';
 import {
   renameOrMergePerson,
   searchPeopleForMerge,
@@ -32,14 +33,6 @@ export default function PersonMergeRenameModal({
   const [submitting, setSubmitting] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-
-  useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !submitting) onClose();
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [onClose, submitting]);
 
   useEffect(() => {
     const clean = targetName.trim();
@@ -103,44 +96,21 @@ export default function PersonMergeRenameModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-ink/50 backdrop-blur-xs flex items-center justify-center p-4"
-      onClick={() => {
-        if (!submitting) onClose();
-      }}
+    <Modal
+      onClose={onClose}
+      title={
+        <span className="inline-flex items-center gap-2">
+          <GitMerge className="w-5 h-5 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <span>تغییر نام یا ادغام پدیدآورنده</span>
+        </span>
+      }
+      subtitle={`همهٔ آثار، ترجمه‌ها، اجراها، زندگینامه و ادعاهای «${sourceName}» به‌صورت یکجا به نام مقصد منتقل می‌شوند.`}
+      maxWidth="max-w-xl"
+      hideClose={submitting}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="person-merge-title"
-        className="w-full max-w-xl max-h-[90vh] overflow-y-auto bg-surface border border-border rounded-2xl shadow-lg p-6"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-3 pb-4 border-b border-border">
-          <div className="flex items-start gap-2.5">
-            <GitMerge className="w-5 h-5 text-accent shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
-            <div>
-              <h2 id="person-merge-title" className="text-lg font-extrabold text-ink">
-                تغییر نام یا ادغام پدیدآورنده
-              </h2>
-              <p className="text-xs text-ink-muted mt-1 leading-relaxed">
-                همهٔ آثار، ترجمه‌ها، اجراها، زندگینامه و ادعاهای «<bdi className="font-semibold text-ink">{sourceName}</bdi>» به‌صورت یکجا به نام مقصد منتقل می‌شوند.
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={submitting}
-            aria-label="بستن پنجره"
-            className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-xl border border-border text-ink-muted hover:text-ink hover:bg-subtle transition-colors cursor-pointer"
-          >
-            <X className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
-          </button>
-        </div>
-
+      <div className="p-4 sm:p-6">
         {/* Impact Summary */}
-        <div className="mt-4 p-3.5 rounded-xl bg-subtle border border-border">
+        <div className="p-3.5 rounded-xl bg-subtle border border-border">
           <p className="text-xs font-semibold text-ink-muted mb-1">رکوردهای متأثر از این تغییر:</p>
           <p className="text-sm font-semibold text-ink tabular-nums">
             {formatPersianNumber(counts.playwrightWorks)} اثر تألیفی
@@ -268,6 +238,6 @@ export default function PersonMergeRenameModal({
           </div>
         </form>
       </div>
-    </div>
+    </Modal>
   );
 }

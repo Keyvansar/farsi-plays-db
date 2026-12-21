@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useUserRole } from '../hooks/useUserRole';
+import { usePageMeta } from '../hooks/usePageMeta';
 import { useAccountOverview, useMyLibrary } from '../hooks/useUserAccount';
 import { isAccountMigrationMissingError } from './account/accountActions';
 import { applyThemePreference, type ThemeMode } from '../utils/theme';
@@ -51,6 +52,11 @@ export default function AccountView({ user, onThemeApplied }: AccountViewProps) 
 
   const rawTab = searchParams.get('tab');
   const activeTab: AccountTabId = isAccountTab(rawTab) ? rawTab : 'overview';
+
+  usePageMeta({
+    title: 'حساب کاربری',
+    description: 'مدیریت کتابخانهٔ شخصی، درخواست‌های تماس و امانت، جست‌وجوهای ذخیره‌شده و تنظیمات حساب.',
+  });
 
   const claimPersonParam = searchParams.get('claimPerson') || '';
   const rawClaimRole = searchParams.get('claimRole');
@@ -171,7 +177,7 @@ export default function AccountView({ user, onThemeApplied }: AccountViewProps) 
         >
           <AlertCircle className="w-4 h-4 text-warning shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
           <span>
-            جدول‌های جدید بخش کاربری (کتابخانهٔ شخصی، جست‌وجوهای ذخیره‌شده، درخواست‌های تماس و پروفایل حرفه‌ای) هنوز روی پایگاه دادهٔ متصل اعمال نشده‌اند. پس از اجرای مایگریشن جدید سوپابیس، تمام این بخش‌ها به‌صورت خودکار فعال می‌شوند.
+            جدول‌های جدید بخش کاربری (کتابخانهٔ شخصی، جست‌وجوهای ذخیره‌شده، درخواست‌های تماس و امانت و پروفایل حرفه‌ای) هنوز روی پایگاه دادهٔ متصل اعمال نشده‌اند. پس از اجرای مایگریشن جدید سوپابیس، تمام این بخش‌ها به‌صورت خودکار فعال می‌شوند.
           </span>
         </div>
       )}

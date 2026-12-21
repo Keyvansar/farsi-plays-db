@@ -207,7 +207,7 @@ function CandidatePicker({
           {selected.subtitle && (
             <p className="text-xs text-ink-muted break-words">{selected.subtitle}</p>
           )}
-          <p className="text-xs text-ink-subtle tabular-nums">
+          <p className="text-xs text-ink-muted tabular-nums">
             {selected.meta && (
               <>
                 <bdi dir="ltr">{selected.meta}</bdi>
@@ -233,7 +233,7 @@ function CandidatePicker({
               onChange={(e) => onQueryChange(e.target.value)}
               placeholder={kindMeta.searchHint}
               aria-label={`جستجو برای ${roleLabel}`}
-              className="w-full min-h-[38px] ps-9 pe-3 py-1.5 rounded-lg border border-border-strong bg-canvas text-xs sm:text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:border-accent"
+              className="w-full min-h-[38px] ps-9 pe-3 py-1.5 rounded-lg border border-border-strong bg-canvas text-xs sm:text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
             />
           </div>
 
@@ -287,7 +287,7 @@ function CandidatePicker({
                           </span>
                         )}
                       </span>
-                      <span className="text-[11px] text-ink-subtle tabular-nums shrink-0 whitespace-nowrap">
+                      <span className="text-[11px] text-ink-muted tabular-nums shrink-0 whitespace-nowrap">
                         {formatPersianNumber(item.related_count)} {kindMeta.countUnit}
                       </span>
                     </button>
@@ -770,7 +770,7 @@ export default function AdminMergeTab({ initialDraft, onMerged }: AdminMergeTabP
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             placeholder="مثلاً: ثبت تکراری با فاصله/نگارش متفاوت…"
-            className="w-full min-h-[40px] px-3 py-1.5 border border-border-strong rounded-lg bg-canvas text-ink text-sm focus:outline-none focus:border-accent"
+            className="w-full min-h-[40px] px-3 py-1.5 border border-border-strong rounded-lg bg-canvas text-ink text-sm focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           />
         </div>
 

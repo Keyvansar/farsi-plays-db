@@ -144,7 +144,7 @@ export default function PersonClaimsTab({
                 onChange={(e) => onNoteChange(claim.id, e.target.value)}
                 aria-label="یادداشت ویراستار"
                 placeholder="یادداشت ویراستار (اختیاری)…"
-                className="flex-1 min-h-[38px] px-3 py-1.5 rounded-lg border border-border-strong bg-canvas text-xs text-ink placeholder:text-ink-subtle focus:outline-none focus:border-accent"
+                className="flex-1 min-h-[38px] px-3 py-1.5 rounded-lg border border-border-strong bg-canvas text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
               />
 
               <div className="flex items-center gap-2 shrink-0">

@@ -191,7 +191,7 @@ export default function AdminDataQualityTab({
           <p className="text-xl font-bold text-ink tabular-nums">
             {formatPersianNumber(data.totals.works)}
           </p>
-          <p className="text-xs text-ink-subtle tabular-nums">
+          <p className="text-xs text-ink-muted tabular-nums">
             {formatPersianNumber(data.totals.editions)} نسخه
           </p>
         </div>
@@ -200,7 +200,7 @@ export default function AdminDataQualityTab({
           <p className="text-xl font-bold text-ink tabular-nums">
             {formatPersianNumber(data.totals.books)}
           </p>
-          <p className="text-xs text-ink-subtle tabular-nums">
+          <p className="text-xs text-ink-muted tabular-nums">
             {formatPersianNumber(data.totals.productions)} اجرای ثبت‌شده
           </p>
         </div>
@@ -209,7 +209,7 @@ export default function AdminDataQualityTab({
           <p className="text-xl font-bold text-ink tabular-nums">
             {formatPersianNumber(data.totals.users)}
           </p>
-          <p className="text-xs text-ink-subtle tabular-nums">
+          <p className="text-xs text-ink-muted tabular-nums">
             {formatPersianNumber(data.totals.admins)} مدیر · {formatPersianNumber(data.totals.moderators)} ناظر
           </p>
         </div>
@@ -218,7 +218,7 @@ export default function AdminDataQualityTab({
           <p className={`text-xl font-bold tabular-nums ${data.queue.pending_submissions > 0 ? 'text-accent' : 'text-ink'}`}>
             {formatPersianNumber(data.queue.pending_submissions)}
           </p>
-          <p className="text-xs text-ink-subtle tabular-nums">
+          <p className="text-xs text-ink-muted tabular-nums">
             {formatPersianNumber(data.queue.open_flags)} گزارش خطا · {formatPersianNumber(data.queue.pending_claims)} اتصال
           </p>
         </div>
@@ -282,7 +282,7 @@ export default function AdminDataQualityTab({
                     ? 'bg-accent'
                     : row.tone === 'ok'
                       ? 'bg-success'
-                      : 'bg-ink-subtle';
+                      : 'bg-border-strong';
 
             const countColor =
               row.tone === 'danger'

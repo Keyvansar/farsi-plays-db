@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { usePageMeta } from '../hooks/usePageMeta';
 import { formatPersianNumber, mirrorHorizontalInRTL } from '../utils/bilingual';
 import { normalizeFarsi } from '../utils/textUtils';
 import { getPersonProfilePath } from '../constants/editionConstants';
@@ -187,24 +188,26 @@ function formatCompactValue(val: unknown): string {
 
 function ModerationSkeleton() {
   return (
-    <main role="status" aria-live="polite" className="surface-card rounded-xl p-5 sm:p-6 space-y-6" dir="rtl">
-      <div className="space-y-2">
-        <div className="h-7 w-40 rounded-lg bg-subtle animate-pulse" />
-        <div className="h-4 w-72 rounded-md bg-subtle animate-pulse" />
-      </div>
-      <div className="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-6">
-        <div className="hidden lg:block space-y-2">
-          {[1, 2, 3, 4, 5].map((i) => (
-            <div key={i} className="h-10 rounded-lg bg-subtle animate-pulse" />
-          ))}
+    <main className="surface-card rounded-xl p-5 sm:p-6" dir="rtl">
+      <div role="status" aria-live="polite" className="space-y-6">
+        <div className="space-y-2">
+          <div className="h-7 w-40 rounded-lg bg-subtle animate-pulse" />
+          <div className="h-4 w-72 rounded-md bg-subtle animate-pulse" />
         </div>
-        <div className="space-y-3">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="h-28 rounded-xl border border-border bg-subtle/60 animate-pulse" />
-          ))}
+        <div className="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-6">
+          <div className="hidden lg:block space-y-2">
+            {[1, 2, 3, 4, 5].map((i) => (
+              <div key={i} className="h-10 rounded-lg bg-subtle animate-pulse" />
+            ))}
+          </div>
+          <div className="space-y-3">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="h-28 rounded-xl border border-border bg-subtle/60 animate-pulse" />
+            ))}
+          </div>
         </div>
+        <span className="sr-only">در حال بارگذاری کارتابل بررسی…</span>
       </div>
-      <span className="sr-only">در حال بارگذاری کارتابل بررسی…</span>
     </main>
   );
 }
@@ -235,6 +238,11 @@ function useIsDesktop(): boolean {
 export default function ModerationView() {
   const isDesktop = useIsDesktop();
   const queryClient = useQueryClient();
+
+  usePageMeta({
+    title: 'کارتابل بررسی',
+    description: 'بررسی و تأیید آثار ارسالی، پیشنهادهای ویرایش و گزارش‌های خطا.',
+  });
 
   const {
     data: submissions = [],
@@ -581,18 +589,20 @@ export default function ModerationView() {
 
   if (isError) {
     return (
-      <main role="alert" className="surface-card rounded-xl p-8 text-center space-y-4" dir="rtl">
-        <p className="text-sm font-medium text-danger">
-          خطا در بارگذاری کارتابل بررسی. لطفاً اتصال را بررسی کنید و دوباره تلاش کنید.
-        </p>
-        <button
-          type="button"
-          onClick={() => refetch()}
-          className="inline-flex items-center gap-2 min-h-[40px] px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-sm font-medium transition-colors cursor-pointer"
-        >
-          <RefreshCw className="w-4 h-4" aria-hidden="true" />
-          <span>تلاش مجدد</span>
-        </button>
+      <main className="surface-card rounded-xl p-8 text-center" dir="rtl">
+        <div role="alert" className="space-y-4">
+          <p className="text-sm font-medium text-danger">
+            خطا در بارگذاری کارتابل بررسی. لطفاً اتصال را بررسی کنید و دوباره تلاش کنید.
+          </p>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="inline-flex items-center gap-2 min-h-[40px] px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-sm font-medium transition-colors cursor-pointer"
+          >
+            <RefreshCw className="w-4 h-4" aria-hidden="true" />
+            <span>تلاش مجدد</span>
+          </button>
+        </div>
       </main>
     );
   }
@@ -802,7 +812,7 @@ export default function ModerationView() {
                         onChange={(e) => setSearchQuery(e.target.value)}
                         placeholder="جستجو بر اساس عنوان، فیلد یا نام ثبت‌کننده…"
                         aria-label="جستجو در درخواست‌ها"
-                        className="w-full min-h-[38px] ps-9 pe-3 py-1.5 rounded-lg border border-border-strong bg-canvas text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:border-accent"
+                        className="w-full min-h-[38px] ps-9 pe-3 py-1.5 rounded-lg border border-border-strong bg-canvas text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
                       />
                     </div>
 

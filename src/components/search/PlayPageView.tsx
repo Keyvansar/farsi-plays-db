@@ -158,20 +158,23 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
 
   if (isLoading) {
     return (
-      <main className="max-w-6xl mx-auto space-y-4" dir="rtl" role="status" aria-live="polite">
-        <div className="h-5 w-44 bg-subtle rounded animate-pulse" />
-        <div className="surface-card rounded-2xl p-6 sm:p-8 space-y-6 animate-pulse">
-          <div className="space-y-2 pb-5 border-b border-border">
-            <div className="h-4 w-40 bg-subtle rounded" />
-            <div className="h-9 w-2/3 bg-subtle rounded" />
-            <div className="h-4 w-1/3 bg-subtle rounded" />
-          </div>
-          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px] gap-8">
-            <div className="space-y-4">
-              <div className="h-24 bg-subtle rounded-xl" />
-              <div className="h-32 bg-subtle rounded-xl" />
+      <main className="max-w-6xl mx-auto" dir="rtl">
+        <div className="space-y-4" role="status" aria-live="polite">
+          <span className="sr-only">در حال بارگذاری اطلاعات نمایشنامه…</span>
+          <div className="h-5 w-44 bg-subtle rounded animate-pulse" />
+          <div className="surface-card rounded-2xl p-6 sm:p-8 space-y-6 animate-pulse">
+            <div className="space-y-2 pb-5 border-b border-border">
+              <div className="h-4 w-40 bg-subtle rounded" />
+              <div className="h-9 w-2/3 bg-subtle rounded" />
+              <div className="h-4 w-1/3 bg-subtle rounded" />
             </div>
-            <div className="h-64 bg-subtle rounded-xl" />
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px] gap-8">
+              <div className="space-y-4">
+                <div className="h-24 bg-subtle rounded-xl" />
+                <div className="h-32 bg-subtle rounded-xl" />
+              </div>
+              <div className="h-64 bg-subtle rounded-xl" />
+            </div>
           </div>
         </div>
       </main>
@@ -180,18 +183,20 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
 
   if (isError) {
     return (
-      <main role="alert" className="max-w-2xl mx-auto surface-card rounded-2xl p-8 text-center space-y-4" dir="rtl">
-        <p className="text-sm font-medium text-danger">
-          خطا در بارگذاری اطلاعات نمایشنامه. لطفاً اتصال را بررسی کنید و دوباره تلاش کنید.
-        </p>
-        <button
-          type="button"
-          onClick={() => refetch()}
-          className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 rounded-xl bg-accent text-accent-fg text-sm font-semibold hover:bg-accent-hover cursor-pointer"
-        >
-          <RotateCcw className="w-4 h-4 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
-          <span>تلاش مجدد</span>
-        </button>
+      <main className="max-w-2xl mx-auto" dir="rtl">
+        <div role="alert" className="surface-card rounded-2xl p-8 text-center space-y-4">
+          <p className="text-sm font-medium text-danger">
+            خطا در بارگذاری اطلاعات نمایشنامه. لطفاً اتصال را بررسی کنید و دوباره تلاش کنید.
+          </p>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 rounded-xl bg-accent text-accent-fg text-sm font-semibold hover:bg-accent-hover cursor-pointer"
+          >
+            <RotateCcw className="w-4 h-4 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
+            <span>تلاش مجدد</span>
+          </button>
+        </div>
       </main>
     );
   }

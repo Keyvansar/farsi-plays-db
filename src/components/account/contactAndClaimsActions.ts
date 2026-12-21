@@ -216,7 +216,7 @@ export async function fetchMyContactRequests(): Promise<{
     error?: string;
   } | null;
   if (!res?.success) {
-    throw new Error(res?.error || 'خطا در دریافت درخواست‌های تماس');
+    throw new Error(res?.error || 'خطا در دریافت درخواست‌های تماس و امانت');
   }
   return {
     incoming: Array.isArray(res.incoming) ? res.incoming : [],

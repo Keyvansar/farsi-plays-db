@@ -172,8 +172,10 @@ export default function ResetPasswordView() {
 
   if (isChecking) {
     return (
-      <main role="status" aria-live="polite" className="flex justify-center items-center min-h-[400px]">
-        <p className="text-ink-muted">در حال بررسی لینک بازیابی...</p>
+      <main className="flex justify-center items-center min-h-[400px]" dir="rtl">
+        <div role="status" aria-live="polite">
+          <p className="text-ink-muted">در حال بررسی لینک بازیابی...</p>
+        </div>
       </main>
     );
   }

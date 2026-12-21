@@ -115,7 +115,7 @@ describe('HomePage (Card Catalog)', () => {
     expect(
       screen.getByRole('heading', { name: 'بانک اطلاعات نمایشنامه‌های فارسی' })
     ).toBeInTheDocument();
-    expect(screen.getByText('نمونه جستجو:')).toBeInTheDocument();
+    expect(screen.getByText('نمونه جست‌وجو:')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'بهرام بیضایی' })).toHaveAttribute(
       'href',
       `/works?q=${encodeURIComponent('بهرام بیضایی')}&scope=author`
@@ -138,7 +138,7 @@ describe('HomePage (Card Catalog)', () => {
 
     const input = screen.getByRole('searchbox');
     await userEvent.type(input, 'مرگ یزدگرد');
-    await userEvent.click(screen.getByRole('button', { name: 'جستجو' }));
+    await userEvent.click(screen.getByRole('button', { name: 'جست‌وجو' }));
 
     expect(screen.getByTestId('current-location')).toHaveTextContent(
       `/works?q=${encodeURIComponent('مرگ یزدگرد').replace(/%20/g, '+')}&scope=title`
@@ -148,12 +148,12 @@ describe('HomePage (Card Catalog)', () => {
   it('routes scoped search to /people?q=... via inline scope menu and saves to recent searches', async () => {
     renderHome('/');
 
-    await userEvent.click(screen.getByRole('button', { name: /دامنهٔ جستجو/ }));
+    await userEvent.click(screen.getByRole('button', { name: /دامنهٔ جست‌وجو/ }));
     await userEvent.click(screen.getByRole('option', { name: 'در پدیدآورندگان' }));
 
     const input = screen.getByRole('searchbox');
     await userEvent.type(input, 'بهرام بیضایی');
-    await userEvent.click(screen.getByRole('button', { name: 'جستجو' }));
+    await userEvent.click(screen.getByRole('button', { name: 'جست‌وجو' }));
 
     expect(screen.getByTestId('current-location')).toHaveTextContent(
       `/people?q=${encodeURIComponent('بهرام بیضایی').replace(/%20/g, '+')}`
@@ -171,14 +171,14 @@ describe('HomePage (Card Catalog)', () => {
 
     renderHome('/');
 
-    expect(screen.getByText('جستجوهای اخیر:')).toBeInTheDocument();
+    expect(screen.getByText('جست‌وجوهای اخیر:')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /ناشر: نشر نی/ })).toHaveAttribute(
       'href',
       `/publishers?q=${encodeURIComponent('نشر نی').replace(/%20/g, '+')}`
     );
 
     await userEvent.click(screen.getByRole('button', { name: 'پاک کردن' }));
-    expect(screen.getByText('نمونه جستجو:')).toBeInTheDocument();
+    expect(screen.getByText('نمونه جست‌وجو:')).toBeInTheDocument();
   });
 
   it('focuses the primary search box when pressing "/" on the home page', async () => {

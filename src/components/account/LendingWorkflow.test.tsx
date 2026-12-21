@@ -96,13 +96,19 @@ describe('Lending UI workflow', () => {
     const availableRadio = screen.getByRole('radio', { name: 'موجود برای امانت' });
     fireEvent.click(availableRadio);
     expect(availableRadio).toHaveAttribute('aria-checked', 'true');
+    fireEvent.keyDown(availableRadio, { key: 'ArrowLeft' });
+    expect(screen.getByRole('radio', { name: 'امانت داده شده' })).toHaveAttribute(
+      'aria-checked',
+      'true'
+    );
+    fireEvent.click(availableRadio);
     expect(
       screen.getByText(/نام نمایشی، شهر و یادداشت امانت شما در صفحهٔ نمایشنامه نمایش داده می‌شود/)
     ).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/یادداشت شرایط امانت/), {
       target: { value: 'فقط تهران' },
     });
-    expect(screen.getByText('9 / 300')).toBeInTheDocument();
+    expect(screen.getByText('۹ / ۳۰۰')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'ذخیره در کتابخانه' }));
 

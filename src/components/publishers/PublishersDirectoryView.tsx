@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Building2, ChevronRight, MapPin, RotateCcw, Search, SearchX, Sparkles, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { usePageMeta } from '../../hooks/usePageMeta';
 import { useSearchSuggestions } from '../../hooks/useSearchSuggestions';
 import { formatPersianNumber, formatPersianYear } from '../../utils/bilingual';
 import { normalizeFarsi } from '../../utils/textUtils';
@@ -124,6 +125,11 @@ export default function PublishersDirectoryView() {
   const searchTerm = searchParams.get('q') ?? '';
   const [sortBy, setSortBy] = useState<PublisherSortKey>('edition_count');
   const debouncedSearch = useDebouncedValue(searchTerm, 250);
+
+  usePageMeta({
+    title: 'فهرست ناشران',
+    description: 'فهرست ناشران نمایشنامه‌های فارسی به همراه آمار آثار و کتاب‌های منتشرشده.',
+  });
 
   const setSearchTerm = (value: string) => {
     const next = new URLSearchParams(searchParams);

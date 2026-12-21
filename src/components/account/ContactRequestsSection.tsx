@@ -371,7 +371,7 @@ export default function ContactRequestsSection({
                           value={responseMessage}
                           onChange={(e) => setResponseMessage(e.target.value)}
                           placeholder="پاسخ خود را بنویسید…"
-                          className="w-full px-3 py-2 rounded-lg border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent"
+                          className="w-full px-3 py-2 rounded-lg border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
                         />
                       </div>
 
@@ -390,7 +390,7 @@ export default function ContactRequestsSection({
                           value={sharedContact}
                           onChange={(e) => setSharedContact(e.target.value)}
                           placeholder="ایمیل، شماره یا شناسهٔ ارتباطی دلخواه شما"
-                          className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent"
+                          className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
                         />
                         <p className="text-xs text-ink-muted mt-1">
                           این مقدار فقط برای همین درخواست‌کننده نمایش داده می‌شود.

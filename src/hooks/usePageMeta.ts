@@ -34,7 +34,12 @@ export interface PageMetaOptions {
  */
 export function usePageMeta({ title, description }: PageMetaOptions) {
   useEffect(() => {
-    const fullTitle = title ? `${title} | ${SITE_TITLE}` : SITE_TITLE;
+    const trimmedTitle = title?.trim() || '';
+    const fullTitle = !trimmedTitle || trimmedTitle === SITE_TITLE
+      ? SITE_TITLE
+      : trimmedTitle.endsWith(SITE_TITLE)
+        ? trimmedTitle
+        : `${trimmedTitle} | ${SITE_TITLE}`;
     const desc = (description || DEFAULT_DESCRIPTION).slice(0, 180);
     const url = typeof window !== 'undefined' ? window.location.href : '';
 

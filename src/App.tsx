@@ -173,7 +173,7 @@ function AppContent() {
       />
 
       {/* PAGE CONTENT (Opens directly on the characteristic artifact) */}
-      <div id="main-content" className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-6">
+      <div id="main-content" tabIndex={-1} className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-6 focus:outline-none">
         {initializationError && (
           <div
             role="alert"

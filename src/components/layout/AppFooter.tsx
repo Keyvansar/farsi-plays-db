@@ -14,7 +14,7 @@ export default function AppFooter() {
   return (
     <footer className="mt-auto border-t border-border/80 bg-elevated/50 print:hidden">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs text-ink-muted">
-        <span className="text-ink-subtle whitespace-nowrap">
+        <span className="text-ink-muted whitespace-nowrap">
           بانک اطلاعات نمایشنامه‌های فارسی
         </span>
         <nav

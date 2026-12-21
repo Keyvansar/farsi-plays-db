@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -27,7 +27,7 @@ import {
   getTodayIsoDate,
   isFinishBeforeStart,
 } from '../../utils/jalaliDate';
-import { formatPersianNumber } from '../../utils/bilingual';
+import { formatPersianNumber, mirrorHorizontalInRTL } from '../../utils/bilingual';
 import type {
   LendingStatus,
   ReadingStatus,
@@ -145,6 +145,17 @@ export default function BaseLibraryEntryModal({
   const [newListName, setNewListName] = useState('');
   const [creatingList, setCreatingList] = useState(false);
   const [saving, setSaving] = useState(false);
+  const lendingRadioRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  const handleLendingRadioKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    const dir = mirrorHorizontalInRTL(e.key, e.currentTarget);
+    if (!dir) return;
+    e.preventDefault();
+    const len = LENDING_STATUS_OPTIONS.length;
+    const nextIdx = dir === 'next' ? (idx + 1) % len : (idx - 1 + len) % len;
+    setLendingStatus(LENDING_STATUS_OPTIONS[nextIdx].value);
+    lendingRadioRefs.current[nextIdx]?.focus();
+  };
 
   const showReadingDates = readingStatus === 'reading' || readingStatus === 'read';
   const showFinishDate = readingStatus === 'read';
@@ -386,15 +397,20 @@ export default function BaseLibraryEntryModal({
                 aria-labelledby={`${idPrefix}-lending-heading`}
                 className="grid grid-cols-1 sm:grid-cols-3 gap-2"
               >
-                {LENDING_STATUS_OPTIONS.map((opt) => {
+                {LENDING_STATUS_OPTIONS.map((opt, idx) => {
                   const active = lendingStatus === opt.value;
                   return (
                     <button
                       key={opt.value}
+                      ref={(el) => {
+                        lendingRadioRefs.current[idx] = el;
+                      }}
                       type="button"
                       role="radio"
                       aria-checked={active}
+                      tabIndex={active ? 0 : -1}
                       onClick={() => setLendingStatus(opt.value)}
+                      onKeyDown={(e) => handleLendingRadioKeyDown(e, idx)}
                       className={`min-h-[38px] px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
                         active
                           ? 'bg-accent-soft text-accent border-accent/40'
@@ -430,7 +446,9 @@ export default function BaseLibraryEntryModal({
                       className="w-full min-h-[38px] px-3 py-1.5 text-xs border border-border-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted focus:border-accent"
                     />
                     <div className="flex justify-end text-[11px] text-ink-muted mt-1 tabular-nums">
-                      <span>{lendingNote.length} / 300</span>
+                      <span>
+                        {formatPersianNumber(lendingNote.length)} / {formatPersianNumber(300)}
+                      </span>
                     </div>
                   </div>
 

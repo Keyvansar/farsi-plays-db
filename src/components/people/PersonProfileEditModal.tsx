@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Award, Globe, Link2, Plus, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import type { PersonProfile, PersonSocialLink } from '../../types';
+import Modal from '../ui/Modal';
 import {
   isValidHttpUrl,
   sanitizeAliases,
@@ -47,14 +48,6 @@ export default function PersonProfileEditModal({
   const [suggestionNote, setSuggestionNote] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !saving) onClose();
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [onClose, saving]);
 
   const handleAddAlias = () => {
     const parts = aliasDraft
@@ -146,45 +139,23 @@ export default function PersonProfileEditModal({
         ? `ویرایش صفحهٔ شخصی: ${personName}`
         : `ویرایش مشخصات ${personName}`;
 
-  return (
-    <div
-      className="fixed inset-0 z-50 bg-ink/50 backdrop-blur-xs flex items-center justify-center p-4"
-      onClick={() => {
-        if (!saving) onClose();
-      }}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="person-profile-edit-title"
-        className="w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-surface border border-border rounded-2xl shadow-lg p-6"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-3 pb-4 border-b border-border">
-          <div>
-            <h2 id="person-profile-edit-title" className="text-lg font-extrabold text-ink">
-              <bdi>{headingTitle}</bdi>
-            </h2>
-            <p className="text-xs text-ink-muted mt-1 leading-relaxed">
-              {mode === 'suggest'
-                ? 'اطلاعات پیشنهادی شما پس از تأیید ناظران در صفحهٔ پدیدآورنده منتشر خواهد شد.'
-                : isVerifiedOwner
-                  ? 'به‌عنوان مالک تأییدشدهٔ این صفحه، تغییرات شما مستقیماً در بایگانی نمایش داده می‌شود.'
-                  : 'تغییرات مستقیماً در صفحهٔ یکپارچهٔ پدیدآورنده ذخیره می‌شود.'}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={saving}
-            aria-label="بستن پنجره"
-            className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-xl border border-border text-ink-muted hover:text-ink hover:bg-subtle transition-colors cursor-pointer"
-          >
-            <X className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
-          </button>
-        </div>
+  const headingSubtitle =
+    mode === 'suggest'
+      ? 'اطلاعات پیشنهادی شما پس از تأیید ناظران در صفحهٔ پدیدآورنده منتشر خواهد شد.'
+      : isVerifiedOwner
+        ? 'به‌عنوان مالک تأییدشدهٔ این صفحه، تغییرات شما مستقیماً در بایگانی نمایش داده می‌شود.'
+        : 'تغییرات مستقیماً در صفحهٔ یکپارچهٔ پدیدآورنده ذخیره می‌شود.';
 
-        <form onSubmit={(e) => void handleSubmit(e)} className="mt-5 space-y-5">
+  return (
+    <Modal
+      onClose={onClose}
+      title={headingTitle}
+      subtitle={headingSubtitle}
+      maxWidth="max-w-2xl"
+      hideClose={saving}
+    >
+      <div className="p-4 sm:p-6">
+        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
           {errorMsg && (
             <div role="alert" className="p-3 rounded-xl bg-danger-soft border border-danger/30 text-sm text-danger font-medium">
               {errorMsg}
@@ -461,6 +432,6 @@ export default function PersonProfileEditModal({
           </div>
         </form>
       </div>
-    </div>
+    </Modal>
   );
 }

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { MailCheck, RefreshCw } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { normalizeFarsi } from '../utils/textUtils';
+import { usePageMeta } from '../hooks/usePageMeta';
 import { toast } from 'sonner';
 
 type AuthMode = 'login' | 'signup' | 'reset';
@@ -35,6 +36,11 @@ function LoginForm() {
   const [resetSent, setResetSent] = useState(false);
   const [signupConfirmationEmail, setSignupConfirmationEmail] = useState('');
   const navigate = useNavigate();
+
+  usePageMeta({
+    title: mode === 'signup' ? 'ثبت‌نام' : mode === 'reset' ? 'بازیابی رمز عبور' : 'ورود به حساب کاربری',
+    description: 'ورود یا ایجاد حساب کاربری در بانک اطلاعات نمایشنامه‌های فارسی.',
+  });
 
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();

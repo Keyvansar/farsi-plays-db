@@ -184,7 +184,9 @@ Deno.serve(async (req: Request) => {
       : `${subjectLabel} در بانک اطلاعات نمایشنامه‌های فارسی`
   );
 
-  const safePersonName = escapeHtml(String(contactReq.person_name || 'نمایشنامه‌نویس'));
+  const fallbackRecipientName =
+    contactReq.subject_type === 'borrow_copy' ? 'کاربر' : 'نمایشنامه‌نویس';
+  const safePersonName = escapeHtml(String(contactReq.person_name || fallbackRecipientName));
   const safeRequesterName = escapeHtml(String(contactReq.requester_name || 'کاربر'));
   const safeRequesterGroup = contactReq.requester_group
     ? escapeHtml(String(contactReq.requester_group))
@@ -224,7 +226,7 @@ Deno.serve(async (req: Request) => {
         : ''
     }
     <p style="font-size:12px; color:#52656b; margin:16px 0 0; line-height:1.7;">
-      برای حفظ حریم خصوصی، پاسخ خود را از بخش «درخواست‌های تماس» در حساب کاربری ثبت کنید تا فقط اطلاعاتی که مایلید با فرستنده به اشتراک گذاشته شود.
+      برای حفظ حریم خصوصی، پاسخ خود را از بخش «درخواست‌های تماس و امانت» در حساب کاربری ثبت کنید تا فقط اطلاعاتی که مایلید با فرستنده به اشتراک گذاشته شود.
     </p>
   </div>
 </body>

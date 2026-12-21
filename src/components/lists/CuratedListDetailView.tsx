@@ -341,7 +341,7 @@ export default function CuratedListDetailView({ user, canModerate }: CuratedList
           <span>همهٔ فهرست‌ها</span>
         </Link>
         <span aria-hidden="true">/</span>
-        <span className="text-ink-subtle truncate">{list.title}</span>
+        <span className="text-ink-muted truncate">{list.title}</span>
       </nav>
 
       {/* Header card */}
@@ -349,7 +349,7 @@ export default function CuratedListDetailView({ user, canModerate }: CuratedList
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
             <span className="text-accent">{getCuratedListCategoryLabel(list.category)}</span>
-            <span className="text-ink-subtle" aria-hidden="true">
+            <span className="text-ink-muted" aria-hidden="true">
               ·
             </span>
             <span className="inline-flex items-center gap-1 text-ink-muted">
@@ -470,7 +470,7 @@ export default function CuratedListDetailView({ user, canModerate }: CuratedList
 
           <div className="relative">
             <Search
-              className="w-4 h-4 text-ink-subtle absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              className="w-4 h-4 text-ink-muted absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
             />
             <input
@@ -478,7 +478,7 @@ export default function CuratedListDetailView({ user, canModerate }: CuratedList
               value={addSearchTerm}
               onChange={(e) => setAddSearchTerm(e.target.value)}
               placeholder="عنوان نمایشنامه را بنویسید (حداقل ۲ حرف)…"
-              className="w-full min-h-[40px] ps-9 pe-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent"
+              className="w-full min-h-[40px] ps-9 pe-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
             />
           </div>
 
@@ -611,7 +611,7 @@ export default function CuratedListDetailView({ user, canModerate }: CuratedList
           {editorialItems.map((item, idx) => (
             <li key={item.id} className="catalog-stagger-item space-y-2">
               <div className="flex items-center justify-between gap-2 px-1">
-                <span className="text-xs font-bold text-ink-subtle tabular-nums">
+                <span className="text-xs font-bold text-ink-muted tabular-nums">
                   {formatPersianNumber(idx + 1)}.
                 </span>
 
@@ -676,7 +676,7 @@ export default function CuratedListDetailView({ user, canModerate }: CuratedList
                     value={noteDraft}
                     onChange={(e) => setNoteDraft(e.target.value)}
                     placeholder="یادداشت کوتاه ویراستار دربارهٔ جایگاه این اثر در فهرست…"
-                    className="w-full px-3 py-2 rounded-lg border border-border-strong bg-surface text-xs sm:text-sm text-ink focus:outline-none focus:border-accent"
+                    className="w-full px-3 py-2 rounded-lg border border-border-strong bg-surface text-xs sm:text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
                   />
                   <div className="flex items-center justify-end gap-2">
                     <button

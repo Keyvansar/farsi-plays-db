@@ -10,6 +10,7 @@ import {
   MapPin,
 } from 'lucide-react';
 import {
+  getLendingStatusLabel,
   getPersonProfilePath,
   getPersonRoleLabel,
   getReadingStatusLabel,
@@ -293,6 +294,10 @@ export default function AccountOverviewSection({
               const statusLabel = entry.reading_status
                 ? getReadingStatusLabel(entry.reading_status)
                 : null;
+              const lendingLabel =
+                entry.is_owned && entry.lending_status && entry.lending_status !== 'private'
+                  ? getLendingStatusLabel(entry.lending_status)
+                  : null;
               return (
                 <li
                   key={entry.edition_id}
@@ -316,7 +321,9 @@ export default function AccountOverviewSection({
                   </div>
 
                   <p className="text-xs font-medium text-ink-muted tabular-nums shrink-0">
-                    {[entry.is_owned ? 'دارم' : null, statusLabel].filter(Boolean).join(' · ')}
+                    {[entry.is_owned ? 'دارم' : null, lendingLabel, statusLabel]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </p>
                 </li>
               );

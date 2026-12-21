@@ -4,6 +4,7 @@ import { Send, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import Modal from '../ui/Modal';
 import { submitBorrowRequest } from '../account/accountActions';
+import { formatPersianNumber } from '../../utils/bilingual';
 import { invalidateAccountQueries } from '../../utils/cacheInvalidation';
 import { extractErrorMessage } from '../../utils/formErrorUtils';
 import type { EditionHolder } from '../../types';
@@ -121,7 +122,7 @@ export default function BorrowRequestModal({
               value={requesterName}
               onChange={(e) => setRequesterName(e.target.value)}
               placeholder="مثلاً مهرداد رضایی"
-              className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent"
+              className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
             />
           </div>
 
@@ -136,7 +137,7 @@ export default function BorrowRequestModal({
               value={requesterGroup}
               onChange={(e) => setRequesterGroup(e.target.value)}
               placeholder="مثلاً انجمن تئاتر دانشکده"
-              className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent"
+              className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
             />
           </div>
         </div>
@@ -153,7 +154,7 @@ export default function BorrowRequestModal({
             value={requesterContact}
             onChange={(e) => setRequesterContact(e.target.value)}
             placeholder="ایمیل یا شناسهٔ ارتباطی شما"
-            className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent"
+            className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           />
           <p className="text-xs text-ink-muted mt-1 leading-relaxed">
             اگر این کادر را خالی بگذارید ایمیل شما با دارنده به اشتراک گذاشته نمی‌شود؛ پاسخ در هر حال در داشبورد حساب کاربری شما ثبت می‌شود.
@@ -172,11 +173,13 @@ export default function BorrowRequestModal({
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             placeholder="دربارهٔ شهر، هدف استفاده (تمرین، پژوهش، مطالعه) و مدت پیشنهادی امانت توضیح کوتاهی بنویسید…"
-            className="w-full px-3 py-2.5 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent resize-y"
+            className="w-full px-3 py-2.5 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 resize-y"
           />
           <div className="flex justify-between text-xs text-ink-muted mt-1 tabular-nums">
             <span>دست‌کم ۱۰ کاراکتر</span>
-            <span>{message.length} / 2000</span>
+            <span>
+              {formatPersianNumber(message.length)} / {formatPersianNumber(2000)}
+            </span>
           </div>
         </div>
 

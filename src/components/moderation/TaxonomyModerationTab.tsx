@@ -276,13 +276,13 @@ export default function TaxonomyModerationTab() {
             placeholder="عنوان استاندارد برچسب (مثلاً: ناتورالیسم، تئاتر مستند...)"
             aria-label="عنوان برچسب جدید"
             maxLength={80}
-            className="flex-1 min-h-[40px] px-3 py-2 rounded-lg border border-border-strong bg-surface text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:border-accent"
+            className="flex-1 min-h-[40px] px-3 py-2 rounded-lg border border-border-strong bg-surface text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           />
           <select
             value={newCategory}
             onChange={(e) => setNewCategory(e.target.value as TaxonomyCategory)}
             aria-label="دستهٔ برچسب جدید"
-            className="min-h-[40px] px-3 py-2 rounded-lg border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent"
+            className="min-h-[40px] px-3 py-2 rounded-lg border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           >
             {TAXONOMY_CATEGORY_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -314,7 +314,7 @@ export default function TaxonomyModerationTab() {
             onChange={(e) => setSearch(e.target.value)}
             placeholder="جستجو در عنوان برچسب‌ها..."
             aria-label="جستجو در برچسب‌ها"
-            className="w-full min-h-[40px] ps-9 pe-3 py-2 rounded-lg border border-border-strong bg-surface text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:border-accent"
+            className="w-full min-h-[40px] ps-9 pe-3 py-2 rounded-lg border border-border-strong bg-surface text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           />
         </div>
 
@@ -323,7 +323,7 @@ export default function TaxonomyModerationTab() {
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value as 'all' | TaxonomyCategory)}
             aria-label="فیلتر بر اساس دسته‌بندی"
-            className="min-h-[40px] px-3 py-2 rounded-lg border border-border-strong bg-surface text-xs font-medium text-ink focus:outline-none focus:border-accent"
+            className="min-h-[40px] px-3 py-2 rounded-lg border border-border-strong bg-surface text-xs font-medium text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           >
             <option value="all">همه دسته‌ها</option>
             {TAXONOMY_CATEGORY_OPTIONS.map((opt) => (
@@ -380,13 +380,13 @@ export default function TaxonomyModerationTab() {
                       onChange={(e) => setEditLabel(e.target.value)}
                       aria-label="ویرایش عنوان برچسب"
                       maxLength={80}
-                      className="flex-1 min-h-[38px] px-3 py-1.5 rounded-lg border border-border-strong bg-subtle text-sm text-ink focus:outline-none focus:border-accent"
+                      className="flex-1 min-h-[38px] px-3 py-1.5 rounded-lg border border-border-strong bg-subtle text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
                     />
                     <select
                       value={editCategory}
                       onChange={(e) => setEditCategory(e.target.value as TaxonomyCategory)}
                       aria-label="ویرایش دستهٔ برچسب"
-                      className="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-border-strong bg-subtle text-xs text-ink focus:outline-none focus:border-accent"
+                      className="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-border-strong bg-subtle text-xs text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
                     >
                       {TAXONOMY_CATEGORY_OPTIONS.map((opt) => (
                         <option key={opt.value} value={opt.value}>
@@ -434,11 +434,11 @@ export default function TaxonomyModerationTab() {
                     <div className="min-w-0 space-y-0.5">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                         <span className="text-sm font-bold text-ink">{tag.label_fa}</span>
-                        <span className="text-ink-subtle" aria-hidden="true">·</span>
+                        <span className="text-ink-muted" aria-hidden="true">·</span>
                         <span className="text-xs text-ink-muted">
                           {getTaxonomyCategoryLabel(tag.category)}
                         </span>
-                        <span className="text-ink-subtle" aria-hidden="true">·</span>
+                        <span className="text-ink-muted" aria-hidden="true">·</span>
                         <span
                           className={`text-xs font-semibold ${
                             tag.is_approved ? 'text-success' : 'text-warning'
@@ -565,13 +565,13 @@ export default function TaxonomyModerationTab() {
                         }}
                         placeholder="فیلتر برچسب مقصد..."
                         aria-label="جستجوی برچسب مقصد برای ادغام"
-                        className="sm:w-48 min-h-[38px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface text-xs text-ink focus:outline-none focus:border-accent"
+                        className="sm:w-48 min-h-[38px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface text-xs text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
                       />
                       <select
                         value={mergeTargetId}
                         onChange={(e) => setMergeTargetId(e.target.value)}
                         aria-label="انتخاب برچسب مقصد"
-                        className="flex-1 min-h-[38px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface text-xs text-ink focus:outline-none focus:border-accent"
+                        className="flex-1 min-h-[38px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface text-xs text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
                       >
                         <option value="">انتخاب برچسب مقصد…</option>
                         {mergeCandidates.map((cand) => (

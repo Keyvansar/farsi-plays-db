@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { BookOpen, Link2, Search, X } from 'lucide-react';
+import { BookOpen, Link2, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatPersianYear } from '../../utils/bilingual';
+import Modal from '../ui/Modal';
 import {
   linkExistingEditionToPerson,
   searchEditionsForPersonLinking,
@@ -29,14 +30,6 @@ export default function LinkWorkToPersonModal({
   const [searching, setSearching] = useState(false);
   const [linkingId, setLinkingId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
-
-  useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !linkingId) onClose();
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [onClose, linkingId]);
 
   useEffect(() => {
     const clean = searchTerm.trim();
@@ -83,43 +76,19 @@ export default function LinkWorkToPersonModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-ink/50 backdrop-blur-xs flex items-center justify-center p-4"
-      onClick={() => {
-        if (!linkingId) onClose();
-      }}
+    <Modal
+      onClose={onClose}
+      title={
+        <span className="inline-flex items-center gap-2">
+          <Link2 className="w-5 h-5 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <span>الحاق اثر موجود به {personName}</span>
+        </span>
+      }
+      subtitle="اثر یا چاپ ثبت‌شده در فهرست را جست‌وجو کنید و نقش پدیدآورنده را در آن بیفزایید."
+      maxWidth="max-w-xl"
+      hideClose={Boolean(linkingId)}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="link-work-person-title"
-        className="w-full max-w-xl max-h-[90vh] overflow-y-auto bg-surface border border-border rounded-2xl shadow-lg p-6"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-3 pb-4 border-b border-border">
-          <div className="flex items-start gap-2.5">
-            <Link2 className="w-5 h-5 text-accent shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
-            <div>
-              <h2 id="link-work-person-title" className="text-lg font-extrabold text-ink">
-                الحاق اثر موجود به <bdi>{personName}</bdi>
-              </h2>
-              <p className="text-xs text-ink-muted mt-1 leading-relaxed">
-                اثر یا چاپ ثبت‌شده در فهرست را جست‌وجو کنید و نقش پدیدآورنده را در آن بیفزایید.
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={Boolean(linkingId)}
-            aria-label="بستن پنجره"
-            className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-xl border border-border text-ink-muted hover:text-ink hover:bg-subtle transition-colors cursor-pointer"
-          >
-            <X className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
-          </button>
-        </div>
-
-        <div className="mt-4 space-y-4">
+      <div className="p-4 sm:p-6 space-y-4">
           {errorMsg && (
             <div role="alert" className="p-3 rounded-xl bg-danger-soft border border-danger/30 text-sm text-danger font-medium">
               {errorMsg}
@@ -234,8 +203,7 @@ export default function LinkWorkToPersonModal({
               </ul>
             )}
           </div>
-        </div>
       </div>
-    </div>
+    </Modal>
   );
 }
