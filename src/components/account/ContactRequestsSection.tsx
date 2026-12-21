@@ -127,7 +127,7 @@ export default function ContactRequestsSection({
             درخواست‌های تماس
           </h2>
           <p className="text-xs text-ink-muted mt-0.5 leading-relaxed">
-            مدیریت درخواست‌های ارتباط با نویسندگان و مترجمان تاییدشده در سامانه، بدون انتشار عمومی اطلاعات تماس.
+            مدیریت درخواست‌های ارتباط با نویسندگان و مترجمان و درخواست‌های امانت نسخه، بدون انتشار عمومی اطلاعات تماس.
           </p>
         </div>
 
@@ -226,8 +226,8 @@ export default function ContactRequestsSection({
             </p>
             <p className="text-xs text-ink-muted max-w-md mx-auto leading-relaxed">
               {hasVerifiedProfile
-                ? 'می‌توانید در بخش «تنظیمات و امنیت» پذیرش درخواست تماس و یادداشت راهنمای تماس‌گیرندگان را تنظیم کنید.'
-                : 'اگر نویسنده یا مترجم آثار موجود در پایگاه هستید، از تب «پروفایل و اتصال به آثار» درخواست اتصال حساب خود را ثبت کنید تا مخاطبان بتوانند با شما مکاتبه کنند.'}
+                ? 'می‌توانید در بخش «تنظیمات و امنیت» پذیرش درخواست تماس را تنظیم کنید یا در کتابخانهٔ شخصی، وضعیت نسخه‌های خود را روی «موجود برای امانت» بگذارید.'
+                : 'برای دریافت درخواست امانت، در کتابخانهٔ شخصی وضعیت یک نسخه را روی «موجود برای امانت» بگذارید. نویسندگان و مترجمان نیز می‌توانند از تب «پروفایل و اتصال به آثار» حساب خود را متصل کنند.'}
             </p>
           </div>
         ) : (
@@ -252,8 +252,14 @@ export default function ContactRequestsSection({
                       <p className="text-xs text-ink-muted tabular-nums">
                         {[
                           getContactSubjectLabel(req.subject_type),
-                          `برای صفحهٔ ${req.person_name}`,
-                          req.edition_title ? `اثر: ${req.edition_title}` : null,
+                          req.subject_type === 'borrow_copy'
+                            ? req.edition_title
+                              ? `نسخه: ${req.edition_title}`
+                              : 'امانت نسخهٔ چاپی'
+                            : `برای صفحهٔ ${req.person_name}`,
+                          req.subject_type !== 'borrow_copy' && req.edition_title
+                            ? `اثر: ${req.edition_title}`
+                            : null,
                           new Date(req.created_at).toLocaleDateString('fa-IR'),
                         ]
                           .filter(Boolean)
@@ -396,26 +402,43 @@ export default function ContactRequestsSection({
       ) : (
         <ul className="divide-y divide-border">
           {outgoing.map((req) => {
-            const personPath = getPersonProfilePath(req.person_name);
+            const isBorrow = req.person_role === 'holder' || req.subject_type === 'borrow_copy';
+            const targetPath = isBorrow
+              ? req.edition_id
+                ? `/play/${req.edition_id}`
+                : null
+              : getPersonProfilePath(req.person_name);
+            const headingLabel = isBorrow
+              ? req.edition_title || req.person_name
+              : req.person_name;
             return (
               <li key={req.id} className="py-4 first:pt-1 last:pb-1 space-y-2.5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0 space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <Link
-                        to={personPath}
-                        className="text-sm font-bold text-ink hover:text-accent transition-colors"
-                      >
-                        <bdi>{req.person_name}</bdi>
-                      </Link>
+                      {targetPath ? (
+                        <Link
+                          to={targetPath}
+                          className="text-sm font-bold text-ink hover:text-accent transition-colors"
+                        >
+                          <bdi>{headingLabel}</bdi>
+                        </Link>
+                      ) : (
+                        <span className="text-sm font-bold text-ink">
+                          <bdi>{headingLabel}</bdi>
+                        </span>
+                      )}
                       <span className="text-xs text-ink-muted">
-                        · {getPersonRoleLabel(req.person_role)}
+                        ·{' '}
+                        {isBorrow
+                          ? `${getPersonRoleLabel('holder')}: ${req.person_name}`
+                          : getPersonRoleLabel(req.person_role)}
                       </span>
                     </div>
                     <p className="text-xs text-ink-muted tabular-nums">
                       {[
                         getContactSubjectLabel(req.subject_type),
-                        req.edition_title ? `اثر: ${req.edition_title}` : null,
+                        !isBorrow && req.edition_title ? `اثر: ${req.edition_title}` : null,
                         new Date(req.created_at).toLocaleDateString('fa-IR'),
                       ]
                         .filter(Boolean)

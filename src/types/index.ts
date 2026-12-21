@@ -477,8 +477,15 @@ export interface MyContributionsResponse {
 }
 
 export type ReadingStatus = 'want_to_read' | 'reading' | 'read' | 'dropped';
+export type LendingStatus = 'private' | 'available' | 'lent';
 export type ThemePreference = 'system' | 'light' | 'dark';
-export type ContactSubjectType = 'contact_info' | 'read_script' | 'stage_rights' | 'collaboration';
+export type ContactSubjectType =
+  | 'contact_info'
+  | 'read_script'
+  | 'stage_rights'
+  | 'collaboration'
+  | 'borrow_copy';
+export type ContactTargetRole = PersonRole | 'holder';
 export type ContactRequestStatus = 'pending' | 'responded' | 'declined';
 export type PersonClaimStatus = 'pending' | 'approved' | 'rejected';
 
@@ -542,6 +549,8 @@ export interface UserLibraryEntry {
   edition_id: string;
   reading_status: ReadingStatus | null;
   is_owned: boolean;
+  lending_status?: LendingStatus;
+  lending_note?: string | null;
   personal_note: string | null;
   started_at?: string | null;
   finished_at?: string | null;
@@ -678,10 +687,20 @@ export interface EditionContactStatus {
   is_self: boolean;
 }
 
+export interface EditionHolder {
+  holder_ref_id: string;
+  display_name: string;
+  city: string | null;
+  lending_status: Exclude<LendingStatus, 'private'>;
+  lending_note: string | null;
+  is_self: boolean;
+  updated_at: string;
+}
+
 export interface PersonContactRequest {
   id: string;
   person_name: string;
-  person_role: PersonRole;
+  person_role: ContactTargetRole;
   edition_id: string | null;
   edition_title: string | null;
   subject_type: ContactSubjectType;

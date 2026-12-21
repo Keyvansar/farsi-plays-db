@@ -17,6 +17,7 @@ import {
 } from '../../constants/editionConstants';
 import ProductionsSection from './ProductionsSection';
 import PlayScriptAndContactSection from './PlayScriptAndContactSection';
+import PlayHoldersSection from './PlayHoldersSection';
 import MissingFieldsPrompt from './MissingFieldsPrompt';
 import type { Edition, ExternalReference } from '../../types';
 
@@ -507,6 +508,9 @@ export default function PlayDetailBody({
             {/* PDF Script Sample & Privacy-Preserving Contact Relay */}
             <PlayScriptAndContactSection edition={edition} user={user} />
 
+            {/* Opt-in Physical Copy Holders & Borrow Relay */}
+            <PlayHoldersSection edition={edition} user={user} />
+
             {/* Stage Productions Timeline */}
             <ProductionsSection
               edition={edition}
@@ -614,6 +618,9 @@ export default function PlayDetailBody({
 
       {/* PDF Script Sample & Privacy-Preserving Contact Relay */}
       <PlayScriptAndContactSection edition={edition} user={user} />
+
+      {/* Opt-in Physical Copy Holders & Borrow Relay */}
+      <PlayHoldersSection edition={edition} user={user} />
 
       {/* Stage Productions Timeline */}
       <ProductionsSection

@@ -12,6 +12,7 @@ const SUBJECT_LABELS: Record<string, string> = {
   stage_rights: 'درخواست مجوز اجرا / هماهنگی حقوق اثر',
   contact_info: 'درخواست راه ارتباطی',
   collaboration: 'پیشنهاد همکاری تئاتری',
+  borrow_copy: 'درخواست امانت نسخهٔ چاپی',
 };
 
 function escapeHtml(raw: string): string {

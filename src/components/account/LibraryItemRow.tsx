@@ -15,6 +15,7 @@ import {
 import { getPersonalTagColorMeta } from './personalTagColors';
 import {
   READING_STATUS_OPTIONS,
+  getLendingStatusLabel,
   getReadingStatusLabel,
 } from '../../constants/editionConstants';
 import { formatPersianNumber, formatPersianYear } from '../../utils/bilingual';
@@ -139,6 +140,19 @@ export default function LibraryItemRow({
                 <span>دارم</span>
               </span>
             )}
+
+            {isPlay &&
+              item.entry.is_owned &&
+              item.entry.lending_status &&
+              item.entry.lending_status !== 'private' && (
+                <span
+                  className={`text-xs font-medium ${
+                    item.entry.lending_status === 'available' ? 'text-accent' : 'text-warning'
+                  }`}
+                >
+                  · {getLendingStatusLabel(item.entry.lending_status)}
+                </span>
+              )}
 
             {item.entry.reading_status && (
               <span className="inline-flex items-center gap-1 text-xs font-semibold text-accent">

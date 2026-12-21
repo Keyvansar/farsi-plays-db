@@ -243,3 +243,45 @@ export async function respondPersonContactRequest(input: {
     throw new Error(res?.error || 'خطا در ثبت پاسخ درخواست تماس');
   }
 }
+
+export async function submitBorrowRequest(input: {
+  holderRefId: string;
+  message: string;
+  requesterName: string;
+  requesterGroup?: string;
+  requesterContact?: string;
+}): Promise<string> {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('submit_borrow_request', {
+    p_holder_ref_id: input.holderRefId,
+    p_message: normalizeFarsi(input.message),
+    p_requester_name: normalizeFarsi(input.requesterName),
+    p_requester_group: normalizeFarsi(input.requesterGroup) || null,
+    p_requester_contact: input.requesterContact?.trim() || null,
+  });
+  if (error) {
+    if (isAccountMigrationMissingError(error)) {
+      throw new Error(
+        'ارسال درخواست امانت نیازمند اعمال آخرین مایگریشن پایگاه داده (20261221010000) است.'
+      );
+    }
+    throw error;
+  }
+  const res = data as { success?: boolean; request_id?: string; error?: string } | null;
+  if (!res?.success || !res.request_id) {
+    throw new Error(res?.error || 'خطا در ارسال درخواست امانت');
+  }
+
+  // Best-effort email notification relay via Supabase Edge Function (non-blocking)
+  if (typeof client.functions?.invoke === 'function') {
+    void client.functions
+      .invoke('notify-contact-request', {
+        body: { request_id: res.request_id },
+      })
+      .catch(() => {
+        // In-app request is already persisted; email notification is best-effort
+      });
+  }
+
+  return res.request_id;
+}

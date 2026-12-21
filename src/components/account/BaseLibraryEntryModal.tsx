@@ -7,6 +7,7 @@ import {
   Check,
   CheckCircle2,
   FolderPlus,
+  Handshake,
   Library,
   Plus,
   Trash2,
@@ -16,7 +17,7 @@ import { toast } from 'sonner';
 import Modal from '../ui/Modal';
 import JalaliDateInput from '../ui/JalaliDateInput';
 import PersonalTagPicker from './PersonalTagPicker';
-import { READING_STATUS_OPTIONS } from '../../constants/editionConstants';
+import { LENDING_STATUS_OPTIONS, READING_STATUS_OPTIONS } from '../../constants/editionConstants';
 import { createReadingList } from './accountActions';
 import { invalidateAccountQueries } from '../../utils/cacheInvalidation';
 import { extractErrorMessage } from '../../utils/formErrorUtils';
@@ -27,6 +28,7 @@ import {
 } from '../../utils/jalaliDate';
 import { formatPersianNumber } from '../../utils/bilingual';
 import type {
+  LendingStatus,
   ReadingStatus,
   UserPersonalTag,
   UserReadingList,
@@ -35,6 +37,8 @@ import type {
 export interface LibraryEntryFormState {
   readingStatus: ReadingStatus | null;
   isOwned: boolean;
+  lendingStatus: LendingStatus;
+  lendingNote: string | null;
   personalNote: string | null;
   listIds: string[];
   tagIds: string[];
@@ -45,6 +49,8 @@ export interface LibraryEntryFormState {
 export interface LibraryEntryInitialData {
   reading_status?: ReadingStatus | null;
   is_owned?: boolean;
+  lending_status?: LendingStatus;
+  lending_note?: string | null;
   started_at?: string | null;
   finished_at?: string | null;
   personal_note?: string | null;
@@ -57,6 +63,7 @@ export interface BaseLibraryEntryModalProps {
   itemTitle: string;
   initialEntry?: LibraryEntryInitialData | null;
   defaultIsOwned: boolean;
+  enableLending?: boolean;
   lists: UserReadingList[];
   tags?: UserPersonalTag[];
   autoFillDates?: boolean;
@@ -88,6 +95,7 @@ export default function BaseLibraryEntryModal({
   itemTitle,
   initialEntry,
   defaultIsOwned,
+  enableLending = false,
   lists,
   tags = [],
   autoFillDates = true,
@@ -113,6 +121,10 @@ export default function BaseLibraryEntryModal({
   const [isOwned, setIsOwned] = useState<boolean>(
     initialEntry ? Boolean(initialEntry.is_owned) : defaultIsOwned
   );
+  const [lendingStatus, setLendingStatus] = useState<LendingStatus>(
+    initialEntry?.is_owned && initialEntry.lending_status ? initialEntry.lending_status : 'private'
+  );
+  const [lendingNote, setLendingNote] = useState<string>(initialEntry?.lending_note || '');
   const [startedAt, setStartedAt] = useState<string | null>(initialEntry?.started_at ?? null);
   const [finishedAt, setFinishedAt] = useState<string | null>(initialEntry?.finished_at ?? null);
   const [autoFillEnabled, setAutoFillEnabled] = useState<boolean>(autoFillDates);
@@ -185,9 +197,13 @@ export default function BaseLibraryEntryModal({
 
     setSaving(true);
     try {
+      const effectiveLendingStatus: LendingStatus =
+        enableLending && isOwned ? lendingStatus : 'private';
       const res = await onPersist({
         readingStatus,
         isOwned,
+        lendingStatus: effectiveLendingStatus,
+        lendingNote: effectiveLendingStatus === 'private' ? null : lendingNote.trim() || null,
         personalNote: personalNote.trim() || null,
         listIds: selectedListIds,
         tagIds: selectedTagIds,
@@ -211,6 +227,8 @@ export default function BaseLibraryEntryModal({
       await onPersist({
         readingStatus: null,
         isOwned: false,
+        lendingStatus: 'private',
+        lendingNote: null,
         personalNote: null,
         listIds: [],
         tagIds: [],
@@ -325,21 +343,85 @@ export default function BaseLibraryEntryModal({
         )}
 
         {/* Independent Ownership Mark ("دارم") */}
-        <label className="flex items-start gap-3 p-3.5 rounded-xl border border-border bg-subtle/40 hover:bg-subtle/70 transition-colors cursor-pointer">
-          <input
-            type="checkbox"
-            checked={isOwned}
-            onChange={(e) => setIsOwned(e.target.checked)}
-            className="mt-0.5 w-4 h-4 rounded accent-accent"
-          />
-          <div className="min-w-0">
-            <span className="text-sm font-semibold text-ink inline-flex items-center gap-1.5">
-              <Library className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              <span>{ownershipLabel}</span>
-            </span>
-            <p className="text-xs text-ink-muted mt-0.5">{ownershipHint}</p>
-          </div>
-        </label>
+        <div className="space-y-2.5">
+          <label className="flex items-start gap-3 p-3.5 rounded-xl border border-border bg-subtle/40 hover:bg-subtle/70 transition-colors cursor-pointer">
+            <input
+              type="checkbox"
+              checked={isOwned}
+              onChange={(e) => {
+                const checked = e.target.checked;
+                setIsOwned(checked);
+                if (!checked) {
+                  setLendingStatus('private');
+                  setLendingNote('');
+                }
+              }}
+              className="mt-0.5 w-4 h-4 rounded accent-accent"
+            />
+            <div className="min-w-0">
+              <span className="text-sm font-semibold text-ink inline-flex items-center gap-1.5">
+                <Library className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>{ownershipLabel}</span>
+              </span>
+              <p className="text-xs text-ink-muted mt-0.5">{ownershipHint}</p>
+            </div>
+          </label>
+
+          {enableLending && isOwned && (
+            <div className="rounded-xl border border-border bg-subtle/35 p-3.5 space-y-3">
+              <div className="space-y-0.5">
+                <p className="text-sm font-semibold text-ink inline-flex items-center gap-1.5">
+                  <Handshake className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span>اشتراک‌گذاری و امانت نسخه</span>
+                </p>
+                <p className="text-xs text-ink-muted leading-relaxed">
+                  به‌صورت پیش‌فرض خصوصی است؛ تنها با انتخاب «موجود برای امانت»، نام نمایشی و شهر شما در صفحهٔ نمایشنامه دیده می‌شود.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {LENDING_STATUS_OPTIONS.map((opt) => {
+                  const active = lendingStatus === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setLendingStatus(opt.value)}
+                      aria-pressed={active}
+                      className={`min-h-[38px] px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-accent-soft text-accent border-accent/40'
+                          : 'bg-surface text-ink border-border hover:bg-subtle'
+                      }`}
+                    >
+                      {opt.shortLabel}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {lendingStatus !== 'private' && (
+                <div>
+                  <label
+                    htmlFor={`${idPrefix}-lending-note`}
+                    className="block text-xs font-semibold text-ink mb-1"
+                  >
+                    یادداشت شرایط امانت (عمومی، اختیاری)
+                  </label>
+                  <input
+                    id={`${idPrefix}-lending-note`}
+                    type="text"
+                    maxLength={300}
+                    value={lendingNote}
+                    onChange={(e) => setLendingNote(e.target.value)}
+                    placeholder="مثلاً: فقط در محدودهٔ تهران، یا امانت دو هفته‌ای به گروه‌های دانشجویی"
+                    className="w-full min-h-[38px] px-3 py-1.5 text-xs border border-border-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted focus:border-accent"
+                  />
+                </div>
+              )}
+            </div>
+          )}
+        </div>
 
         {/* Personal Categories / Reading Lists */}
         <div className="space-y-2.5">

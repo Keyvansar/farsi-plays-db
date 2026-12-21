@@ -14,6 +14,8 @@ export {
   fetchMyLibrary,
   upsertLibraryEntry,
   upsertBookLibraryEntry,
+  updateEditionLendingStatus,
+  fetchEditionHolders,
   createPersonalTag,
   updatePersonalTag,
   deletePersonalTag,
@@ -34,6 +36,7 @@ export {
   fetchPersonContactStatus,
   fetchEditionContactStatus,
   submitPersonContactRequest,
+  submitBorrowRequest,
   fetchMyContactRequests,
   respondPersonContactRequest,
 } from './contactAndClaimsActions';

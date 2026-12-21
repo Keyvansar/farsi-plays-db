@@ -1,5 +1,5 @@
 import BaseLibraryEntryModal from './BaseLibraryEntryModal';
-import { upsertLibraryEntry } from './accountActions';
+import { updateEditionLendingStatus, upsertLibraryEntry } from './accountActions';
 import type {
   UserLibraryEntry,
   UserPersonalTag,
@@ -35,6 +35,7 @@ export default function LibraryEntryModal({
       itemTitle={editionTitle}
       initialEntry={initialEntry}
       defaultIsOwned={false}
+      enableLending
       lists={lists}
       tags={tags}
       autoFillDates={autoFillDates}
@@ -49,13 +50,27 @@ export default function LibraryEntryModal({
       removedSuccessMessage="اثر از کتابخانهٔ شخصی شما حذف شد."
       saveErrorFallback="خطا در ذخیرهٔ اطلاعات کتابخانه"
       removeErrorFallback="خطا در حذف از کتابخانه"
-      onPersist={(payload) =>
-        upsertLibraryEntry({
+      onPersist={async ({ lendingStatus, lendingNote, ...entryPayload }) => {
+        const res = await upsertLibraryEntry({
           editionId,
-          ...payload,
+          ...entryPayload,
           updateDates: true,
-        })
-      }
+        });
+
+        const prevStatus = initialEntry?.lending_status ?? 'private';
+        const prevNote = initialEntry?.lending_note ?? null;
+        const nextNote = lendingStatus === 'private' ? null : lendingNote;
+
+        if (!res.removed && entryPayload.isOwned && (lendingStatus !== prevStatus || nextNote !== prevNote)) {
+          await updateEditionLendingStatus({
+            editionId,
+            lendingStatus,
+            lendingNote: nextNote,
+          });
+        }
+
+        return res;
+      }}
       onClose={onClose}
       onSaved={onSaved}
     />
