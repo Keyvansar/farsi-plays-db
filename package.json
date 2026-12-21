@@ -58,6 +58,7 @@
     "vitest": "^4.1.10"
   },
   "overrides": {
+    "parse5": "^8.1.1",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "source-map-js": "^1.3.0"
