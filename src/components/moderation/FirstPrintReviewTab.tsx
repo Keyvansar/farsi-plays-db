@@ -94,7 +94,6 @@ interface PendingExportPrompt {
 }
 
 const MAX_UNDO_STEPS = 25;
-const ATTACHED_JSON_URL = '/assets/aistudio/first-print_9c9cb75a.json';
 const DEFAULT_SPLIT_PAGES: SplitPages = {
   accepted: 1,
   rejected: 1,
@@ -258,7 +257,6 @@ export default function FirstPrintReviewTab({
   const [fileLabel, setFileLabel] = useState<string>('');
   const [items, setItems] = useState<WorkbenchItem[]>([]);
   const [originalItems, setOriginalItems] = useState<WorkbenchItem[]>([]);
-  const [loadingAttached, setLoadingAttached] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
 
   const [layoutMode, setLayoutMode] = useState<ViewLayoutMode>('unified');
@@ -369,26 +367,6 @@ export default function FirstPrintReviewTab({
     },
     []
   );
-
-  const handleLoadAttachedFile = async () => {
-    setLoadingAttached(true);
-    try {
-      const response = await fetch(ATTACHED_JSON_URL);
-      if (!response.ok) throw new Error('فایل پیوست در دسترس نبود.');
-      const rawText = await response.text();
-      const parsed = parseFirstPrintReport(rawText);
-      loadReport(
-        parsed,
-        `first-print.json (فایل واقعی آپلودشده · ${formatPersianNumber(parsed.items.length)} رکورد)`,
-        'first-print.json'
-      );
-      toast.success(`فایل واقعی با ${formatPersianNumber(parsed.items.length)} رکورد بارگذاری شد.`);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'خطا در بارگذاری فایل پیوست.');
-    } finally {
-      setLoadingAttached(false);
-    }
-  };
 
   const handleLoadSample = () => {
     loadReport(
@@ -1503,18 +1481,6 @@ export default function FirstPrintReviewTab({
         >
           <Upload className="w-4 h-4" aria-hidden="true" />
           <span>انتخاب فایل JSON</span>
-        </button>
-
-        <button
-          type="button"
-          disabled={loadingAttached}
-          onClick={() => void handleLoadAttachedFile()}
-          className="min-h-[42px] px-4 rounded-xl border border-border bg-surface hover:bg-subtle text-xs sm:text-sm font-semibold text-ink inline-flex items-center gap-2 cursor-pointer transition-colors disabled:opacity-50"
-        >
-          <FileJson className="w-4 h-4 text-accent" aria-hidden="true" />
-          <span>
-            {loadingAttached ? 'در حال بارگذاری…' : 'بارگذاری فایل آپلودشده (۱,۷۰۴ رکورد)'}
-          </span>
         </button>
       </div>
 

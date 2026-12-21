@@ -1,6 +1,8 @@
 import { normalizeFarsi } from '../../utils/textUtils';
 import { isAccountMigrationMissingError, requireSupabase } from './accountActionHelpers';
 import type {
+  EditionHolder,
+  LendingStatus,
   MyLibraryResponse,
   PersonalTagColor,
   PublicReadingProfileResponse,
@@ -352,4 +354,72 @@ export async function deleteReadingList(listId: string): Promise<void> {
   const client = requireSupabase();
   const { error } = await client.from('user_reading_lists').delete().eq('id', listId);
   if (error) throw error;
+}
+
+// ===== OPT-IN LENDING & HOLDERS =====
+
+export async function updateEditionLendingStatus(input: {
+  editionId: string;
+  lendingStatus: LendingStatus;
+  lendingNote?: string | null;
+}): Promise<{ edition_id: string; lending_status: LendingStatus; lending_note: string | null }> {
+  const client = requireSupabase();
+  const cleanNote =
+    input.lendingStatus === 'private'
+      ? null
+      : normalizeFarsi(input.lendingNote || '') || null;
+
+  const { data, error } = await client.rpc('set_edition_lending_status', {
+    p_edition_id: input.editionId,
+    p_lending_status: input.lendingStatus,
+    p_lending_note: cleanNote,
+  });
+
+  if (error) {
+    if (isAccountMigrationMissingError(error)) {
+      throw new Error(
+        'تنظیم وضعیت امانت نیازمند اعمال آخرین مایگریشن پایگاه داده (20261221010000) است.'
+      );
+    }
+    throw error;
+  }
+
+  const res = data as {
+    success?: boolean;
+    edition_id?: string;
+    lending_status?: LendingStatus;
+    lending_note?: string | null;
+    error?: string;
+  } | null;
+
+  if (!res?.success) {
+    throw new Error(res?.error || 'خطا در به‌روزرسانی وضعیت امانت');
+  }
+
+  return {
+    edition_id: res.edition_id || input.editionId,
+    lending_status: res.lending_status || input.lendingStatus,
+    lending_note: res.lending_note ?? null,
+  };
+}
+
+export async function fetchEditionHolders(editionId: string): Promise<EditionHolder[]> {
+  if (!editionId) return [];
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('get_edition_holders', {
+    p_edition_id: editionId,
+  });
+
+  if (error) {
+    if (isAccountMigrationMissingError(error)) {
+      return [];
+    }
+    throw error;
+  }
+
+  const res = data as { success?: boolean; holders?: EditionHolder[] } | null;
+  if (!res?.success || !Array.isArray(res.holders)) {
+    return [];
+  }
+  return res.holders;
 }

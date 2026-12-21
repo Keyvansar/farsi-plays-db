@@ -88,7 +88,8 @@ function AppContent() {
         (window.location.pathname === '/moderate' ||
           window.location.pathname === '/admin' ||
           window.location.pathname === '/account' ||
-          window.location.pathname === '/library')
+          window.location.pathname === '/library' ||
+          window.location.pathname === '/first-print-review')
       ) {
         navigate('/');
       }
@@ -256,9 +257,15 @@ function AppContent() {
             <Route
               path="/first-print-review"
               element={
-                <ErrorBoundary boundaryName="FirstPrintReviewTab" resetKeys={[location.pathname, location.search]}>
-                  <FirstPrintReviewTab standalone theme={theme} onToggleTheme={handleToggleTheme} />
-                </ErrorBoundary>
+                authLoading || (user && roleLoading) ? (
+                  <RouteLoader />
+                ) : user && canModerate ? (
+                  <ErrorBoundary boundaryName="FirstPrintReviewTab" resetKeys={[location.pathname, location.search]}>
+                    <FirstPrintReviewTab standalone theme={theme} onToggleTheme={handleToggleTheme} />
+                  </ErrorBoundary>
+                ) : (
+                  <Navigate to="/" replace />
+                )
               }
             />
             <Route

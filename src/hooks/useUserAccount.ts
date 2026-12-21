@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   fetchAccountOverview,
   fetchEditionContactStatus,
+  fetchEditionHolders,
   fetchMyContactRequests,
   fetchMyEditHistory,
   fetchMyLibrary,
@@ -120,6 +121,16 @@ export function useEditionContactStatus(editionId?: string | null, enabled = tru
     queryFn: () => fetchEditionContactStatus(editionId || ''),
     enabled: Boolean(editionId) && enabled,
     staleTime: 60 * 1000,
+    retry: false,
+  });
+}
+
+export function useEditionHolders(editionId?: string | null, userId?: string | null, enabled = true) {
+  return useQuery({
+    queryKey: ['edition_holders', editionId, userId || 'anon'],
+    queryFn: () => fetchEditionHolders(editionId || ''),
+    enabled: Boolean(editionId) && enabled,
+    staleTime: 30 * 1000,
     retry: false,
   });
 }

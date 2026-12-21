@@ -199,6 +199,36 @@ export function getTheaterRoleLabel(role: string | null | undefined): string {
   return THEATER_ROLE_LABELS[role] || role;
 }
 
+export const LENDING_STATUS_OPTIONS = [
+  {
+    value: 'private' as const,
+    label: 'خصوصی (فقط خودم)',
+    shortLabel: 'خصوصی',
+    description: 'مالکیت این نسخه فقط در کتابخانهٔ شخصی شما نمایش داده می‌شود.',
+  },
+  {
+    value: 'available' as const,
+    label: 'موجود برای امانت',
+    shortLabel: 'موجود برای امانت',
+    description: 'کاربران تأییدشده می‌توانند از طریق صندوق امن، درخواست امانت بفرستند.',
+  },
+  {
+    value: 'lent' as const,
+    label: 'امانت داده شده',
+    shortLabel: 'امانت داده شده',
+    description: 'در صفحهٔ نمایشنامه به‌عنوان نسخهٔ در دست امانت نمایش داده می‌شود.',
+  },
+] as const;
+
+const LENDING_STATUS_LABELS: Record<string, string> = Object.fromEntries(
+  LENDING_STATUS_OPTIONS.map((opt) => [opt.value, opt.shortLabel])
+);
+
+export function getLendingStatusLabel(status: string | null | undefined): string {
+  if (!status) return '';
+  return LENDING_STATUS_LABELS[status] || status;
+}
+
 export const CONTACT_SUBJECT_OPTIONS = [
   { value: 'contact_info' as const, label: 'درخواست اطلاعات تماس' },
   { value: 'read_script' as const, label: 'درخواست مطالعهٔ متن' },
@@ -206,9 +236,10 @@ export const CONTACT_SUBJECT_OPTIONS = [
   { value: 'collaboration' as const, label: 'پژوهش یا پیشنهاد همکاری' },
 ] as const;
 
-const CONTACT_SUBJECT_LABELS: Record<string, string> = Object.fromEntries(
-  CONTACT_SUBJECT_OPTIONS.map((opt) => [opt.value, opt.label])
-);
+const CONTACT_SUBJECT_LABELS: Record<string, string> = {
+  ...Object.fromEntries(CONTACT_SUBJECT_OPTIONS.map((opt) => [opt.value, opt.label])),
+  borrow_copy: 'درخواست امانت نسخهٔ چاپی',
+};
 
 export function getContactSubjectLabel(subject: string | null | undefined): string {
   if (!subject) return '';
@@ -219,6 +250,7 @@ const PERSON_ROLE_LABELS: Record<string, string> = {
   playwright: 'نمایشنامه‌نویس',
   translator: 'مترجم',
   director: 'کارگردان',
+  holder: 'دارندهٔ نسخه',
   unified: 'پدیدآورنده',
 };
 
