@@ -3,16 +3,28 @@ import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
+  Captions,
   ChevronLeft,
   ChevronRight,
+  Headphones,
   MousePointerClick,
   Pause,
   Play,
   RotateCcw,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { useGuideCatalogData } from '../../hooks/useGuideCatalogData';
+import { useGuideNarration } from '../../hooks/useGuideNarration';
 import { formatPersianNumber } from '../../utils/bilingual';
+import {
+  GUIDE_PLAYBACK_SPEEDS,
+  formatGuideSpeedLabel,
+  formatPersianTime,
+  getNextGuideStepId,
+  getStepNarration,
+} from '../../utils/guideNarration';
 import {
   GUIDE_CHAPTERS,
   createInitialGuideState,
@@ -63,13 +75,43 @@ export default function GuideView() {
 
   const activeChapter = GUIDE_CHAPTERS[state.chapterIndex];
   const activeStep = activeChapter.steps[state.stepIndex];
+  const activeNarration = getStepNarration(activeStep.id);
+  const nextStepId = getNextGuideStepId(state.chapterIndex, state.stepIndex);
   const globalPos = getGlobalStepPosition(state.chapterIndex, state.stepIndex);
 
   usePageMeta({
     title: 'راهنمای استفاده از پایگاه',
     description:
-      'راهنمای تعاملی و گام‌به‌گام برای جستجوی نمایشنامه‌ها، مقایسهٔ نسخه‌ها، کتابخانهٔ شخصی، امانت کتاب و مشارکت در سه فاز بانک اطلاعات نمایشنامه‌های فارسی.',
+      'راهنمای تعاملی و صوتی گام‌به‌گام برای جستجوی نمایشنامه‌ها، مقایسهٔ نسخه‌ها، کتابخانهٔ شخصی، امانت کتاب و مشارکت در سه فاز بانک اطلاعات نمایشنامه‌های فارسی.',
   });
+
+  const handleAudioStepComplete = useCallback(() => {
+    dispatch({ type: 'NEXT_STEP', autoAdvance: true });
+  }, []);
+
+  const handleRequestGuidePlay = useCallback(() => {
+    dispatch({ type: 'PLAY' });
+  }, []);
+
+  const narration = useGuideNarration({
+    activeStepId: activeStep.id,
+    nextStepId,
+    isGuidePlaying: state.isPlaying,
+    isGuideCompleted: state.isCompleted,
+    catalogReady: Boolean(catalogData),
+    prefersReducedMotion,
+    resetCounter: state.resetCounter,
+    onAudioStepComplete: handleAudioStepComplete,
+    onRequestGuidePlay: handleRequestGuidePlay,
+  });
+
+  const handleReplayCurrentStep = useCallback(() => {
+    dispatch({ type: 'SELECT_STEP', stepIndex: state.stepIndex, pause: false });
+    if (!prefersReducedMotion && !state.isPlaying) {
+      dispatch({ type: 'PLAY' });
+    }
+    narration.replayCurrentStep();
+  }, [state.stepIndex, state.isPlaying, prefersReducedMotion, narration]);
 
   // Pause automatically if system reduced-motion turns on
   useEffect(() => {
@@ -95,25 +137,31 @@ export default function GuideView() {
     }
   }, [state.chapterIndex, setSearchParams]);
 
-  // Auto-advance timer (pauses cleanly while loading, hovered, paused, completed, or reduced-motion)
-  const isActivelyRunning =
-    Boolean(catalogData) && state.isPlaying && !stageHovered && !prefersReducedMotion;
+  // Timer auto-advance runs ONLY when audio narration is not the active master clock.
+  // When audio is active, the <audio> element's `ended` event advances the guide so speech is never cut off.
+  const isTimerRunning =
+    Boolean(catalogData) &&
+    state.isPlaying &&
+    !stageHovered &&
+    !prefersReducedMotion &&
+    !narration.isAudioMaster;
 
   useEffect(() => {
-    if (!isActivelyRunning) return;
+    if (!isTimerRunning) return;
     const timer = window.setTimeout(() => {
       dispatch({ type: 'NEXT_STEP', autoAdvance: true });
     }, activeStep.durationMs);
     return () => window.clearTimeout(timer);
   }, [
-    isActivelyRunning,
+    isTimerRunning,
     state.chapterIndex,
     state.stepIndex,
     state.resetCounter,
     activeStep.durationMs,
   ]);
 
-  // RTL-aware keyboard navigation (ArrowLeft = next in RTL, ArrowRight = prev in RTL, Space = Play/Pause, 1-5 = chapters)
+  // RTL-aware keyboard navigation:
+  // ArrowLeft = next, ArrowRight = prev, Space = Play/Pause, 1-5 = chapters, M = audio toggle, R = replay step
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
@@ -129,6 +177,8 @@ export default function GuideView() {
 
       if (event.metaKey || event.ctrlKey || event.altKey) return;
 
+      const lowerKey = event.key.toLowerCase();
+
       if (event.key === 'ArrowLeft') {
         event.preventDefault();
         dispatch({ type: 'NEXT_STEP' });
@@ -140,6 +190,12 @@ export default function GuideView() {
         if (!prefersReducedMotion) {
           dispatch({ type: 'TOGGLE_PLAY' });
         }
+      } else if (lowerKey === 'm' || event.key === 'ئ') {
+        event.preventDefault();
+        narration.toggleAudio();
+      } else if (lowerKey === 'r' || event.key === 'ق') {
+        event.preventDefault();
+        handleReplayCurrentStep();
       } else if (event.key >= '1' && event.key <= '5') {
         const idx = Number(event.key) - 1;
         dispatch({ type: 'SELECT_CHAPTER', chapterIndex: idx });
@@ -148,7 +204,7 @@ export default function GuideView() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [prefersReducedMotion]);
+  }, [prefersReducedMotion, narration, handleReplayCurrentStep]);
 
   const handleUserStageInteract = useCallback(() => {
     dispatch({ type: 'PAUSE', byUserInteraction: true });
@@ -158,6 +214,10 @@ export default function GuideView() {
   const isAtVeryEnd =
     state.chapterIndex === GUIDE_CHAPTERS.length - 1 &&
     state.stepIndex === activeChapter.steps.length - 1;
+
+  const isSpeaking = narration.isAudioMaster && narration.audioStatus === 'playing';
+  const showUnavailableNotice =
+    narration.audioEnabled && narration.manifestLoaded && !narration.hasStepAudio;
 
   const renderActiveStage = () => {
     if (catalogLoading) {
@@ -241,12 +301,41 @@ export default function GuideView() {
               راهنمای تعاملی استفاده از پایگاه
             </h1>
             <p className="text-sm text-ink-muted leading-7">
-              در پنج فصل کوتاه و قابل آزمایش ببینید چطور نمایشنامه‌ها را جستجو کنید، نسخه‌ها را
-              بسنجید، کتابخانهٔ شخصی بسازید و در تکمیل آرشیو مشارکت کنید.
+              در پنج فصل کوتاه، قابل آزمایش و همراه با روایت صوتی فارسی ببینید چطور نمایشنامه‌ها را
+              جستجو کنید، نسخه‌ها را بسنجید، کتابخانهٔ شخصی بسازید و در تکمیل آرشیو مشارکت کنید.
             </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={narration.toggleAudio}
+              aria-pressed={narration.audioEnabled}
+              className={`inline-flex items-center gap-2 min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+                narration.audioEnabled
+                  ? 'border-accent bg-accent-soft text-accent hover:border-accent-hover'
+                  : 'border-accent bg-accent hover:bg-accent-hover text-accent-fg'
+              }`}
+            >
+              {narration.audioEnabled ? (
+                isSpeaking && !prefersReducedMotion ? (
+                  <span
+                    className="inline-flex items-end gap-[2px] h-3.5 w-3.5 justify-center"
+                    aria-hidden="true"
+                  >
+                    <span className="guide-voice-bar w-[2px] h-full rounded-full bg-current" />
+                    <span className="guide-voice-bar w-[2px] h-full rounded-full bg-current" />
+                    <span className="guide-voice-bar w-[2px] h-full rounded-full bg-current" />
+                  </span>
+                ) : (
+                  <VolumeX className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
+                )
+              ) : (
+                <Volume2 className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
+              )}
+              <span>{narration.audioEnabled ? 'قطع صدای راهنما' : 'پخش با صدا'}</span>
+            </button>
+
             <button
               type="button"
               onClick={() => dispatch({ type: 'TOGGLE_PLAY' })}
@@ -346,9 +435,14 @@ export default function GuideView() {
           onMouseLeave={() => setStageHovered(false)}
           className="order-1 lg:order-2 lg:col-span-7 xl:col-span-8 surface-card rounded-2xl overflow-hidden"
         >
-          {/* Active Step Auto-Advance Thin Bar */}
+          {/* Active Step Auto-Advance Thin Bar (Audio-driven when narrating, CSS timer when silent) */}
           <div className="h-[3px] w-full bg-subtle/80 overflow-hidden" aria-hidden="true">
-            {isActivelyRunning ? (
+            {narration.isAudioMaster ? (
+              <div
+                className="h-full bg-accent transition-[width] duration-150 ease-linear"
+                style={{ width: `${narration.progressPercent}%` }}
+              />
+            ) : isTimerRunning ? (
               <div
                 key={`prog-${state.chapterIndex}-${state.stepIndex}-${state.resetCounter}`}
                 className="guide-step-progress h-full w-full bg-accent"
@@ -370,43 +464,129 @@ export default function GuideView() {
               <span className="font-bold text-ink truncate">{activeChapter.title}</span>
             </div>
 
-            <div className="flex items-center gap-3 text-ink-muted shrink-0">
-              <span className="inline-flex items-center gap-1 text-[11px]">
+            <div className="flex flex-wrap items-center gap-2 text-ink-muted shrink-0">
+              <span className="hidden sm:inline-flex items-center gap-1 text-[11px] me-1">
                 <MousePointerClick className="w-3.5 h-3.5 text-accent" strokeWidth={1.75} aria-hidden="true" />
                 <span>قابل کلیک و آزمایش</span>
               </span>
+
+              {/* Speed Selector (0.9x / 1x / 1.25x) */}
+              <div
+                role="group"
+                aria-label="سرعت پخش روایت صوتی"
+                className="inline-flex items-center rounded-lg border border-border bg-surface p-0.5"
+              >
+                {GUIDE_PLAYBACK_SPEEDS.map((spd) => {
+                  const active = narration.speed === spd;
+                  return (
+                    <button
+                      key={spd}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => narration.setSpeed(spd)}
+                      className={`min-h-[28px] px-2 py-0.5 rounded-md text-[11px] font-semibold tabular-nums transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-accent text-accent-fg'
+                          : 'text-ink-muted hover:text-ink'
+                      }`}
+                    >
+                      {formatGuideSpeedLabel(spd)}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Captions Toggle */}
               <button
                 type="button"
-                onClick={() => dispatch({ type: 'RESET_CHAPTER' })}
+                onClick={narration.toggleCaptions}
+                aria-pressed={narration.showCaptions}
+                className={`inline-flex items-center gap-1 min-h-[32px] px-2 py-1 rounded-md border text-[11px] font-medium transition-colors cursor-pointer ${
+                  narration.showCaptions
+                    ? 'border-accent/50 bg-accent-soft/70 text-accent'
+                    : 'border-border bg-surface text-ink-muted hover:text-ink'
+                }`}
+              >
+                <Captions className="w-3.5 h-3.5" strokeWidth={1.8} aria-hidden="true" />
+                <span>زیرنویس</span>
+              </button>
+
+              {/* Replay Current Step */}
+              <button
+                type="button"
+                onClick={handleReplayCurrentStep}
                 className="inline-flex items-center gap-1 min-h-[32px] px-2 py-1 rounded-md hover:bg-subtle hover:text-ink transition-colors cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.8} aria-hidden="true" />
-                <span>بازنشانی</span>
+                <span>تکرار گام</span>
               </button>
             </div>
           </div>
 
           {/* Interactive Stage Canvas */}
-          <div className="p-4 sm:p-6 bg-canvas/55 min-h-[360px] sm:min-h-[410px] flex flex-col justify-between gap-4">
+          <div className="p-4 sm:p-6 bg-canvas/55 min-h-[340px] sm:min-h-[390px] flex flex-col justify-between gap-4">
             <div className="my-auto">{renderActiveStage()}</div>
+          </div>
 
-            {/* Quiet Status Bar Below Stage */}
-            <div className="pt-3 border-t border-border/60 flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
-              <span>مخاطب این بخش: {activeChapter.audience}</span>
-              {state.hasUserInteracted && !state.isPlaying && !prefersReducedMotion ? (
-                <button
-                  type="button"
-                  onClick={() => dispatch({ type: 'PLAY' })}
-                  className="text-accent font-semibold hover:underline cursor-pointer"
-                >
-                  پخش خودکار متوقف شد · ادامهٔ پخش
-                </button>
-              ) : stageHovered && state.isPlaying && !prefersReducedMotion ? (
-                <span>مکث موقت هنگام بررسی پیش‌نمایش</span>
-              ) : (
-                <span>آثار و آمار زنده از کاتالوگ واقعی پایگاه</span>
-              )}
+          {/* Synced Persian Narration Caption Strip */}
+          {narration.showCaptions && activeNarration && (
+            <div
+              key={`caption-${activeStep.id}`}
+              className="border-t border-border/80 bg-elevated/85 px-4 sm:px-5 py-3 space-y-1.5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
+                <div className="inline-flex items-center gap-1.5 font-semibold">
+                  <Headphones
+                    className={`w-3.5 h-3.5 ${narration.audioEnabled ? 'text-accent' : 'text-ink-muted'}`}
+                    strokeWidth={1.8}
+                    aria-hidden="true"
+                  />
+                  <span className={narration.audioEnabled ? 'text-accent' : 'text-ink-muted'}>
+                    {isSpeaking
+                      ? 'در حال پخش روایت فارسی'
+                      : narration.audioEnabled && narration.hasStepAudio
+                        ? 'روایت فارسی (متوقف)'
+                        : 'متن روایت این گام'}
+                  </span>
+                </div>
+
+                {narration.isAudioMaster && narration.duration > 0 ? (
+                  <span className="tabular-nums font-medium text-ink-muted" dir="ltr">
+                    {formatPersianTime(narration.currentTime)} / {formatPersianTime(narration.duration)}
+                  </span>
+                ) : showUnavailableNotice ? (
+                  <span className="text-warning font-medium">
+                    فایل صوتی این گام هنوز بارگذاری نشده · پخش با زمان‌بندی و زیرنویس ادامه دارد
+                  </span>
+                ) : (
+                  <span className="tabular-nums text-ink-muted">
+                    حدود {formatPersianNumber(activeNarration.estimatedSeconds)} ثانیه
+                  </span>
+                )}
+              </div>
+
+              <p className="guide-item-enter text-xs sm:text-[13px] text-ink leading-7">
+                {activeNarration.caption}
+              </p>
             </div>
+          )}
+
+          {/* Quiet Status Bar Below Stage */}
+          <div className="px-4 sm:px-5 py-2.5 border-t border-border/60 bg-surface/70 flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
+            <span>مخاطب این بخش: {activeChapter.audience}</span>
+            {state.hasUserInteracted && !state.isPlaying && !prefersReducedMotion ? (
+              <button
+                type="button"
+                onClick={() => dispatch({ type: 'PLAY' })}
+                className="text-accent font-semibold hover:underline cursor-pointer"
+              >
+                پخش خودکار متوقف شد · ادامهٔ پخش
+              </button>
+            ) : stageHovered && state.isPlaying && !prefersReducedMotion && !narration.isAudioMaster ? (
+              <span>مکث موقت هنگام بررسی پیش‌نمایش</span>
+            ) : (
+              <span>آثار و آمار زنده از کاتالوگ واقعی پایگاه</span>
+            )}
           </div>
         </div>
 
@@ -532,8 +712,8 @@ export default function GuideView() {
 
           {/* Quiet Keyboard Shortcut Note (Desktop Only) */}
           <p className="hidden lg:block px-1 text-[11px] text-ink-muted leading-6">
-            میان‌بر صفحه‌کلید: کلیدهای جهت‌نما برای گام قبلی و بعدی · کلید فاصله برای پخش و توقف ·
-            کلیدهای ۱ تا ۵ برای انتخاب سریع فصل.
+            میان‌بر صفحه‌کلید: جهت‌نما برای گام قبلی و بعدی · فاصله برای پخش و توقف · کلید M برای
+            صدا · کلید R برای تکرار گام · کلیدهای ۱ تا ۵ برای انتخاب فصل.
           </p>
         </aside>
       </section>

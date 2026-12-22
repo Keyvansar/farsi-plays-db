@@ -24,7 +24,9 @@
     "enrich:phasec:run": "node scripts/phaseC-enrich.mjs run",
     "enrich:phasec:apply": "node scripts/phaseC-enrich.mjs apply",
     "enrich:first-print:run": "node scripts/first-print-enrich.mjs run",
-    "enrich:first-print:apply": "node scripts/first-print-enrich.mjs apply"
+    "enrich:first-print:apply": "node scripts/first-print-enrich.mjs apply",
+    "guide:audio": "node scripts/generate-guide-audio.mjs",
+    "guide:audio:manifest": "node scripts/generate-guide-audio.mjs --manifest-only"
   },
   "dependencies": {
     "@fontsource-variable/vazirmatn": "^5.3.0",
@@ -41,6 +43,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@google/genai": "^3.12.0",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.3.3",
     "@testing-library/jest-dom": "^7.0.1",
