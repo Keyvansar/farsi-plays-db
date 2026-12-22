@@ -1,6 +1,82 @@
 {
   "version": 1,
   "voice": null,
-  "generatedAt": "2026-12-22T19:01:16.342Z",
-  "steps": {}
+  "generatedAt": "2026-12-22T19:27:13.175Z",
+  "steps": {
+    "search-query": {
+      "src": "/audio/guide/search-query.mp3",
+      "durationMs": 23544,
+      "source": "human"
+    },
+    "search-filters": {
+      "src": "/audio/guide/search-filters.mp3",
+      "durationMs": 23928,
+      "source": "human"
+    },
+    "search-export": {
+      "src": "/audio/guide/search-export.mp3",
+      "durationMs": 20832,
+      "source": "human"
+    },
+    "details-card": {
+      "src": "/audio/guide/details-card.mp3",
+      "durationMs": 22608,
+      "source": "human"
+    },
+    "details-book": {
+      "src": "/audio/guide/details-book.mp3",
+      "durationMs": 20424,
+      "source": "human"
+    },
+    "details-compare": {
+      "src": "/audio/guide/details-compare.mp3",
+      "durationMs": 18288,
+      "source": "human"
+    },
+    "explore-person": {
+      "src": "/audio/guide/explore-person.mp3",
+      "durationMs": 18264,
+      "source": "human"
+    },
+    "explore-lists": {
+      "src": "/audio/guide/explore-lists.mp3",
+      "durationMs": 17808,
+      "source": "human"
+    },
+    "explore-stats": {
+      "src": "/audio/guide/explore-stats.mp3",
+      "durationMs": 17688,
+      "source": "human"
+    },
+    "library-shelf": {
+      "src": "/audio/guide/library-shelf.mp3",
+      "durationMs": 19272,
+      "source": "human"
+    },
+    "library-profile": {
+      "src": "/audio/guide/library-profile.mp3",
+      "durationMs": 20904,
+      "source": "human"
+    },
+    "library-lending": {
+      "src": "/audio/guide/library-lending.mp3",
+      "durationMs": 20664,
+      "source": "human"
+    },
+    "contribute-phase1": {
+      "src": "/audio/guide/contribute-phase1.mp3",
+      "durationMs": 21840,
+      "source": "human"
+    },
+    "contribute-phase2": {
+      "src": "/audio/guide/contribute-phase2.wav",
+      "durationMs": 10470,
+      "source": "human"
+    },
+    "contribute-phase3": {
+      "src": "/audio/guide/contribute-phase3.wav",
+      "durationMs": 13580,
+      "source": "human"
+    }
+  }
 }
