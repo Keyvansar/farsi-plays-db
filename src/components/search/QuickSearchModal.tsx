@@ -16,6 +16,7 @@ import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { getPersonProfilePath, getPersonRoleLabel } from '../../constants/editionConstants';
 import { formatPersianNumber, formatPersianYear } from '../../utils/bilingual';
 import { encodePlaceholderTiers } from '../../utils/responsivePlaceholders';
+import { getFocusableElements, trapTabKeyInElements } from '../../utils/menuKeyboard';
 import { joinNamesFromArray, normalizeFarsi } from '../../utils/textUtils';
 import type { PersonRole } from '../../types';
 
@@ -384,6 +385,11 @@ export default function QuickSearchModal({ onClose }: QuickSearchModalProps) {
         onClose();
       }}
       onKeyDown={(e) => {
+        if (e.key === 'Tab') {
+          const focusable = getFocusableElements(dialogRef.current);
+          trapTabKeyInElements(e.nativeEvent, focusable);
+          return;
+        }
         if (e.key === 'Escape' && !e.defaultPrevented) {
           e.preventDefault();
           e.stopPropagation();

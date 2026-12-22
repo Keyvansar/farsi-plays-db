@@ -38,10 +38,100 @@ async function mockCatalogEndpoints(page: Page) {
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({
-          totals: { editions: 1704, works: 1120, playwrights: 410, translators: 265, publishers: 95 },
+          totals: {
+            editions: 1704,
+            works: 1120,
+            books: 980,
+            playwrights: 410,
+            translators: 265,
+            publishers: 95,
+          },
+          by_language: [
+            { key: 'fa', label: 'fa', count: 820 },
+            { key: 'en', label: 'en', count: 310 },
+            { key: 'fr', label: 'fr', count: 240 },
+          ],
+          by_decade: [
+            { label: '1390s', count: 420, min_year: 1390, max_year: 1399 },
+            { label: '1380s', count: 310, min_year: 1380, max_year: 1389 },
+          ],
+          by_written_period: [
+            { label: 'معاصر (۱۳۶۰ تا کنون)', count: 520, min_year: 1981, max_year: 2026 },
+          ],
+          by_written_decade_solar: [
+            { label: '1350s', count: 140, min_year: 1350, max_year: 1359 },
+          ],
+          written_year_summary: {
+            works_with_year: 840,
+            total_works: 1120,
+            earliest_year_greg: -429,
+            latest_year_greg: 2025,
+          },
+          top_publishers: [
+            { label: 'انتشارات روشنگران و مطالعات زنان', count: 112 },
+            { label: 'نشر بیدگل', count: 84 },
+          ],
           top_playwrights: [{ label: 'بهرام بیضایی', count: 18 }],
           top_translators: [{ label: 'علی‌اکبر علیزاد', count: 9 }],
         }),
+      });
+      return;
+    }
+
+    if (url.includes('/rpc/list_people_directory')) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([
+          {
+            person_name: 'بهرام بیضایی',
+            latin_names: ['Bahram Beyzaie'],
+            roles: ['playwright', 'director'],
+            work_count: 18,
+            edition_count: 26,
+            production_count: 4,
+            total_count: 2,
+          },
+          {
+            person_name: 'علی‌اکبر علیزاد',
+            latin_names: ['Aliakbar Alizad'],
+            roles: ['translator', 'director'],
+            work_count: 9,
+            edition_count: 11,
+            production_count: 2,
+            total_count: 2,
+          },
+        ]),
+      });
+      return;
+    }
+
+    if (url.includes('/rpc/get_publishers_directory')) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([
+          {
+            publisher_name: 'انتشارات روشنگران و مطالعات زنان',
+            edition_count: 112,
+            book_count: 78,
+            latest_year: 1403,
+            description: 'ناشر تخصصی نمایشنامه و پژوهش‌های تئاتر و ادبیات.',
+            city: 'تهران',
+            founded_year: '۱۳۶۲',
+            website_url: 'https://example.com',
+          },
+          {
+            publisher_name: 'نشر بیدگل',
+            edition_count: 84,
+            book_count: 61,
+            latest_year: 1404,
+            description: null,
+            city: 'تهران',
+            founded_year: null,
+            website_url: null,
+          },
+        ]),
       });
       return;
     }
@@ -75,6 +165,11 @@ const ROUTES: Array<{ path: string; name: string; readySelector: string }> = [
   { path: '/works', name: 'Catalog Workspace', readySelector: 'main' },
   { path: '/lists', name: 'Curated Lists', readySelector: 'main' },
   { path: '/guide', name: 'Interactive Guide', readySelector: 'h1' },
+  { path: '/stats', name: 'Catalog Stats', readySelector: 'h1' },
+  { path: '/submit', name: 'Submit Play Form', readySelector: 'h1' },
+  { path: '/about', name: 'About Page', readySelector: 'h1' },
+  { path: '/people', name: 'People Directory', readySelector: 'h1' },
+  { path: '/publishers', name: 'Publishers Directory', readySelector: 'h1' },
   { path: '/login', name: 'Login', readySelector: 'form' },
 ];
 
@@ -121,4 +216,73 @@ test.describe('Automated WCAG 2.2 AA Accessibility Audits (axe-core)', () => {
       });
     }
   }
+});
+
+test.describe('Real-browser keyboard & focus-trap workflows', () => {
+  test('QuickSearchModal traps Tab/Shift+Tab inside dialog and restores focus on Escape', async ({ page }) => {
+    await mockCatalogEndpoints(page);
+    await page.goto('/works');
+
+    const trigger = page.getByRole('button', { name: /جست‌وجوی سریع|جستجوی سریع/i }).first();
+    await expect(trigger).toBeVisible();
+    await trigger.click();
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+
+    const isFocusInsideDialog = async () =>
+      dialog.evaluate((el) => el.contains(document.activeElement));
+
+    expect(await isFocusInsideDialog()).toBe(true);
+
+    for (let i = 0; i < 6; i += 1) {
+      await page.keyboard.press('Tab');
+      expect(await isFocusInsideDialog(), `Tab step ${i + 1} escaped QuickSearchModal`).toBe(true);
+    }
+
+    for (let i = 0; i < 6; i += 1) {
+      await page.keyboard.press('Shift+Tab');
+      expect(await isFocusInsideDialog(), `Shift+Tab step ${i + 1} escaped QuickSearchModal`).toBe(true);
+    }
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+  });
+
+  test('Mobile navigation drawer traps Tab/Shift+Tab and restores focus on Escape', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockCatalogEndpoints(page);
+    await page.goto('/works');
+
+    const menuTrigger = page.getByRole('button', { name: /باز کردن منو|بستن منو/i });
+    await expect(menuTrigger).toBeVisible();
+    await menuTrigger.click();
+    await expect(menuTrigger).toHaveAttribute('aria-expanded', 'true');
+
+    const drawer = page.locator('#mobile-nav-drawer');
+    await expect(drawer).toBeVisible();
+
+    const isFocusInsideDrawer = async () =>
+      page.evaluate(() => {
+        const active = document.activeElement;
+        const nav = document.getElementById('mobile-nav-drawer');
+        const toggleBtn = document.querySelector('button[aria-controls="mobile-nav-drawer"]');
+        return Boolean(active && ((nav && nav.contains(active)) || active === toggleBtn));
+      });
+
+    for (let i = 0; i < 12; i += 1) {
+      await page.keyboard.press('Tab');
+      expect(await isFocusInsideDrawer(), `Tab step ${i + 1} escaped mobile drawer`).toBe(true);
+    }
+
+    for (let i = 0; i < 12; i += 1) {
+      await page.keyboard.press('Shift+Tab');
+      expect(await isFocusInsideDrawer(), `Shift+Tab step ${i + 1} escaped mobile drawer`).toBe(true);
+    }
+
+    await page.keyboard.press('Escape');
+    await expect(menuTrigger).toHaveAttribute('aria-expanded', 'false');
+    await expect(menuTrigger).toBeFocused();
+  });
 });

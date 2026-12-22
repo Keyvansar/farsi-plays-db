@@ -157,7 +157,7 @@ function BarListCard({
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="font-semibold text-ink group-hover:text-accent group-hover:underline truncate">
                     <bdi>{displayLabel}</bdi>
-                  </span>
+                  </span>{' '}
                   <span className="text-ink-muted font-semibold tabular-nums shrink-0">
                     {formatPersianNumber(item.count)}
                   </span>
@@ -176,7 +176,6 @@ function BarListCard({
                 {href ? (
                   <Link
                     to={href}
-                    aria-label={displayLabel}
                     className="group flex flex-col justify-center gap-1.5 min-h-[44px] py-1.5 px-2 -mx-2 rounded-lg hover:bg-subtle/60 transition-colors"
                   >
                     {rowContent}
