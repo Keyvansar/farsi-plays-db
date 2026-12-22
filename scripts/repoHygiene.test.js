@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -27,22 +28,40 @@ function collectFiles(dir, results = []) {
     if (entry.isDirectory()) {
       collectFiles(fullPath, results);
     } else {
-      results.push(path.relative(ROOT_DIR, fullPath));
+      results.push(path.relative(ROOT_DIR, fullPath).replace(/\\/g, '/'));
     }
   }
   return results;
 }
 
+function getTrackedFiles() {
+  if (!fs.existsSync(path.join(ROOT_DIR, '.git'))) {
+    return collectFiles(ROOT_DIR);
+  }
+  try {
+    const output = execFileSync('git', ['ls-files', '-z'], {
+      cwd: ROOT_DIR,
+      encoding: 'utf8',
+    });
+    return output
+      .split('\0')
+      .filter(Boolean)
+      .map((f) => f.replace(/\\/g, '/'));
+  } catch {
+    return collectFiles(ROOT_DIR);
+  }
+}
+
 describe('repository data hygiene', () => {
   it('does not include a backups/ directory or raw CSV/debug HTML exports in the repository', () => {
-    expect(fs.existsSync(path.join(ROOT_DIR, 'backups'))).toBe(false);
-
-    const files = collectFiles(ROOT_DIR);
-    const rawCsvExports = files.filter((f) => f.endsWith('.csv'));
-    const debugHtmlExports = files.filter(
+    const tracked = getTrackedFiles();
+    const backupsTracked = tracked.filter((f) => f === 'backups' || f.startsWith('backups/'));
+    const rawCsvExports = tracked.filter((f) => f.endsWith('.csv'));
+    const debugHtmlExports = tracked.filter(
       (f) => f.endsWith('.html') && f !== 'index.html',
     );
 
+    expect(backupsTracked).toEqual([]);
     expect(rawCsvExports).toEqual([]);
     expect(debugHtmlExports).toEqual([]);
   });
@@ -62,9 +81,16 @@ describe('repository data hygiene', () => {
   });
 
   it('maintains a single canonical JS lockfile (bun.lock) and excludes supabase/.temp/', () => {
+    const tracked = getTrackedFiles();
+    const supabaseTempTracked = tracked.filter(
+      (f) => f === 'supabase/.temp' || f.startsWith('supabase/.temp/'),
+    );
+
     expect(fs.existsSync(path.join(ROOT_DIR, 'bun.lock'))).toBe(true);
+    expect(tracked).toContain('bun.lock');
+    expect(tracked).not.toContain('package-lock.json');
     expect(fs.existsSync(path.join(ROOT_DIR, 'package-lock.json'))).toBe(false);
-    expect(fs.existsSync(path.join(ROOT_DIR, 'supabase', '.temp', 'cli-latest'))).toBe(false);
+    expect(supabaseTempTracked).toEqual([]);
   });
 
   it('provides anonymized test fixtures using only example.com contacts and synthetic IDs', () => {

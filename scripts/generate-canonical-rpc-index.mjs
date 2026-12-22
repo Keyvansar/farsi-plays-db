@@ -107,7 +107,7 @@ const content = lines.join('\n');
 
 if (process.argv.includes('--check')) {
   const existing = fs.existsSync(OUTPUT_FILE) ? fs.readFileSync(OUTPUT_FILE, 'utf8') : '';
-  if (existing !== content) {
+  if (existing.replace(/\r\n/g, '\n') !== content) {
     console.error('docs/canonical-rpcs.md is out of date. Run: node scripts/generate-canonical-rpc-index.mjs');
     process.exit(1);
   }

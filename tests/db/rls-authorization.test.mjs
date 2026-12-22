@@ -552,13 +552,16 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
     const sender = await createAuthedUser('contact-sender');
     try {
       // Ensure owner accepts contact requests on their unproduced play
-      await adminClient
+      const { error: profileUpsertErr } = await adminClient
         .from('user_profiles')
         .upsert({ user_id: owner.userId, accept_contact_requests: true }, { onConflict: 'user_id' });
-      await adminClient
+      assert.equal(profileUpsertErr, null, `Failed upserting owner profile: ${profileUpsertErr?.message}`);
+
+      const { error: allowContactErr } = await adminClient
         .from('farsi_editions')
         .update({ allow_contact_requests: true })
         .eq('id', ownerUnproducedEdition.id);
+      assert.equal(allowContactErr, null, `Failed enabling allow_contact_requests: ${allowContactErr?.message}`);
 
       // Fire 6 parallel contact-request submissions from the same user to the same edition/owner.
       // Advisory locking in submit_person_contact_request must allow exactly 1 pending row.
@@ -591,15 +594,22 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
           adminClient
             .from('person_contact_requests')
             .update({
-              notification_status: 'sending',
-              notification_attempts: 1,
-              notification_claimed_at: nowIso,
-              notification_last_error: null,
+              email_notification_status: 'sending',
+              email_notification_attempts: 1,
+              email_notification_updated_at: nowIso,
+              email_notification_last_error: null,
             })
             .eq('id', requestId)
-            .eq('notification_status', 'pending')
+            .eq('requester_user_id', sender.userId)
+            .eq('email_notification_status', 'pending')
             .select('id'),
         ),
+      );
+      const claimErrors = claimBurst.filter((r) => r.error);
+      assert.equal(
+        claimErrors.length,
+        0,
+        `Unexpected errors during notification claim burst: ${claimErrors.map((r) => r.error?.message).join('; ')}`,
       );
       const claimWinners = claimBurst.filter((r) => !r.error && Array.isArray(r.data) && r.data.length === 1);
       assert.equal(

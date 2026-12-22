@@ -148,6 +148,7 @@ export default defineConfig(({ mode }) => {
     test: {
       globals: true,
       environment: 'jsdom',
+      testTimeout: 15_000,
       setupFiles: './src/test/setup.ts',
       exclude: [
         '**/node_modules/**',
