@@ -9,7 +9,7 @@ import { useSearchSuggestions } from '../../hooks/useSearchSuggestions';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { useAccountOverview, useLibraryEntryMap } from '../../hooks/useUserAccount';
 import { createSavedSearch } from '../account/accountActions';
-import { getEditionFull } from '../submit/submitActions';
+import { getEditionFull } from '../../utils/editionReadActions';
 import { formatPersianNumber } from '../../utils/bilingual';
 import {
   invalidateAccountQueries,

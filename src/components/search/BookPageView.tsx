@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { getBookDetail } from '../../hooks/useSearchBooks';
-import { getEditionFull } from '../submit/submitActions';
+import { getEditionFull } from '../../utils/editionReadActions';
 import { useLibraryEntryMap } from '../../hooks/useUserAccount';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { joinNamesFromArray } from '../../utils/textUtils';

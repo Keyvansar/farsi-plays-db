@@ -59,8 +59,11 @@ jobs:
         with:
           deno-version: v2.x
 
-      - name: Typecheck Supabase Edge Functions
-        run: deno check --config supabase/functions/deno.json supabase/functions/*/index.ts
+      - name: Typecheck Supabase Edge Functions (frozen lockfile)
+        run: deno check --frozen --config supabase/functions/deno.json supabase/functions/*/index.ts supabase/functions/edge_functions.deno.test.ts
+
+      - name: Run Edge Function behavioral tests (Deno)
+        run: deno test --frozen --config supabase/functions/deno.json supabase/functions/edge_functions.deno.test.ts
 
   db-authorization:
     runs-on: ubuntu-latest

@@ -18,7 +18,7 @@ import BookAddIcon from '../ui/BookAddIcon';
 import { joinNamesFromArray } from '../../utils/textUtils';
 import { formatPersianNumber, formatPersianYear } from '../../utils/bilingual';
 import { toast } from 'sonner';
-import { getEditionFull } from '../submit/submitActions';
+import { getEditionFull } from '../../utils/editionReadActions';
 import EditHistorySection from './EditHistorySection';
 import OwnerStagedPlayEditModal from './OwnerStagedPlayEditModal';
 import OwnerUnproducedPlayEditModal from './OwnerUnproducedPlayEditModal';

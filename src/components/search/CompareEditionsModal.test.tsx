@@ -13,7 +13,7 @@ vi.mock('../../utils/workEditions', () => ({
     mockFetchWorkEditionsForComparison(...args),
 }));
 
-vi.mock('../submit/submitActions', () => ({
+vi.mock('../../utils/editionReadActions', () => ({
   getEditionFull: vi.fn(),
 }));
 

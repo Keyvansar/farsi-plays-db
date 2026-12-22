@@ -4,7 +4,7 @@ import type { User } from '@supabase/supabase-js';
 import { Feather, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { usePageMeta } from '../../hooks/usePageMeta';
-import { getEditionFull } from '../submit/submitActions';
+import { getEditionFull } from '../../utils/editionReadActions';
 import SearchResults from '../search/SearchResults';
 import DirectorDeskIcon from '../ui/DirectorDeskIcon';
 import DirectedProductionCard from './DirectedProductionCard';

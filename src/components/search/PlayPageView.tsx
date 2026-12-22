@@ -14,7 +14,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { getEditionFull } from '../submit/submitActions';
+import { getEditionFull } from '../../utils/editionReadActions';
 import { fetchWorkEditionsForComparison } from '../../utils/workEditions';
 import { recordEditionInteraction } from '../../utils/editionPopularity';
 import { usePageMeta } from '../../hooks/usePageMeta';

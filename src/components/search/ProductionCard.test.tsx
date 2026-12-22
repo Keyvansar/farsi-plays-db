@@ -4,6 +4,11 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import ProductionCard from './ProductionCard';
 import type { Edition } from '../../types';
 
+vi.mock('./detailModalLoaders', () => ({
+  preloadPlayDetailModal: vi.fn(),
+  preloadBookDetailModal: vi.fn(),
+}));
+
 const makeStagedEdition = (overrides: Partial<Edition> = {}): Edition => ({
   id: 'ed-1',
   work_id: 'w-1',

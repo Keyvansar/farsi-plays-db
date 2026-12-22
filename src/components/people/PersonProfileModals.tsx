@@ -1,6 +1,6 @@
 import { Suspense, lazy } from 'react';
 import type { User } from '@supabase/supabase-js';
-import { getEditionFull } from '../submit/submitActions';
+import { getEditionFull } from '../../utils/editionReadActions';
 import { LazyBookDetailModal, LazyPlayDetailModal } from '../search/detailModalLoaders';
 import type {
   Book,

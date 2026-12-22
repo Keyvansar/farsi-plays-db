@@ -8,7 +8,7 @@ import PlayPageView from './PlayPageView';
 
 const getEditionFullMock = vi.fn();
 
-vi.mock('../submit/submitActions', () => ({
+vi.mock('../../utils/editionReadActions', () => ({
   getEditionFull: (...args: unknown[]) => getEditionFullMock(...args),
 }));
 

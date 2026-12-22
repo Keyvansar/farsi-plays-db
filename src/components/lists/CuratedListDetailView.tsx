@@ -16,7 +16,7 @@ import {
   summarizeListFilterParams,
   type CuratedList,
 } from '../../utils/curatedLists';
-import { getEditionFull } from '../submit/submitActions';
+import { getEditionFull } from '../../utils/editionReadActions';
 import PlayCard from '../search/PlayCard';
 import ProductionCard from '../search/ProductionCard';
 import Pagination from '../search/Pagination';

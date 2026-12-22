@@ -1,6 +1,6 @@
 import type React from 'react';
 import { Suspense, lazy } from 'react';
-import { getEditionFull } from '../submit/submitActions';
+import { getEditionFull } from '../../utils/editionReadActions';
 import { LazyBookDetailModal, LazyPlayDetailModal } from './detailModalLoaders';
 import Modal from '../ui/Modal';
 import type {

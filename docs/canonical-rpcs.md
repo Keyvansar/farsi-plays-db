@@ -3,7 +3,7 @@
 > Auto-generated from `supabase/migrations/*.sql` by `node scripts/generate-canonical-rpc-index.mjs`.
 > Use this index to locate the **latest active definition** of any RPC or trigger function without grepping across all migrations.
 
-- **Total migrations scanned:** 76
+- **Total migrations scanned:** 77
 - **Active `public.*` functions:** 124
 - **SECURITY DEFINER functions:** 100
 
@@ -22,10 +22,10 @@
 | `public.search_playwrights` | 7 | `supabase/migrations/20261213040000_fix_collections_and_fuzzy_search.sql` | SECURITY DEFINER |
 | `public.get_catalog_stats` | 6 | `supabase/migrations/20261218010000_canonical_dates_sync.sql` | SECURITY DEFINER |
 | `public.get_publishers_directory` | 6 | `supabase/migrations/20261214020000_seed_publishers_and_import_bidgol_mahi_elmi.sql` | SECURITY DEFINER |
+| `public.create_staged_play` | 5 | `supabase/migrations/20261222020000_concurrent_rate_limit_advisory_locks.sql` | SECURITY DEFINER |
 | `public.search_tags` | 5 | `supabase/migrations/20261217020000_taxonomy_standardization.sql` | SECURITY DEFINER |
 | `public.search_translators` | 5 | `supabase/migrations/20261213040000_fix_collections_and_fuzzy_search.sql` | SECURITY DEFINER |
 | `public.trg_normalize_works` | 5 | `supabase/migrations/20261213030000_enrich_missing_latin_and_known_names.sql` | INVOKER |
-| `public.create_staged_play` | 4 | `supabase/migrations/20261222010000_audit_security_and_relay_hardening.sql` | SECURITY DEFINER |
 | `public.get_my_library` | 4 | `supabase/migrations/20261221010000_lending_and_ownership_tracking.sql` | SECURITY DEFINER |
 | `public.search_editions_for_linking` | 4 | `supabase/migrations/20261212000000_pillar1_security_hardening.sql` | SECURITY DEFINER |
 | `public.search_publishers` | 4 | `supabase/migrations/20261213040000_fix_collections_and_fuzzy_search.sql` | SECURITY DEFINER |
@@ -52,14 +52,14 @@
 | `public.create_collection_book` | 3 | `20261211030000_book_editing_collections_and_play_extraction.sql` | `supabase/migrations/20261212010000_pillar2_bugs_and_transactional_rpcs.sql` | SECURITY DEFINER |
 | `public.create_edition_direct` | 3 | `20261212010000_pillar2_bugs_and_transactional_rpcs.sql` | `supabase/migrations/20261215040000_relay_translation_language.sql` | SECURITY DEFINER |
 | `public.create_personal_tag` | 1 | `20261216050000_personal_library_books_categories_and_tags.sql` | `supabase/migrations/20261216050000_personal_library_books_categories_and_tags.sql` | SECURITY DEFINER |
-| `public.create_staged_play` | 4 | `20261212030000_sprint3_phase2_productions_and_trust.sql` | `supabase/migrations/20261222010000_audit_security_and_relay_hardening.sql` | SECURITY DEFINER |
-| `public.create_unproduced_play` | 2 | `20261216060000_phase3_unproduced_scripts_and_contact_relay.sql` | `supabase/migrations/20261222010000_audit_security_and_relay_hardening.sql` | SECURITY DEFINER |
+| `public.create_staged_play` | 5 | `20261212030000_sprint3_phase2_productions_and_trust.sql` | `supabase/migrations/20261222020000_concurrent_rate_limit_advisory_locks.sql` | SECURITY DEFINER |
+| `public.create_unproduced_play` | 3 | `20261216060000_phase3_unproduced_scripts_and_contact_relay.sql` | `supabase/migrations/20261222020000_concurrent_rate_limit_advisory_locks.sql` | SECURITY DEFINER |
 | `public.delete_my_person_claim` | 1 | `20261216030000_delete_person_claim_and_paginated_people_directory.sql` | `supabase/migrations/20261216030000_delete_person_claim_and_paginated_people_directory.sql` | SECURITY DEFINER |
 | `public.delete_personal_tag` | 1 | `20261216050000_personal_library_books_categories_and_tags.sql` | `supabase/migrations/20261216050000_personal_library_books_categories_and_tags.sql` | SECURITY DEFINER |
 | `public.delete_production_direct` | 1 | `20261214010000_edit_and_delete_productions.sql` | `supabase/migrations/20261214010000_edit_and_delete_productions.sql` | SECURITY DEFINER |
 | `public.delete_reading_goal` | 1 | `20261216040000_library_reading_dates_goals_and_reports.sql` | `supabase/migrations/20261216040000_library_reading_dates_goals_and_reports.sql` | SECURITY DEFINER |
 | `public.delete_taxonomy_tag` | 1 | `20261217020000_taxonomy_standardization.sql` | `supabase/migrations/20261217020000_taxonomy_standardization.sql` | SECURITY DEFINER |
-| `public.enforce_submission_rate_limit` | 2 | `20261212000000_pillar1_security_hardening.sql` | `supabase/migrations/20261222010000_audit_security_and_relay_hardening.sql` | SECURITY DEFINER |
+| `public.enforce_submission_rate_limit` | 3 | `20261212000000_pillar1_security_hardening.sql` | `supabase/migrations/20261222020000_concurrent_rate_limit_advisory_locks.sql` | SECURITY DEFINER |
 | `public.escape_like_pattern` | 1 | `20261212000000_pillar1_security_hardening.sql` | `supabase/migrations/20261212000000_pillar1_security_hardening.sql` | INVOKER |
 | `public.extract_plays_from_book` | 3 | `20261211030000_book_editing_collections_and_play_extraction.sql` | `supabase/migrations/20261212010000_pillar2_bugs_and_transactional_rpcs.sql` | SECURITY DEFINER |
 | `public.get_account_overview` | 3 | `20261216000000_user_account_hub.sql` | `supabase/migrations/20261216050000_personal_library_books_categories_and_tags.sql` | SECURITY DEFINER |

@@ -5,126 +5,59 @@
 // edition owner or a moderator/admin.
 
 import { createClient } from 'npm:@supabase/supabase-js@2.112.0';
-import { getCorsHeaders, jsonResponse, UUID_RE } from '../_shared/http.ts';
+import {
+  createGetScriptSampleUrlHandler,
+  type ScriptSampleAdminClient,
+  type ScriptSampleEditionRow,
+} from './handler.ts';
 
-const SAMPLE_PATH_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.pdf$/i;
-const SIGNED_URL_TTL_SECONDS = 300; // 5 minutes
-
-Deno.serve(async (req: Request) => {
-  const corsHeaders = getCorsHeaders(req);
-
-  if (req.method === 'OPTIONS') {
-    return new Response(null, { status: 204, headers: corsHeaders });
-  }
-
-  if (req.method !== 'POST') {
-    return jsonResponse({ ok: false, error: 'Method not allowed' }, 405, corsHeaders);
-  }
-
-  const supabaseUrl = Deno.env.get('SUPABASE_URL') || '';
-  const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY') || '';
-  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
-
-  if (!supabaseUrl || !supabaseAnonKey || !serviceRoleKey) {
-    return jsonResponse({ ok: false, error: 'Server environment misconfigured' }, 500, corsHeaders);
-  }
-
-  let editionId = '';
-  try {
-    const body = (await req.json()) as { edition_id?: unknown };
-    if (typeof body?.edition_id === 'string') {
-      editionId = body.edition_id.trim();
-    }
-  } catch {
-    return jsonResponse({ ok: false, error: 'Invalid JSON body' }, 400, corsHeaders);
-  }
-
-  if (!UUID_RE.test(editionId)) {
-    return jsonResponse({ ok: false, error: 'Invalid edition_id' }, 400, corsHeaders);
-  }
-
-  const adminClient = createClient(supabaseUrl, serviceRoleKey, {
+function buildAdminClient(supabaseUrl: string, serviceRoleKey: string): ScriptSampleAdminClient {
+  const client = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  // Load edition script sample path and owner strictly server-side
-  const { data: edition, error: edErr } = await adminClient
-    .from('farsi_editions')
-    .select('id, script_sample_path, submitted_by')
-    .eq('id', editionId)
-    .maybeSingle();
-
-  if (
-    edErr ||
-    !edition ||
-    typeof edition.script_sample_path !== 'string' ||
-    !SAMPLE_PATH_RE.test(edition.script_sample_path)
-  ) {
-    return jsonResponse({ ok: false, error: 'Script sample not available' }, 404, corsHeaders);
-  }
-
-  // Enforce public visibility via PostgreSQL single source of truth
-  const { data: isVisible, error: visErr } = await adminClient.rpc(
-    'is_edition_publicly_visible',
-    { p_edition_id: editionId }
-  );
-
-  let authorized = !visErr && isVisible === true;
-
-  // If not publicly visible (e.g. unverified draft or auto-hidden), allow only
-  // the verified edition owner or a moderator/admin.
-  if (!authorized) {
-    const authHeader = req.headers.get('Authorization') || '';
-    const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-
-    if (bearerToken && bearerToken !== supabaseAnonKey) {
-      const callerClient = createClient(supabaseUrl, supabaseAnonKey, {
-        global: { headers: { Authorization: `Bearer ${bearerToken}` } },
-        auth: { persistSession: false, autoRefreshToken: false },
-      });
-
-      const {
-        data: { user: caller },
-      } = await callerClient.auth.getUser();
-
-      if (caller?.id) {
-        if (edition.submitted_by && caller.id === edition.submitted_by) {
-          authorized = true;
-        } else {
-          const { data: roleRow } = await adminClient
-            .from('user_roles')
-            .select('role')
-            .eq('user_id', caller.id)
-            .maybeSingle();
-          if (roleRow?.role === 'moderator' || roleRow?.role === 'admin') {
-            authorized = true;
-          }
-        }
-      }
-    }
-  }
-
-  if (!authorized) {
-    return jsonResponse({ ok: false, error: 'Script sample not available' }, 404, corsHeaders);
-  }
-
-  const { data: signedData, error: signErr } = await adminClient.storage
-    .from('script-samples')
-    .createSignedUrl(edition.script_sample_path, SIGNED_URL_TTL_SECONDS);
-
-  if (signErr || !signedData?.signedUrl) {
-    console.error('Failed to sign script sample URL:', signErr?.message || 'unknown');
-    return jsonResponse({ ok: false, error: 'Unable to sign script sample URL' }, 502, corsHeaders);
-  }
-
-  return jsonResponse(
-    {
-      ok: true,
-      signed_url: signedData.signedUrl,
-      expires_in: SIGNED_URL_TTL_SECONDS,
+  return {
+    async getEditionSampleInfo(editionId) {
+      const { data, error } = await client
+        .from('farsi_editions')
+        .select('id, script_sample_path, submitted_by')
+        .eq('id', editionId)
+        .maybeSingle();
+      return { data: (data as ScriptSampleEditionRow | null) ?? null, error };
     },
-    200,
-    corsHeaders
-  );
+
+    async isEditionPubliclyVisible(editionId) {
+      const { data, error } = await client.rpc('is_edition_publicly_visible', {
+        p_edition_id: editionId,
+      });
+      return { data, error };
+    },
+
+    async getUserRole(userId) {
+      const { data, error } = await client
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', userId)
+        .maybeSingle();
+      return { role: typeof data?.role === 'string' ? data.role : null, error };
+    },
+
+    async createSignedSampleUrl(samplePath, ttlSeconds) {
+      const { data, error } = await client.storage
+        .from('script-samples')
+        .createSignedUrl(samplePath, ttlSeconds);
+      return { signedUrl: data?.signedUrl ?? null, error };
+    },
+  };
+}
+
+const handler = createGetScriptSampleUrlHandler({
+  createAdminClient: buildAdminClient,
+  createCallerClient: (supabaseUrl, supabaseAnonKey, bearerToken) =>
+    createClient(supabaseUrl, supabaseAnonKey, {
+      global: { headers: { Authorization: `Bearer ${bearerToken}` } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    }),
 });
+
+Deno.serve(handler);

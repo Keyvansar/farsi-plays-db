@@ -432,4 +432,45 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
     const { error: guestDlErr } = await guest.storage.from('script-samples').download(ownerPath);
     assert.notEqual(guestDlErr, null, 'Guest must NOT download from private script-samples bucket');
   });
+
+  await t.test('10. P2 Concurrency Regression: parallel burst cannot bypass per-user submission rate limit', async () => {
+    const burstUser = await createAuthedUser('burst');
+    try {
+      // Seed 27 submissions first, then launch 10 concurrent single-row inserts in parallel.
+      // With advisory locking, at most 3 of the 10 concurrent requests may succeed (total <= 30).
+      const initial27 = Array.from({ length: 27 }, (_, i) => ({
+        action_type: 'new_submission',
+        submitted_by: burstUser.userId,
+        payload: {
+          probe_tag: '__rls_rate_limit_probe__',
+          title_fa: `تست همزمانی اولیه ${i + 1}`,
+          seq: i + 1,
+        },
+      }));
+      const { error: seedErr } = await burstUser.client.from('pending_submissions').insert(initial27);
+      assert.equal(seedErr, null, `Initial 27 user submissions should succeed, got: ${seedErr?.message}`);
+
+      const parallelResults = await Promise.all(
+        Array.from({ length: 10 }, (_, idx) =>
+          burstUser.client.from('pending_submissions').insert({
+            action_type: 'new_submission',
+            submitted_by: burstUser.userId,
+            payload: {
+              probe_tag: '__rls_rate_limit_probe__',
+              title_fa: `تست همزمانی موازی ${idx + 1}`,
+              seq: 28 + idx,
+            },
+          }),
+        ),
+      );
+
+      const succeeded = parallelResults.filter((r) => !r.error).length;
+      const rejected = parallelResults.filter((r) => Boolean(r.error)).length;
+      assert.equal(succeeded, 3, `Expected exactly 3 concurrent inserts to succeed (cap 30), got ${succeeded}`);
+      assert.equal(rejected, 7, `Expected 7 concurrent inserts to be rejected by rate limit, got ${rejected}`);
+    } finally {
+      await adminClient.from('pending_submissions').delete().eq('submitted_by', burstUser.userId);
+      await adminClient.auth.admin.deleteUser(burstUser.userId).catch(() => {});
+    }
+  });
 });

@@ -1,0 +1,21 @@
+import { describe, it } from 'vitest';
+import {
+  GET_SCRIPT_SAMPLE_URL_TESTS,
+  NOTIFY_CONTACT_REQUEST_TESTS,
+} from '../../supabase/functions/_shared/edgeTestScenarios.ts';
+
+describe('Edge Function: notify-contact-request', () => {
+  for (const tc of NOTIFY_CONTACT_REQUEST_TESTS) {
+    it(tc.name, async () => {
+      await tc.run();
+    });
+  }
+});
+
+describe('Edge Function: get-script-sample-url', () => {
+  for (const tc of GET_SCRIPT_SAMPLE_URL_TESTS) {
+    it(tc.name, async () => {
+      await tc.run();
+    });
+  }
+});

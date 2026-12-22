@@ -61,7 +61,16 @@ export default function SearchGuideStage({
     grouped: true,
   });
   const [exportFormat, setExportFormat] = useState<'csv' | 'json'>('csv');
-  const [copiedUrl, setCopiedUrl] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'unavailable'>('idle');
+  const copyTimerRef = React.useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   // Typing animation for Step 0 (callback-only state updates)
   useEffect(() => {
@@ -126,10 +135,33 @@ export default function SearchGuideStage({
     setSelectedQuery(q);
   };
 
-  const handleCopyDemoUrl = () => {
+  const demoFilterPath = '/works?cmax=5&grouped=1';
+
+  const handleCopyDemoUrl = async () => {
     onUserInteract();
-    setCopiedUrl(true);
-    window.setTimeout(() => setCopiedUrl(false), 1800);
+    const fullUrl =
+      typeof window !== 'undefined' && window.location.origin
+        ? `${window.location.origin}${demoFilterPath}`
+        : demoFilterPath;
+
+    let nextStatus: 'copied' | 'unavailable' = 'unavailable';
+    if (typeof navigator !== 'undefined' && typeof navigator.clipboard?.writeText === 'function') {
+      try {
+        await navigator.clipboard.writeText(fullUrl);
+        nextStatus = 'copied';
+      } catch {
+        nextStatus = 'unavailable';
+      }
+    }
+
+    setCopyStatus(nextStatus);
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = window.setTimeout(() => {
+      setCopyStatus('idle');
+      copyTimerRef.current = null;
+    }, 2200);
   };
 
   if (works.length === 0) {
@@ -356,15 +388,21 @@ export default function SearchGuideStage({
           <span className="text-xs font-semibold text-ink">پیوند ماندگار جستجوی فیلترشده</span>
           <button
             type="button"
-            onClick={handleCopyDemoUrl}
+            onClick={() => void handleCopyDemoUrl()}
             className="inline-flex items-center gap-1.5 min-h-[34px] px-2.5 py-1 rounded-lg border border-border bg-subtle/70 dark:bg-canvas/70 hover:border-accent hover:text-accent text-xs font-medium text-ink transition-colors cursor-pointer"
           >
-            {copiedUrl ? (
+            {copyStatus === 'copied' ? (
               <Check className="w-3.5 h-3.5 text-success" strokeWidth={2} aria-hidden="true" />
             ) : (
               <Link2 className="w-3.5 h-3.5" strokeWidth={1.8} aria-hidden="true" />
             )}
-            <span>{copiedUrl ? 'پیوند کپی شد' : 'کپی پیوند'}</span>
+            <span>
+              {copyStatus === 'copied'
+                ? 'پیوند کپی شد'
+                : copyStatus === 'unavailable'
+                  ? 'امکان کپی خودکار نبود'
+                  : 'کپی پیوند'}
+            </span>
           </button>
         </div>
         <div

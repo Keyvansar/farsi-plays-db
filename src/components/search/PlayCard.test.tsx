@@ -4,6 +4,11 @@ import userEvent from '@testing-library/user-event';
 import PlayCard from './PlayCard';
 import type { Edition } from '../../types';
 
+vi.mock('./detailModalLoaders', () => ({
+  preloadPlayDetailModal: vi.fn(),
+  preloadBookDetailModal: vi.fn(),
+}));
+
 describe('PlayCard', () => {
   const mockEdition: Edition = {
     id: 'ed-1',

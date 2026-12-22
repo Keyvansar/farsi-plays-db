@@ -18,7 +18,7 @@ import Modal from '../ui/Modal';
 import ModalOverflowMenu, { type ModalOverflowMenuItem } from '../ui/ModalOverflowMenu';
 import BookAddIcon from '../ui/BookAddIcon';
 import { getBookDetail } from '../../hooks/useSearchBooks';
-import { getEditionFull } from '../submit/submitActions';
+import { getEditionFull } from '../../utils/editionReadActions';
 import { joinNamesFromArray } from '../../utils/textUtils';
 import { formatPersianNumber } from '../../utils/bilingual';
 import { getReadingStatusLabel } from '../../constants/editionConstants';

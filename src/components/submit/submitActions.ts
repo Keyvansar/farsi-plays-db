@@ -1,6 +1,8 @@
 // Barrel re-export for submit domain actions.
 // Keeps existing call sites and tests working while implementation lives in focused modules.
 
+export { getEditionFull } from '../../utils/editionReadActions';
+
 export {
   getUserRole,
   buildPayload,
@@ -12,7 +14,6 @@ export {
   queueCompletionSuggestions,
   linkEditionToWork,
   searchWorksForLinking,
-  getEditionFull,
   type WorkLinkSearchResult,
 } from './editionSubmitActions';
 

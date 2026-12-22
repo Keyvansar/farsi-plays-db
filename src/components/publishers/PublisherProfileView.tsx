@@ -5,7 +5,7 @@ import type { User } from '@supabase/supabase-js';
 import { toast } from 'sonner';
 import { supabase } from '../../lib/supabase';
 import { usePageMeta } from '../../hooks/usePageMeta';
-import { getEditionFull } from '../submit/submitActions';
+import { getEditionFull } from '../../utils/editionReadActions';
 import SearchResults from '../search/SearchResults';
 import { LazyBookDetailModal, LazyPlayDetailModal } from '../search/detailModalLoaders';
 import PublisherProfileHeader from './PublisherProfileHeader';

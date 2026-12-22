@@ -11,7 +11,7 @@ vi.mock('../../hooks/useSearchBooks', () => ({
   getBookDetail: vi.fn(() => Promise.resolve(null)),
 }));
 
-vi.mock('../submit/submitActions', () => ({
+vi.mock('../../utils/editionReadActions', () => ({
   getEditionFull: vi.fn(() => Promise.resolve(null)),
 }));
 

@@ -633,6 +633,7 @@ const RPC_INVARIANTS = [
       { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
       { label: 'email confirmation check for non-moderators', pattern: /is_email_confirmed\(\)/i },
       { label: 'per-user rate limiting', pattern: /INTERVAL\s+'10 minutes'/i },
+      { label: 'advisory-lock rate limiting', pattern: /pg_advisory_xact_lock\(/i },
       { label: 'http(s) source_url validation', pattern: /\^https\?:\/\// },
       { label: 'premiere guarantee', pattern: /is_premiere\s*=\s*true/i },
       { label: 'production cast_fa and crew persistence', pattern: /sanitize_production_crew[\s\S]*?cast_fa,\s*crew/i },
@@ -943,6 +944,7 @@ const RPC_INVARIANTS = [
       { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
       { label: 'email confirmation check for non-moderators', pattern: /is_email_confirmed\(\)/i },
       { label: 'per-user rate limiting', pattern: /INTERVAL\s+'10 minutes'/i },
+      { label: 'advisory-lock rate limiting', pattern: /pg_advisory_xact_lock\(/i },
       { label: 'mandatory synopsis length check', pattern: /char_length\(v_synopsis\)\s*<\s*40/i },
       { label: 'strict owner-folder PDF sample path validation', pattern: /script_sample_path[\s\S]*?v_user_id::text\s*\|\|\s*'\/'/i },
     ],
@@ -1087,6 +1089,7 @@ const RPC_INVARIANTS = [
       { label: 'JWT claims / service_role exemption (no current_user bypass)', pattern: /request\.jwt\.claims[\s\S]*?auth\.role\(\)\s*=\s*'service_role'/i },
       { label: '64 KB payload size cap', pattern: /pg_column_size\(NEW\.payload\)\s*>\s*65536/i },
       { label: '40 guest submission bucket limit', pattern: /v_recent_count\s*>=\s*40/i },
+      { label: 'advisory-lock rate limiting', pattern: /pg_advisory_xact_lock\(/i },
     ],
   },
   {

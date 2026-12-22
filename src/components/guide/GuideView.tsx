@@ -67,6 +67,7 @@ export default function GuideView() {
   const prefersReducedMotion = usePrefersReducedMotion();
   const [stageHovered, setStageHovered] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
+  const chapterTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const { data: catalogData, isLoading: catalogLoading, isError: catalogError, refetch } =
     useGuideCatalogData();
 
@@ -169,20 +170,22 @@ export default function GuideView() {
     activeStep.durationMs,
   ]);
 
-  // RTL-aware keyboard navigation:
-  // ArrowLeft = next, ArrowRight = prev, Space = Play/Pause, 1-5 = chapters, M = audio toggle, R = replay step
+  // RTL-aware global keyboard navigation (only when focus is outside interactive controls):
+  // ArrowLeft = next step, ArrowRight = prev step, Space = Play/Pause, 1-5 = chapters, M = audio toggle, R = replay step
   useEffect(() => {
     if (inviteOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
+      if (target) {
+        if (
+          target.tagName === 'INPUT' ||
           target.tagName === 'TEXTAREA' ||
           target.tagName === 'SELECT' ||
-          target.isContentEditable)
-      ) {
-        return;
+          target.isContentEditable ||
+          target.closest('button, a[href], [role="tab"], [role="button"], dialog[open]')
+        ) {
+          return;
+        }
       }
 
       if (event.metaKey || event.ctrlKey || event.altKey) return;
@@ -195,7 +198,7 @@ export default function GuideView() {
       } else if (event.key === 'ArrowRight') {
         event.preventDefault();
         dispatch({ type: 'PREV_STEP' });
-      } else if (event.key === ' ' && target?.tagName !== 'BUTTON' && target?.tagName !== 'A') {
+      } else if (event.key === ' ') {
         event.preventDefault();
         if (!prefersReducedMotion) {
           dispatch({ type: 'TOGGLE_PLAY' });
@@ -215,6 +218,31 @@ export default function GuideView() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [inviteOpen, prefersReducedMotion, narration, handleReplayCurrentStep]);
+
+  const handleChapterTabKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
+      const total = GUIDE_CHAPTERS.length;
+      let nextIndex: number | null = null;
+
+      // In RTL, ArrowLeft advances to the next chapter tab and ArrowRight moves to the previous chapter tab
+      if (event.key === 'ArrowLeft') {
+        nextIndex = (currentIndex + 1) % total;
+      } else if (event.key === 'ArrowRight') {
+        nextIndex = (currentIndex - 1 + total) % total;
+      } else if (event.key === 'Home') {
+        nextIndex = 0;
+      } else if (event.key === 'End') {
+        nextIndex = total - 1;
+      }
+
+      if (nextIndex === null) return;
+      event.preventDefault();
+      event.stopPropagation();
+      dispatch({ type: 'SELECT_CHAPTER', chapterIndex: nextIndex });
+      chapterTabRefs.current[nextIndex]?.focus();
+    },
+    [],
+  );
 
   const handleUserStageInteract = useCallback(() => {
     dispatch({ type: 'PAUSE', byUserInteraction: true });
@@ -395,12 +423,17 @@ export default function GuideView() {
             return (
               <button
                 key={chapter.id}
+                ref={(el) => {
+                  chapterTabRefs.current[idx] = el;
+                }}
                 type="button"
                 role="tab"
                 aria-selected={isSelected}
                 aria-controls={`guide-panel-${chapter.id}`}
                 id={`guide-tab-${chapter.id}`}
+                tabIndex={isSelected ? 0 : -1}
                 onClick={() => dispatch({ type: 'SELECT_CHAPTER', chapterIndex: idx })}
+                onKeyDown={(event) => handleChapterTabKeyDown(event, idx)}
                 className={`snap-start shrink-0 flex-1 min-w-[148px] sm:min-w-[164px] min-h-[56px] px-3.5 py-2.5 rounded-xl border text-right transition-colors duration-150 cursor-pointer ${
                   isSelected
                     ? 'border-accent bg-surface dark:bg-elevated text-ink shadow-[var(--shadow-card)]'
