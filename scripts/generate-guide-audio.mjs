@@ -83,7 +83,7 @@ function parseArgs(argv) {
 
 function hasBinary(name) {
   try {
-    execFileSync('which', [name], { stdio: 'ignore' });
+    execFileSync(name, ['-version'], { stdio: 'ignore' });
     return true;
   } catch {
     return false;
