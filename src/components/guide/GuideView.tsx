@@ -649,39 +649,38 @@ export default function GuideView() {
                       onClick={() =>
                         dispatch({ type: 'SELECT_STEP', stepIndex: idx, pause: false })
                       }
-                      className={`w-full text-right p-3 rounded-xl border transition-colors duration-150 cursor-pointer ${
+                      className={`w-full text-right p-3 rounded-xl border transition-colors duration-150 cursor-pointer flex items-start gap-2.5 ${
                         isCurrent
                           ? 'border-accent bg-accent-soft/55 dark:bg-accent-soft/75'
                           : 'border-border/80 bg-subtle/40 dark:bg-canvas/55 hover:border-border-strong dark:hover:bg-subtle/45'
                       }`}
                     >
-                      <div className="flex items-start gap-2.5">
+                      <span
+                        aria-hidden="true"
+                        className={`w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center shrink-0 tabular-nums mt-0.5 transition-colors duration-150 ${
+                          isCurrent
+                            ? 'bg-accent text-accent-fg'
+                            : 'bg-subtle dark:bg-elevated text-ink-muted'
+                        }`}
+                      >
+                        {step.numberLabel}
+                      </span>
+                      <span className="block min-w-0 flex-1">
                         <span
-                          className={`w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center shrink-0 tabular-nums mt-0.5 transition-colors duration-150 ${
-                            isCurrent
-                              ? 'bg-accent text-accent-fg'
-                              : 'bg-subtle dark:bg-elevated text-ink-muted'
+                          className={`block text-xs sm:text-sm leading-snug transition-colors duration-150 ${
+                            isCurrent ? 'font-bold text-ink' : 'font-semibold text-ink-muted'
                           }`}
                         >
-                          {step.numberLabel}
+                          {step.title}
                         </span>
-                        <div className="min-w-0 flex-1">
-                          <div
-                            className={`text-xs sm:text-sm leading-snug transition-colors duration-150 ${
-                              isCurrent ? 'font-bold text-ink' : 'font-semibold text-ink-muted'
-                            }`}
-                          >
-                            {step.title}
-                          </div>
-                          <div className="collapsible-panel" data-open={isCurrent ? 'true' : 'false'}>
-                            <div className="collapsible-panel-inner">
-                              <p className="collapsible-panel-body pt-1 text-xs text-ink-muted leading-6">
-                                {step.description}
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
+                        <span className="block collapsible-panel" data-open={isCurrent ? 'true' : 'false'}>
+                          <span className="block collapsible-panel-inner">
+                            <span className="block collapsible-panel-body pt-1 text-xs text-ink-muted leading-6">
+                              {step.description}
+                            </span>
+                          </span>
+                        </span>
+                      </span>
                     </button>
                   </li>
                 );

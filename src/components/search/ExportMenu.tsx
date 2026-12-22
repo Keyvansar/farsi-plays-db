@@ -205,6 +205,7 @@ export default function ExportMenu({
         ref={menuRef}
         id={menuId}
         role="menu"
+        tabIndex={-1}
         aria-label="قالب فایل خروجی"
         data-open={open && !isExporting ? 'true' : 'false'}
         aria-hidden={!(open && !isExporting)}

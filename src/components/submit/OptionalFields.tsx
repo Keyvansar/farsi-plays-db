@@ -225,43 +225,42 @@ export default function OptionalFields({
                 placeholder="مثال: نشر نی، انتشارات نیلا، نشر نوروز هنر"
               />
               {publisherListOpen && (
-                <ul
+                <div
                   id="publisher-suggestions-listbox"
                   role="listbox"
+                  tabIndex={-1}
                   aria-label="پیشنهادهای ناشر"
                   className="absolute inset-x-0 top-full mt-1 z-30 max-h-48 overflow-y-auto rounded-xl border border-border bg-overlay shadow-lg py-1"
                 >
                   {filteredPublishers.map((pubName, idx) => {
                     const isHighlighted = idx === clampedPublisherIndex;
                     return (
-                      <li
+                      <button
                         key={pubName}
                         id={`publisher-suggestion-${idx}`}
+                        type="button"
                         role="option"
                         aria-selected={isHighlighted}
+                        aria-label={pubName}
+                        tabIndex={-1}
+                        onMouseEnter={() => setPublisherActiveIndex(idx)}
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          setValue('publisher', pubName, { shouldDirty: true, shouldValidate: true });
+                          setPublisherFocused(false);
+                          setPublisherActiveIndex(-1);
+                        }}
+                        className={`w-full text-start px-3.5 py-2 text-sm transition-colors cursor-pointer ${
+                          isHighlighted
+                            ? 'bg-accent-soft text-accent font-medium'
+                            : 'text-ink hover:bg-subtle hover:text-accent'
+                        }`}
                       >
-                        <button
-                          type="button"
-                          tabIndex={-1}
-                          onMouseEnter={() => setPublisherActiveIndex(idx)}
-                          onMouseDown={(e) => {
-                            e.preventDefault();
-                            setValue('publisher', pubName, { shouldDirty: true, shouldValidate: true });
-                            setPublisherFocused(false);
-                            setPublisherActiveIndex(-1);
-                          }}
-                          className={`w-full text-start px-3.5 py-2 text-sm transition-colors cursor-pointer ${
-                            isHighlighted
-                              ? 'bg-accent-soft text-accent font-medium'
-                              : 'text-ink hover:bg-subtle hover:text-accent'
-                          }`}
-                        >
-                          <bdi>{pubName}</bdi>
-                        </button>
-                      </li>
+                        <bdi>{pubName}</bdi>
+                      </button>
                     );
                   })}
-                </ul>
+                </div>
               )}
               <FieldError id="publisher-error" message={getErrorMessage('publisher')} />
             </div>

@@ -9,7 +9,7 @@ Unlike static SQL regex checks (`scripts/check-migration-invariants.mjs`), these
 | Browse verified public catalog | Yes | Yes | Yes | Yes | Yes |
 | Read hidden / unverified records | No | No | Own only | Yes | Yes |
 | Read private `farsi_editions` columns (`submitter_email`, `submitted_by`, `script_sample_path`) | No | No | Via RPC | Via RPC | Via RPC |
-| Guest submission rate limit (40/hr & 64 KB cap) & flag limit | Enforced | N/A | N/A | N/A | N/A |
+| Guest submission rate limit (40 per 5 minutes & 64 KB cap) & flag limit | Enforced | N/A | N/A | N/A | N/A |
 | Mutate `works.written_year` on a shared multi-edition work | No | No | Blocked | Yes | Yes |
 | Edit another user's unproduced play | No | No | Own only | Yes | Yes |
 | Read another user's private library / lending status | No | No | Own only | No | No |

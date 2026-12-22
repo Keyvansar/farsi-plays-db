@@ -361,8 +361,13 @@ export default function BaseLibraryEntryModal({
 
         {/* Independent Ownership Mark ("دارم") */}
         <div className="space-y-2.5">
-          <label className="flex items-start gap-3 p-3.5 rounded-xl border border-border bg-subtle/40 hover:bg-subtle/70 transition-colors cursor-pointer">
+          <label
+            htmlFor={`${idPrefix}-is-owned`}
+            aria-label={ownershipLabel}
+            className="flex items-start gap-3 p-3.5 rounded-xl border border-border bg-subtle/40 hover:bg-subtle/70 transition-colors cursor-pointer"
+          >
             <input
+              id={`${idPrefix}-is-owned`}
               type="checkbox"
               checked={isOwned}
               onChange={(e) => setIsOwned(e.target.checked)}

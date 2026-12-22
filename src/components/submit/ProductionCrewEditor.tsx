@@ -56,7 +56,7 @@ export default function ProductionCrewEditor({
 
       <datalist id={listId}>
         {PRODUCTION_CREW_ROLE_SUGGESTIONS.map((role) => (
-          <option key={role} value={role} />
+          <option key={role} value={role}>{role}</option>
         ))}
       </datalist>
 

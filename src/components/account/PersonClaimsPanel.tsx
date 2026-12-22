@@ -287,7 +287,7 @@ export default function PersonClaimsPanel({
             />
             <datalist id={personListId}>
               {personSuggestions.map((name) => (
-                <option key={name} value={name} />
+                <option key={name} value={name}>{name}</option>
               ))}
             </datalist>
           </div>

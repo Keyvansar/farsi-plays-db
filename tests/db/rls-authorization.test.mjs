@@ -473,4 +473,143 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
       await adminClient.auth.admin.deleteUser(burstUser.userId).catch(() => {});
     }
   });
+
+  await t.test('11. S3 Regression: auto-hidden edition hides its parent book from public roles', async () => {
+    const { data: hiddenBook, error: bookErr } = await adminClient
+      .from('books')
+      .insert({
+        title_fa: 'کتاب دارای نسخه مخفی نمونه',
+        publisher: 'نشر نمونه',
+      })
+      .select('id')
+      .single();
+    assert.equal(bookErr, null, `Failed seeding hidden book: ${bookErr?.message}`);
+
+    try {
+      const { error: linkErr } = await adminClient
+        .from('farsi_editions')
+        .update({ book_id: hiddenBook.id })
+        .eq('id', hiddenEdition.id);
+      assert.equal(linkErr, null, `Failed linking hiddenEdition to book: ${linkErr?.message}`);
+
+      const { data: guestBook } = await guest.from('books').select('id').eq('id', hiddenBook.id);
+      assert.deepEqual(guestBook || [], [], 'Guest must not see book whose only edition is auto-hidden');
+
+      const { data: contribBook } = await contributor.client.from('books').select('id').eq('id', hiddenBook.id);
+      assert.deepEqual(contribBook || [], [], 'Contributor must not see book whose only edition is auto-hidden');
+
+      const { data: modBook } = await moderator.client.from('books').select('id').eq('id', hiddenBook.id);
+      assert.equal((modBook || []).length, 1, 'Moderator should still see book with auto-hidden edition');
+    } finally {
+      await adminClient.from('farsi_editions').update({ book_id: null }).eq('id', hiddenEdition.id);
+      await adminClient.from('books').delete().eq('id', hiddenBook.id);
+    }
+  });
+
+  await t.test('12. S2 Regression: 3 brand-new throwaway accounts cannot sybil auto-hide an edition', async () => {
+    const sybils = await Promise.all([
+      createAuthedUser('sybil1'),
+      createAuthedUser('sybil2'),
+      createAuthedUser('sybil3'),
+    ]);
+    try {
+      let lastRes = null;
+      for (const s of sybils) {
+        const { data, error } = await s.client.rpc('report_edition_flag', {
+          p_edition_id: ownerUnproducedEdition.id,
+          p_flag_type: 'spam',
+          p_description: 'گزارش آزمون مقاومت در برابر حساب‌های تازه',
+        });
+        assert.equal(error, null, `report_edition_flag RPC error: ${error?.message}`);
+        assert.equal(data?.success, true, `report_edition_flag failed: ${data?.error}`);
+        lastRes = data;
+      }
+
+      assert.equal(lastRes?.distinct_flag_count, 3, 'All 3 flags should still be logged for moderator review');
+      assert.equal(lastRes?.trusted_flag_count, 0, 'Brand-new (<24h) accounts must not count as trusted auto-hide votes');
+      assert.equal(lastRes?.auto_hidden, false, 'Edition must NOT be auto-hidden by 3 brand-new accounts');
+
+      const { data: edAfter } = await adminClient
+        .from('farsi_editions')
+        .select('is_auto_hidden, flag_count')
+        .eq('id', ownerUnproducedEdition.id)
+        .single();
+      assert.equal(edAfter?.is_auto_hidden, false, 'farsi_editions.is_auto_hidden must stay false');
+      assert.equal(edAfter?.flag_count, 3, 'flag_count should reflect open flags queued for moderators');
+    } finally {
+      await adminClient.from('flags').delete().eq('edition_id', ownerUnproducedEdition.id);
+      await adminClient
+        .from('farsi_editions')
+        .update({ flag_count: 0, is_auto_hidden: false, auto_hidden_at: null })
+        .eq('id', ownerUnproducedEdition.id);
+      for (const s of sybils) {
+        await adminClient.auth.admin.deleteUser(s.userId).catch(() => {});
+      }
+    }
+  });
+
+  await t.test('13. S4 & Notification Claim Concurrency: real PostgreSQL atomic claim & contact-request lock', async () => {
+    const sender = await createAuthedUser('contact-sender');
+    try {
+      // Ensure owner accepts contact requests on their unproduced play
+      await adminClient
+        .from('user_profiles')
+        .upsert({ user_id: owner.userId, accept_contact_requests: true }, { onConflict: 'user_id' });
+      await adminClient
+        .from('farsi_editions')
+        .update({ allow_contact_requests: true })
+        .eq('id', ownerUnproducedEdition.id);
+
+      // Fire 6 parallel contact-request submissions from the same user to the same edition/owner.
+      // Advisory locking in submit_person_contact_request must allow exactly 1 pending row.
+      const submitBurst = await Promise.all(
+        Array.from({ length: 6 }, (_, idx) =>
+          sender.client.rpc('submit_person_contact_request', {
+            p_person_name: 'نویسنده نمونه یک',
+            p_person_role: 'playwright',
+            p_subject_type: 'read_script',
+            p_message: `پیام آزمایشی همزمانی شماره ${idx + 1} برای بررسی قفل تراکنشی.`,
+            p_requester_name: 'کاربر تست همزمانی',
+            p_edition_id: ownerUnproducedEdition.id,
+          }),
+        ),
+      );
+      const created = submitBurst.filter((r) => !r.error && r.data?.success === true);
+      assert.equal(
+        created.length,
+        1,
+        `Expected exactly 1 concurrent submit_person_contact_request to succeed, got ${created.length}`,
+      );
+      const requestId = created[0].data.request_id;
+      assert.ok(requestId, 'Expected request_id from winning submit_person_contact_request');
+
+      // Now simulate 10 concurrent notify-contact-request Edge Function invocations racing to
+      // atomically claim the pending notification row via PostgREST conditional UPDATE.
+      const nowIso = new Date().toISOString();
+      const claimBurst = await Promise.all(
+        Array.from({ length: 10 }, () =>
+          adminClient
+            .from('person_contact_requests')
+            .update({
+              notification_status: 'sending',
+              notification_attempts: 1,
+              notification_claimed_at: nowIso,
+              notification_last_error: null,
+            })
+            .eq('id', requestId)
+            .eq('notification_status', 'pending')
+            .select('id'),
+        ),
+      );
+      const claimWinners = claimBurst.filter((r) => !r.error && Array.isArray(r.data) && r.data.length === 1);
+      assert.equal(
+        claimWinners.length,
+        1,
+        `Expected exactly 1 concurrent notification claim to win in PostgreSQL, got ${claimWinners.length}`,
+      );
+    } finally {
+      await adminClient.from('person_contact_requests').delete().eq('requester_user_id', sender.userId);
+      await adminClient.auth.admin.deleteUser(sender.userId).catch(() => {});
+    }
+  });
 });

@@ -308,6 +308,7 @@ export default function HomePage() {
                   ref={scopeListRef}
                   id="home-search-scope-listbox"
                   role="listbox"
+                  tabIndex={-1}
                   aria-label="دامنهٔ جست‌وجو"
                   onKeyDown={(event) => handleMenuPanelKeyDown(event, scopeListRef.current)}
                   className="absolute start-0 top-full mt-2 w-44 rounded-xl border border-border bg-overlay shadow-lg py-1 z-30"

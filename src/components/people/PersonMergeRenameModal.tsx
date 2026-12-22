@@ -189,8 +189,13 @@ export default function PersonMergeRenameModal({
             )}
           </div>
 
-          <label className="flex items-start gap-2.5 p-3 rounded-xl bg-subtle/60 border border-border cursor-pointer">
+          <label
+            htmlFor="person-merge-keep-alias"
+            aria-label={`نگه‌داشتن ${sourceName} به‌عنوان نام جایگزین`}
+            className="flex items-start gap-2.5 p-3 rounded-xl bg-subtle/60 border border-border cursor-pointer"
+          >
             <input
+              id="person-merge-keep-alias"
               type="checkbox"
               checked={keepSourceAsAlias}
               onChange={(e) => setKeepSourceAsAlias(e.target.checked)}

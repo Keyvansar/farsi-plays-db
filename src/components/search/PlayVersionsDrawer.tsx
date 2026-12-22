@@ -53,6 +53,7 @@ export default function PlayVersionsDrawer({
 
   return (
     <div
+      role="presentation"
       className="editorial-drawer-enter relative z-10 mt-3 pt-3 border-t border-border space-y-2.5"
       onClick={(e) => e.stopPropagation()}
     >

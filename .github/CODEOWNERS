@@ -1,0 +1,7 @@
+# Security-critical infrastructure, database migrations, CI workflows, and headers
+/supabase/** @Keyvansar
+/.github/** @Keyvansar
+/scripts/netlifyHeaders.mjs @Keyvansar
+/scripts/check-migration-invariants.mjs @Keyvansar
+/tests/db/** @Keyvansar
+/SECURITY.md @Keyvansar

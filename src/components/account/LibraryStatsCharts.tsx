@@ -312,24 +312,28 @@ export function LibraryActivityCharts({
                 <li key={yr.solarYear}>
                   <button
                     type="button"
+                    aria-labelledby={`yearly-stat-label-${yr.solarYear}`}
                     onClick={() => onSelectYear(yr.solarYear)}
                     className={`w-full text-start space-y-1 p-1.5 -m-1.5 rounded-lg transition-colors cursor-pointer ${
                       isActiveYear ? 'bg-accent-soft/60' : 'hover:bg-subtle/60'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
+                    <span
+                      id={`yearly-stat-label-${yr.solarYear}`}
+                      className="flex items-center justify-between gap-2 text-xs tabular-nums"
+                    >
                       <span className="font-bold text-ink">سال {formatPersianYear(yr.solarYear)}</span>
                       <span className="text-ink-muted font-semibold">
                         {formatPersianNumber(yr.plays)} متن
                         {yr.pages > 0 ? ` · ${formatPersianNumber(yr.pages)} ص` : ''}
                       </span>
-                    </div>
-                    <div className="h-2 w-full rounded-full bg-subtle overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-accent transition-all duration-300"
+                    </span>
+                    <span className="block h-2 w-full rounded-full bg-subtle overflow-hidden" aria-hidden="true">
+                      <span
+                        className="block h-full rounded-full bg-accent transition-all duration-300"
                         style={{ width: `${pct}%` }}
                       />
-                    </div>
+                    </span>
                   </button>
                 </li>
               );

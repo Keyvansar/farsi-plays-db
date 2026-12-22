@@ -177,6 +177,7 @@ function BookCard({
       {/* Interactive Plays Inside Collection */}
       {book.is_collection && plays.length > 0 && (
         <div
+          role="presentation"
           className="relative z-10 mt-3.5 pt-3 border-t border-border space-y-2.5"
           onClick={(e) => e.stopPropagation()}
         >
@@ -188,6 +189,7 @@ function BookCard({
                 <button
                   key={p.edition_id}
                   type="button"
+                  aria-label={p.title_fa}
                   aria-expanded={isSelected}
                   onClick={(e) => {
                     e.stopPropagation();

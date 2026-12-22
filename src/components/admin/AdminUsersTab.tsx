@@ -304,6 +304,8 @@ export default function AdminUsersTab({
                   return (
                     <label
                       key={r}
+                      htmlFor={`admin-target-role-${r}`}
+                      aria-label={ROLE_LABELS_FA[r]}
                       className={`flex items-start gap-2.5 p-3 rounded-lg border transition-colors ${
                         selectedRole === r
                           ? 'border-accent bg-accent-soft/25'
@@ -311,6 +313,7 @@ export default function AdminUsersTab({
                       } ${isSelfDemotion ? 'opacity-55 cursor-not-allowed' : 'cursor-pointer'}`}
                     >
                       <input
+                        id={`admin-target-role-${r}`}
                         type="radio"
                         name="admin-target-role"
                         value={r}

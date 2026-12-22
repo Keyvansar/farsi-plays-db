@@ -179,6 +179,7 @@ export default function ContactRequestsSection({
       {/* Sub-tabs */}
       <div
         role="tablist"
+        tabIndex={-1}
         aria-label="بخش‌های درخواست تماس"
         onKeyDown={handleTabKeyDown}
         className="grid grid-cols-2 gap-1.5 p-1 bg-subtle rounded-xl border border-border"

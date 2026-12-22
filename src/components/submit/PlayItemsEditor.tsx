@@ -56,16 +56,17 @@ export default function PlayItemsEditor({
     <div className="space-y-3" dir="rtl">
       <datalist id="collection-playwright-suggestions">
         {playwrightSuggestions.map((name) => (
-          <option key={name} value={name} />
+          <option key={name} value={name}>{name}</option>
         ))}
       </datalist>
       <datalist id="collection-translator-suggestions">
         {translatorSuggestions.map((name) => (
-          <option key={name} value={name} />
+          <option key={name} value={name}>{name}</option>
         ))}
       </datalist>
       {items.map((item, idx) => {
         const isForeign = item.source_language !== 'fa';
+        const fieldPrefix = `play-item-${item.id}`;
         return (
           <div
             key={item.id}
@@ -95,10 +96,11 @@ export default function PlayItemsEditor({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-ink-muted mb-1">
+                <label htmlFor={`${fieldPrefix}-title`} className="block text-xs font-semibold text-ink-muted mb-1">
                   عنوان نمایشنامه <span className="text-danger">*</span>
                 </label>
                 <input
+                  id={`${fieldPrefix}-title`}
                   type="text"
                   value={item.title_fa}
                   onChange={(e) => updateItem(idx, { title_fa: e.target.value })}
@@ -108,10 +110,11 @@ export default function PlayItemsEditor({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-ink-muted mb-1">
+                <label htmlFor={`${fieldPrefix}-playwright`} className="block text-xs font-semibold text-ink-muted mb-1">
                   نویسنده (جدا با ویرگول) <span className="text-danger">*</span>
                 </label>
                 <input
+                  id={`${fieldPrefix}-playwright`}
                   type="text"
                   list="collection-playwright-suggestions"
                   value={item.playwright_fa}
@@ -122,10 +125,11 @@ export default function PlayItemsEditor({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-ink-muted mb-1">
+                <label htmlFor={`${fieldPrefix}-source-lang`} className="block text-xs font-semibold text-ink-muted mb-1">
                   زبان اصلی
                 </label>
                 <select
+                  id={`${fieldPrefix}-source-lang`}
                   value={item.source_language}
                   onChange={(e) => {
                     const nextLang = e.target.value;
@@ -146,10 +150,11 @@ export default function PlayItemsEditor({
 
               {isForeign && (
                 <div>
-                  <label className="block text-xs font-semibold text-ink-muted mb-1">
+                  <label htmlFor={`${fieldPrefix}-translator`} className="block text-xs font-semibold text-ink-muted mb-1">
                     مترجم (جدا با ویرگول) <span className="text-danger">*</span>
                   </label>
                   <input
+                    id={`${fieldPrefix}-translator`}
                     type="text"
                     list="collection-translator-suggestions"
                     value={item.translator_fa}
@@ -161,10 +166,11 @@ export default function PlayItemsEditor({
               )}
 
               <div>
-                <label className="block text-xs font-semibold text-ink-muted mb-1">
+                <label htmlFor={`${fieldPrefix}-page-range`} className="block text-xs font-semibold text-ink-muted mb-1">
                   بازهٔ صفحات در کتاب (اختیاری)
                 </label>
                 <input
+                  id={`${fieldPrefix}-page-range`}
                   type="text"
                   value={item.page_range}
                   onChange={(e) => updateItem(idx, { page_range: e.target.value })}
@@ -177,10 +183,11 @@ export default function PlayItemsEditor({
                 <>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-xs font-semibold text-ink-muted mb-1">
+                      <label htmlFor={`${fieldPrefix}-orig-year`} className="block text-xs font-semibold text-ink-muted mb-1">
                         سال نگارش
                       </label>
                       <input
+                        id={`${fieldPrefix}-orig-year`}
                         type="text"
                         inputMode="numeric"
                         value={item.original_year}
@@ -190,10 +197,11 @@ export default function PlayItemsEditor({
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-ink-muted mb-1">
+                      <label htmlFor={`${fieldPrefix}-orig-cal`} className="block text-xs font-semibold text-ink-muted mb-1">
                         تقویم
                       </label>
                       <select
+                        id={`${fieldPrefix}-orig-cal`}
                         value={item.original_year_calendar}
                         onChange={(e) =>
                           updateItem(idx, {
@@ -211,10 +219,11 @@ export default function PlayItemsEditor({
 
                   {isForeign && (
                     <div>
-                      <label className="block text-xs font-semibold text-ink-muted mb-1">
+                      <label htmlFor={`${fieldPrefix}-orig-title`} className="block text-xs font-semibold text-ink-muted mb-1">
                         عنوان اصلی / انگلیسی (اختیاری)
                       </label>
                       <input
+                        id={`${fieldPrefix}-orig-title`}
                         type="text"
                         dir="ltr"
                         value={item.original_title}

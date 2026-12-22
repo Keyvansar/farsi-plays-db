@@ -59,6 +59,7 @@ export default function Modal({
   };
 
   return (
+    /* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- native <dialog> handles Escape and backdrop clicks */
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}

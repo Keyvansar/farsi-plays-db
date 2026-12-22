@@ -185,6 +185,7 @@ export default function AccountView({ user, onThemeApplied }: AccountViewProps) 
       {/* Mobile horizontal scrollable tab bar */}
       <div
         role="tablist"
+        tabIndex={-1}
         aria-label="بخش‌های حساب کاربری"
         onKeyDown={handleTabStripKeyDown}
         className="lg:hidden flex items-center gap-1.5 p-1 bg-subtle rounded-xl border border-border overflow-x-auto"
@@ -218,9 +219,12 @@ export default function AccountView({ user, onThemeApplied }: AccountViewProps) 
       {/* Desktop 2-column layout: 248px right sidebar + main workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-[248px_minmax(0,1fr)] gap-6 items-start">
         <aside className="hidden lg:block sticky top-[76px]" aria-label="ناوبری حساب کاربری">
-          <nav
+          <div
             role="tablist"
+            tabIndex={-1}
             aria-orientation="vertical"
+            aria-label="بخش‌های حساب کاربری"
+            onKeyDown={handleTabStripKeyDown}
             className="surface-card rounded-xl p-2 space-y-1"
           >
             {navItems.map((item) => {
@@ -255,7 +259,7 @@ export default function AccountView({ user, onThemeApplied }: AccountViewProps) 
                 </button>
               );
             })}
-          </nav>
+          </div>
         </aside>
 
         <div className="min-w-0">

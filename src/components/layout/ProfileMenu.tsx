@@ -137,6 +137,7 @@ export default function ProfileMenu({
         />
       </button>
 
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- disclosure nav delegates ArrowUp/ArrowDown focus between child links */}
       <nav
         ref={profileMenuPanelRef}
         id="profile-dropdown-menu"

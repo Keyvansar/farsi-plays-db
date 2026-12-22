@@ -234,7 +234,7 @@ export function PlaySubmitIdentitySection({
           />
           <datalist id={`${idPrefix}-playwright-suggestions`}>
             {playwrightSuggestions.map((name) => (
-              <option key={name} value={name} />
+              <option key={name} value={name}>{name}</option>
             ))}
           </datalist>
           <FieldError
@@ -304,7 +304,7 @@ export function PlaySubmitIdentitySection({
             />
             <datalist id={`${idPrefix}-translator-suggestions`}>
               {translatorSuggestions.map((name) => (
-                <option key={name} value={name} />
+                <option key={name} value={name}>{name}</option>
               ))}
             </datalist>
             <FieldError

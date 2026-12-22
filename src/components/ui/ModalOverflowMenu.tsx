@@ -134,6 +134,7 @@ export default function ModalOverflowMenu({
           ref={menuRef}
           id={menuId}
           role="menu"
+          tabIndex={-1}
           aria-label={label}
           onKeyDown={(event) => handleMenuPanelKeyDown(event, menuRef.current)}
           onMouseDown={(event) => {

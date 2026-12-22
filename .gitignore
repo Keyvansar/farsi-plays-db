@@ -44,6 +44,8 @@ supabase/snippets/*.sql
 .aistudio/
 public/assets/aistudio/
 
-# Playwright artifacts
+# Playwright & Supabase CLI temporary artifacts
 playwright-report/
 test-results/
+supabase/.temp/
+

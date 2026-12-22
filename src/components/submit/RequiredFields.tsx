@@ -138,7 +138,7 @@ export default function RequiredFields({
         />
         <datalist id="submit-playwright-suggestions">
           {playwrightSuggestions.map((name) => (
-            <option key={name} value={name} />
+            <option key={name} value={name}>{name}</option>
           ))}
         </datalist>
         {playwrightLatinLookup.latinJoined && (
@@ -257,7 +257,7 @@ export default function RequiredFields({
         />
         <datalist id="submit-translator-suggestions">
           {translatorSuggestions.map((name) => (
-            <option key={name} value={name} />
+            <option key={name} value={name}>{name}</option>
           ))}
         </datalist>
         {translatorLatinLookup.latinJoined && (

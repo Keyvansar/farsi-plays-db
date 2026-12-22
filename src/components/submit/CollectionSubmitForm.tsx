@@ -410,7 +410,7 @@ export default function CollectionSubmitForm({ user, canModerate }: CollectionSu
             {publisherSuggestions.length > 0 && (
               <datalist id={publisherListId}>
                 {publisherSuggestions.map((p) => (
-                  <option key={p} value={p} />
+                  <option key={p} value={p}>{p}</option>
                 ))}
               </datalist>
             )}

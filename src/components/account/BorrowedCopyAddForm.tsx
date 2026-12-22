@@ -82,7 +82,7 @@ export default function BorrowedCopyAddForm({
           {titleSuggestions.length > 0 && (
             <datalist id="borrowed-library-titles">
               {titleSuggestions.map((s) => (
-                <option key={s.editionId} value={s.title} />
+                <option key={s.editionId} value={s.title}>{s.title}</option>
               ))}
             </datalist>
           )}

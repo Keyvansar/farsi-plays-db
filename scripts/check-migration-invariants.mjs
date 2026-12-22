@@ -676,7 +676,8 @@ const RPC_INVARIANTS = [
       { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
       { label: 'email confirmation check', pattern: /is_email_confirmed\(\)/i },
       { label: 'FOR UPDATE row lock', pattern: /\bFOR\s+UPDATE\b/i },
-      { label: 'distinct user 3-flag auto-hide threshold', pattern: /COUNT\(DISTINCT\s+user_id\)[\s\S]*?v_distinct_cnt\s*>=\s*3[\s\S]*?is_auto_hidden\s*=\s*true/i },
+      { label: 'sybil-resistant 24h account-age check for trusted flags', pattern: /email_confirmed_at\s+IS\s+NOT\s+NULL[\s\S]*?INTERVAL\s+'24 hours'/i },
+      { label: 'trusted 3-flag auto-hide threshold', pattern: /COUNT\(DISTINCT\s+f\.user_id\)[\s\S]*?v_trusted_cnt\s*>=\s*3[\s\S]*?is_auto_hidden\s*=\s*true/i },
     ],
   },
   {
@@ -828,6 +829,7 @@ const RPC_INVARIANTS = [
       { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
       { label: 'email confirmation check', pattern: /is_email_confirmed\(\)/i },
       { label: 'opt-in accept_contact_requests check', pattern: /accept_contact_requests/i },
+      { label: 'advisory-lock rate limiting', pattern: /pg_advisory_xact_lock\(/i },
       { label: '24h rate limit', pattern: /INTERVAL\s+'24 hours'/i },
     ],
   },
@@ -946,6 +948,7 @@ const RPC_INVARIANTS = [
       { label: 'per-user rate limiting', pattern: /INTERVAL\s+'10 minutes'/i },
       { label: 'advisory-lock rate limiting', pattern: /pg_advisory_xact_lock\(/i },
       { label: 'mandatory synopsis length check', pattern: /char_length\(v_synopsis\)\s*<\s*40/i },
+      { label: 'strict 8-4-4-4-12 UUID PDF sample path regex', pattern: /\[0-9a-f\]\{8\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{12\}/ },
       { label: 'strict owner-folder PDF sample path validation', pattern: /script_sample_path[\s\S]*?v_user_id::text\s*\|\|\s*'\/'/i },
     ],
   },
@@ -956,6 +959,7 @@ const RPC_INVARIANTS = [
       { label: 'FOR UPDATE row lock', pattern: /\bFOR\s+UPDATE\b/i },
       { label: 'email confirmation check', pattern: /is_email_confirmed\(\)/i },
       { label: 'unproduced scope enforcement', pattern: /publication_status\s*<>\s*'unproduced'/i },
+      { label: 'strict 8-4-4-4-12 UUID PDF sample path regex', pattern: /\[0-9a-f\]\{8\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{12\}/ },
       { label: 'ownership & unverified guard', pattern: /submitted_by\s+IS\s+DISTINCT\s+FROM[\s\S]*?is_verified\s*=\s*true/i },
       { label: 'edit_history audit logging', pattern: /INSERT\s+INTO\s+public\.edit_history/i },
     ],
@@ -1243,6 +1247,13 @@ export function checkRlsPolicyInvariants(allSql) {
     if (!/is_edition_publicly_visible\(\s*farsi_edition_id\s*\)/i.test(publicReadProductionsPolicy.text)) {
       errors.push('RLS policy "Public read productions" on public.productions must delegate to is_edition_publicly_visible(farsi_edition_id)');
     }
+  }
+
+  const publicReadBooksPolicy = extractLatestPolicy(allSql, 'Books are publicly viewable', 'public.books');
+  if (!publicReadBooksPolicy) {
+    errors.push('Missing RLS policy "Books are publicly viewable" on public.books');
+  } else if (!/is_edition_publicly_visible\(\s*fe\.id\s*\)/i.test(publicReadBooksPolicy.text)) {
+    errors.push('RLS policy "Books are publicly viewable" on public.books must delegate to is_edition_publicly_visible(fe.id)');
   }
 
   if (!isPolicyDroppedAfterLastCreate(allSql, 'Public read script samples', 'storage.objects')) {

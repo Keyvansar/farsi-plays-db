@@ -342,11 +342,12 @@ export default function CuratedListEditorModal({
 
             {/* Paste catalog URL shortcut */}
             <div className="space-y-1">
-              <label className="text-[11px] font-medium text-ink-muted block">
+              <label htmlFor="curated-list-catalog-url" className="text-[11px] font-medium text-ink-muted block">
                 استخراج سریع از نشانی صفحهٔ «آثار» (اختیاری)
               </label>
               <div className="flex gap-2">
                 <input
+                  id="curated-list-catalog-url"
                   type="text"
                   dir="ltr"
                   value={catalogUrlInput}

@@ -226,6 +226,7 @@ export default function AutocompleteSelect({
       <div ref={containerRef} className="relative" onBlur={handleContainerBlur}>
         {/* Selected Chips + Input Container */}
         <div
+          role="presentation"
           className={`min-h-[44px] w-full px-3 py-1.5 border rounded-lg bg-surface focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/30 transition-colors duration-150 cursor-text ${
             isOpen ? 'border-accent' : 'border-border-strong'
           }`}
@@ -292,6 +293,7 @@ export default function AutocompleteSelect({
           <div
             id={listboxId}
             role="listbox"
+            tabIndex={-1}
             onMouseDown={(e) => e.preventDefault()}
             className="absolute z-30 mt-1 w-full bg-overlay border border-border rounded-xl shadow-lg max-h-64 overflow-y-auto"
           >

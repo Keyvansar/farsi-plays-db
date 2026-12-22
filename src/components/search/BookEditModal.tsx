@@ -259,7 +259,7 @@ export default function BookEditModal({ book, onClose, onSaved }: BookEditModalP
                 {publisherSuggestions.length > 0 && (
                   <datalist id={publisherListId}>
                     {publisherSuggestions.map((p) => (
-                      <option key={p} value={p} />
+                      <option key={p} value={p}>{p}</option>
                     ))}
                   </datalist>
                 )}

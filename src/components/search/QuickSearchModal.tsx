@@ -374,6 +374,7 @@ export default function QuickSearchModal({ onClose }: QuickSearchModalProps) {
   const noMatches = hasQuery && !isFetching && plays.length === 0 && people.length === 0 && publishers.length === 0;
 
   return (
+    /* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- native <dialog> handles Escape and backdrop clicks */
     <dialog
       ref={dialogRef}
       aria-label="جست‌وجوی سریع"

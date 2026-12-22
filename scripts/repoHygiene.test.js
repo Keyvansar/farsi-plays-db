@@ -58,6 +58,13 @@ describe('repository data hygiene', () => {
     expect(lines).toContain('*_0_cards.html');
     expect(lines).toContain('*_js_shell.html');
     expect(lines).toContain('public/assets/aistudio/');
+    expect(lines).toContain('supabase/.temp/');
+  });
+
+  it('maintains a single canonical JS lockfile (bun.lock) and excludes supabase/.temp/', () => {
+    expect(fs.existsSync(path.join(ROOT_DIR, 'bun.lock'))).toBe(true);
+    expect(fs.existsSync(path.join(ROOT_DIR, 'package-lock.json'))).toBe(false);
+    expect(fs.existsSync(path.join(ROOT_DIR, 'supabase', '.temp', 'cli-latest'))).toBe(false);
   });
 
   it('provides anonymized test fixtures using only example.com contacts and synthetic IDs', () => {
