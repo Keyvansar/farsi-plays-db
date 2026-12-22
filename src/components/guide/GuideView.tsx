@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -11,12 +11,14 @@ import {
   Pause,
   Play,
   RotateCcw,
+  Share2,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { useGuideCatalogData } from '../../hooks/useGuideCatalogData';
 import { useGuideNarration } from '../../hooks/useGuideNarration';
+import { markGuideWelcomeSeen } from '../../hooks/useHomeCatalogMeta';
 import { formatPersianNumber } from '../../utils/bilingual';
 import {
   GUIDE_PLAYBACK_SPEEDS,
@@ -38,6 +40,8 @@ import DetailsGuideStage from './stages/DetailsGuideStage';
 import ExploreGuideStage from './stages/ExploreGuideStage';
 import LibraryGuideStage from './stages/LibraryGuideStage';
 import ContributeGuideStage from './stages/ContributeGuideStage';
+
+const InviteModal = lazy(() => import('../ui/InviteModal'));
 
 function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState<boolean>(() => {
@@ -62,6 +66,7 @@ export default function GuideView() {
   const [searchParams, setSearchParams] = useSearchParams();
   const prefersReducedMotion = usePrefersReducedMotion();
   const [stageHovered, setStageHovered] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
   const { data: catalogData, isLoading: catalogLoading, isError: catalogError, refetch } =
     useGuideCatalogData();
 
@@ -84,6 +89,10 @@ export default function GuideView() {
     description:
       'راهنمای تعاملی و صوتی گام‌به‌گام برای جستجوی نمایشنامه‌ها، مقایسهٔ نسخه‌ها، کتابخانهٔ شخصی، امانت کتاب و مشارکت در سه فاز بانک اطلاعات نمایشنامه‌های فارسی.',
   });
+
+  useEffect(() => {
+    markGuideWelcomeSeen();
+  }, []);
 
   const handleAudioStepComplete = useCallback(() => {
     dispatch({ type: 'NEXT_STEP', autoAdvance: true });
@@ -163,6 +172,7 @@ export default function GuideView() {
   // RTL-aware keyboard navigation:
   // ArrowLeft = next, ArrowRight = prev, Space = Play/Pause, 1-5 = chapters, M = audio toggle, R = replay step
   useEffect(() => {
+    if (inviteOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (
@@ -204,7 +214,7 @@ export default function GuideView() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [prefersReducedMotion, narration, handleReplayCurrentStep]);
+  }, [inviteOpen, prefersReducedMotion, narration, handleReplayCurrentStep]);
 
   const handleUserStageInteract = useCallback(() => {
     dispatch({ type: 'PAUSE', byUserInteraction: true });
@@ -359,6 +369,15 @@ export default function GuideView() {
                 </>
               )}
             </button>
+
+            <button
+              type="button"
+              onClick={() => setInviteOpen(true)}
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl border border-border bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink-muted transition-colors cursor-pointer"
+            >
+              <Share2 className="w-3.5 h-3.5" strokeWidth={1.85} aria-hidden="true" />
+              <span>دعوت دوستان</span>
+            </button>
           </div>
         </div>
       </header>
@@ -382,10 +401,10 @@ export default function GuideView() {
                 aria-controls={`guide-panel-${chapter.id}`}
                 id={`guide-tab-${chapter.id}`}
                 onClick={() => dispatch({ type: 'SELECT_CHAPTER', chapterIndex: idx })}
-                className={`snap-start shrink-0 flex-1 min-w-[148px] sm:min-w-[164px] min-h-[56px] px-3.5 py-2.5 rounded-xl border text-right transition-colors cursor-pointer ${
+                className={`snap-start shrink-0 flex-1 min-w-[148px] sm:min-w-[164px] min-h-[56px] px-3.5 py-2.5 rounded-xl border text-right transition-colors duration-150 cursor-pointer ${
                   isSelected
-                    ? 'border-accent bg-surface text-ink shadow-[var(--shadow-card)]'
-                    : 'border-border bg-elevated/60 text-ink-muted hover:border-border-strong hover:text-ink'
+                    ? 'border-accent bg-surface dark:bg-elevated text-ink shadow-[var(--shadow-card)]'
+                    : 'border-border bg-subtle/50 dark:bg-surface/80 text-ink-muted hover:border-border-strong hover:bg-surface dark:hover:bg-elevated/70 hover:text-ink'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 text-[11px] tabular-nums">
@@ -408,11 +427,11 @@ export default function GuideView() {
           })}
         </div>
 
-        {/* Razor-Thin Continuous Overall Progress Bar */}
-        <div className="h-1 w-full rounded-full bg-subtle overflow-hidden" aria-hidden="true">
+        {/* Razor-Thin Continuous Overall Progress Bar (GPU-composited scaleX) */}
+        <div className="h-1 w-full rounded-full bg-subtle dark:bg-surface overflow-hidden" aria-hidden="true">
           <div
-            className="h-full bg-accent transition-[width] duration-300 ease-out"
-            style={{ width: `${globalPos.percent}%` }}
+            className="h-full w-full bg-accent origin-right will-change-transform transition-transform duration-300 ease-out"
+            style={{ transform: `scaleX(${globalPos.percent / 100})` }}
           />
         </div>
       </section>
@@ -435,12 +454,12 @@ export default function GuideView() {
           onMouseLeave={() => setStageHovered(false)}
           className="order-1 lg:order-2 lg:col-span-7 xl:col-span-8 surface-card rounded-2xl overflow-hidden"
         >
-          {/* Active Step Auto-Advance Thin Bar (Audio-driven when narrating, CSS timer when silent) */}
-          <div className="h-[3px] w-full bg-subtle/80 overflow-hidden" aria-hidden="true">
+          {/* Active Step Auto-Advance Thin Bar (GPU-composited scaleX: 60fps audio-driven or CSS timer) */}
+          <div className="h-[3px] w-full bg-subtle/80 dark:bg-canvas/90 overflow-hidden" aria-hidden="true">
             {narration.isAudioMaster ? (
               <div
-                className="h-full bg-accent transition-[width] duration-150 ease-linear"
-                style={{ width: `${narration.progressPercent}%` }}
+                className="h-full w-full bg-accent origin-right will-change-transform"
+                style={{ transform: `scaleX(${narration.progressPercent / 100})` }}
               />
             ) : isTimerRunning ? (
               <div
@@ -450,14 +469,14 @@ export default function GuideView() {
               />
             ) : (
               <div
-                className="h-full bg-accent/55 transition-opacity duration-200"
-                style={{ width: state.isCompleted ? '100%' : '0%' }}
+                className="h-full w-full bg-accent/55 origin-right transition-transform duration-200"
+                style={{ transform: `scaleX(${state.isCompleted ? 1 : 0})` }}
               />
             )}
           </div>
 
           {/* Stage Top Chrome */}
-          <div className="px-4 sm:px-5 py-3 border-b border-border bg-elevated/70 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="px-4 sm:px-5 py-3 border-b border-border bg-elevated/75 dark:bg-elevated/90 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-2 min-w-0">
               <span className="font-bold text-accent tabular-nums">{activeChapter.indexLabel}</span>
               <span aria-hidden="true" className="text-border-strong">·</span>
@@ -474,7 +493,7 @@ export default function GuideView() {
               <div
                 role="group"
                 aria-label="سرعت پخش روایت صوتی"
-                className="inline-flex items-center rounded-lg border border-border bg-surface p-0.5"
+                className="inline-flex items-center rounded-lg border border-border bg-subtle/65 dark:bg-canvas/75 p-0.5"
               >
                 {GUIDE_PLAYBACK_SPEEDS.map((spd) => {
                   const active = narration.speed === spd;
@@ -503,8 +522,8 @@ export default function GuideView() {
                 aria-pressed={narration.showCaptions}
                 className={`inline-flex items-center gap-1 min-h-[32px] px-2 py-1 rounded-md border text-[11px] font-medium transition-colors cursor-pointer ${
                   narration.showCaptions
-                    ? 'border-accent/50 bg-accent-soft/70 text-accent'
-                    : 'border-border bg-surface text-ink-muted hover:text-ink'
+                    ? 'border-accent/50 bg-accent-soft/75 dark:bg-accent-soft text-accent'
+                    : 'border-border bg-surface dark:bg-canvas/60 text-ink-muted hover:text-ink'
                 }`}
               >
                 <Captions className="w-3.5 h-3.5" strokeWidth={1.8} aria-hidden="true" />
@@ -515,7 +534,7 @@ export default function GuideView() {
               <button
                 type="button"
                 onClick={handleReplayCurrentStep}
-                className="inline-flex items-center gap-1 min-h-[32px] px-2 py-1 rounded-md hover:bg-subtle hover:text-ink transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 min-h-[32px] px-2 py-1 rounded-md hover:bg-subtle dark:hover:bg-canvas/60 hover:text-ink transition-colors cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.8} aria-hidden="true" />
                 <span>تکرار گام</span>
@@ -524,16 +543,13 @@ export default function GuideView() {
           </div>
 
           {/* Interactive Stage Canvas */}
-          <div className="p-4 sm:p-6 bg-canvas/55 min-h-[340px] sm:min-h-[390px] flex flex-col justify-between gap-4">
+          <div className="guide-stage-tray p-4 sm:p-6 min-h-[370px] sm:min-h-[410px] flex flex-col justify-between gap-4">
             <div className="my-auto">{renderActiveStage()}</div>
           </div>
 
-          {/* Synced Persian Narration Caption Strip */}
+          {/* Synced Persian Narration Caption Strip (stable outer container; only text crossfades) */}
           {narration.showCaptions && activeNarration && (
-            <div
-              key={`caption-${activeStep.id}`}
-              className="border-t border-border/80 bg-elevated/85 px-4 sm:px-5 py-3 space-y-1.5"
-            >
+            <div className="border-t border-border/80 bg-elevated/85 dark:bg-elevated/95 px-4 sm:px-5 py-3 space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
                 <div className="inline-flex items-center gap-1.5 font-semibold">
                   <Headphones
@@ -565,29 +581,14 @@ export default function GuideView() {
                 )}
               </div>
 
-              <p className="guide-item-enter text-xs sm:text-[13px] text-ink leading-7">
+              <p
+                key={`caption-text-${activeStep.id}`}
+                className="guide-item-enter text-xs sm:text-[13px] text-ink leading-7"
+              >
                 {activeNarration.caption}
               </p>
             </div>
           )}
-
-          {/* Quiet Status Bar Below Stage */}
-          <div className="px-4 sm:px-5 py-2.5 border-t border-border/60 bg-surface/70 flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
-            <span>مخاطب این بخش: {activeChapter.audience}</span>
-            {state.hasUserInteracted && !state.isPlaying && !prefersReducedMotion ? (
-              <button
-                type="button"
-                onClick={() => dispatch({ type: 'PLAY' })}
-                className="text-accent font-semibold hover:underline cursor-pointer"
-              >
-                پخش خودکار متوقف شد · ادامهٔ پخش
-              </button>
-            ) : stageHovered && state.isPlaying && !prefersReducedMotion && !narration.isAudioMaster ? (
-              <span>مکث موقت هنگام بررسی پیش‌نمایش</span>
-            ) : (
-              <span>آثار و آمار زنده از کاتالوگ واقعی پایگاه</span>
-            )}
-          </div>
         </div>
 
         {/* Concept & Action Deck (RTL inline-start / right on desktop, below stage on mobile) */}
@@ -615,35 +616,37 @@ export default function GuideView() {
                       onClick={() =>
                         dispatch({ type: 'SELECT_STEP', stepIndex: idx, pause: false })
                       }
-                      className={`w-full text-right p-3 rounded-xl border transition-colors cursor-pointer ${
+                      className={`w-full text-right p-3 rounded-xl border transition-colors duration-150 cursor-pointer ${
                         isCurrent
-                          ? 'border-accent bg-accent-soft/55'
-                          : 'border-border/80 bg-elevated/40 hover:border-border-strong'
+                          ? 'border-accent bg-accent-soft/55 dark:bg-accent-soft/75'
+                          : 'border-border/80 bg-subtle/40 dark:bg-canvas/55 hover:border-border-strong dark:hover:bg-subtle/45'
                       }`}
                     >
                       <div className="flex items-start gap-2.5">
                         <span
-                          className={`w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center shrink-0 tabular-nums mt-0.5 ${
+                          className={`w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center shrink-0 tabular-nums mt-0.5 transition-colors duration-150 ${
                             isCurrent
                               ? 'bg-accent text-accent-fg'
-                              : 'bg-subtle text-ink-muted'
+                              : 'bg-subtle dark:bg-elevated text-ink-muted'
                           }`}
                         >
                           {step.numberLabel}
                         </span>
-                        <div className="min-w-0 space-y-1">
+                        <div className="min-w-0 flex-1">
                           <div
-                            className={`text-xs sm:text-sm leading-snug ${
+                            className={`text-xs sm:text-sm leading-snug transition-colors duration-150 ${
                               isCurrent ? 'font-bold text-ink' : 'font-semibold text-ink-muted'
                             }`}
                           >
                             {step.title}
                           </div>
-                          {isCurrent && (
-                            <p className="text-xs text-ink-muted leading-6">
-                              {step.description}
-                            </p>
-                          )}
+                          <div className="collapsible-panel" data-open={isCurrent ? 'true' : 'false'}>
+                            <div className="collapsible-panel-inner">
+                              <p className="collapsible-panel-body pt-1 text-xs text-ink-muted leading-6">
+                                {step.description}
+                              </p>
+                            </div>
+                          </div>
                         </div>
                       </div>
                     </button>
@@ -675,17 +678,26 @@ export default function GuideView() {
             </div>
 
             {state.isCompleted && (
-              <div className="guide-item-enter p-3 rounded-xl border border-success/40 bg-success-soft/70 flex items-center justify-between gap-2 text-xs">
+              <div className="guide-item-enter p-3 rounded-xl border border-success/40 bg-success-soft/70 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="font-semibold text-success">
                   همهٔ پنج فصل راهنما مرور شد.
                 </span>
-                <button
-                  type="button"
-                  onClick={() => dispatch({ type: 'REPLAY_ALL' })}
-                  className="text-ink font-semibold underline underline-offset-4 hover:text-accent cursor-pointer shrink-0"
-                >
-                  مرور دوباره
-                </button>
+                <div className="flex items-center gap-3 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setInviteOpen(true)}
+                    className="text-accent font-semibold underline underline-offset-4 hover:text-accent-hover cursor-pointer"
+                  >
+                    معرفی به دوستان
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => dispatch({ type: 'REPLAY_ALL' })}
+                    className="text-ink font-semibold underline underline-offset-4 hover:text-accent cursor-pointer"
+                  >
+                    مرور دوباره
+                  </button>
+                </div>
               </div>
             )}
 
@@ -717,6 +729,12 @@ export default function GuideView() {
           </p>
         </aside>
       </section>
+
+      {inviteOpen && (
+        <Suspense fallback={null}>
+          <InviteModal defaultTarget="guide" onClose={() => setInviteOpen(false)} />
+        </Suspense>
+      )}
     </main>
   );
 }

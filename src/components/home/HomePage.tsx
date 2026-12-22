@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { Check, ChevronDown, Loader2, Search, X } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, Headphones, Loader2, Search, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { formatPersianNumber } from '../../utils/bilingual';
@@ -14,14 +14,18 @@ import {
   buildScopedSearchPath,
   clearRecentHomeSearches,
   fetchRandomPlayId,
+  hasSeenGuideWelcome,
   hasVisitedHomeBefore,
   loadRecentHomeSearches,
+  markGuideWelcomeSeen,
   markVisitedHome,
   saveRecentHomeSearch,
   useHomeCatalogMeta,
   type HomeSearchScope,
   type RecentHomeSearch,
 } from '../../hooks/useHomeCatalogMeta';
+
+const InviteModal = lazy(() => import('../ui/InviteModal'));
 
 const SCOPE_OPTIONS: Array<{
   id: HomeSearchScope;
@@ -97,7 +101,11 @@ export default function HomePage() {
     loadRecentHomeSearches()
   );
   const [visitedBefore] = useState<boolean>(() => hasVisitedHomeBefore());
+  const [guideWelcomeDismissed, setGuideWelcomeDismissed] = useState<boolean>(() =>
+    hasSeenGuideWelcome()
+  );
   const [loadingRandom, setLoadingRandom] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
 
   const { stats, statsLoading, latestUpdate } = useHomeCatalogMeta();
 
@@ -434,6 +442,54 @@ export default function HomePage() {
           </button>
         </div>
 
+        {/* Dismissible First-Visit Welcome Strip to the Interactive Audio Guide */}
+        {!guideWelcomeDismissed && recentSearches.length === 0 && (
+          <aside
+            aria-label="معرفی راهنمای استفاده از پایگاه"
+            className="mt-7 rounded-xl border border-accent/30 dark:border-accent/40 bg-accent-soft/45 dark:bg-accent-soft/75 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          >
+            <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg bg-surface dark:bg-elevated border border-accent/25 dark:border-accent/35 text-accent flex items-center justify-center shrink-0">
+                <Headphones className="w-4 h-4" strokeWidth={1.8} aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-ink">
+                  تازه وارد پایگاه شده‌اید؟
+                </div>
+                <p className="text-[11px] text-ink-muted leading-5 mt-0.5">
+                  در ۳ دقیقه با راهنمای تعاملی و روایت صوتی فارسی، امکانات جستجو، مقایسه و
+                  کتابخانه را ببینید.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+              <Link
+                to="/guide"
+                onClick={() => {
+                  markGuideWelcomeSeen();
+                  setGuideWelcomeDismissed(true);
+                }}
+                className="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold transition-colors whitespace-nowrap"
+              >
+                <span>شروع راهنما</span>
+                <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.9} aria-hidden="true" />
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  markGuideWelcomeSeen();
+                  setGuideWelcomeDismissed(true);
+                }}
+                aria-label="بستن پیام راهنما"
+                className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-surface/80 transition-colors cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" strokeWidth={1.8} aria-hidden="true" />
+              </button>
+            </div>
+          </aside>
+        )}
+
         {/* Quiet Metadata Footer Below Hairline Divider */}
         <footer className="mt-12 sm:mt-16 pt-7 border-t border-border/70 text-center space-y-2.5">
           {formattedLatestDate && (
@@ -480,6 +536,14 @@ export default function HomePage() {
               راهنمای استفاده
             </Link>
             <span aria-hidden="true" className="text-border-strong">·</span>
+            <button
+              type="button"
+              onClick={() => setInviteOpen(true)}
+              className="hover:text-accent transition-colors whitespace-nowrap cursor-pointer"
+            >
+              دعوت دوستان
+            </button>
+            <span aria-hidden="true" className="text-border-strong">·</span>
             <Link
               to="/stats"
               className="hover:text-accent transition-colors whitespace-nowrap"
@@ -496,6 +560,12 @@ export default function HomePage() {
           </div>
         </footer>
       </div>
+
+      {inviteOpen && (
+        <Suspense fallback={null}>
+          <InviteModal defaultTarget="home" onClose={() => setInviteOpen(false)} />
+        </Suspense>
+      )}
     </main>
   );
 }

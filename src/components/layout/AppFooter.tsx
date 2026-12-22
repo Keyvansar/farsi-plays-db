@@ -1,9 +1,12 @@
-import React from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { BarChart3, Compass, Info } from 'lucide-react';
+import { BarChart3, Compass, Info, Share2 } from 'lucide-react';
+
+const InviteModal = lazy(() => import('../ui/InviteModal'));
 
 export default function AppFooter() {
   const { pathname } = useLocation();
+  const [inviteOpen, setInviteOpen] = useState(false);
 
   // HomePage renders its own quiet metadata footer containing these links.
   if (pathname === '/') return null;
@@ -32,6 +35,14 @@ export default function AppFooter() {
             <Compass className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span>راهنمای استفاده</span>
           </Link>
+          <button
+            type="button"
+            onClick={() => setInviteOpen(true)}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap hover:text-accent transition-colors cursor-pointer"
+          >
+            <Share2 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>دعوت دوستان</span>
+          </button>
           <Link
             to="/stats"
             aria-current={isStats ? 'page' : undefined}
@@ -54,6 +65,15 @@ export default function AppFooter() {
           </Link>
         </nav>
       </div>
+
+      {inviteOpen && (
+        <Suspense fallback={null}>
+          <InviteModal
+            defaultTarget={isGuide ? 'guide' : 'home'}
+            onClose={() => setInviteOpen(false)}
+          />
+        </Suspense>
+      )}
     </footer>
   );
 }

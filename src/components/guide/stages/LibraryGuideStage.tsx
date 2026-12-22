@@ -52,7 +52,7 @@ export default function LibraryGuideStage({
 
     return (
       <div key={`library-0-${resetCounter}`} className="guide-stage-enter space-y-3.5">
-        <div className="rounded-xl border border-border bg-surface p-4 space-y-3.5">
+        <div className="surface-card rounded-xl dark:bg-elevated/90 p-4 space-y-3.5">
           <div className="flex items-start justify-between gap-2">
             <div>
               <div className="text-[11px] text-ink-muted">نمونهٔ ثبت در کتابخانهٔ شخصی</div>
@@ -85,7 +85,7 @@ export default function LibraryGuideStage({
                   className={`min-h-[38px] px-2 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
                     active
                       ? 'border-accent bg-accent text-accent-fg'
-                      : 'border-border bg-subtle/60 text-ink-muted hover:text-ink'
+                      : 'border-border bg-subtle/60 dark:bg-canvas/65 text-ink-muted hover:text-ink'
                   }`}
                 >
                   {opt.label}
@@ -94,7 +94,7 @@ export default function LibraryGuideStage({
             })}
           </div>
 
-          <div className="flex items-center gap-2 text-xs text-ink-muted bg-subtle/60 px-3 py-2 rounded-lg">
+          <div className="flex items-center gap-2 text-xs text-ink-muted bg-subtle/60 dark:bg-canvas/60 px-3 py-2 rounded-lg">
             <Calendar className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span>{activeMeta.jalaliNote}</span>
           </div>
@@ -112,7 +112,7 @@ export default function LibraryGuideStage({
                   className={`min-h-[32px] px-2.5 py-1 rounded-md border text-xs transition-colors cursor-pointer ${
                     active
                       ? 'border-accent bg-accent-soft text-accent font-semibold'
-                      : 'border-border bg-surface text-ink-muted hover:text-ink'
+                      : 'border-border bg-surface dark:bg-canvas/65 text-ink-muted hover:text-ink'
                   }`}
                 >
                   {tag}
@@ -130,7 +130,7 @@ export default function LibraryGuideStage({
 
     return (
       <div key={`library-1-${resetCounter}`} className="guide-stage-enter space-y-3.5">
-        <div className="rounded-xl border border-border bg-surface p-4 space-y-3.5">
+        <div className="surface-card rounded-xl dark:bg-elevated/90 p-4 space-y-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border/70">
             <div className="flex items-center gap-2">
               {publicProfileEnabled ? (
@@ -158,7 +158,7 @@ export default function LibraryGuideStage({
               className={`min-h-[36px] px-3 py-1 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
                 publicProfileEnabled
                   ? 'border-success bg-success-soft text-success'
-                  : 'border-border bg-subtle text-ink-muted'
+                  : 'border-border bg-subtle dark:bg-canvas/65 text-ink-muted'
               }`}
             >
               {publicProfileEnabled ? 'عمومی · فعال' : 'خصوصی'}
@@ -173,7 +173,7 @@ export default function LibraryGuideStage({
               <Link
                 key={ed.id}
                 to={`/play/${ed.id}`}
-                className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-subtle/60 hover:bg-subtle text-xs transition-colors"
+                className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-subtle/60 dark:bg-canvas/60 hover:bg-subtle dark:hover:bg-subtle/60 text-xs transition-colors"
               >
                 <span className="font-semibold text-ink">{ed.title_fa}</span>
                 <span className="text-ink-muted truncate">
@@ -200,7 +200,7 @@ export default function LibraryGuideStage({
 
   return (
     <div key={`library-2-${resetCounter}`} className="guide-stage-enter space-y-3.5">
-      <div className="rounded-xl border border-border bg-surface p-4 space-y-3">
+      <div className="surface-card rounded-xl dark:bg-elevated/90 p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="text-sm font-bold text-ink">
@@ -225,7 +225,7 @@ export default function LibraryGuideStage({
             className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
               availableToLend
                 ? 'border-success bg-success-soft text-success'
-                : 'border-border bg-subtle text-ink-muted'
+                : 'border-border bg-subtle dark:bg-canvas/65 text-ink-muted'
             }`}
           >
             <Handshake className="w-3.5 h-3.5" strokeWidth={1.8} aria-hidden="true" />
@@ -234,7 +234,7 @@ export default function LibraryGuideStage({
         </div>
 
         {availableToLend && (
-          <div className="guide-item-enter rounded-lg border border-border/80 bg-elevated/70 p-3 space-y-2.5">
+          <div className="guide-item-enter rounded-lg border border-border/80 bg-elevated/70 dark:bg-canvas/60 p-3 space-y-2.5">
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="font-semibold text-ink">درخواست امانت از یک عضو پایگاه</span>
               <span className="inline-flex items-center gap-1 text-[11px] text-success font-medium">

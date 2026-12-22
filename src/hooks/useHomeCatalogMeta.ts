@@ -16,6 +16,7 @@ export interface LatestCatalogUpdate {
 
 const RECENT_SEARCHES_KEY = 'fpdb_recent_searches';
 const VISITED_HOME_KEY = 'fpdb_visited_home';
+const GUIDE_WELCOME_SEEN_KEY = 'fpdb_guide_welcome_seen';
 const MAX_RECENT_SEARCHES = 4;
 
 function isValidScope(value: unknown): value is HomeSearchScope {
@@ -91,6 +92,22 @@ export function hasVisitedHomeBefore(): boolean {
 export function markVisitedHome(): void {
   try {
     window.localStorage.setItem(VISITED_HOME_KEY, '1');
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function hasSeenGuideWelcome(): boolean {
+  try {
+    return window.localStorage.getItem(GUIDE_WELCOME_SEEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function markGuideWelcomeSeen(): void {
+  try {
+    window.localStorage.setItem(GUIDE_WELCOME_SEEN_KEY, '1');
   } catch {
     // Ignore storage errors
   }

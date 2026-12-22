@@ -68,7 +68,7 @@ export default function DetailsGuideStage({
 
     return (
       <div key={`details-0-${resetCounter}`} className="guide-stage-enter space-y-3">
-        <div className="rounded-xl border border-border-strong bg-surface shadow-[var(--shadow-card)] overflow-hidden">
+        <div className="surface-card rounded-xl border-border-strong/80 dark:bg-elevated/90 overflow-hidden">
           <div className="p-4 space-y-2.5">
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -124,7 +124,7 @@ export default function DetailsGuideStage({
                   onUserInteract();
                   setCardExpanded((prev) => !prev);
                 }}
-                className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 rounded-lg border border-border bg-subtle/70 hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 rounded-lg border border-border bg-subtle/70 dark:bg-canvas/70 hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors cursor-pointer"
               >
                 <span>{cardExpanded ? 'بستن نسخه‌ها' : 'مشاهدهٔ نسخه‌های ثبت‌شده'}</span>
                 <ChevronDown
@@ -138,7 +138,7 @@ export default function DetailsGuideStage({
 
           <div className="collapsible-panel" data-open={cardExpanded ? 'true' : 'false'}>
             <div className="collapsible-panel-inner">
-              <div className="collapsible-panel-body border-t border-border bg-subtle/50 p-3.5 space-y-2">
+              <div className="collapsible-panel-body border-t border-border bg-subtle/50 dark:bg-canvas/60 p-3.5 space-y-2">
                 <div className="text-[11px] font-semibold text-ink-muted">
                   نسخه‌ها و چاپ‌های واقعی پیوندخورده به این اثر
                 </div>
@@ -157,7 +157,7 @@ export default function DetailsGuideStage({
                       <Link
                         key={row.id}
                         to={`/play/${row.id}`}
-                        className="flex flex-wrap items-center justify-between gap-2 text-xs py-1.5 px-2.5 rounded-lg bg-surface border border-border/70 hover:border-accent transition-colors"
+                        className="flex flex-wrap items-center justify-between gap-2 text-xs py-1.5 px-2.5 rounded-lg bg-surface dark:bg-elevated/90 border border-border/70 hover:border-accent transition-colors"
                       >
                         <span className="font-medium text-ink">
                           {label}
@@ -220,7 +220,7 @@ export default function DetailsGuideStage({
 
     return (
       <div key={`details-1-${resetCounter}`} className="guide-stage-enter space-y-3.5">
-        <div className="rounded-xl border border-border bg-surface p-4 space-y-3">
+        <div className="surface-card rounded-xl dark:bg-elevated/90 p-4 space-y-3">
           <div className="flex items-start gap-2.5">
             <div className="w-9 h-9 rounded-lg bg-accent-soft text-accent flex items-center justify-center shrink-0">
               <BookOpen className="w-4 h-4" strokeWidth={1.8} aria-hidden="true" />
@@ -260,7 +260,7 @@ export default function DetailsGuideStage({
                     key={item.edition_id}
                     to={`/play/${item.edition_id}`}
                     style={{ animationDelay: `${idx * 60}ms` }}
-                    className="guide-item-enter flex items-center justify-between gap-2 text-xs px-3 py-2 rounded-lg bg-subtle/60 border border-border/60 hover:border-accent transition-colors"
+                    className="guide-item-enter flex items-center justify-between gap-2 text-xs px-3 py-2 rounded-lg bg-subtle/60 dark:bg-canvas/60 border border-border/60 hover:border-accent transition-colors"
                   >
                     <span className="font-semibold text-ink">{item.title_fa}</span>
                     {subParts && <span className="text-ink-muted tabular-nums shrink-0">{subParts}</span>}
@@ -279,7 +279,7 @@ export default function DetailsGuideStage({
                 setCitationCopied(true);
                 window.setTimeout(() => setCitationCopied(false), 1800);
               }}
-              className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg border border-border bg-subtle/70 hover:border-accent hover:text-accent text-xs font-semibold text-ink shrink-0 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg border border-border bg-subtle/70 dark:bg-canvas/70 hover:border-accent hover:text-accent text-xs font-semibold text-ink shrink-0 transition-colors cursor-pointer"
             >
               {citationCopied ? (
                 <Check className="w-3.5 h-3.5 text-success" strokeWidth={2} aria-hidden="true" />
@@ -336,7 +336,7 @@ export default function DetailsGuideStage({
                   className={`min-h-[32px] px-2.5 py-1 rounded-md border text-xs transition-colors cursor-pointer ${
                     safeRightIdx === idx
                       ? 'border-accent bg-accent-soft text-accent font-semibold'
-                      : 'border-border bg-surface text-ink-muted hover:text-ink'
+                      : 'border-border bg-surface dark:bg-elevated/80 text-ink-muted hover:text-ink'
                   }`}
                 >
                   {label}
@@ -347,8 +347,8 @@ export default function DetailsGuideStage({
         )}
       </div>
 
-      <div className="rounded-xl border border-border bg-surface overflow-hidden">
-        <div className="grid grid-cols-3 border-b border-border bg-subtle/70 text-xs font-semibold">
+      <div className="surface-card rounded-xl dark:bg-elevated/90 overflow-hidden">
+        <div className="grid grid-cols-3 border-b border-border bg-subtle/70 dark:bg-canvas/65 text-xs font-semibold">
           <div className="p-2.5 text-ink-muted">مشخصه</div>
           <div className="p-2.5 text-accent border-s border-border/70">نسخهٔ الف</div>
           <div className="p-2.5 text-ink border-s border-border/70">نسخهٔ ب</div>

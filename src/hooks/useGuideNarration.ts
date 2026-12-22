@@ -210,6 +210,30 @@ export function useGuideNarration({
     };
   }, [clearAdvanceTimer]);
 
+  // Smooth 60fps progress interpolation while audio is actively playing (timeupdate only fires ~4Hz)
+  useEffect(() => {
+    if (audioStatus !== 'playing' || prefersReducedMotion || typeof window === 'undefined') {
+      return;
+    }
+
+    let rafId = 0;
+    const tick = () => {
+      const el = audioRef.current;
+      if (el && !el.paused && !el.ended) {
+        setCurrentTime(el.currentTime || 0);
+        if (Number.isFinite(el.duration) && el.duration > 0) {
+          setDuration(el.duration);
+        }
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [audioStatus, prefersReducedMotion]);
+
   // Sync playback rate immediately
   useEffect(() => {
     if (audioRef.current) {

@@ -144,18 +144,21 @@ export default function SearchGuideStage({
     return (
       <div key={`search-0-${resetCounter}`} className="guide-stage-enter space-y-4">
         {/* Miniature Card-Catalog Search Bar */}
-        <div className="rounded-xl border border-border-strong bg-surface p-3 shadow-[var(--shadow-card)]">
+        <div className="surface-card rounded-xl border-border-strong/80 dark:bg-elevated/90 p-3">
           <div className="flex items-center gap-2.5">
             <Search className="w-4 h-4 text-accent shrink-0" strokeWidth={1.9} aria-hidden="true" />
             <div className="flex-1 min-w-0 text-sm font-medium text-ink flex items-center gap-1 min-h-[24px]">
               <span>{typedText || 'جستجو در عنوان، نویسنده، مترجم یا شابک…'}</span>
-              {!prefersReducedMotion && typedText.length < selectedQuery.length && (
-                <span className="inline-block w-[2px] h-4 bg-accent" aria-hidden="true" />
+              {!prefersReducedMotion && (
+                <span
+                  className="guide-cursor-blink inline-block w-[2px] h-4 bg-accent rounded-full"
+                  aria-hidden="true"
+                />
               )}
             </div>
             <kbd
               dir="ltr"
-              className="hidden sm:inline-flex items-center px-2 py-0.5 text-[11px] font-mono text-ink-muted bg-subtle border border-border rounded"
+              className="hidden sm:inline-flex items-center px-2 py-0.5 text-[11px] font-mono text-ink-muted bg-subtle dark:bg-canvas/80 border border-border rounded"
             >
               Ctrl + K
             </kbd>
@@ -173,7 +176,7 @@ export default function SearchGuideStage({
                     className={`min-h-[32px] px-2.5 py-1 rounded-md border text-xs transition-colors cursor-pointer ${
                       active
                         ? 'border-accent bg-accent-soft text-accent font-semibold'
-                        : 'border-border bg-subtle/60 text-ink-muted hover:border-border-strong hover:text-ink'
+                        : 'border-border bg-subtle/60 dark:bg-canvas/65 text-ink-muted hover:border-border-strong hover:text-ink'
                     }`}
                   >
                     {q}
@@ -185,8 +188,8 @@ export default function SearchGuideStage({
         </div>
 
         {/* Grouped Instant Results Preview (Real Catalog Records) */}
-        <div className="rounded-xl border border-border bg-elevated/80 divide-y divide-border/70 overflow-hidden">
-          <div className="px-3.5 py-2 flex items-center justify-between text-xs text-ink-muted bg-subtle/60">
+        <div className="surface-card rounded-xl dark:bg-elevated/85 divide-y divide-border/70 overflow-hidden">
+          <div className="px-3.5 py-2 flex items-center justify-between text-xs text-ink-muted bg-subtle/60 dark:bg-canvas/55">
             <span>نتایج زنده از کاتالوگ پایگاه</span>
             <span className="tabular-nums font-medium text-ink">
               {formatPersianNumber(queryMatches.length)} مورد
@@ -209,7 +212,7 @@ export default function SearchGuideStage({
               <div
                 key={ed.id}
                 style={{ animationDelay: `${idx * 55}ms` }}
-                className="guide-item-enter px-3.5 py-2.5 flex items-start justify-between gap-3 bg-surface/80"
+                className="guide-item-enter px-3.5 py-2.5 flex items-start justify-between gap-3 bg-surface/85 dark:bg-elevated/85"
               >
                 <div className="min-w-0 space-y-0.5">
                   <div className="text-sm font-bold text-ink flex flex-wrap items-baseline gap-x-2">
@@ -250,7 +253,7 @@ export default function SearchGuideStage({
 
     return (
       <div key={`search-1-${resetCounter}`} className="guide-stage-enter space-y-4">
-        <div className="rounded-xl border border-border bg-surface p-3.5 space-y-3">
+        <div className="surface-card rounded-xl dark:bg-elevated/85 p-3.5 space-y-3">
           <div className="flex items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-1.5 font-semibold text-ink">
               <SlidersHorizontal className="w-3.5 h-3.5 text-accent" strokeWidth={1.8} aria-hidden="true" />
@@ -273,7 +276,7 @@ export default function SearchGuideStage({
                   className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
                     active
                       ? 'border-accent bg-accent text-accent-fg'
-                      : 'border-border bg-subtle/60 text-ink hover:border-border-strong'
+                      : 'border-border bg-subtle/60 dark:bg-canvas/65 text-ink hover:border-border-strong'
                   }`}
                 >
                   <Filter className="w-3 h-3 shrink-0" strokeWidth={1.8} aria-hidden="true" />
@@ -286,7 +289,7 @@ export default function SearchGuideStage({
 
         <div className="space-y-2">
           {filteredWorks.length === 0 ? (
-            <div className="rounded-xl border border-border bg-surface px-4 py-6 text-center text-xs text-ink-muted">
+            <div className="surface-card rounded-xl dark:bg-elevated/85 px-4 py-6 text-center text-xs text-ink-muted">
               اثری با این ترکیب فیلتر در نمونهٔ فعلی پیدا نشد. یکی از فیلترهای بالا را خاموش کنید.
             </div>
           ) : (
@@ -300,7 +303,7 @@ export default function SearchGuideStage({
                 <div
                   key={`${ed.id}-${filters.grouped ? 'g' : 'u'}`}
                   style={{ animationDelay: `${idx * 45}ms` }}
-                  className="guide-item-enter rounded-xl border border-border bg-surface px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                  className="guide-item-enter surface-card rounded-xl dark:bg-elevated/85 px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                 >
                   <div className="min-w-0 space-y-0.5">
                     <Link
@@ -348,13 +351,13 @@ export default function SearchGuideStage({
 
   return (
     <div key={`search-2-${resetCounter}`} className="guide-stage-enter space-y-4">
-      <div className="rounded-xl border border-border bg-surface p-3.5 space-y-2.5">
+      <div className="surface-card rounded-xl dark:bg-elevated/85 p-3.5 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-semibold text-ink">پیوند ماندگار جستجوی فیلترشده</span>
           <button
             type="button"
             onClick={handleCopyDemoUrl}
-            className="inline-flex items-center gap-1.5 min-h-[34px] px-2.5 py-1 rounded-lg border border-border bg-subtle/70 hover:border-accent hover:text-accent text-xs font-medium text-ink transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 min-h-[34px] px-2.5 py-1 rounded-lg border border-border bg-subtle/70 dark:bg-canvas/70 hover:border-accent hover:text-accent text-xs font-medium text-ink transition-colors cursor-pointer"
           >
             {copiedUrl ? (
               <Check className="w-3.5 h-3.5 text-success" strokeWidth={2} aria-hidden="true" />
@@ -366,19 +369,19 @@ export default function SearchGuideStage({
         </div>
         <div
           dir="ltr"
-          className="px-3 py-2 rounded-lg bg-subtle/80 border border-border/80 font-mono text-[11px] text-ink-muted truncate text-left"
+          className="px-3 py-2 rounded-lg bg-subtle/80 dark:bg-canvas/75 border border-border/80 font-mono text-[11px] text-ink-muted truncate text-left"
         >
           /works?cmax=5&amp;grouped=1
         </div>
       </div>
 
-      <div className="rounded-xl border border-border bg-surface p-3.5 space-y-3">
+      <div className="surface-card rounded-xl dark:bg-elevated/85 p-3.5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
             <Download className="w-3.5 h-3.5 text-accent" strokeWidth={1.8} aria-hidden="true" />
             <span>خروجی پژوهشی از رکوردهای واقعی کاتالوگ</span>
           </div>
-          <div className="inline-flex rounded-lg border border-border bg-subtle/60 p-0.5">
+          <div className="inline-flex rounded-lg border border-border bg-subtle/70 dark:bg-canvas/75 p-0.5">
             <button
               type="button"
               onClick={() => {
@@ -387,7 +390,7 @@ export default function SearchGuideStage({
               }}
               className={`inline-flex items-center gap-1 min-h-[32px] px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                 exportFormat === 'csv'
-                  ? 'bg-surface text-accent shadow-xs'
+                  ? 'bg-surface dark:bg-elevated text-accent shadow-xs'
                   : 'text-ink-muted hover:text-ink'
               }`}
             >
@@ -402,7 +405,7 @@ export default function SearchGuideStage({
               }}
               className={`inline-flex items-center gap-1 min-h-[32px] px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                 exportFormat === 'json'
-                  ? 'bg-surface text-accent shadow-xs'
+                  ? 'bg-surface dark:bg-elevated text-accent shadow-xs'
                   : 'text-ink-muted hover:text-ink'
               }`}
             >
@@ -413,10 +416,10 @@ export default function SearchGuideStage({
         </div>
 
         {exportFormat === 'csv' ? (
-          <div className="overflow-x-auto rounded-lg border border-border/80 bg-elevated/60">
+          <div className="overflow-x-auto rounded-lg border border-border/80 bg-elevated/60 dark:bg-canvas/55">
             <table className="w-full text-xs text-right border-collapse">
               <thead>
-                <tr className="border-b border-border bg-subtle/70 text-ink-muted">
+                <tr className="border-b border-border bg-subtle/70 dark:bg-canvas/75 text-ink-muted">
                   <th className="py-2 px-2.5 font-semibold">عنوان</th>
                   <th className="py-2 px-2.5 font-semibold">نویسنده</th>
                   <th className="py-2 px-2.5 font-semibold">سال چاپ</th>
@@ -446,7 +449,7 @@ export default function SearchGuideStage({
         ) : (
           <pre
             dir="ltr"
-            className="p-3 rounded-lg border border-border/80 bg-elevated/60 font-mono text-[11px] leading-5 text-ink-muted overflow-x-auto text-left"
+            className="p-3 rounded-lg border border-border/80 bg-elevated/60 dark:bg-canvas/70 font-mono text-[11px] leading-5 text-ink-muted overflow-x-auto text-left"
           >
             {jsonPreview}
           </pre>

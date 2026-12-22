@@ -51,7 +51,7 @@ export default function ExploreGuideStage({
 
     return (
       <div key={`explore-0-${resetCounter}`} className="guide-stage-enter space-y-3.5">
-        <div className="rounded-xl border border-border bg-surface p-4 space-y-3">
+        <div className="surface-card rounded-xl dark:bg-elevated/90 p-4 space-y-3">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-accent-soft text-accent flex items-center justify-center shrink-0">
               <UserRound className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
@@ -84,7 +84,7 @@ export default function ExploreGuideStage({
                   className={`min-h-[34px] px-3 py-1 rounded-lg border text-xs font-medium transition-colors cursor-pointer tabular-nums ${
                     active
                       ? 'border-accent bg-accent text-accent-fg'
-                      : 'border-border bg-subtle/60 text-ink-muted hover:text-ink'
+                      : 'border-border bg-subtle/60 dark:bg-canvas/65 text-ink-muted hover:text-ink'
                   }`}
                 >
                   {tab.label} ({formatPersianNumber(tab.count)})
@@ -100,7 +100,7 @@ export default function ExploreGuideStage({
               key={`${work.id}-${roleFilter}`}
               to={work.to}
               style={{ animationDelay: `${idx * 45}ms` }}
-              className="guide-item-enter rounded-xl border border-border bg-surface hover:border-accent px-3.5 py-2.5 flex items-center justify-between gap-3 transition-colors"
+              className="guide-item-enter surface-card rounded-xl dark:bg-elevated/85 hover:border-accent px-3.5 py-2.5 flex items-center justify-between gap-3 transition-colors"
             >
               <div className="min-w-0">
                 <div className="text-sm font-bold text-ink">{work.title}</div>
@@ -148,8 +148,8 @@ export default function ExploreGuideStage({
                 }}
                 className={`text-right p-3 rounded-xl border transition-colors cursor-pointer space-y-1 ${
                   active
-                    ? 'border-accent bg-accent-soft/70 text-ink'
-                    : 'border-border bg-surface text-ink-muted hover:border-border-strong hover:text-ink'
+                    ? 'border-accent bg-accent-soft/75 dark:bg-accent-soft text-ink'
+                    : 'border-border bg-surface dark:bg-elevated/85 text-ink-muted hover:border-border-strong hover:text-ink'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -170,7 +170,7 @@ export default function ExploreGuideStage({
           })}
         </div>
 
-        <div className="rounded-xl border border-border bg-surface p-3.5 space-y-2">
+        <div className="surface-card rounded-xl dark:bg-elevated/90 p-3.5 space-y-2">
           <div className="flex items-center justify-between gap-2 text-xs pb-1.5 border-b border-border/70">
             <Link
               to={activeCollection.to}
@@ -189,7 +189,7 @@ export default function ExploreGuideStage({
               key={`${activeCollection.id}-${play.id}`}
               to={play.to}
               style={{ animationDelay: `${idx * 50}ms` }}
-              className="guide-item-enter block px-3 py-2 rounded-lg bg-subtle/60 hover:bg-subtle text-xs transition-colors"
+              className="guide-item-enter block px-3 py-2 rounded-lg bg-subtle/60 dark:bg-canvas/60 hover:bg-subtle dark:hover:bg-subtle/60 text-xs transition-colors"
             >
               <span className="font-semibold text-ink">{play.title}</span>
               {play.subtitle && (
@@ -223,7 +223,7 @@ export default function ExploreGuideStage({
 
   return (
     <div key={`explore-2-${resetCounter}`} className="guide-stage-enter space-y-3.5">
-      <div className="rounded-xl border border-border bg-surface p-4 space-y-3.5">
+      <div className="surface-card rounded-xl dark:bg-elevated/90 p-4 space-y-3.5">
         <div className="flex items-center justify-between text-xs">
           <div className="flex items-center gap-1.5 font-bold text-ink">
             <BarChart3 className="w-4 h-4 text-accent" strokeWidth={1.8} aria-hidden="true" />
@@ -243,7 +243,7 @@ export default function ExploreGuideStage({
                   <span className="text-ink font-medium">{formatDecadeLabel(row.label)}</span>
                   <span className="text-ink-muted">{formatPersianNumber(row.count)} چاپ</span>
                 </div>
-                <div className="h-2.5 rounded-full bg-subtle overflow-hidden">
+                <div className="h-2.5 rounded-full bg-subtle dark:bg-canvas/80 overflow-hidden">
                   <div
                     className="guide-bar-grow h-full rounded-full bg-accent origin-right"
                     style={{
@@ -258,14 +258,14 @@ export default function ExploreGuideStage({
         </div>
 
         <div className="pt-2.5 border-t border-border/70 grid grid-cols-2 gap-3 text-xs tabular-nums">
-          <div className="p-2.5 rounded-lg bg-subtle/60">
+          <div className="p-2.5 rounded-lg bg-subtle/60 dark:bg-canvas/60">
             <div className="text-ink-muted">نسبت ترجمه و تألیف</div>
             <div className="text-sm font-extrabold text-ink mt-0.5">
               {formatPersianNumber(translatedPercent)}٪ ترجمه ·{' '}
               {formatPersianNumber(originalPercent)}٪ تألیف
             </div>
           </div>
-          <div className="p-2.5 rounded-lg bg-subtle/60">
+          <div className="p-2.5 rounded-lg bg-subtle/60 dark:bg-canvas/60">
             <div className="text-ink-muted">گسترهٔ آرشیو</div>
             <div className="text-sm font-extrabold text-ink mt-0.5">
               {formatPersianNumber(stats.totals.works)} اثر ·{' '}
