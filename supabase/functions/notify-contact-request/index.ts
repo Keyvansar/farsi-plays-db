@@ -4,7 +4,7 @@
 // The recipient's email address is looked up strictly server-side and is NEVER
 // exposed to the requester or returned in the HTTP response.
 
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from 'npm:@supabase/supabase-js@2.112.0';
 import { getCorsHeaders, jsonResponse, UUID_RE } from '../_shared/http.ts';
 
 const SUBJECT_LABELS: Record<string, string> = {
