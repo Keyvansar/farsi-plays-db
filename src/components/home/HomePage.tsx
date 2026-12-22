@@ -474,6 +474,13 @@ export default function HomePage() {
 
           <div className="pt-1.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-xs text-ink-muted">
             <Link
+              to="/guide"
+              className="hover:text-accent transition-colors whitespace-nowrap"
+            >
+              راهنمای استفاده
+            </Link>
+            <span aria-hidden="true" className="text-border-strong">·</span>
+            <Link
               to="/stats"
               className="hover:text-accent transition-colors whitespace-nowrap"
             >

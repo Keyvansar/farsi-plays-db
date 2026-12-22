@@ -20,6 +20,7 @@ const SearchView = lazy(() => import('./components/search/SearchView'));
 const CuratedListsView = lazy(() => import('./components/lists/CuratedListsView'));
 const CuratedListDetailView = lazy(() => import('./components/lists/CuratedListDetailView'));
 const AboutView = lazy(() => import('./components/about/AboutView'));
+const GuideView = lazy(() => import('./components/guide/GuideView'));
 const PeopleDirectoryView = lazy(() => import('./components/people/PeopleDirectoryView'));
 const PersonProfileView = lazy(() => import('./components/people/PersonProfileView'));
 const PublishersDirectoryView = lazy(() => import('./components/publishers/PublishersDirectoryView'));
@@ -193,6 +194,7 @@ function AppContent() {
             <Route path="/lists" element={<ErrorBoundary boundaryName="CuratedListsView" resetKeys={[location.pathname, location.search]}><CuratedListsView user={user} canModerate={canModerate} /></ErrorBoundary>} />
             <Route path="/lists/:slug" element={<ErrorBoundary boundaryName="CuratedListDetailView" resetKeys={[location.pathname, location.search]}><CuratedListDetailView user={user} canModerate={canModerate} /></ErrorBoundary>} />
             <Route path="/about" element={<ErrorBoundary boundaryName="AboutView" resetKeys={[location.pathname, location.search]}><AboutView /></ErrorBoundary>} />
+            <Route path="/guide" element={<ErrorBoundary boundaryName="GuideView" resetKeys={[location.pathname, location.search]}><GuideView /></ErrorBoundary>} />
             <Route path="/people" element={<ErrorBoundary boundaryName="PeopleDirectoryView" resetKeys={[location.pathname, location.search]}><PeopleDirectoryView /></ErrorBoundary>} />
             <Route path="/person/:name" element={<ErrorBoundary boundaryName="PersonProfileView" resetKeys={[location.pathname, location.search]}><PersonProfileView initialRole="all" user={user} canModerate={canModerate} /></ErrorBoundary>} />
             <Route path="/playwright/:name" element={<ErrorBoundary boundaryName="PersonProfileView" resetKeys={[location.pathname, location.search]}><PersonProfileView initialRole="playwright" user={user} canModerate={canModerate} /></ErrorBoundary>} />

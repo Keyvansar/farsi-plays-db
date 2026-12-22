@@ -1,19 +1,141 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, BookOpen, Check, Copy, PlusCircle } from 'lucide-react';
+import {
+  ArrowRight,
+  BookOpen,
+  Check,
+  Compass,
+  Copy,
+  ExternalLink,
+  PlusCircle,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { usePageMeta } from '../../hooks/usePageMeta';
 
 const CITATION_TEMPLATE =
   'نام نویسنده، «عنوان نمایشنامه»، ترجمهٔ نام مترجم (در صورت ترجمه)، ناشر، سال چاپ اول. (بانک اطلاعات نمایشنامه‌های فارسی)';
 
+interface SourceEntry {
+  name: string;
+  latinName?: string;
+  url?: string;
+  domainLabel?: string;
+  description: string;
+}
+
+interface SourceGroup {
+  title: string;
+  items: readonly SourceEntry[];
+}
+
+const REFERENCE_SOURCE_GROUPS: readonly SourceGroup[] = [
+  {
+    title: 'مراجع کتاب‌شناختی فارسی و کاتالوگ ناشران',
+    items: [
+      {
+        name: 'سازمان اسناد و کتابخانهٔ ملی ایران (OPAC)',
+        url: 'https://opac.nlai.ir',
+        domainLabel: 'opac.nlai.ir',
+        description:
+          'مرجع اصلی راستی‌آزمایی مشخصات کتاب‌شناختی، شابک، نام پدیدآورندگان و سال چاپ اول نمایشنامه‌ها و مجموعه‌نمایشنامه‌های منتشرشده در ایران.',
+      },
+      {
+        name: 'خانهٔ کتاب و ادبیات ایران',
+        url: 'https://ketab.ir',
+        domainLabel: 'ketab.ir',
+        description:
+          'تطبیق تاریخ انتشار، نوبت چاپ، مشخصات ناشران و تکمیل رکوردهای چاپی متون نمایشی.',
+      },
+      {
+        name: 'پایگاه کتاب گیسوم',
+        url: 'https://www.gisoom.com',
+        domainLabel: 'gisoom.com',
+        description:
+          'هم‌سنجی مشخصات چاپی، تعداد صفحات و شناسایی چاپ‌ها و ترجمه‌های گوناگون یک نمایشنامه.',
+      },
+      {
+        name: 'فهرست‌ها و کاتالوگ‌های ناشران تخصصی تئاتر',
+        description:
+          'گردآوری و یکسان‌سازی فهرست آثار ناشران فعال حوزهٔ ادبیات نمایشی در ایران (از جمله نشر نی، بیدگل، قطره، نیلا، افراز، نمایش، چشمه، روشنگران و مطالعات زنان، هرمس، مرکز و دیگر ناشران).',
+      },
+    ],
+  },
+  {
+    title: 'منابع بین‌المللی تئاتر و فراداده‌های نمایشی',
+    items: [
+      {
+        name: 'ویکی‌داده و ویکی‌پدیا (فارسی و انگلیسی)',
+        latinName: 'Wikidata & Wikipedia',
+        url: 'https://www.wikidata.org',
+        domainLabel: 'wikidata.org',
+        description:
+          'تطبیق شناسه‌های استاندارد پدیدآورندگان و آثار، عناوین اصلی به زبان مبدأ، سال نگارش، خلاصهٔ زندگی‌نامه و پیوندهای مرجع.',
+      },
+      {
+        name: 'کتابخانهٔ باز',
+        latinName: 'Open Library',
+        url: 'https://openlibrary.org',
+        domainLabel: 'openlibrary.org',
+        description:
+          'تکمیل سال نخستین انتشار و پیوندهای کتاب‌شناختی برای نمایشنامه‌های ترجمه‌شده از زبان‌های دیگر.',
+      },
+      {
+        name: 'رکوردهای کتاب‌شناختی مارک (MARC) مجموعهٔ Drama Online',
+        url: 'https://www.dramaonlinelibrary.com',
+        domainLabel: 'dramaonlinelibrary.com',
+        description:
+          'غنی‌سازی فراداده‌های نمایشی و مشخصات کتاب‌شناختی استاندارد متون دراماتیک جهان.',
+      },
+      {
+        name: 'بانک اطلاعات اجرایی Concord Theatricals',
+        latinName: 'Dramatists Play Service · Samuel French · Playscripts',
+        url: 'https://www.concordtheatricals.com',
+        domainLabel: 'concordtheatricals.com',
+        description:
+          'استخراج و تکمیل مشخصات صحنه‌ای آثار نمایشی بین‌المللی، از جمله تفکیک تعداد بازیگران و مدت‌زمان تقریبی اجرا.',
+      },
+    ],
+  },
+  {
+    title: 'مشارکت جامعهٔ تئاتر و پژوهشگران',
+    items: [
+      {
+        name: 'ثبت مستقیم نمایشنامه‌نویسان، مترجمان و اعضای پایگاه',
+        description:
+          'مستندسازی نمایشنامه‌های چاپ‌نشدهٔ اجراشده، متون اجرا‌نشده، تاریخچهٔ اجراهای صحنه‌ای (کارگردان، سالن و سال اجرا)، برچسب‌گذاری موضوعی و پیشنهاد اصلاح رکوردها با نظارت و بازبینی ویراستاران.',
+      },
+    ],
+  },
+];
+
+const ARCHIVE_PHASES = [
+  {
+    code: 'فاز ۱',
+    title: 'متون نمایشی چاپ‌شده و کتاب‌ها',
+    detail:
+      'نمایه‌سازی تک‌نمایشنامه‌ها و مجموعه‌نمایشنامه‌ها (آنتولوژی‌ها) همراه با شابک، ناشر، سال چاپ اول، ترجمه‌های گوناگون و امکان مقایسهٔ کنار همِ نسخه‌ها.',
+  },
+  {
+    code: 'فاز ۲',
+    title: 'نمایشنامه‌های اجراشدهٔ چاپ‌نشده',
+    detail:
+      'مستندسازی آثاری که روی صحنه رفته‌اند اما چاپ نشده‌اند، همراه با سابقهٔ اجرا (کارگردان، سالن، شهر، سال اجرا و ترکیب بازیگران).',
+  },
+  {
+    code: 'فاز ۳',
+    title: 'ویترین نمایشنامه‌های اجرا‌نشده',
+    detail:
+      'معرفی متون تازه توسط خود نمایشنامه‌نویسان با امکان بارگذاری نمونهٔ خوانش PDF، تأیید هویت صفحهٔ پدیدآورنده و دریافت درخواست مطالعه یا اجرا از مسیر ارتباط امن بدون افشای ایمیل.',
+  },
+] as const;
+
 export default function AboutView() {
   const [copied, setCopied] = useState(false);
 
   usePageMeta({
-    title: 'دربارهٔ پایگاه و راهنمای مشارکت',
+    title: 'دربارهٔ پایگاه، منابع و راهنمای مشارکت',
     description:
-      'آشنایی با مأموریت، ساختار نمایه‌سازی کتاب‌شناختی، شیوهٔ استناد و راه‌های مشارکت در بانک اطلاعات نمایشنامه‌های فارسی.',
+      'آشنایی با مأموریت، سه فاز آرشیو، منابع کتاب‌شناختی و بین‌المللی مورد استفاده، شیوهٔ استناد، شفافیت فنی و راه‌های مشارکت در بانک اطلاعات نمایشنامه‌های فارسی.',
   });
 
   const handleCopyCitation = async () => {
@@ -42,29 +164,111 @@ export default function AboutView() {
           دربارهٔ بانک اطلاعات نمایشنامه‌های فارسی
         </h1>
         <p className="mt-3 text-sm sm:text-base text-ink-muted leading-8">
-          بانک اطلاعات نمایشنامه‌های فارسی یک آرشیو مستقل، آزاد و قابل جستجو برای مستندسازی
-          کتاب‌شناختی متون نمایشی تألیفی و ترجمه‌شده به زبان فارسی است. هدف این پایگاه فراهم
-          آوردن مرجعی دقیق، پایدار و بدون شلوغی برای پژوهشگران، دانشجویان، دراماتورژها، کارگردانان
-          و علاقه‌مندان ادبیات نمایشی است.
+          بانک اطلاعات نمایشنامه‌های فارسی یک آرشیو مستقل، متن‌باز و قابل جستجو برای مستندسازی
+          کتاب‌شناختی و اجرایی متون نمایشی تألیفی و ترجمه‌شده به زبان فارسی است. هدف این پایگاه
+          فراهم آوردن مرجعی دقیق، پایدار و بدون شلوغی برای پژوهشگران، دانشجویان، دراماتورژها،
+          کارگردانان، کتابداران و علاقه‌مندان ادبیات نمایشی است.
         </p>
       </div>
 
-      <section className="pt-8 border-t border-border space-y-4">
-        <h2 className="text-lg font-bold text-ink">ساختار فهرست و نمایه‌سازی</h2>
+      <section className="pt-8 border-t border-border space-y-5">
+        <h2 className="text-lg font-bold text-ink">ساختار فهرست و سه فاز آرشیو</h2>
         <div className="space-y-3 text-sm text-ink-muted leading-7">
           <p>
             در این پایگاه هر نمایشنامه به‌عنوان یک <strong className="font-semibold text-ink">اثر</strong>{' '}
             نمایه‌گذاری می‌شود و چاپ‌ها، ترجمه‌های گوناگون یا نسخه‌های اجراشدهٔ آن در قالب{' '}
             <strong className="font-semibold text-ink">نسخه‌های فارسی</strong> به یکدیگر پیوند
-            می‌خورند.
-          </p>
-          <p>
-            علاوه بر مشخصات کتاب‌شناختی (ناشر، سال چاپ اول شمسی و میلادی، شابک، تعداد صفحات و
-            مجموعه‌نمایشنامه‌ها)، اطلاعات کاربردی صحنه‌ای مانند تعداد و ترکیب بازیگران، مدت زمان
-            اجرا، ردهٔ سنی و سابقهٔ اجراها نیز در کنار هر رکورد ثبت می‌شود تا انتخاب متن برای مطالعه
-            یا تولید صحنه‌ای ساده‌تر شود.
+            می‌خورند. در کنار مشخصات کتاب‌شناختی، داده‌های کاربردی صحنه‌ای مانند تعداد و تفکیک
+            بازیگران، تک‌گویی، مدت‌زمان اجرا، ردهٔ سنی و برچسب‌های موضوعی استاندارد ثبت می‌شود تا
+            یافتن متن برای مطالعه، پژوهش یا تولید صحنه‌ای ساده‌تر شود.
           </p>
         </div>
+
+        <ol className="space-y-2.5">
+          {ARCHIVE_PHASES.map((phase) => (
+            <li
+              key={phase.code}
+              className="p-4 rounded-xl border border-border bg-surface space-y-1"
+            >
+              <div className="flex items-baseline gap-2 text-sm">
+                <span className="font-bold text-accent shrink-0">{phase.code}</span>
+                <span aria-hidden="true" className="text-border-strong">·</span>
+                <h3 className="font-bold text-ink">{phase.title}</h3>
+              </div>
+              <p className="text-xs sm:text-sm text-ink-muted leading-7">{phase.detail}</p>
+            </li>
+          ))}
+        </ol>
+
+        <p className="text-sm text-ink-muted leading-7">
+          افزون بر کاتالوگ عمومی، اعضای پایگاه می‌توانند در{' '}
+          <strong className="font-semibold text-ink">کتابخانهٔ شخصی</strong> خود وضعیت مطالعهٔ
+          نمایشنامه‌ها و کتاب‌ها را با تاریخ شمسی و برچسب‌های دلخواه ثبت کنند، آمار مطالعهٔ سالانه
+          ببینند و در صورت تمایل نسخه‌های چاپی خود را با حفظ حریم خصوصی به دیگر اعضا امانت دهند.
+        </p>
+      </section>
+
+      <section id="sources" className="pt-8 border-t border-border space-y-6">
+        <div className="space-y-2">
+          <h2 className="text-lg font-bold text-ink">منابع و مراجع مورد استفاده</h2>
+          <p className="text-sm text-ink-muted leading-7">
+            داده‌های کتاب‌شناختی و اجرایی این پایگاه از ترکیب مراجع رسمی کتاب‌شناسی ایران، منابع
+            آزاد و تخصصی بین‌المللی تئاتر و مشارکت مستقیم جامعهٔ نمایشی گردآوری و هم‌سنجی می‌شود:
+          </p>
+        </div>
+
+        <div className="space-y-6">
+          {REFERENCE_SOURCE_GROUPS.map((group) => (
+            <div key={group.title} className="space-y-2.5">
+              <h3 className="text-sm font-bold text-ink">{group.title}</h3>
+              <ul className="divide-y divide-border/70 rounded-xl border border-border bg-surface overflow-hidden">
+                {group.items.map((source) => (
+                  <li key={source.name} className="p-4 space-y-1.5">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                      <div className="text-sm font-semibold text-ink">
+                        <span>{source.name}</span>
+                        {source.latinName && (
+                          <>
+                            <span aria-hidden="true" className="mx-1.5 text-border-strong">·</span>
+                            <bdi className="text-xs font-normal text-ink-muted">
+                              {source.latinName}
+                            </bdi>
+                          </>
+                        )}
+                      </div>
+                      {source.url && source.domainLabel && (
+                        <a
+                          href={source.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline shrink-0"
+                        >
+                          <bdi dir="ltr">{source.domainLabel}</bdi>
+                          <ExternalLink
+                            className="w-3 h-3 shrink-0"
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                        </a>
+                      )}
+                    </div>
+                    <p className="text-xs sm:text-sm text-ink-muted leading-6">
+                      {source.description}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+
+        <p className="text-xs sm:text-sm text-ink-muted leading-7">
+          <strong className="font-semibold text-ink">مالکیت معنوی و پیوند به منبع اصلی:</strong>{' '}
+          این پایگاه صرفاً فراداده‌های کتاب‌شناختی، اجرایی و شناسنامه‌ای آثار را نمایه‌سازی می‌کند و
+          متن کامل نمایشنامه‌های دارای حق نشر را منتشر نمی‌کند (به‌جز نمونهٔ محدودی که خود
+          نمایشنامه‌نویس در فاز ۳ داوطلبانه بارگذاری می‌کند). پیوندهای خارجی هر رکورد کاربر را
+          مستقیماً به صفحهٔ مرجع اصلی هدایت می‌کند.
+        </p>
       </section>
 
       <section className="pt-8 border-t border-border space-y-4">
@@ -87,6 +291,31 @@ export default function AboutView() {
             )}
             <span>{copied ? 'کپی شد' : 'کپی الگوی استناد'}</span>
           </button>
+        </div>
+      </section>
+
+      <section className="pt-8 border-t border-border space-y-4">
+        <h2 className="text-lg font-bold text-ink">دسترسی آزاد و متن‌باز بودن پروژه</h2>
+        <div className="space-y-3 text-sm text-ink-muted leading-7">
+          <p>
+            پژوهشگران و دانشجویان می‌توانند نتایج هر جستجوی فیلترشده در کاتالوگ را مستقیماً در
+            قالب‌های استاندارد <bdi dir="ltr">CSV</bdi> و <bdi dir="ltr">JSON</bdi> برای تحلیل
+            داده‌ای و آرشیو پژوهشی دریافت کنند.
+          </p>
+          <p>
+            کد منبع این سامانه تحت مجوز آزاد <bdi dir="ltr">MIT</bdi> در{' '}
+            <a
+              href="https://github.com/Keyvansar/farsi-plays-db"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-semibold text-accent hover:underline"
+            >
+              <span>مخزن گیت‌هاب پروژه</span>
+              <ExternalLink className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            </a>{' '}
+            در دسترس عموم است تا توسعه، بررسی فنی و ماندگاری آن با همراهی جامعهٔ تئاتر و فناوری
+            تداوم یابد.
+          </p>
         </div>
       </section>
 
@@ -124,9 +353,10 @@ export default function AboutView() {
         <h2 className="text-lg font-bold text-ink">مشارکت در تکمیل آرشیو</h2>
         <p className="text-sm text-ink-muted leading-7">
           پویایی و دقت این فهرست به همراهی جامعهٔ تئاتر و پژوهشگران وابسته است. اگر نمایشنامه‌ای در
-          بانک ثبت نشده، ترجمه یا چاپ تازه‌ای منتشر شده یا مشخصات اثری نیاز به اصلاح و تکمیل دارد،
-          می‌توانید مستقیم از طریق فرم ثبت اثر یا دکمهٔ «پیشنهاد» در کارت هر نمایشنامه مشارکت کنید.
-          تمامی پیشنهادها پیش از انتشار نهایی توسط ویراستاران پایگاه بازبینی می‌شوند.
+          بانک ثبت نشده، ترجمه یا چاپ تازه‌ای منتشر شده، اثری روی صحنه رفته یا مشخصات رکوردی نیاز
+          به اصلاح و تکمیل دارد، می‌توانید مستقیم از طریق فرم ثبت اثر یا دکمهٔ «پیشنهاد» در کارت هر
+          نمایشنامه مشارکت کنید. تمامی پیشنهادهای چاپی و ویرایشی پیش از انتشار نهایی توسط ویراستاران
+          پایگاه بازبینی می‌شوند.
         </p>
 
         <div className="pt-2 flex flex-wrap items-center gap-3">
@@ -136,6 +366,14 @@ export default function AboutView() {
           >
             <PlusCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span>ثبت نمایشنامهٔ جدید</span>
+          </Link>
+
+          <Link
+            to="/guide"
+            className="inline-flex items-center gap-2 min-h-[42px] px-5 py-2.5 rounded-xl border border-border-strong bg-surface hover:border-accent hover:text-accent text-ink text-sm font-semibold transition-colors whitespace-nowrap"
+          >
+            <Compass className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>راهنمای تعاملی استفاده</span>
           </Link>
 
           <Link

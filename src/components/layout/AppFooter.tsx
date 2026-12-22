@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { BarChart3, Info } from 'lucide-react';
+import { BarChart3, Compass, Info } from 'lucide-react';
 
 export default function AppFooter() {
   const { pathname } = useLocation();
@@ -8,6 +8,7 @@ export default function AppFooter() {
   // HomePage renders its own quiet metadata footer containing these links.
   if (pathname === '/') return null;
 
+  const isGuide = pathname === '/guide';
   const isStats = pathname === '/stats';
   const isAbout = pathname === '/about';
 
@@ -21,6 +22,16 @@ export default function AppFooter() {
           aria-label="پیوندهای فوتر"
           className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5"
         >
+          <Link
+            to="/guide"
+            aria-current={isGuide ? 'page' : undefined}
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+              isGuide ? 'text-accent font-semibold' : 'hover:text-accent'
+            }`}
+          >
+            <Compass className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>راهنمای استفاده</span>
+          </Link>
           <Link
             to="/stats"
             aria-current={isStats ? 'page' : undefined}

@@ -300,7 +300,66 @@ summary,
   }
 }
 
+@keyframes guide-stage-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes guide-item-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes guide-bar-scale {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes guide-step-progress-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
 @layer components {
+  .guide-stage-enter {
+    animation: guide-stage-in 260ms var(--ease-out) both;
+  }
+
+  .guide-item-enter {
+    animation: guide-item-in 240ms var(--ease-out) both;
+  }
+
+  .guide-bar-grow {
+    animation: guide-bar-scale 520ms var(--ease-drawer) both;
+  }
+
+  .guide-step-progress {
+    transform-origin: right center;
+    animation-name: guide-step-progress-fill;
+    animation-timing-function: linear;
+    animation-fill-mode: forwards;
+  }
+
   .surface-card {
     background-color: var(--color-surface);
     border: 1px solid var(--color-border);
