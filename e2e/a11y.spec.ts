@@ -82,10 +82,20 @@ test.describe('Automated WCAG 2.2 AA Accessibility Audits (axe-core)', () => {
   for (const theme of ['light', 'dark'] as const) {
     for (const route of ROUTES) {
       test(`${route.name} (${route.path}) passes WCAG AA in ${theme} theme`, async ({ page }) => {
+        await page.emulateMedia({ reducedMotion: 'reduce' });
         await applyTheme(page, theme);
         await mockCatalogEndpoints(page);
         await page.goto(route.path);
         await page.locator(route.readySelector).first().waitFor({ state: 'visible' });
+        await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+
+        // Wait for any finite entrance animations to settle so contrast is measured at final opacity
+        await page.evaluate(async () => {
+          const finiteAnims = document
+            .getAnimations()
+            .filter((anim) => anim.effect?.getComputedTiming().iterations !== Infinity);
+          await Promise.all(finiteAnims.map((anim) => anim.finished.catch(() => {})));
+        });
 
         // Confirm requested theme is actually active before scanning contrast
         const activeTheme = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));

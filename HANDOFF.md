@@ -15,6 +15,7 @@ Fix both failing GitHub Actions CI checks from commit `72e10c0` (`CI / db-author
   - `scripts/repoHygiene.test.js` — Switched ignored artifact checks (`backups/`, `*.csv`, debug `*.html`, `supabase/.temp/`) to `git ls-files -z` (with filesystem fallback if `.git` is absent) while keeping strict tracked + on-disk exclusion for `package-lock.json`.
   - `scripts/generate-canonical-rpc-index.mjs` — Normalized `\r\n` to `\n` in `--check` mode for Windows compatibility.
   - `vite.config.js` — Set Vitest `testTimeout: 15_000` to prevent 5s boundary timeouts in heavy `userEvent` suites.
+  - `src/index.css` & `e2e/a11y.spec.ts` — Added `animation-delay: 0ms !important` under `@media (prefers-reduced-motion: reduce)`, emulated reduced motion in `e2e/a11y.spec.ts`, and awaited `[aria-busy="true"]` clearance and finite Web Animations so `axe-core` never measures `/lists` `.catalog-stagger-item` cards mid-fade-in (`opacity < 1`).
 - **Verified Passing in This Session (local)**:
   - `bun install --frozen-lockfile` (installed `@axe-core/playwright@4.14.1`)
   - `bun audit --audit-level=high` (0 vulnerabilities, 291 packages)
