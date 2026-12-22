@@ -622,4 +622,79 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
       await adminClient.auth.admin.deleteUser(sender.userId).catch(() => {});
     }
   });
+
+  await t.test('14. S4 Daily Cap Concurrency: 7 parallel contact requests to distinct recipients enforce 5/24h cap', async () => {
+    const dailySender = await createAuthedUser('daily-sender');
+    const targets = [];
+    const targetEditionIds = [];
+    try {
+      for (let i = 1; i <= 7; i += 1) {
+        const target = await createAuthedUser(`daily-target-${i}`);
+        targets.push(target);
+
+        const { error: profErr } = await adminClient
+          .from('user_profiles')
+          .upsert({ user_id: target.userId, accept_contact_requests: true }, { onConflict: 'user_id' });
+        assert.equal(profErr, null, `Failed upserting target-${i} profile: ${profErr?.message}`);
+
+        const { data: ed, error: edErr } = await adminClient
+          .from('farsi_editions')
+          .insert({
+            work_id: sharedWork.id,
+            title_fa: `نمایشنامه تست سقف روزانه ${i}`,
+            publication_status: 'unproduced',
+            synopsis: 'خلاصه آزمایشی به اندازه کافی طولانی برای آزمون همزمانی سقف روزانه درخواست‌های تماس.',
+            allow_contact_requests: true,
+            is_verified: false,
+            is_auto_hidden: false,
+            submitted_by: target.userId,
+          })
+          .select('id')
+          .single();
+        assert.equal(edErr, null, `Failed seeding target-${i} unproduced edition: ${edErr?.message}`);
+        targetEditionIds.push(ed.id);
+      }
+
+      const burst = await Promise.all(
+        targetEditionIds.map((editionId, idx) =>
+          dailySender.client.rpc('submit_person_contact_request', {
+            p_person_name: `نویسنده مقصد ${idx + 1}`,
+            p_person_role: 'playwright',
+            p_subject_type: 'read_script',
+            p_message: `پیام آزمایشی سقف روزانه شماره ${idx + 1} برای بررسی قفل همزمانی پنج درخواست در ۲۴ ساعت.`,
+            p_requester_name: 'کاربر تست سقف روزانه',
+            p_edition_id: editionId,
+          }),
+        ),
+      );
+
+      const rpcErrors = burst.filter((r) => r.error);
+      assert.equal(
+        rpcErrors.length,
+        0,
+        `Unexpected RPC errors during daily-cap burst: ${rpcErrors.map((r) => r.error?.message).join('; ')}`,
+      );
+
+      const succeeded = burst.filter((r) => !r.error && r.data?.success === true);
+      const rejected = burst.filter((r) => !r.error && r.data?.success === false);
+      assert.equal(succeeded.length, 5, `Expected exactly 5 requests to succeed (5/24h cap), got ${succeeded.length}`);
+      assert.equal(rejected.length, 2, `Expected exactly 2 requests to be rejected by 5/24h cap, got ${rejected.length}`);
+      for (const r of rejected) {
+        assert.match(
+          String(r.data?.error || ''),
+          /سقف ارسال درخواست تماس/,
+          `Expected 24-hour cap error message, got: ${r.data?.error}`,
+        );
+      }
+    } finally {
+      await adminClient.from('person_contact_requests').delete().eq('requester_user_id', dailySender.userId);
+      if (targetEditionIds.length > 0) {
+        await adminClient.from('farsi_editions').delete().in('id', targetEditionIds);
+      }
+      await adminClient.auth.admin.deleteUser(dailySender.userId).catch(() => {});
+      for (const target of targets) {
+        await adminClient.auth.admin.deleteUser(target.userId).catch(() => {});
+      }
+    }
+  });
 });

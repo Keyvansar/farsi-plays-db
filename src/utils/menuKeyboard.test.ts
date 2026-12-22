@@ -123,4 +123,35 @@ describe('menuKeyboard DOM helpers', () => {
 
     wrapper.remove();
   });
+
+  it('excludes descendants of hidden ancestors (e.g. sm:hidden drawer footer on tablet)', () => {
+    const wrapper = document.createElement('div');
+    wrapper.innerHTML = `
+      <button type="button">Toggle</button>
+      <a href="/a">Visible A</a>
+      <a href="/b">Visible B</a>
+      <div style="display: none">
+        <a href="/login">Hidden Login</a>
+      </div>
+      <div hidden>
+        <button type="button">Hidden Attr Button</button>
+      </div>
+    `;
+    document.body.appendChild(wrapper);
+
+    const focusables = getFocusableElements(wrapper);
+    expect(focusables.map((el) => el.textContent)).toEqual(['Toggle', 'Visible A', 'Visible B']);
+
+    const menuItems = getMenuItems(wrapper);
+    expect(menuItems.map((el) => el.textContent)).toEqual(['Toggle', 'Visible A', 'Visible B']);
+
+    // Tab on the last visible link wraps back to Toggle instead of escaping past Hidden Login
+    focusables[2].focus();
+    const tabFwd = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true });
+    expect(trapTabKeyInElements(tabFwd, focusables)).toBe(true);
+    expect(tabFwd.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(focusables[0]);
+
+    wrapper.remove();
+  });
 });

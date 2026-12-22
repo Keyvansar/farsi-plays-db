@@ -65,7 +65,18 @@ function isElementInteractive(el: HTMLElement): boolean {
   if (el.closest('[inert], [aria-hidden="true"]')) return false;
   if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
     const style = window.getComputedStyle(el);
-    if (style.display === 'none' || style.visibility === 'hidden') return false;
+    if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse') {
+      return false;
+    }
+    let ancestor: HTMLElement | null = el.parentElement;
+    while (ancestor) {
+      if (ancestor.hidden) return false;
+      if (window.getComputedStyle(ancestor).display === 'none') return false;
+      ancestor = ancestor.parentElement;
+    }
+  }
+  if (typeof el.checkVisibility === 'function' && !el.checkVisibility({ visibilityProperty: true })) {
+    return false;
   }
   return true;
 }

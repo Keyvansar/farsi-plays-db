@@ -285,4 +285,43 @@ test.describe('Real-browser keyboard & focus-trap workflows', () => {
     await expect(menuTrigger).toHaveAttribute('aria-expanded', 'false');
     await expect(menuTrigger).toBeFocused();
   });
+
+  test('Mobile navigation drawer traps Tab/Shift+Tab on tablet (768px) with sm:hidden footer excluded', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await mockCatalogEndpoints(page);
+    await page.goto('/works');
+
+    const menuTrigger = page.getByRole('button', { name: /باز کردن منو|بستن منو/i });
+    await expect(menuTrigger).toBeVisible();
+    await menuTrigger.click();
+    await expect(menuTrigger).toHaveAttribute('aria-expanded', 'true');
+
+    const drawer = page.locator('#mobile-nav-drawer');
+    await expect(drawer).toBeVisible();
+    await expect(drawer.locator('a[href="/login"]')).toBeHidden();
+
+    const isFocusInsideDrawer = async () =>
+      page.evaluate(() => {
+        const active = document.activeElement;
+        const nav = document.getElementById('mobile-nav-drawer');
+        const toggleBtn = document.querySelector('button[aria-controls="mobile-nav-drawer"]');
+        return Boolean(active && ((nav && nav.contains(active)) || active === toggleBtn));
+      });
+
+    for (let i = 0; i < 14; i += 1) {
+      await page.keyboard.press('Tab');
+      expect(await isFocusInsideDrawer(), `Tab step ${i + 1} escaped tablet mobile drawer`).toBe(true);
+    }
+
+    for (let i = 0; i < 14; i += 1) {
+      await page.keyboard.press('Shift+Tab');
+      expect(await isFocusInsideDrawer(), `Shift+Tab step ${i + 1} escaped tablet mobile drawer`).toBe(true);
+    }
+
+    await page.keyboard.press('Escape');
+    await expect(menuTrigger).toHaveAttribute('aria-expanded', 'false');
+    await expect(menuTrigger).toBeFocused();
+  });
 });
