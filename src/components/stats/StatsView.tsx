@@ -152,18 +152,12 @@ function BarListCard({
             const displayLabel = formatLabel ? formatLabel(item.label) : item.label;
             const href = getLink ? getLink(item) : null;
 
-            return (
-              <li key={item.key || item.label} className="space-y-1">
+            const rowContent = (
+              <>
                 <div className="flex items-center justify-between gap-2 text-xs">
-                  {href ? (
-                    <Link to={href} className="font-semibold text-ink hover:text-accent hover:underline truncate">
-                      <bdi>{displayLabel}</bdi>
-                    </Link>
-                  ) : (
-                    <span className="font-semibold text-ink truncate">
-                      <bdi>{displayLabel}</bdi>
-                    </span>
-                  )}
+                  <span className="font-semibold text-ink group-hover:text-accent group-hover:underline truncate">
+                    <bdi>{displayLabel}</bdi>
+                  </span>
                   <span className="text-ink-muted font-semibold tabular-nums shrink-0">
                     {formatPersianNumber(item.count)}
                   </span>
@@ -174,6 +168,24 @@ function BarListCard({
                     style={{ width: `${pct}%` }}
                   />
                 </div>
+              </>
+            );
+
+            return (
+              <li key={item.key || item.label}>
+                {href ? (
+                  <Link
+                    to={href}
+                    aria-label={displayLabel}
+                    className="group flex flex-col justify-center gap-1.5 min-h-[44px] py-1.5 px-2 -mx-2 rounded-lg hover:bg-subtle/60 transition-colors"
+                  >
+                    {rowContent}
+                  </Link>
+                ) : (
+                  <div className="flex flex-col justify-center gap-1.5 min-h-[40px] py-1">
+                    {rowContent}
+                  </div>
+                )}
               </li>
             );
           })}
@@ -235,7 +247,7 @@ export default function StatsView() {
           <button
             type="button"
             onClick={() => refetch()}
-            className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg bg-accent text-accent-fg text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-lg bg-accent text-accent-fg text-xs font-semibold cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
             <span>تلاش مجدد</span>
@@ -304,13 +316,13 @@ export default function StatsView() {
                 <div
                   role="group"
                   aria-label="نحوهٔ نمایش زمان نگارش"
-                  className="inline-flex items-center rounded-lg bg-subtle p-0.5 text-[11px] font-semibold"
+                  className="inline-flex items-center rounded-lg bg-subtle p-1 text-xs font-semibold gap-0.5"
                 >
                   <button
                     type="button"
                     aria-pressed={writtenViewMode === 'historical'}
                     onClick={() => setWrittenViewMode('historical')}
-                    className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                    className={`min-h-[40px] px-3 py-1.5 rounded-md transition-colors cursor-pointer ${
                       writtenViewMode === 'historical'
                         ? 'bg-surface text-ink shadow-xs'
                         : 'text-ink-muted hover:text-ink'
@@ -322,7 +334,7 @@ export default function StatsView() {
                     type="button"
                     aria-pressed={writtenViewMode === 'solar'}
                     onClick={() => setWrittenViewMode('solar')}
-                    className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                    className={`min-h-[40px] px-3 py-1.5 rounded-md transition-colors cursor-pointer ${
                       writtenViewMode === 'solar'
                         ? 'bg-surface text-ink shadow-xs'
                         : 'text-ink-muted hover:text-ink'

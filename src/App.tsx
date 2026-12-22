@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
 import type { User as SupabaseUser } from '@supabase/supabase-js';
 import { supabase, initializationError } from './lib/supabase';
+import { clearAuthDependentQueries } from './utils/cacheInvalidation';
 import { applyTheme, getPreferredTheme, subscribeToSystemTheme, syncThemeColorMeta } from './utils/theme';
 import { installResponsivePlaceholders } from './utils/responsivePlaceholders';
 import { useUserRole } from './hooks/useUserRole';
@@ -82,6 +83,8 @@ function AppContent() {
       setAuthLoading(false);
       if (event === 'SIGNED_OUT') {
         queryClient.clear();
+      } else if (event === 'SIGNED_IN' || event === 'USER_UPDATED') {
+        clearAuthDependentQueries(queryClient);
       }
       if (
         !session?.user &&

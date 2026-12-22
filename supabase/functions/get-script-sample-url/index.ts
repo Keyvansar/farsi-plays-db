@@ -4,7 +4,7 @@
 // visible via `public.is_edition_publicly_visible()` OR the caller is the
 // edition owner or a moderator/admin.
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
+import { createClient } from '@supabase/supabase-js';
 import { getCorsHeaders, jsonResponse, UUID_RE } from '../_shared/http.ts';
 
 const SAMPLE_PATH_RE =

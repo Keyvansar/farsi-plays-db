@@ -89,7 +89,7 @@ export default function LibraryShelfToolbar({
                 tabIndex={active ? 0 : -1}
                 onClick={() => onSelectShelf(tab.id)}
                 onKeyDown={(e) => handleShelfKeyDown(e, idx)}
-                className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors cursor-pointer tabular-nums ${
+                className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors cursor-pointer tabular-nums ${
                   active
                     ? 'bg-accent-soft text-accent'
                     : 'text-ink-muted hover:text-ink hover:bg-subtle'
@@ -97,7 +97,7 @@ export default function LibraryShelfToolbar({
               >
                 <span>{tab.label}</span>
                 {!isLoading && (
-                  <span className="text-xs opacity-75">
+                  <span className={`text-xs font-semibold ${active ? 'text-accent' : 'text-ink-muted'}`}>
                     ({formatPersianNumber(counts[tab.id])})
                   </span>
                 )}
@@ -125,7 +125,7 @@ export default function LibraryShelfToolbar({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onSelectItemType(opt.id)}
-                className={`min-h-[32px] px-2.5 py-1 rounded-md text-xs font-semibold whitespace-nowrap tabular-nums transition-colors cursor-pointer ${
+                className={`min-h-[38px] px-2.5 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap tabular-nums transition-colors cursor-pointer ${
                   active
                     ? 'bg-surface text-ink shadow-xs'
                     : 'text-ink-muted hover:text-ink'
@@ -133,7 +133,9 @@ export default function LibraryShelfToolbar({
               >
                 {opt.label}
                 {!isLoading && (
-                  <span className="ms-1 opacity-75">({formatPersianNumber(opt.count)})</span>
+                  <span className={`ms-1 font-medium ${active ? 'text-ink-muted' : 'text-ink-muted'}`}>
+                    ({formatPersianNumber(opt.count)})
+                  </span>
                 )}
               </button>
             );

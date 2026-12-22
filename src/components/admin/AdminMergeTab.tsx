@@ -273,7 +273,7 @@ export default function AdminMergeTab({ initialDraft, onMerged }: AdminMergeTabP
                 type="button"
                 aria-pressed={active}
                 onClick={() => handleKindChange(item.key)}
-                className={`px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                   active ? 'bg-surface text-ink font-semibold shadow-sm' : 'text-ink-muted hover:text-ink'
                 }`}
               >
@@ -311,7 +311,7 @@ export default function AdminMergeTab({ initialDraft, onMerged }: AdminMergeTabP
             disabled={!sourceItem && !targetItem}
             title="جابه‌جایی مبدأ و مقصد"
             aria-label="جابه‌جایی مبدأ و مقصد"
-            className="min-h-[38px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface text-xs font-medium text-ink-muted hover:text-ink hover:border-accent disabled:opacity-40 inline-flex items-center gap-1.5 cursor-pointer"
+            className="min-h-[40px] px-3.5 py-2 rounded-lg border border-border-strong bg-surface text-xs font-medium text-ink-muted hover:text-ink hover:border-accent disabled:opacity-40 inline-flex items-center gap-1.5 cursor-pointer"
           >
             <ArrowLeftRight className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
             <span className="lg:hidden">جابه‌جایی</span>

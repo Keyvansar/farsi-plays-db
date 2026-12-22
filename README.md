@@ -187,12 +187,17 @@ For the complete bilingual vision, completed history, and upcoming plan, see [`R
 
 ## 📸 تصاویر | Screenshots
 
-<!-- TODO: add screenshots -->
+### صفحهٔ جستجو و معرفی | Search Landing Page (`/`)
+![صفحهٔ اصلی و جستجوی بانک اطلاعات نمایشنامه‌های فارسی](docs/screenshots/home-search.png)
 
-- Homepage / search view
-- Submission form
-- Moderation dashboard
-- Play detail modal
+### کاتالوگ نمایشنامه‌ها و فیلترهای پیشرفته | Catalog Search & Filters (`/works`)
+![فهرست نمایشنامه‌ها و فیلترهای پژوهشی کاتالوگ](docs/screenshots/catalog-works.png)
+
+### پروفایل یکپارچهٔ پدیدآورنده | Unified Creator Profile (`/person/:name`)
+![صفحهٔ پروفایل پدیدآورنده و کتاب‌شناسی آثار](docs/screenshots/creator-profile.png)
+
+### آمار و نمودارهای کاتالوگ | Catalog Statistics & Breakdown (`/stats`)
+![آمار و نمودارهای تحلیلی کاتالوگ](docs/screenshots/catalog-stats.png)
 
 ## 📜 مجوز | License
 

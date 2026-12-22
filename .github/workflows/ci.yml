@@ -33,6 +33,9 @@ jobs:
       - name: Migration invariants
         run: bun run check:migrations
 
+      - name: Canonical RPC index up to date
+        run: node scripts/generate-canonical-rpc-index.mjs --check
+
       - name: Test
         run: bun run test
 
@@ -44,6 +47,54 @@ jobs:
 
       - name: Production smoke tests (Playwright)
         run: bun run test:e2e
+
+  edge-functions:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Typecheck Supabase Edge Functions
+        run: deno check --config supabase/functions/deno.json supabase/functions/*/index.ts
+
+  db-authorization:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Start local Supabase & replay all migrations on clean database
+        run: |
+          supabase start --exclude studio,imgproxy,inbucket,logflare,vector,edge-runtime
+          supabase db reset
+
+      - name: Run runtime PostgreSQL RLS & authorization matrix tests
+        run: |
+          eval "$(supabase status -o env)"
+          SUPABASE_URL="$API_URL" \
+          SUPABASE_ANON_KEY="$ANON_KEY" \
+          SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
+          node --test tests/db/rls-authorization.test.mjs
+
+      - name: Stop local Supabase
+        if: always()
+        run: supabase stop --no-backup
 
   secret-scan:
     runs-on: ubuntu-latest

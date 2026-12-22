@@ -161,7 +161,7 @@ export default function AdminAuditLogTab({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onSourceFilterChange(item.key)}
-                className={`px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                   active ? 'bg-surface text-ink font-semibold shadow-sm' : 'text-ink-muted hover:text-ink'
                 }`}
               >
@@ -180,7 +180,7 @@ export default function AdminAuditLogTab({
           <button
             type="button"
             onClick={onRefetch}
-            className="inline-flex items-center gap-1.5 min-h-[38px] px-4 py-1.5 rounded-lg border border-border-strong bg-surface text-xs font-semibold text-ink hover:border-accent hover:text-accent cursor-pointer"
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-lg border border-border-strong bg-surface text-xs font-semibold text-ink hover:border-accent hover:text-accent cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
             <span>تلاش مجدد</span>

@@ -334,14 +334,14 @@ export default function LibraryBorrowedSection({
                     type="button"
                     aria-pressed={active}
                     onClick={() => setStatusFilter(f.id)}
-                    className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 tabular-nums transition-colors cursor-pointer ${
+                    className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 tabular-nums transition-colors cursor-pointer ${
                       active
                         ? 'bg-surface text-ink shadow-xs'
                         : 'text-ink-muted hover:text-ink'
                     }`}
                   >
                     <span>{f.label}</span>
-                    <span className="ms-1 opacity-75">
+                    <span className="ms-1 font-medium text-ink-muted">
                       ({formatPersianNumber(filterCounts[f.id])})
                     </span>
                   </button>

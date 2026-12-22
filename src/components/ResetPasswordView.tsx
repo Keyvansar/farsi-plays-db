@@ -134,8 +134,8 @@ export default function ResetPasswordView() {
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
-    if (newPassword.length < 6) {
-      toast.error('رمز عبور باید حداقل ۶ کاراکتر باشد.');
+    if (newPassword.length < 8) {
+      toast.error('رمز عبور باید حداقل ۸ کاراکتر باشد.');
       return;
     }
 
@@ -219,10 +219,10 @@ export default function ResetPasswordView() {
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted placeholder:text-end focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors"
-                placeholder="حداقل ۶ کاراکتر"
+                placeholder="حداقل ۸ کاراکتر"
                 dir="ltr"
                 required
-                minLength={6}
+                minLength={8}
               />
             </div>
             <div>
@@ -239,7 +239,7 @@ export default function ResetPasswordView() {
                 placeholder="رمز عبور را دوباره وارد کنید"
                 dir="ltr"
                 required
-                minLength={6}
+                minLength={8}
               />
             </div>
             <button

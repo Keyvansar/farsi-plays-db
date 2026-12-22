@@ -12,6 +12,8 @@ describe('build-time Netlify CSP headers generator', () => {
 
     const csp = buildContentSecurityPolicy('https://abc123.supabase.co');
     expect(csp).toContain("connect-src 'self' https://abc123.supabase.co wss://abc123.supabase.co;");
+    expect(csp).toContain("img-src 'self' data: blob: https://abc123.supabase.co;");
+    expect(csp).not.toContain('img-src \'self\' data: https:');
     expect(csp).not.toContain('*.supabase.co');
   });
 
@@ -24,6 +26,7 @@ describe('build-time Netlify CSP headers generator', () => {
 
   it('fails closed to self-only connect-src when VITE_SUPABASE_URL is missing or invalid', () => {
     expect(buildContentSecurityPolicy('')).toContain("connect-src 'self';");
+    expect(buildContentSecurityPolicy('')).toContain("img-src 'self' data: blob:;");
     expect(buildContentSecurityPolicy('javascript:alert(1)')).toContain("connect-src 'self';");
     expect(buildContentSecurityPolicy('not a url')).toContain("connect-src 'self';");
   });

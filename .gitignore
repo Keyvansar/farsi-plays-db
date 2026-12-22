@@ -28,13 +28,21 @@ dist-ssr
 *.sln
 *.sw?
 
-# Local SQL backups, workbooks & snippets
-backups/*.sql
-backups/*.json
+# Local database backups, raw exports, debug dumps & snippets
+backups/
+backups/**
+*.csv
+*.dump
+*.bak
+*-debug.html
+*_0_hits.html
+*_0_cards.html
+*_js_shell.html
 supabase/snippets/*.sql
 
-# AI Studio artifacts
+# AI Studio artifacts & temporary chat uploads
 .aistudio/
+public/assets/aistudio/
 
 # Playwright artifacts
 playwright-report/

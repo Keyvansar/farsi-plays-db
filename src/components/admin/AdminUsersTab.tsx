@@ -148,7 +148,7 @@ export default function AdminUsersTab({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onRoleFilterChange(item.key)}
-                className={`px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer tabular-nums ${
+                className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer tabular-nums ${
                   active ? 'bg-surface text-ink font-semibold shadow-sm' : 'text-ink-muted hover:text-ink'
                 }`}
               >
@@ -170,7 +170,7 @@ export default function AdminUsersTab({
           <button
             type="button"
             onClick={onRefetch}
-            className="inline-flex items-center gap-1.5 min-h-[38px] px-4 py-1.5 rounded-lg border border-border-strong bg-surface text-xs font-semibold text-ink hover:border-accent hover:text-accent cursor-pointer"
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-lg border border-border-strong bg-surface text-xs font-semibold text-ink hover:border-accent hover:text-accent cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
             <span>تلاش مجدد</span>
@@ -186,7 +186,7 @@ export default function AdminUsersTab({
                 onSearchChange('');
                 onRoleFilterChange('all');
               }}
-              className="text-xs font-semibold text-accent hover:underline cursor-pointer"
+              className="min-h-[40px] px-3 py-1.5 text-xs font-semibold text-accent hover:underline cursor-pointer"
             >
               پاک کردن فیلترها
             </button>
@@ -255,7 +255,7 @@ export default function AdminUsersTab({
                       <button
                         type="button"
                         onClick={() => openRoleModal(u)}
-                        className="min-h-[34px] px-3 py-1 rounded-lg border border-border-strong bg-surface text-xs font-semibold text-ink hover:border-accent hover:text-accent inline-flex items-center gap-1.5 cursor-pointer"
+                        className="min-h-[40px] px-3.5 py-1.5 rounded-lg border border-border-strong bg-surface text-xs font-semibold text-ink hover:border-accent hover:text-accent inline-flex items-center gap-1.5 cursor-pointer"
                       >
                         <Shield className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                         <span>تغییر نقش</span>

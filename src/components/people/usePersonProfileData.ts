@@ -12,7 +12,7 @@ import {
   fetchUnifiedPersonProfile,
 } from './personProfileQueries';
 import { getPersonRoleLabel } from '../../constants/editionConstants';
-import { formatPersianNumber } from '../../utils/bilingual';
+import { formatPersianNumber, formatPersianYear } from '../../utils/bilingual';
 import { normalizeFarsi, sanitizeUrl } from '../../utils/textUtils';
 import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
 import type {
@@ -258,11 +258,21 @@ export function usePersonProfileData({
 
   const displayLatinName =
     bioProfile?.latin_name || (latinNames.length > 0 ? latinNames.join(', ') : '');
+  const formatLifespanYear = (raw: string | number | null | undefined): string => {
+    if (raw === null || raw === undefined) return '';
+    if (typeof raw === 'number') return formatPersianYear(raw);
+    const trimmed = String(raw).trim();
+    if (!trimmed) return '';
+    return trimmed.replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)] ?? d);
+  };
+
+  const formattedBirthYear = formatLifespanYear(bioProfile?.birth_year);
+  const formattedDeathYear = formatLifespanYear(bioProfile?.death_year);
   const lifespanText =
-    bioProfile?.birth_year || bioProfile?.death_year
-      ? bioProfile.death_year
-        ? `${bioProfile.birth_year || '؟'} – ${bioProfile.death_year}`
-        : `تولد: ${bioProfile.birth_year}`
+    formattedBirthYear || formattedDeathYear
+      ? formattedDeathYear
+        ? `${formattedBirthYear || '؟'} – ${formattedDeathYear}`
+        : `تولد: ${formattedBirthYear}`
       : null;
 
   const safeWikiUrl = bioProfile?.wikipedia_url

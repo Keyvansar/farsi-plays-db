@@ -123,7 +123,10 @@ export default function LibraryHeaderAndTabs({
             <span className="sm:hidden" aria-hidden="true">فهرست</span>
             <span className="hidden sm:inline" aria-hidden="true">فهرست کتابخانه</span>
             {!isLoading && (
-              <span className="text-[11px] sm:text-xs opacity-75" aria-hidden="true">
+              <span
+                className={`text-[11px] sm:text-xs font-medium ${activeView === 'list' ? 'text-ink-muted' : 'text-ink-muted'}`}
+                aria-hidden="true"
+              >
                 ({formatPersianNumber(totalLibraryItems)})
               </span>
             )}
@@ -190,7 +193,7 @@ export default function LibraryHeaderAndTabs({
             <span className="sm:hidden" aria-hidden="true">آمار</span>
             <span className="hidden sm:inline" aria-hidden="true">آمار و گزارش‌ها</span>
             {!isLoading && readPlaysCount > 0 && (
-              <span className="text-[11px] sm:text-xs opacity-75" aria-hidden="true">
+              <span className="text-[11px] sm:text-xs font-medium text-ink-muted" aria-hidden="true">
                 ({formatPersianNumber(readPlaysCount)})
               </span>
             )}

@@ -1080,6 +1080,24 @@ const RPC_INVARIANTS = [
       { label: 'advisory-lock rate limiting', pattern: /pg_advisory_xact_lock\(/i },
     ],
   },
+  {
+    fn: 'enforce_submission_rate_limit',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'JWT claims / service_role exemption (no current_user bypass)', pattern: /request\.jwt\.claims[\s\S]*?auth\.role\(\)\s*=\s*'service_role'/i },
+      { label: '64 KB payload size cap', pattern: /pg_column_size\(NEW\.payload\)\s*>\s*65536/i },
+      { label: '40 guest submission bucket limit', pattern: /v_recent_count\s*>=\s*40/i },
+    ],
+  },
+  {
+    fn: 'guard_shared_work_year',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'SECURITY DEFINER', pattern: /\bSECURITY\s+DEFINER\b/i },
+      { label: 'shared work multi-edition check', pattern: /COUNT\(\*\)\s+FROM\s+public\.farsi_editions\s+WHERE\s+work_id\s*=\s*OLD\.id\)\s*>\s*1/i },
+      { label: 'written_year restoration', pattern: /NEW\.written_year\s*:=\s*OLD\.written_year/i },
+    ],
+  },
 ];
 
 const REQUIRED_INDEXES = [

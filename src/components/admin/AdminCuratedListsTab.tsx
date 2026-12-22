@@ -199,7 +199,7 @@ export default function AdminCuratedListsTab({ userId }: AdminCuratedListsTabPro
                   type="button"
                   aria-pressed={active}
                   onClick={() => setStatusFilter(item.key)}
-                  className={`px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                     active ? 'bg-surface text-ink font-semibold shadow-sm' : 'text-ink-muted hover:text-ink'
                   }`}
                 >
@@ -239,7 +239,7 @@ export default function AdminCuratedListsTab({ userId }: AdminCuratedListsTabPro
           <button
             type="button"
             onClick={() => void listsQuery.refetch()}
-            className="inline-flex items-center gap-1.5 min-h-[38px] px-4 py-1.5 rounded-lg border border-border-strong bg-surface text-xs font-semibold text-ink hover:border-accent hover:text-accent cursor-pointer"
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-lg border border-border-strong bg-surface text-xs font-semibold text-ink hover:border-accent hover:text-accent cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
             <span>تلاش مجدد</span>
@@ -299,9 +299,9 @@ export default function AdminCuratedListsTab({ userId }: AdminCuratedListsTabPro
                       onClick={() => handleMoveOrder(item, 'up')}
                       title="انتقال به بالا"
                       aria-label={`انتقال «${item.title}» به بالا`}
-                      className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-border bg-surface text-ink-muted hover:text-ink hover:border-border-strong disabled:opacity-40 cursor-pointer"
+                      className="w-10 h-10 inline-flex items-center justify-center rounded-lg border border-border bg-surface text-ink-muted hover:text-ink hover:border-border-strong disabled:opacity-40 cursor-pointer"
                     >
-                      <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
+                      <ArrowUp className="w-4 h-4" aria-hidden="true" />
                     </button>
                     <button
                       type="button"
@@ -309,9 +309,9 @@ export default function AdminCuratedListsTab({ userId }: AdminCuratedListsTabPro
                       onClick={() => handleMoveOrder(item, 'down')}
                       title="انتقال به پایین"
                       aria-label={`انتقال «${item.title}» به پایین`}
-                      className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-border bg-surface text-ink-muted hover:text-ink hover:border-border-strong disabled:opacity-40 cursor-pointer"
+                      className="w-10 h-10 inline-flex items-center justify-center rounded-lg border border-border bg-surface text-ink-muted hover:text-ink hover:border-border-strong disabled:opacity-40 cursor-pointer"
                     >
-                      <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
+                      <ArrowDown className="w-4 h-4" aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -322,7 +322,7 @@ export default function AdminCuratedListsTab({ userId }: AdminCuratedListsTabPro
                       type="button"
                       disabled={isBusy || item.is_fallback}
                       onClick={() => handleTogglePublished(item)}
-                      className="min-h-[34px] px-2.5 py-1 rounded-lg border border-border bg-surface text-ink hover:border-accent hover:text-accent disabled:opacity-50 inline-flex items-center gap-1.5 font-medium cursor-pointer"
+                      className="min-h-[40px] px-3 py-1.5 rounded-lg border border-border bg-surface text-ink hover:border-accent hover:text-accent disabled:opacity-50 inline-flex items-center gap-1.5 font-medium cursor-pointer"
                     >
                       {item.is_published ? (
                         <>
@@ -341,7 +341,7 @@ export default function AdminCuratedListsTab({ userId }: AdminCuratedListsTabPro
                       type="button"
                       disabled={isBusy || item.is_fallback}
                       onClick={() => handleToggleFeatured(item)}
-                      className={`min-h-[34px] px-2.5 py-1 rounded-lg border disabled:opacity-50 inline-flex items-center gap-1.5 font-medium cursor-pointer ${
+                      className={`min-h-[40px] px-3 py-1.5 rounded-lg border disabled:opacity-50 inline-flex items-center gap-1.5 font-medium cursor-pointer ${
                         item.is_featured
                           ? 'border-accent/40 bg-accent-soft/40 text-accent'
                           : 'border-border bg-surface text-ink-muted hover:text-ink hover:border-border-strong'
@@ -358,7 +358,7 @@ export default function AdminCuratedListsTab({ userId }: AdminCuratedListsTabPro
                         setEditingList(item);
                         setEditorOpen(true);
                       }}
-                      className="min-h-[34px] px-2.5 py-1 rounded-lg border border-border bg-surface text-ink hover:border-accent hover:text-accent inline-flex items-center gap-1.5 font-medium cursor-pointer"
+                      className="min-h-[40px] px-3 py-1.5 rounded-lg border border-border bg-surface text-ink hover:border-accent hover:text-accent inline-flex items-center gap-1.5 font-medium cursor-pointer"
                     >
                       <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>ویرایش</span>
@@ -371,7 +371,7 @@ export default function AdminCuratedListsTab({ userId }: AdminCuratedListsTabPro
                             type="button"
                             disabled={isBusy}
                             onClick={() => handleDelete(item)}
-                            className="min-h-[34px] px-2.5 py-1 rounded-lg bg-danger text-accent-fg font-semibold disabled:opacity-50 cursor-pointer"
+                            className="min-h-[40px] px-3 py-1.5 rounded-lg bg-danger text-accent-fg font-semibold disabled:opacity-50 cursor-pointer"
                           >
                             تأیید حذف
                           </button>
@@ -379,7 +379,7 @@ export default function AdminCuratedListsTab({ userId }: AdminCuratedListsTabPro
                             type="button"
                             disabled={isBusy}
                             onClick={() => setConfirmDeleteId(null)}
-                            className="min-h-[34px] px-2 py-1 text-ink-muted hover:text-ink cursor-pointer"
+                            className="min-h-[40px] px-3 py-1.5 text-ink-muted hover:text-ink cursor-pointer"
                           >
                             انصراف
                           </button>
@@ -389,7 +389,7 @@ export default function AdminCuratedListsTab({ userId }: AdminCuratedListsTabPro
                           type="button"
                           disabled={isBusy}
                           onClick={() => setConfirmDeleteId(item.id)}
-                          className="min-h-[34px] px-2.5 py-1 rounded-lg text-danger hover:bg-danger-soft inline-flex items-center gap-1 font-medium cursor-pointer"
+                          className="min-h-[40px] px-3 py-1.5 rounded-lg text-danger hover:bg-danger-soft inline-flex items-center gap-1 font-medium cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>حذف</span>
@@ -400,7 +400,7 @@ export default function AdminCuratedListsTab({ userId }: AdminCuratedListsTabPro
 
                   <Link
                     to={`/lists/${item.slug}`}
-                    className="text-accent font-medium hover:underline inline-flex items-center gap-1 whitespace-nowrap"
+                    className="min-h-[40px] px-2 text-accent font-medium hover:underline inline-flex items-center gap-1 whitespace-nowrap"
                   >
                     <span>باز کردن صفحه</span>
                     <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />

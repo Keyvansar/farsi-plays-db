@@ -171,7 +171,7 @@ export default function AdminDataQualityTab({
         <button
           type="button"
           onClick={onRefetch}
-          className="inline-flex items-center gap-1.5 min-h-[38px] px-4 py-1.5 rounded-lg border border-border-strong bg-surface text-xs font-semibold text-ink hover:border-accent hover:text-accent cursor-pointer"
+          className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-lg border border-border-strong bg-surface text-xs font-semibold text-ink hover:border-accent hover:text-accent cursor-pointer"
         >
           <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
           <span>تلاش مجدد</span>
@@ -251,7 +251,7 @@ export default function AdminDataQualityTab({
 
           <Link
             to="/moderate"
-            className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-surface border border-border-strong text-xs font-semibold text-ink hover:border-accent hover:text-accent inline-flex items-center justify-center whitespace-nowrap shrink-0"
+            className="min-h-[40px] px-4 py-2 rounded-lg bg-surface border border-border-strong text-xs font-semibold text-ink hover:border-accent hover:text-accent inline-flex items-center justify-center whitespace-nowrap shrink-0"
           >
             رفتن به کارتابل بررسی
           </Link>
@@ -319,7 +319,7 @@ export default function AdminDataQualityTab({
                     <button
                       type="button"
                       onClick={() => setIssueFilter(row.filter!)}
-                      className="text-xs font-medium text-accent hover:underline whitespace-nowrap cursor-pointer"
+                      className="min-h-[40px] px-2.5 py-1.5 rounded-lg text-xs font-medium text-accent hover:bg-accent-soft/50 hover:underline whitespace-nowrap cursor-pointer inline-flex items-center"
                     >
                       مشاهده نمونه
                     </button>
@@ -348,7 +348,7 @@ export default function AdminDataQualityTab({
                   type="button"
                   onClick={() => setIssueFilter(key)}
                   aria-pressed={active}
-                  className={`px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                     active ? 'bg-surface text-ink font-semibold shadow-sm' : 'text-ink-muted hover:text-ink'
                   }`}
                 >
@@ -393,7 +393,7 @@ export default function AdminDataQualityTab({
                   {safeHref && (
                     <Link
                       to={safeHref}
-                      className="text-xs font-semibold text-accent hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                      className="min-h-[40px] px-2.5 rounded-lg text-xs font-semibold text-accent hover:bg-accent-soft/50 hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0"
                     >
                       <span>بررسی رکورد</span>
                       <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -443,7 +443,7 @@ export default function AdminDataQualityTab({
                       <button
                         type="button"
                         onClick={() => onStartMerge(group)}
-                        className="text-xs font-semibold text-accent hover:underline inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                        className="min-h-[40px] px-2.5 rounded-lg text-xs font-semibold text-accent hover:bg-accent-soft/50 hover:underline inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
                       >
                         <Merge className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                         <span>ادغام این گروه</span>
@@ -456,7 +456,7 @@ export default function AdminDataQualityTab({
                   {group.items.map((item) => {
                     const safeHref = getSafeInternalHref(item.href);
                     return (
-                      <li key={item.id} className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
+                      <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <span className="text-ink-muted min-w-0">
                           <span className="text-ink font-medium"><bdi>{item.title}</bdi></span>
                           {item.subtitle && (
@@ -469,7 +469,7 @@ export default function AdminDataQualityTab({
                         {safeHref && (
                           <Link
                             to={safeHref}
-                            className="text-accent hover:underline font-medium whitespace-nowrap shrink-0"
+                            className="min-h-[40px] px-2.5 rounded-lg text-accent hover:bg-accent-soft/50 hover:underline font-medium whitespace-nowrap shrink-0 inline-flex items-center"
                           >
                             باز کردن
                           </Link>

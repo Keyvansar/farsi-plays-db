@@ -42,7 +42,11 @@ BEGIN
     IF v_rec.url IS NOT NULL THEN
       INSERT INTO public.external_references (farsi_edition_id, url, ref_type, title)
       SELECT v_rec.edition_id, v_rec.url, COALESCE(v_rec.ref_type, 'other'), v_rec.link_title
-      WHERE NOT EXISTS (
+      WHERE EXISTS (
+        SELECT 1 FROM public.farsi_editions
+        WHERE id = v_rec.edition_id
+      )
+      AND NOT EXISTS (
         SELECT 1 FROM public.external_references
         WHERE farsi_edition_id = v_rec.edition_id AND url = v_rec.url
       );
@@ -80,7 +84,12 @@ BEGIN
         AND public.normalize_farsi_search_key(fe.title_fa) = public.normalize_farsi_search_key(v_rec.title)
         AND COALESCE(array_to_string(fe.translator_fa, ','), '') = COALESCE(array_to_string(v_translators, ','), '')
     ) THEN
-      v_work_id := v_rec.matched_work_id;
+      v_work_id := NULL;
+      IF v_rec.matched_work_id IS NOT NULL THEN
+        SELECT w.id INTO v_work_id
+        FROM public.works w
+        WHERE w.id = v_rec.matched_work_id;
+      END IF;
       IF v_work_id IS NULL THEN
         SELECT w.id INTO v_work_id
         FROM public.works w

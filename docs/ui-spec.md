@@ -5,7 +5,9 @@
 ## 1. Product Domain & Subject Grounding
 
 - **Product / Screen Name:** بانک اطلاعات نمایشنامه‌های فارسی (`Farsi Plays Database`)
-- **Primary User Goal & Characteristic Opening Artifact:** Open directly on the live bibliographic search catalog (filter sidebar + search bar + scannable editions/works list) — no centered marketing hero or decorative banner above the catalog.
+- **Primary User Goal & Opening Architecture:**
+  - **Root (`/` — Card Catalog Search Landing):** Opens on a restrained, archival search-first landing view (`HomePage`) with a prominent search bar, search-scope selector (`آثار`، `پدیدآورندگان`، `ناشران`، `فهرست‌ها`), recent/suggested queries, a random-play discovery action, live catalog totals, and direct entry into the full bibliographic catalog (`/works`).
+  - **Catalog Workspace (`/works` — Full Bibliographic Catalog):** Two-pane research workspace combining a sticky search bar, multi-facet filter sidebar, and scannable grouped works/editions list (`PlayCard`) structured into three clear information tiers: **Primary** (Persian title, playwright, translator), **Secondary** (publication year, publisher, original title, edition summary), and **Expandable** (synopsis, cast/productions, references, and extended metadata).
 - **Domain Visual Vernacular:** Option 10 — **MUBI / Letterboxd / WorldCat Editorial Archive ("Deep Petrol Slate-Blue")**. High-signal, ultra-clean neutral paper canvas (`H = 225°`, minimal chroma `0.003–0.006`), crisp archival ink foreground, and a single restrained Deep Petrol accent (`oklch(0.42 0.06 225)` light / `oklch(0.71 0.07 220)` dark) so multilingual play titles, playwrights, translators, and edition metadata dominate without distraction.
 - **Explicit Anti-Slop Exclusions:** Zero `indigo`/`purple` SaaS washes, zero gradient headlines, zero decorative eyebrow labels, zero pulsing `"LIVE"` dots, zero nested card cages, zero mixed emoji/SVG icons (standardized on `lucide-react` `currentColor` icons), and zero multi-rainbow badge overload on cards.
 - **Brief-Approved Exceptions:**
@@ -13,15 +15,16 @@
 
 ## 2. Information Architecture, Breakpoints, & Navigation
 
-- **Navigation Topology:** Compact sticky **top navigation bar (`56–64px`)** for 4–5 flat top-level destinations (`جست‌وجو`، `نویسندگان و مترجمان`، `ثبت اثر جدید`، `کارتابل بررسی` [moderators], plus account & theme toggle utilities anchored at `inline-end`).
-- **Workspace Switcher Placement:** N/A (single open bibliographic archive); theme toggle (`روشن` / `تاریک`) and auth/account controls pinned at header `inline-end`.
+- **Navigation Topology:** Compact sticky **top navigation bar (`56–64px`)** for flat top-level destinations (`آثار` (`/works`)، `پدیدآورندگان` (`/people`)، `ناشران` (`/publishers`)، `فهرست‌ها` (`/lists`)، `ثبت اثر` (`/submit`)، plus moderator/admin menus and account/library/theme controls anchored at `inline-end`). Pressing `Escape` dismisses any open menu and restores focus to its trigger; `Tab` closes open dropdowns cleanly without trapping focus.
+- **Workspace Switcher Placement:** N/A (single open bibliographic archive); quick-search trigger, personal library shortcut, theme toggle (`روشن` / `تاریک`), and auth/account controls pinned at header `inline-end`.
 - **Material Design 3 Adaptive Breakpoint Plan:**
-  - `Compact (< 600px)`: 1 pane, `16px` inline margins, compact header with collapsible filter drawer/details and mobile nav wrap/drawer (`≤ 360px`).
-  - `Medium (600–839px)`: 1 pane, `24px` margins, collapsible filter panel.
-  - `Expanded (840–1199px)`: 2 panes (collapsible/compact filter pane + main catalog), `24px` spacer.
+  - `Compact (< 600px)`: 1 pane, `16px` inline margins, compact header with mobile navigation drawer and collapsible filter accordion (`≤ 360px` safe).
+  - `Medium (600–839px)`: 1 pane, `24px` margins, mobile/tablet drawer navigation and collapsible filter panel.
+  - `Expanded (840–1199px)`: Adaptive desktop/tablet navigation (`md`/`lg` spacing verified at `840px`, `900px`, and `1024px` so Persian labels and account controls never crowd or wrap awkwardly), 2 panes in `/works` (compact filter sidebar + main catalog) with `24px` spacer.
   - `Large (1200–1599px)`: 2 panes (fixed `288px` filter sidebar + fluid catalog list), `24px` margin and spacer.
   - `Extra-Large (≥ 1600px)`: Centered container up to `1360px` max-width (2 panes, balanced whitespace, never `> 3` panes).
 - **Spacing Scale:** Constrained 8px progression with 4px half-steps (`0, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64px`), enforcing `outer spacing > inner spacing`.
+- **Touch Target Minimums:** Interactive buttons, tabs, filter pills, and clickable data rows maintain a minimum height of `40px` (`44px` preferred on mobile) across Catalog, Library, Stats, and Admin views.
 - **Form Chunking Budget:** Group fields into `~4` semantic chunks (اطلاعات اصلی اثر، مشخصات چاپ و نشر، ترکیب بازیگران و اجرا، برچسب‌ها و پیوندها), keeping required fields compact (`4–6` inputs) and optional sections cleanly grouped.
 
 ## 3. Bilingual (Farsi/English) & Regional Data Contract

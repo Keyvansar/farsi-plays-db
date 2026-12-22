@@ -1,4 +1,6 @@
 // vite.config.js
+import fs from 'node:fs';
+import path from 'node:path';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -6,6 +8,23 @@ import { buildNetlifyHeadersContent } from './scripts/netlifyHeaders.mjs';
 
 const disableHmr =
   process.env.DISABLE_HMR === 'true' || Boolean(process.env.CONTROL_PLANE_PORT);
+
+function excludeTemporaryChatAssetsPlugin() {
+  let outDir = 'dist';
+  return {
+    name: 'exclude-temporary-chat-assets',
+    apply: 'build',
+    configResolved(config) {
+      outDir = config.build.outDir || 'dist';
+    },
+    closeBundle() {
+      const aistudioOut = path.resolve(process.cwd(), outDir, 'assets', 'aistudio');
+      if (fs.existsSync(aistudioOut)) {
+        fs.rmSync(aistudioOut, { recursive: true, force: true });
+      }
+    },
+  };
+}
 
 function netlifyDynamicCspPlugin(supabaseUrl) {
   return {
@@ -91,9 +110,35 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       netlifyDynamicCspPlugin(supabaseUrl),
       htmlPerformanceHintsPlugin(supabaseUrl),
+      excludeTemporaryChatAssetsPlugin(),
     ],
     resolve: {
       dedupe: ['react', 'react-dom', 'react-router', 'react-router-dom'],
+    },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return undefined;
+            if (id.includes('@supabase/')) return 'vendor-supabase';
+            if (id.includes('@tanstack/')) return 'vendor-query';
+            if (id.includes('lucide-react')) return 'vendor-icons';
+            if (id.includes('react-hook-form') || id.includes('@hookform/') || id.includes('/zod/')) {
+              return 'vendor-forms';
+            }
+            if (id.includes('sonner')) return 'vendor-toast';
+            if (
+              id.includes('/react/') ||
+              id.includes('/react-dom/') ||
+              id.includes('/react-router') ||
+              id.includes('/scheduler/')
+            ) {
+              return 'vendor-react';
+            }
+            return undefined;
+          },
+        },
+      },
     },
     server: {
       port: Number(process.env.DEFAULT_APP_PORT || 3000),
@@ -104,7 +149,7 @@ export default defineConfig(({ mode }) => {
       globals: true,
       environment: 'jsdom',
       setupFiles: './src/test/setup.ts',
-      exclude: ['**/node_modules/**', '**/dist/**', '**/e2e/**'],
+      exclude: ['**/node_modules/**', '**/dist/**', '**/e2e/**', '**/tests/db/**'],
     },
   };
 });

@@ -1,10 +1,10 @@
 // Supabase Edge Function: notify-contact-request
 // Sends a privacy-preserving RTL Persian email notification to the target
-// playwright/translator/director when a new contact request is submitted.
+// playwright/translator/director/holder when a new contact/borrow request is submitted.
 // The recipient's email address is looked up strictly server-side and is NEVER
 // exposed to the requester or returned in the HTTP response.
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
+import { createClient } from '@supabase/supabase-js';
 import { getCorsHeaders, jsonResponse, UUID_RE } from '../_shared/http.ts';
 
 const SUBJECT_LABELS: Record<string, string> = {
@@ -14,6 +14,9 @@ const SUBJECT_LABELS: Record<string, string> = {
   collaboration: 'پیشنهاد همکاری تئاتری',
   borrow_copy: 'درخواست امانت نسخهٔ چاپی',
 };
+
+const MAX_RECONCILE_ATTEMPTS = 5;
+const STALE_SENDING_RETRY_MS = 2 * 60 * 1000;
 
 function escapeHtml(raw: string): string {
   return raw
@@ -26,6 +29,11 @@ function escapeHtml(raw: string): string {
 
 function sanitizeEmailHeader(raw: string): string {
   return raw.replaceAll('\0', ' ').replace(/[\r\n]+/g, ' ').trim();
+}
+
+function truncateError(raw: string, maxLen = 240): string {
+  const cleaned = raw.replace(/\s+/g, ' ').trim();
+  return cleaned.length > maxLen ? `${cleaned.slice(0, maxLen)}…` : cleaned;
 }
 
 Deno.serve(async (req: Request) => {
@@ -85,7 +93,7 @@ Deno.serve(async (req: Request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  // Per-caller distributed rate limit to prevent spam retries on delivery failures
+  // Per-caller distributed rate limit — FAIL CLOSED if throttle evaluation fails
   const { data: throttleAllowed, error: throttleErr } = await adminClient.rpc(
     'check_contact_notify_throttle',
     {
@@ -95,9 +103,23 @@ Deno.serve(async (req: Request) => {
     }
   );
 
-  if (throttleErr) {
-    console.warn('Contact notify throttle check unavailable:', throttleErr.message);
-  } else if (throttleAllowed === false) {
+  if (throttleErr || typeof throttleAllowed !== 'boolean') {
+    console.error(
+      JSON.stringify({
+        event: 'contact_notify_throttle_unavailable',
+        caller_id: caller.id,
+        request_id: requestId,
+        error: throttleErr?.message || 'unexpected_non_boolean_response',
+      })
+    );
+    return jsonResponse(
+      { ok: false, error: 'Notification service temporarily unavailable. Please try again shortly.' },
+      503,
+      { ...corsHeaders, 'Retry-After': '60' }
+    );
+  }
+
+  if (throttleAllowed === false) {
     return jsonResponse(
       { ok: false, error: 'Too many notification attempts. Please try again later.' },
       429,
@@ -110,7 +132,7 @@ Deno.serve(async (req: Request) => {
   const { data: contactReq, error: reqError } = await adminClient
     .from('person_contact_requests')
     .select(
-      'id, requester_user_id, target_user_id, person_name, subject_type, requester_name, requester_group, requester_contact, message, edition_id, status, email_notified_at'
+      'id, requester_user_id, target_user_id, person_name, subject_type, requester_name, requester_group, requester_contact, message, edition_id, status, email_notified_at, email_notification_status, email_notification_attempts, email_notification_updated_at'
     )
     .eq('id', requestId)
     .eq('requester_user_id', caller.id)
@@ -121,8 +143,24 @@ Deno.serve(async (req: Request) => {
   }
 
   // Fast-path idempotency check before external lookups
-  if (contactReq.email_notified_at) {
+  if (contactReq.email_notification_status === 'sent' || (contactReq.email_notified_at && contactReq.email_notification_status !== 'sending')) {
     return jsonResponse({ ok: true, notified: false, reason: 'already_notified' }, 200, corsHeaders);
+  }
+
+  const attempts = Number(contactReq.email_notification_attempts || 0);
+  if (attempts >= MAX_RECONCILE_ATTEMPTS) {
+    return jsonResponse({ ok: false, notified: false, reason: 'max_attempts_exceeded' }, 429, corsHeaders);
+  }
+
+  // Allow safe idempotent retry/reconciliation of stale 'sending' records using the exact same
+  // Resend Idempotency-Key so ambiguous network timeouts never double-send.
+  const isStaleSending =
+    contactReq.email_notification_status === 'sending' &&
+    contactReq.email_notification_updated_at &&
+    Date.now() - new Date(contactReq.email_notification_updated_at).getTime() >= STALE_SENDING_RETRY_MS;
+
+  if (contactReq.email_notification_status === 'sending' && !isStaleSending) {
+    return jsonResponse({ ok: true, notified: false, reason: 'delivery_in_progress' }, 202, corsHeaders);
   }
 
   const resendApiKey = (Deno.env.get('RESEND_API_KEY') || '').trim();
@@ -147,16 +185,26 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ ok: true, notified: false, reason: 'recipient_unavailable' }, 200, corsHeaders);
   }
 
-  // Atomically claim notification slot to prevent duplicate emails under concurrent requests
+  // Atomically transition pending/failed (or stale sending) -> sending
   const claimTimestamp = new Date().toISOString();
-  const { data: claimedRow, error: claimErr } = await adminClient
+  const nextAttempts = attempts + 1;
+
+  let claimQuery = adminClient
     .from('person_contact_requests')
-    .update({ email_notified_at: claimTimestamp })
+    .update({
+      email_notification_status: 'sending',
+      email_notification_attempts: nextAttempts,
+      email_notification_updated_at: claimTimestamp,
+    })
     .eq('id', requestId)
     .eq('requester_user_id', caller.id)
-    .is('email_notified_at', null)
-    .select('id')
-    .maybeSingle();
+    .eq('email_notification_status', contactReq.email_notification_status);
+
+  if (contactReq.email_notification_status === 'sending' && contactReq.email_notification_updated_at) {
+    claimQuery = claimQuery.eq('email_notification_updated_at', contactReq.email_notification_updated_at);
+  }
+
+  const { data: claimedRow, error: claimErr } = await claimQuery.select('id').maybeSingle();
 
   if (claimErr) {
     console.error('Failed to claim notification lock:', claimErr.message);
@@ -247,6 +295,10 @@ Deno.serve(async (req: Request) => {
     .filter(Boolean)
     .join('\n');
 
+  // Deterministic provider idempotency key ensures that retries after ambiguous
+  // network timeouts return the original delivery without sending a duplicate email.
+  const idempotencyKey = `contact-request-${requestId}`;
+
   let resendResp: Response;
   try {
     resendResp = await fetch('https://api.resend.com/emails', {
@@ -254,6 +306,7 @@ Deno.serve(async (req: Request) => {
       headers: {
         Authorization: `Bearer ${resendApiKey}`,
         'Content-Type': 'application/json',
+        'Idempotency-Key': idempotencyKey,
       },
       body: JSON.stringify({
         from: fromEmail,
@@ -265,24 +318,75 @@ Deno.serve(async (req: Request) => {
       signal: AbortSignal.timeout(10_000),
     });
   } catch (err) {
-    console.error('Resend API network/timeout error:', err instanceof Error ? err.message : 'unknown');
+    // Ambiguous failure: Resend may have accepted the email before the response dropped.
+    // Keep status = 'sending' (never reset to 'pending') so reconciliation retries reuse
+    // the exact same Idempotency-Key safely.
+    const errMsg = truncateError(err instanceof Error ? err.message : 'network_timeout');
+    console.error(
+      JSON.stringify({
+        event: 'contact_notify_ambiguous_timeout',
+        request_id: requestId,
+        attempts: nextAttempts,
+        error: errMsg,
+      })
+    );
     await adminClient
       .from('person_contact_requests')
-      .update({ email_notified_at: null })
+      .update({
+        email_notification_last_error: errMsg,
+        email_notification_updated_at: new Date().toISOString(),
+      })
       .eq('id', requestId)
-      .eq('email_notified_at', claimTimestamp);
-    return jsonResponse({ ok: false, notified: false, reason: 'email_delivery_failed' }, 502, corsHeaders);
+      .eq('email_notification_status', 'sending');
+    return jsonResponse({ ok: false, notified: false, reason: 'email_delivery_uncertain' }, 502, corsHeaders);
   }
 
   if (!resendResp.ok) {
-    console.error('Resend API failed with status:', resendResp.status);
+    const isDeterministicClientFailure = resendResp.status >= 400 && resendResp.status < 500 && resendResp.status !== 429;
+    const nextStatus = isDeterministicClientFailure ? 'failed' : 'sending';
+    const errMsg = `resend_http_${resendResp.status}`;
+    console.error(
+      JSON.stringify({
+        event: 'contact_notify_provider_error',
+        request_id: requestId,
+        status: resendResp.status,
+        next_state: nextStatus,
+        attempts: nextAttempts,
+      })
+    );
     await adminClient
       .from('person_contact_requests')
-      .update({ email_notified_at: null })
+      .update({
+        email_notification_status: nextStatus,
+        email_notification_last_error: errMsg,
+        email_notification_updated_at: new Date().toISOString(),
+      })
       .eq('id', requestId)
-      .eq('email_notified_at', claimTimestamp);
+      .eq('email_notification_status', 'sending');
     return jsonResponse({ ok: false, notified: false, reason: 'email_delivery_failed' }, 502, corsHeaders);
   }
 
-  return jsonResponse({ ok: true, notified: true }, 200, corsHeaders);
+  let providerId: string | null = null;
+  try {
+    const payload = (await resendResp.json()) as { id?: unknown };
+    if (typeof payload?.id === 'string' && payload.id.trim()) {
+      providerId = payload.id.trim();
+    }
+  } catch {
+    providerId = null;
+  }
+
+  const sentAt = new Date().toISOString();
+  await adminClient
+    .from('person_contact_requests')
+    .update({
+      email_notified_at: sentAt,
+      email_notification_status: 'sent',
+      email_notification_provider_id: providerId,
+      email_notification_last_error: null,
+      email_notification_updated_at: sentAt,
+    })
+    .eq('id', requestId);
+
+  return jsonResponse({ ok: true, notified: true, provider_id: providerId }, 200, corsHeaders);
 });

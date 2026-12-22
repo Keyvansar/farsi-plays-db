@@ -49,20 +49,39 @@ export function extractFormErrorItems(
   return items;
 }
 
+const NETWORK_ERROR_RE =
+  /^(?:TypeError:\s*)?(?:failed to fetch|load failed|networkerror\b.*|network request failed|the internet connection appears to be offline|err_network|fetch failed)/i;
+
+const TIMEOUT_ERROR_RE =
+  /(?:aborterror|the operation was aborted|request timed out|timeout|timed out)/i;
+
+function localizeRawTransportError(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (NETWORK_ERROR_RE.test(trimmed)) {
+    return 'اتصال به سرور برقرار نشد. لطفاً اتصال اینترنت خود را بررسی کنید و دوباره تلاش کنید.';
+  }
+  if (TIMEOUT_ERROR_RE.test(trimmed)) {
+    return 'پاسخ سرور بیش از حد طول کشید. لطفاً لحظه‌ای دیگر دوباره تلاش کنید.';
+  }
+  return trimmed;
+}
+
 /**
  * Extract a human-readable message from standard Error instances,
  * Supabase PostgrestError / AuthError plain objects, or string errors
- * without ever falling back to "[object Object]".
+ * without ever falling back to "[object Object]" or leaking raw English
+ * browser fetch exceptions.
  */
 export function extractErrorMessage(err: unknown, fallback = 'خطای ناشناخته'): string {
   if (typeof err === 'string') {
-    const trimmed = err.trim();
-    return trimmed || fallback;
+    const localized = localizeRawTransportError(err);
+    return localized || fallback;
   }
 
   if (err instanceof Error) {
-    const trimmed = err.message.trim();
-    return trimmed || fallback;
+    const localized = localizeRawTransportError(err.message);
+    return localized || fallback;
   }
 
   if (err && typeof err === 'object') {
@@ -70,7 +89,7 @@ export function extractErrorMessage(err: unknown, fallback = 'خطای ناشن�
     for (const key of ['message', 'error_description', 'error', 'hint', 'details'] as const) {
       const value = record[key];
       if (typeof value === 'string' && value.trim()) {
-        return value.trim();
+        return localizeRawTransportError(value) || fallback;
       }
     }
   }

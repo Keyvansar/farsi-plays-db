@@ -51,14 +51,14 @@ export default function MergeFieldCompareSection({
             <button
               type="button"
               onClick={() => onSetAllFields('target')}
-              className="px-2.5 py-1 rounded-md border border-border bg-surface text-ink-muted hover:text-ink hover:border-border-strong cursor-pointer"
+              className="min-h-[40px] px-3 py-2 rounded-md border border-border bg-surface text-ink-muted hover:text-ink hover:border-border-strong cursor-pointer"
             >
               همه از مقصد
             </button>
             <button
               type="button"
               onClick={() => onSetAllFields('source')}
-              className="px-2.5 py-1 rounded-md border border-border bg-surface text-ink-muted hover:text-ink hover:border-border-strong cursor-pointer"
+              className="min-h-[40px] px-3 py-2 rounded-md border border-border bg-surface text-ink-muted hover:text-ink hover:border-border-strong cursor-pointer"
             >
               همه از مبدأ
             </button>
@@ -67,7 +67,7 @@ export default function MergeFieldCompareSection({
                 type="button"
                 aria-pressed={onlyDiffs}
                 onClick={onToggleOnlyDiffs}
-                className={`px-2.5 py-1 rounded-md border cursor-pointer ${
+                className={`min-h-[40px] px-3 py-2 rounded-md border cursor-pointer ${
                   onlyDiffs
                     ? 'border-accent bg-accent-soft text-accent font-semibold'
                     : 'border-border bg-surface text-ink-muted hover:text-ink'
@@ -125,7 +125,7 @@ export default function MergeFieldCompareSection({
                 role="radio"
                 aria-checked={row.choice === 'source'}
                 onClick={() => onSelectFieldChoice(row.key, 'source')}
-                className={`w-full text-start px-3 py-2 rounded-lg border text-xs transition-colors flex items-start justify-between gap-2 cursor-pointer ${
+                className={`w-full min-h-[42px] text-start px-3 py-2.5 rounded-lg border text-xs transition-colors flex items-start justify-between gap-2 cursor-pointer ${
                   row.choice === 'source'
                     ? 'border-accent bg-accent-soft/25 text-ink font-semibold'
                     : 'border-border bg-canvas text-ink-muted hover:border-border-strong'
@@ -145,7 +145,7 @@ export default function MergeFieldCompareSection({
                 role="radio"
                 aria-checked={row.choice === 'target'}
                 onClick={() => onSelectFieldChoice(row.key, 'target')}
-                className={`w-full text-start px-3 py-2 rounded-lg border text-xs transition-colors flex items-start justify-between gap-2 cursor-pointer ${
+                className={`w-full min-h-[42px] text-start px-3 py-2.5 rounded-lg border text-xs transition-colors flex items-start justify-between gap-2 cursor-pointer ${
                   row.choice === 'target'
                     ? 'border-accent bg-accent-soft/25 text-ink font-semibold'
                     : 'border-border bg-canvas text-ink-muted hover:border-border-strong'

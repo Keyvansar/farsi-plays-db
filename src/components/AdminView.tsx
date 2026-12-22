@@ -261,7 +261,7 @@ export default function AdminView({ user }: AdminViewProps) {
             type="button"
             onClick={handleRefreshAll}
             disabled={isRefreshing}
-            className="min-h-[38px] px-3.5 py-1.5 rounded-lg border border-border-strong bg-surface text-ink text-xs font-semibold hover:border-accent hover:text-accent disabled:opacity-60 inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="min-h-[40px] px-3.5 py-2 rounded-lg border border-border-strong bg-surface text-ink text-xs font-semibold hover:border-accent hover:text-accent disabled:opacity-60 inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             <RefreshCw
               className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`}

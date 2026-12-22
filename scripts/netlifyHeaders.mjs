@@ -23,13 +23,21 @@ export function resolveSupabaseConnectSources(supabaseUrl) {
 }
 
 export function buildContentSecurityPolicy(supabaseUrl) {
-  const connectSources = ["'self'", ...resolveSupabaseConnectSources(supabaseUrl)];
+  const supabaseSources = resolveSupabaseConnectSources(supabaseUrl);
+  const connectSources = ["'self'", ...supabaseSources];
+  const imgSources = ["'self'", 'data:', 'blob:'];
+  if (supabaseSources[0]) {
+    imgSources.push(supabaseSources[0]);
+  }
 
+  // Note: Static SPA deploys on Netlify cannot emit per-request CSP nonces for
+  // runtime style tags injected by Sonner toasts without an Edge Function proxy;
+  // script-src remains strictly 'self' with zero inline execution.
   return [
     "default-src 'self'",
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: https:",
+    `img-src ${imgSources.join(' ')}`,
     "font-src 'self' data:",
     `connect-src ${connectSources.join(' ')}`,
     "base-uri 'self'",

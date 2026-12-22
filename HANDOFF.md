@@ -21,7 +21,7 @@ Data population & enrichment (Phases A–F) for the Persian Plays Database (`htt
 - `scripts/firstPrintFinder.mjs` — **modified (uncommitted)** (+119 lines in `git diff --stat`)
 - `scripts/phaseBEnricher.mjs`, `scripts/phaseB-enrich.mjs` — Phase B Open Library + Wikipedia EN enricher (also contains unused `parseTheatricalMetricsFromText` for Concord/DPS)
 - `scripts/wikidataEnricher.mjs`, `scripts/wikidata-enrich.mjs` — Phase A Wikidata enricher
-- `backups/` — **untracked** (gitignored/local) SQL & JSON outputs (`selective_undo_enrichment.sql`, `phaseb*.{json,sql}`, `wikidata-*.{json,sql}`, `schema.sql`, `data.sql`)
+- `backups/` — **removed from Git & strictly gitignored** (never commit CSV/SQL/HTML dumps; see `.gitignore` and `scripts/repoHygiene.test.js`). Anonymized fixtures live in `src/test/fixtures/anonymizedCatalog.ts`. Local history scrub (`git filter-repo --path backups --invert-paths`) is required on the maintainer's local clone to purge historical commits.
 
 ## 4. Open Issues / Blockers
 - Uncommitted edits in `scripts/first-print-enrich.mjs` and `scripts/firstPrintFinder.mjs` (302 insertions, 41 deletions).

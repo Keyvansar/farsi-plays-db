@@ -90,8 +90,8 @@ function LoginForm() {
       toast.error('لطفاً نشانی ایمیل معتبر وارد کنید.');
       return;
     }
-    if (password.length < 6) {
-      toast.error('رمز عبور باید حداقل ۶ کاراکتر باشد.');
+    if (password.length < 8) {
+      toast.error('رمز عبور باید حداقل ۸ کاراکتر باشد.');
       return;
     }
     if (password !== passwordConfirm) {
@@ -410,10 +410,10 @@ function LoginForm() {
             id="login-password"
             type="password"
             autoComplete={isSignup ? 'new-password' : 'current-password'}
-            placeholder={isSignup ? 'حداقل ۶ کاراکتر' : '••••••••'}
+            placeholder={isSignup ? 'حداقل ۸ کاراکتر' : '••••••••'}
             dir="ltr"
             required
-            minLength={isSignup ? 6 : undefined}
+            minLength={isSignup ? 8 : undefined}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors duration-150 text-start"
@@ -432,7 +432,7 @@ function LoginForm() {
               placeholder="تکرار رمز عبور"
               dir="ltr"
               required
-              minLength={6}
+              minLength={8}
               value={passwordConfirm}
               onChange={(e) => setPasswordConfirm(e.target.value)}
               className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors duration-150 text-start"
