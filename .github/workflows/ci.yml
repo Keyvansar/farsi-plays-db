@@ -81,15 +81,15 @@ jobs:
 
       - name: Start local Supabase & replay all migrations on clean database
         run: |
-          supabase start --exclude studio,imgproxy,inbucket,logflare,vector,edge-runtime
-          supabase db reset
+          supabase start --exclude studio,imgproxy,mailpit,logflare,vector,edge-runtime
+          supabase db reset --no-seed
 
       - name: Run runtime PostgreSQL RLS & authorization matrix tests
         run: |
           eval "$(supabase status -o env)"
           SUPABASE_URL="$API_URL" \
-          SUPABASE_ANON_KEY="$ANON_KEY" \
-          SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
+          SUPABASE_ANON_KEY="${ANON_KEY:-$PUBLISHABLE_KEY}" \
+          SUPABASE_SERVICE_ROLE_KEY="${SERVICE_ROLE_KEY:-$SECRET_KEY}" \
           node --test tests/db/rls-authorization.test.mjs
 
       - name: Stop local Supabase

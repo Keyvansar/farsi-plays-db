@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
@@ -37,10 +38,9 @@ async function createAuthedUser(label, role = null) {
   const userId = created.user.id;
 
   if (role) {
-    const { error: roleErr } = await adminClient.from('user_roles').upsert({
-      user_id: userId,
-      role,
-    });
+    const { error: roleErr } = await adminClient
+      .from('user_roles')
+      .upsert({ user_id: userId, role }, { onConflict: 'user_id' });
     assert.equal(roleErr, null, `Failed assigning role ${role}: ${roleErr?.message}`);
   }
 
@@ -84,6 +84,8 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
       publisher: 'نشر نمونه',
       publication_status: 'published',
       publication_year_solar: 1390,
+      original_year: 1352,
+      original_year_calendar: 'solar',
       is_verified: true,
       is_auto_hidden: false,
       submitter_name: 'ارسال‌کننده خصوصی',
@@ -109,24 +111,41 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
     .single();
   assert.equal(edHiddenErr, null, `Failed seeding hidden edition: ${edHiddenErr?.message}`);
 
-  const { data: unverifiedEdition, error: edUnverErr } = await adminClient
+  const { data: unverifiedPublishedEdition, error: edUnverErr } = await adminClient
     .from('farsi_editions')
     .insert({
       work_id: sharedWork.id,
-      title_fa: 'نمایشنامه تاییدنشده نمونه',
+      title_fa: 'نمایشنامه چاپی تاییدنشده نمونه',
       publisher: 'نشر نمونه',
-      publication_status: 'unproduced',
+      publication_status: 'published',
       is_verified: false,
       is_auto_hidden: false,
       submitted_by: owner.userId,
     })
     .select('id')
     .single();
-  assert.equal(edUnverErr, null, `Failed seeding unverified edition: ${edUnverErr?.message}`);
+  assert.equal(edUnverErr, null, `Failed seeding unverified published edition: ${edUnverErr?.message}`);
+
+  const { data: ownerUnproducedEdition, error: edUnprodErr } = await adminClient
+    .from('farsi_editions')
+    .insert({
+      work_id: sharedWork.id,
+      title_fa: 'نمایشنامه اجرانشده مالک نمونه',
+      publication_status: 'unproduced',
+      synopsis: 'خلاصه آزمایشی به اندازه کافی طولانی برای آزمون امنیت ویرایش نمایشنامه اجرانشده مالک.',
+      is_verified: false,
+      is_auto_hidden: false,
+      submitted_by: owner.userId,
+    })
+    .select('id')
+    .single();
+  assert.equal(edUnprodErr, null, `Failed seeding owner unproduced edition: ${edUnprodErr?.message}`);
 
   t.after(async () => {
-    await adminClient.from('pending_submissions').delete().eq('submitter_name', '__rls_rate_limit_probe__');
-    await adminClient.from('flags').delete().eq('details', '__rls_flag_probe__');
+    await adminClient
+      .from('pending_submissions')
+      .delete()
+      .contains('payload', { probe_tag: '__rls_rate_limit_probe__' });
     await adminClient.from('person_contact_requests').delete().eq('requester_user_id', contributor.userId);
     await adminClient.from('user_library_entries').delete().eq('user_id', owner.userId);
     await adminClient.from('farsi_editions').delete().eq('work_id', sharedWork.id);
@@ -137,36 +156,38 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
   });
 
   await t.test('1. Public catalog visibility & hidden/unverified isolation across roles', async () => {
-    // Guest can read verified non-hidden edition, never hidden or unverified
+    const probedIds = [verifiedEdition.id, hiddenEdition.id, unverifiedPublishedEdition.id];
+
+    // Guest can read verified non-hidden edition, never auto-hidden or unverified published
     const { data: guestRows, error: guestErr } = await guest
       .from('farsi_editions')
       .select('id, title_fa, is_verified')
-      .in('id', [verifiedEdition.id, hiddenEdition.id, unverifiedEdition.id]);
-    assert.equal(guestErr, null);
+      .in('id', probedIds);
+    assert.equal(guestErr, null, `Guest select failed: ${guestErr?.message}`);
     assert.deepEqual(
       (guestRows || []).map((r) => r.id),
       [verifiedEdition.id],
-      'Guest must only see verified, non-hidden editions',
+      'Guest must only see verified, non-hidden published editions',
     );
 
-    // Other contributor also cannot see hidden or another user’s unverified edition
+    // Other contributor also cannot see hidden or unverified published edition
     const { data: contribRows, error: contribErr } = await contributor.client
       .from('farsi_editions')
       .select('id')
-      .in('id', [verifiedEdition.id, hiddenEdition.id, unverifiedEdition.id]);
-    assert.equal(contribErr, null);
+      .in('id', probedIds);
+    assert.equal(contribErr, null, `Contributor select failed: ${contribErr?.message}`);
     assert.deepEqual(
       (contribRows || []).map((r) => r.id),
       [verifiedEdition.id],
-      'Non-owner contributor must not see hidden or others’ unverified editions',
+      'Non-moderator contributor must not see hidden or unverified published editions',
     );
 
     // Moderator sees all 3 including hidden and unverified
     const { data: modRows, error: modErr } = await moderator.client
       .from('farsi_editions')
       .select('id')
-      .in('id', [verifiedEdition.id, hiddenEdition.id, unverifiedEdition.id]);
-    assert.equal(modErr, null);
+      .in('id', probedIds);
+    assert.equal(modErr, null, `Moderator select failed: ${modErr?.message}`);
     assert.equal((modRows || []).length, 3, 'Moderator should see verified, hidden, and unverified editions');
   });
 
@@ -184,61 +205,75 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
     }
   });
 
-  await t.test('3. HIGH #1 Regression: guest pending_submissions 64 KB cap & 40/hr rate limit enforced', async () => {
-    // 64 KB payload cap must block oversized guest submission immediately
-    const hugeSynopsis = 'الف'.repeat(40_000); // > 64 KB UTF-8
+  await t.test('3. HIGH #1 Regression: guest pending_submissions 64 KB cap & 40/5min rate limit enforced', async () => {
+    // Use incompressible random hex bytes (~120 KB) so TOAST compression cannot shrink below 64 KB
+    const hugeSynopsis = crypto.randomBytes(60_000).toString('hex');
     const { error: hugeErr } = await guest.from('pending_submissions').insert({
-      submission_type: 'new_edition',
-      submitter_name: '__rls_rate_limit_probe__',
-      payload: { title_fa: 'تست حجم زیاد', synopsis: hugeSynopsis },
+      action_type: 'new_submission',
+      payload: {
+        probe_tag: '__rls_rate_limit_probe__',
+        title_fa: 'تست حجم زیاد',
+        synopsis: hugeSynopsis,
+      },
     });
     assert.notEqual(hugeErr, null, 'Oversized (>64KB) guest pending_submission MUST be rejected');
 
-    // Insert 40 small guest submissions -> should succeed, 41st MUST fail
+    // Insert 40 unique small guest submissions -> should succeed, 41st MUST fail
     const batch40 = Array.from({ length: 40 }, (_, i) => ({
-      submission_type: 'new_edition',
-      submitter_name: '__rls_rate_limit_probe__',
-      payload: { title_fa: `تست محدودیت ${i + 1}` },
+      action_type: 'new_submission',
+      payload: {
+        probe_tag: '__rls_rate_limit_probe__',
+        title_fa: `تست محدودیت ${i + 1}`,
+        seq: i + 1,
+      },
     }));
     const { error: batchErr } = await guest.from('pending_submissions').insert(batch40);
     assert.equal(batchErr, null, `First 40 guest submissions should succeed, got: ${batchErr?.message}`);
 
     const { error: overflowErr } = await guest.from('pending_submissions').insert({
-      submission_type: 'new_edition',
-      submitter_name: '__rls_rate_limit_probe__',
-      payload: { title_fa: 'تست چهل و یکم' },
+      action_type: 'new_submission',
+      payload: {
+        probe_tag: '__rls_rate_limit_probe__',
+        title_fa: 'تست چهل و یکم',
+        seq: 41,
+      },
     });
-    assert.notEqual(overflowErr, null, '41st guest pending_submission within 1 hour MUST be blocked by rate limit');
+    assert.notEqual(
+      overflowErr,
+      null,
+      '41st guest pending_submission within 5 minutes MUST be blocked by rate limit',
+    );
   });
 
   await t.test('4. HIGH #2 Regression: confirmed user cannot rewrite shared verified work written_year', async () => {
-    // Contributor attaches an unproduced play to the existing shared work via RPC
+    // Contributor attaches an unproduced play to the existing shared work via RPC (takes p_play jsonb)
     const { data: createdPlay, error: createRpcErr } = await contributor.client.rpc('create_unproduced_play', {
-      p_title_fa: 'نسخه آزمایشی کاربر',
-      p_playwright_fa: ['نویسنده نمونه یک'],
-      p_source_language: 'fa',
-      p_existing_work_id: sharedWork.id,
-      p_written_year: 1352,
-      p_written_year_calendar: 'solar',
+      p_play: {
+        title_fa: 'نسخه آزمایشی کاربر',
+        playwright_fa: ['نویسنده نمونه یک'],
+        source_language: 'fa',
+        existing_work_id: sharedWork.id,
+        original_year: 1352,
+        original_year_calendar: 'solar',
+        synopsis: 'خلاصه آزمایشی به اندازه کافی طولانی برای آزمون جلوگیری از تغییر سال نگارش اثر مشترک.',
+      },
     });
-    assert.equal(createRpcErr, null, `create_unproduced_play failed: ${createRpcErr?.message}`);
-    const editionId = createdPlay?.edition_id || createdPlay?.id;
+    assert.equal(createRpcErr, null, `create_unproduced_play RPC error: ${createRpcErr?.message}`);
+    assert.equal(createdPlay?.success, true, `create_unproduced_play failed: ${createdPlay?.error}`);
+    const editionId = createdPlay?.edition_id;
     assert.ok(editionId, 'Expected created edition_id from create_unproduced_play');
 
     // Now contributor attempts to change the year to 1 via update_unproduced_play_by_owner
-    const { error: attackErr } = await contributor.client.rpc('update_unproduced_play_by_owner', {
+    await contributor.client.rpc('update_unproduced_play_by_owner', {
       p_edition_id: editionId,
-      p_title_fa: 'نسخه آزمایشی کاربر',
-      p_written_year: 1,
-      p_written_year_calendar: 'solar',
+      p_play: {
+        title_fa: 'نسخه آزمایشی کاربر',
+        original_year: 1,
+        original_year_calendar: 'solar',
+      },
     });
-    assert.notEqual(
-      attackErr,
-      null,
-      'Non-moderator owner edit MUST be blocked from rewriting written_year on a shared multi-edition work',
-    );
 
-    // Double-check the shared work row is completely untouched
+    // Guard trigger `aaa_guard_shared_work_year` must keep shared work & verified edition untouched
     const { data: afterWork } = await adminClient
       .from('works')
       .select('written_year, written_year_calendar')
@@ -247,16 +282,29 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
     assert.equal(afterWork?.written_year, 1352, 'Shared work written_year must remain 1352');
     assert.equal(afterWork?.written_year_calendar, 'solar');
 
+    const { data: afterVerifiedEd } = await adminClient
+      .from('farsi_editions')
+      .select('original_year')
+      .eq('id', verifiedEdition.id)
+      .single();
+    assert.equal(afterVerifiedEd?.original_year, 1352, 'Verified sibling edition original_year must remain 1352');
+
     // Clean up contributor's unproduced edition
     await adminClient.from('farsi_editions').delete().eq('id', editionId);
   });
 
   await t.test('5. Edit another user’s work / unproduced play denied for contributor', async () => {
-    const { error: otherEditErr } = await contributor.client.rpc('update_unproduced_play_by_owner', {
-      p_edition_id: unverifiedEdition.id,
-      p_title_fa: 'تغییر غیرمجاز',
-    });
-    assert.notEqual(otherEditErr, null, 'Contributor must NOT edit another user’s unproduced play');
+    const { data: otherEditRes, error: otherEditErr } = await contributor.client.rpc(
+      'update_unproduced_play_by_owner',
+      {
+        p_edition_id: ownerUnproducedEdition.id,
+        p_play: { title_fa: 'تغییر غیرمجاز' },
+      },
+    );
+    assert.ok(
+      otherEditErr !== null || otherEditRes?.success === false,
+      'Contributor must NOT edit another user’s unproduced play',
+    );
 
     // Direct UPDATE on farsi_editions by contributor must affect 0 rows or error
     const { data: directUpdated, error: directErr } = await contributor.client
@@ -282,19 +330,23 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
       });
       assert.notEqual(directRoleErr, null, `${name} MUST NOT directly insert into user_roles`);
 
-      const { error: rpcRoleErr } = await client.rpc('admin_set_user_role', {
+      const { data: rpcRoleRes, error: rpcRoleErr } = await client.rpc('admin_set_user_role', {
         p_target_user_id: contributor.userId,
-        p_role: 'admin',
+        p_new_role: 'admin',
       });
-      assert.notEqual(rpcRoleErr, null, `${name} MUST NOT call admin_set_user_role`);
+      assert.ok(
+        rpcRoleErr !== null || rpcRoleRes?.success === false,
+        `${name} MUST NOT escalate roles via admin_set_user_role`,
+      );
     }
 
-    // Admin CAN change a user’s role and then demote them
-    const { error: promoteErr } = await admin.client.rpc('admin_set_user_role', {
+    // Admin CAN change a user’s role and demote them
+    const { data: demoteRes, error: demoteErr } = await admin.client.rpc('admin_set_user_role', {
       p_target_user_id: disposableUser.userId,
-      p_role: 'contributor',
+      p_new_role: 'contributor',
     });
-    assert.equal(promoteErr, null, `Admin role update failed: ${promoteErr?.message}`);
+    assert.equal(demoteErr, null, `Admin role update RPC error: ${demoteErr?.message}`);
+    assert.equal(demoteRes?.success, true, `Admin role update failed: ${demoteRes?.error}`);
   });
 
   await t.test('7. Access revocation immediately after role demotion', async () => {
@@ -315,23 +367,26 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
     const { error: libErr } = await owner.client.from('user_library_entries').insert({
       user_id: owner.userId,
       edition_id: verifiedEdition.id,
-      status: 'read',
+      reading_status: 'read',
       is_owned: true,
       lending_status: 'private',
-      lending_note: 'یادداشت کاملاً خصوصی',
+      personal_note: 'یادداشت کاملاً خصوصی',
     });
     assert.equal(libErr, null, `Owner library insert failed: ${libErr?.message}`);
 
     // Contributor cannot read owner's private library rows
     const { data: snoopedLib } = await contributor.client
       .from('user_library_entries')
-      .select('id, lending_note')
+      .select('id, personal_note')
       .eq('user_id', owner.userId);
     assert.deepEqual(snoopedLib || [], [], 'Other users must NEVER read another user’s private library entries');
 
     // Guest cannot read any library entries
-    const { data: guestLib } = await guest.from('user_library_entries').select('id');
-    assert.deepEqual(guestLib || [], [], 'Guest must NEVER read user_library_entries');
+    const { data: guestLib, error: guestLibErr } = await guest.from('user_library_entries').select('id');
+    assert.ok(
+      guestLibErr !== null || (guestLib || []).length === 0,
+      'Guest must NEVER read user_library_entries',
+    );
 
     // Contact request privacy: contributor sends to owner; third party (moderator) cannot read it
     const { data: reqRow, error: reqErr } = await adminClient
@@ -340,9 +395,11 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
         requester_user_id: contributor.userId,
         target_user_id: owner.userId,
         person_name: 'نویسنده نمونه یک',
+        person_name_norm: 'نویسنده نمونه یک',
         person_role: 'playwright',
         subject_type: 'read_script',
-        message: 'درخواست خصوصی تست',
+        requester_name: 'کاربر تست مشارکت‌کننده',
+        message: 'درخواست خصوصی تست برای آزمون امنیت و مالکیت پیام‌ها.',
       })
       .select('id')
       .single();
@@ -371,7 +428,7 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
       .upload(ownerPath, fakePdf, { contentType: 'application/pdf', upsert: true });
     assert.notEqual(crossUploadErr, null, 'Contributor must NOT upload into another user’s script-samples path');
 
-    // Guest tries creating signed URL or downloading directly -> MUST fail
+    // Guest tries downloading directly -> MUST fail
     const { error: guestDlErr } = await guest.storage.from('script-samples').download(ownerPath);
     assert.notEqual(guestDlErr, null, 'Guest must NOT download from private script-samples bucket');
   });

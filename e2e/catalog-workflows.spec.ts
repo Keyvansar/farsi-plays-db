@@ -119,13 +119,13 @@ test.describe('Core interactive catalog & accessibility workflows', () => {
     await mockCatalogNetwork(page);
     await page.goto('/works');
 
-    // Toggle theme and verify html dark class flips cleanly
+    // Toggle theme and verify html data-theme attribute flips cleanly
     const themeButton = page.getByRole('button', { name: /حالت تاریک|حالت روشن|تغییر پوسته/i }).first();
     await expect(themeButton).toBeVisible();
-    const initiallyDark = await page.evaluate(() => document.documentElement.classList.contains('dark'));
+    const initialTheme = await page.evaluate(() => document.documentElement.dataset.theme || 'light');
     await themeButton.click();
-    const afterToggleDark = await page.evaluate(() => document.documentElement.classList.contains('dark'));
-    expect(afterToggleDark).toBe(!initiallyDark);
+    const afterToggleTheme = await page.evaluate(() => document.documentElement.dataset.theme || 'light');
+    expect(afterToggleTheme).toBe(initialTheme === 'dark' ? 'light' : 'dark');
 
     // Open mobile drawer on narrow viewport and verify Escape closes it and restores focus
     await page.setViewportSize({ width: 390, height: 844 });
@@ -140,12 +140,11 @@ test.describe('Core interactive catalog & accessibility workflows', () => {
   test('login/signup view enforces unified 8-character minimum password length', async ({ page }) => {
     await page.goto('/login');
 
-    const signupTab = page.getByRole('button', { name: /ساخت حساب جدید/i });
-    if (await signupTab.isVisible()) {
-      await signupTab.click();
-    }
+    const signupTab = page.getByRole('tab', { name: /ثبت‌نام/i });
+    await expect(signupTab).toBeVisible();
+    await signupTab.click();
 
-    const passwordInput = page.locator('input[type="password"]').first();
+    const passwordInput = page.locator('#login-password');
     await expect(passwordInput).toBeVisible();
     await expect(passwordInput).toHaveAttribute('minlength', '8');
   });
