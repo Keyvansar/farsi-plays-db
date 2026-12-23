@@ -26,9 +26,9 @@ export default function AutocompleteSelect({
   onChange,
   searchFn,
   resolveValuesFn = null,
-  placeholder = 'جستجو...',
+  placeholder = 'جست‌وجو...',
   emptyText = 'نتیجه‌ای یافت نشد',
-  loadingText = 'در حال جستجو...',
+  loadingText = 'در حال جست‌وجو...',
   maxSelected = null,
 }: AutocompleteSelectProps) {
   const [isOpen, setIsOpen] = useState(false);

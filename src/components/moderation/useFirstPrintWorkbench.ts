@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { formatPersianNumber } from '../../utils/bilingual';
-import { normalizeFarsi } from '../../utils/textUtils';
+import { matchesFarsiSearch } from '../../utils/textUtils';
 import {
   downloadTextFile,
   isValidSolarYear,
@@ -289,14 +289,18 @@ export function useFirstPrintWorkbench() {
   const matchesSearchAndStatus = useCallback(
     (item: WorkbenchItem) => {
       if (statusFilter !== 'all' && item.status !== statusFilter) return false;
-      const q = normalizeFarsi(searchQuery.trim());
+      const q = searchQuery.trim();
       if (!q) return true;
-      const haystack = normalizeFarsi(
-        [item.title_fa, item.book_title_fa, item.publisher, item.isbn, ...(item.playwright_fa || [])]
-          .filter(Boolean)
-          .join(' '),
-      );
-      return haystack.includes(q);
+      const haystack = [
+        item.title_fa,
+        item.book_title_fa,
+        item.publisher,
+        item.isbn,
+        ...(item.playwright_fa || []),
+      ]
+        .filter(Boolean)
+        .join(' ');
+      return matchesFarsiSearch(haystack, q);
     },
     [searchQuery, statusFilter],
   );
@@ -523,7 +527,7 @@ export function useFirstPrintWorkbench() {
       );
 
       if (nextYear == null && target.decision === 'accepted') {
-        toast.info('به‌دلیل پاک‌شدن سال، کارت به فهرست نیازمند تصمیم منتقل شد.');
+        toast.info('به‌دلیل پاک شدن سال، کارت به فهرست نیازمند تصمیم منتقل شد.');
       }
 
       if (shouldPin) {

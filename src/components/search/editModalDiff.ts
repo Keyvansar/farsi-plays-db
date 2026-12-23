@@ -2,8 +2,8 @@ import type { EditionFormData } from '../../schemas/editionSchema';
 import {
   canonicalizePublisher,
   isValidHttpUrl,
-  normalizeFarsi,
   normalizeLatinText,
+  standardizePersianSpelling,
 } from '../../utils/textUtils';
 import { parseFlexibleDigits } from '../../utils/bilingual';
 import { getCastAgeGroupLabel, getSourceLanguageLabel } from '../../constants/editionConstants';
@@ -329,7 +329,7 @@ export function buildUpdateEditionRpcPayload(
     const isWorksField = WORKS_TABLE_FIELDS.includes(change.field);
     if (isWorksField) {
       const normalizeValue = (v: string) =>
-        LATIN_FIELDS.includes(change.field) ? normalizeLatinText(v) : normalizeFarsi(v);
+        LATIN_FIELDS.includes(change.field) ? normalizeLatinText(v) : standardizePersianSpelling(v);
       if (ARRAY_FIELDS.includes(change.field)) {
         worksBatchPayload[change.field] =
           change.newValue === '(خالی)'
@@ -382,7 +382,7 @@ export function buildUpdateEditionRpcPayload(
         change.newValue === 'true' || change.newValue === 'بله';
     } else if (ARRAY_FIELDS.includes(change.field)) {
       const normalizeItem = (s: string) =>
-        LATIN_FIELDS.includes(change.field) ? normalizeLatinText(s) : normalizeFarsi(s);
+        LATIN_FIELDS.includes(change.field) ? normalizeLatinText(s) : standardizePersianSpelling(s);
       editionBatchPayload[change.field] =
         change.newValue === '(خالی)'
           ? []
@@ -397,7 +397,7 @@ export function buildUpdateEditionRpcPayload(
         change.newValue === '(خالی)' ? null : canonicalizePublisher(change.newValue) || null;
     } else {
       editionBatchPayload[change.field] =
-        change.newValue === '(خالی)' ? null : normalizeFarsi(change.newValue);
+        change.newValue === '(خالی)' ? null : standardizePersianSpelling(change.newValue);
     }
 
     historyEntries.push({
@@ -433,7 +433,7 @@ export function buildUpdateEditionRpcPayload(
         .map((r) => ({
           url: r.url.trim(),
           ref_type: r.ref_type || 'other',
-          title: normalizeFarsi(r.title) || null,
+          title: standardizePersianSpelling(r.title) || null,
         }));
 
       historyEntries.push({

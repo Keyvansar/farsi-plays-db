@@ -28,11 +28,11 @@ export function FirstPrintHeader({
           {standalone && (
             <p className="text-xs text-ink-muted">
               <Link
-                to="/admin"
+                to="/moderate"
                 className="inline-flex items-center gap-1 hover:text-ink transition-colors"
               >
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>بازگشت به پنل مدیریت</span>
+                <span>بازگشت به کارتابل بررسی</span>
               </Link>
             </p>
           )}

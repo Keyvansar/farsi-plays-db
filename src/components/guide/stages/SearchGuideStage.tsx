@@ -180,7 +180,7 @@ export default function SearchGuideStage({
           <div className="flex items-center gap-2.5">
             <Search className="w-4 h-4 text-accent shrink-0" strokeWidth={1.9} aria-hidden="true" />
             <div className="flex-1 min-w-0 text-sm font-medium text-ink flex items-center gap-1 min-h-[24px]">
-              <span>{typedText || 'جستجو در عنوان، نویسنده، مترجم یا شابک…'}</span>
+              <span>{typedText || 'جست‌وجو در عنوان، نویسنده، مترجم یا شابک…'}</span>
               {!prefersReducedMotion && (
                 <span
                   className="guide-cursor-blink inline-block w-[2px] h-4 bg-accent rounded-full"
@@ -385,7 +385,7 @@ export default function SearchGuideStage({
     <div key={`search-2-${resetCounter}`} className="guide-stage-enter space-y-4">
       <div className="surface-card rounded-xl dark:bg-elevated/85 p-3.5 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-semibold text-ink">پیوند ماندگار جستجوی فیلترشده</span>
+          <span className="text-xs font-semibold text-ink">پیوند ماندگار جست‌وجوی فیلترشده</span>
           <button
             type="button"
             onClick={() => void handleCopyDemoUrl()}
@@ -487,7 +487,7 @@ export default function SearchGuideStage({
         ) : (
           <pre
             dir="ltr"
-            className="p-3 rounded-lg border border-border/80 bg-elevated/60 dark:bg-canvas/70 font-mono text-[11px] leading-5 text-ink-muted overflow-x-auto text-left"
+            className="p-3 rounded-lg border border-border/80 bg-elevated/60 dark:bg-canvas/70 font-mono text-[11px] leading-5 text-ink-muted whitespace-pre-wrap break-words text-left"
           >
             {jsonPreview}
           </pre>

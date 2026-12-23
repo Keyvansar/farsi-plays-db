@@ -159,7 +159,7 @@ export default function FirstPrintToolbarControls({
             type="search"
             value={searchQuery}
             onChange={(e) => onSearchQueryChange(e.target.value)}
-            placeholder="جستجو در عنوان، مجموعه، نویسنده، ناشر یا شابک…"
+            placeholder="جست‌وجو در عنوان، مجموعه، نویسنده، ناشر یا شابک…"
             className="w-full min-h-[40px] ps-9 pe-3 rounded-lg border border-border-strong bg-surface text-sm text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
           />
         </div>

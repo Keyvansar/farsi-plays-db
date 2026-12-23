@@ -1,4 +1,4 @@
-import { normalizeFarsi } from '../../utils/textUtils';
+import { standardizePersianSpelling } from '../../utils/textUtils';
 import type { UnproducedPlayFormData } from '../../schemas/unproducedPlaySchema';
 import type { MyContributionsResponse } from '../../types';
 import {
@@ -47,7 +47,7 @@ function buildOwnerCommonPlayFields(formData: OwnerStagedPlayUpdateInput) {
     resolveOriginalYear(formData.original_year, formData.original_year_calendar, sourceLanguage);
 
   return {
-    title_fa: normalizeFarsi(formData.title_fa),
+    title_fa: standardizePersianSpelling(formData.title_fa),
     playwright_fa: splitAndNormalizeCommaList(formData.playwright_fa),
     playwright_latin: splitAndNormalizeLatinList(formData.playwright_latin),
     source_language: sourceLanguage,
@@ -65,7 +65,7 @@ function buildOwnerCommonPlayFields(formData: OwnerStagedPlayUpdateInput) {
     cast_total: formData.cast_unknown ? null : parseNullableInt(formData.cast_total),
     duration_minutes: parseNullableInt(formData.duration_minutes),
     synopsis: normalizeOptionalText(formData.synopsis),
-    tags: (formData.tags || []).map((t) => normalizeFarsi(t)).filter(Boolean),
+    tags: (formData.tags || []).map((t) => standardizePersianSpelling(t)).filter(Boolean),
   };
 }
 

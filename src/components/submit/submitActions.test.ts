@@ -151,6 +151,29 @@ describe('submitActions', () => {
       });
       expect(persianWorkPayload.translated_from_language).toBeNull();
     });
+
+    it('auto-standardizes Persian orthography (موسسه -> مؤسسه, خانه‌ی -> خانهٔ, جستجو -> جست‌وجو) on submit', () => {
+      const payload = buildPayload({
+        title_fa: 'خانه‌ی برناردا آلبا',
+        playwright_fa: 'فدریکو گارسیا لورکا',
+        source_language: 'es',
+        translator_fa: 'احمد شاملو',
+        publisher: 'انتشارات خانه‌ی تاتر',
+        synopsis: 'موسسه‌ی فرهنگی در جستجوی مساله‌ی تاتر و گفتگو با هیات داوران',
+        tags: ['تاتر', 'گفتگو'],
+        external_references: [
+          { url: 'https://example.com/ref', ref_type: 'review', title: 'گفتگو درباره‌ی موسسه' },
+        ],
+      });
+
+      expect(payload.title_fa).toBe('خانهٔ برناردا آلبا');
+      expect(payload.publisher).toBe('انتشارات خانهٔ تئاتر');
+      expect(payload.synopsis).toBe('مؤسسهٔ فرهنگی در جست‌وجوی مسئلهٔ تئاتر و گفت‌وگو با هیئت داوران');
+      expect(payload.tags).toEqual(['تئاتر', 'گفت‌وگو']);
+      expect(payload.external_references).toEqual([
+        { url: 'https://example.com/ref', ref_type: 'review', title: 'گفت‌وگو دربارهٔ مؤسسه' },
+      ]);
+    });
   });
 
   describe('queueCompletionSuggestions', () => {

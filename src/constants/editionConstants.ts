@@ -13,13 +13,13 @@ export interface SelectOption<T extends string = string> {
 }
 
 export const PUBLICATION_STATUS_OPTIONS: SelectOption<PublicationStatus>[] = [
-  { value: 'published', label: 'منتشر شده' },
+  { value: 'published', label: 'منتشرشده' },
   { value: 'staged_unpublished', label: 'اجراشده (چاپ‌نشده)' },
   { value: 'unproduced', label: 'اجرانشده (چاپ‌نشده)' },
   { value: 'in_press', label: 'زیر چاپ' },
   { value: 'unofficial', label: 'چاپ غیررسمی' },
   { value: 'online', label: 'انتشار آنلاین' },
-  { value: 'unpublished', label: 'منتشر نشده' },
+  { value: 'unpublished', label: 'منتشرنشده' },
   { value: 'manuscript', label: 'نسخه خطی' },
   { value: 'digital', label: 'دیجیتال' },
 ];
@@ -167,7 +167,7 @@ export const READING_STATUS_OPTIONS = [
   { value: 'want_to_read' as const, label: 'می‌خواهم بخوانم' },
   { value: 'reading' as const, label: 'در حال خواندن' },
   { value: 'read' as const, label: 'خوانده‌ام' },
-  { value: 'dropped' as const, label: 'رها شده' },
+  { value: 'dropped' as const, label: 'رهاشده' },
 ] as const;
 
 const READING_STATUS_LABELS: Record<string, string> = Object.fromEntries(
@@ -214,8 +214,8 @@ export const LENDING_STATUS_OPTIONS = [
   },
   {
     value: 'lent' as const,
-    label: 'امانت داده شده',
-    shortLabel: 'امانت داده شده',
+    label: 'امانت‌داده‌شده',
+    shortLabel: 'امانت‌داده‌شده',
     description: 'در صفحهٔ نمایشنامه به‌عنوان نسخهٔ در دست امانت نمایش داده می‌شود.',
   },
 ] as const;

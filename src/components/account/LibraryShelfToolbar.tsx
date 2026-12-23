@@ -13,7 +13,7 @@ const SHELF_TABS: Array<{ id: ShelfFilter; label: string }> = [
   { id: 'reading', label: 'در حال خواندن' },
   { id: 'want_to_read', label: 'می‌خواهم بخوانم' },
   { id: 'read', label: 'خوانده‌ام' },
-  { id: 'dropped', label: 'رها شده' },
+  { id: 'dropped', label: 'رهاشده' },
 ];
 
 export interface LibraryShelfToolbarProps {

@@ -97,7 +97,7 @@ export default function CuratedListsView({ user, canModerate }: CuratedListsView
             type="button"
             onClick={() => setEditorOpen(true)}
             disabled={isFallback}
-            title={isFallback ? 'ابتدا مایگریشن فهرست‌ها را روی پایگاه‌داده اجرا کنید' : 'ساخت فهرست جدید'}
+            title={isFallback ? 'ابتدا مایگریشن فهرست‌ها را روی پایگاه داده اجرا کنید' : 'ساخت فهرست جدید'}
             className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 py-2 rounded-xl bg-accent hover:bg-accent-hover text-accent-fg text-sm font-semibold transition-colors cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Plus className="w-4 h-4 shrink-0" strokeWidth={2} aria-hidden="true" />
@@ -115,7 +115,7 @@ export default function CuratedListsView({ user, canModerate }: CuratedListsView
           <code className="font-mono text-[11px]" dir="ltr">
             20261218020000_curated_lists.sql
           </code>{' '}
-          را روی پایگاه‌داده اجرا کنید.
+          را روی پایگاه داده اجرا کنید.
         </div>
       )}
 

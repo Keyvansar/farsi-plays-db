@@ -96,7 +96,7 @@ describe('PlayDetailModal', () => {
     expect(screen.getByRole('button', { name: 'گزینه‌های بیشتر' })).toBeInTheDocument();
 
     expect(screen.getAllByText('انگلیسی').length).toBeGreaterThan(0);
-    expect(screen.getByText('منتشر شده')).toBeInTheDocument();
+    expect(screen.getByText('منتشرشده')).toBeInTheDocument();
   });
 
   it('shows direct edit button for moderators and calls onEdit when clicked', async () => {

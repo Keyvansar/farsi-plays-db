@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -100,6 +100,8 @@ export default function AdminView({ user }: AdminViewProps) {
   const [userPage, setUserPage] = useState(1);
   const [auditSourceFilter, setAuditSourceFilter] = useState<AuditLogSource>('all');
   const [auditSearch, setAuditSearch] = useState('');
+  const mainRef = useRef<HTMLElement | null>(null);
+  const tabButtonRefs = useRef<Partial<Record<AdminTabKey, HTMLButtonElement | null>>>({});
 
   const handleUserSearchChange = (val: string) => {
     setUserSearch(val);
@@ -144,6 +146,9 @@ export default function AdminView({ user }: AdminViewProps) {
       },
     });
     setActiveTab('merge');
+    if (typeof window !== 'undefined' && typeof mainRef.current?.scrollIntoView === 'function') {
+      mainRef.current.scrollIntoView({ behavior: 'auto', block: 'start' });
+    }
   };
 
   const qualityQuery = useQuery({
@@ -229,12 +234,27 @@ export default function AdminView({ user }: AdminViewProps) {
   const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, key: AdminTabKey) => {
     const idx = ADMIN_TABS.findIndex((t) => t.key === key);
     if (idx === -1) return;
-    const dir = mirrorHorizontalInRTL(e.key, e.currentTarget);
-    if (dir === 'next' || dir === 'prev') {
+
+    let nextIdx: number | null = null;
+    if (e.key === 'Home') {
+      nextIdx = 0;
+    } else if (e.key === 'End') {
+      nextIdx = ADMIN_TABS.length - 1;
+    } else if (e.key === 'ArrowDown') {
+      nextIdx = (idx + 1) % ADMIN_TABS.length;
+    } else if (e.key === 'ArrowUp') {
+      nextIdx = (idx - 1 + ADMIN_TABS.length) % ADMIN_TABS.length;
+    } else {
+      const dir = mirrorHorizontalInRTL(e.key, e.currentTarget);
+      if (dir === 'next') nextIdx = (idx + 1) % ADMIN_TABS.length;
+      else if (dir === 'prev') nextIdx = (idx - 1 + ADMIN_TABS.length) % ADMIN_TABS.length;
+    }
+
+    if (nextIdx !== null) {
       e.preventDefault();
-      const nextIdx =
-        dir === 'next' ? (idx + 1) % ADMIN_TABS.length : (idx - 1 + ADMIN_TABS.length) % ADMIN_TABS.length;
-      setActiveTab(ADMIN_TABS[nextIdx].key);
+      const nextKey = ADMIN_TABS[nextIdx].key;
+      setActiveTab(nextKey);
+      tabButtonRefs.current[nextKey]?.focus();
     }
   };
 
@@ -251,9 +271,15 @@ export default function AdminView({ user }: AdminViewProps) {
       return (
         <button
           key={tab.key}
+          ref={(el) => {
+            tabButtonRefs.current[tab.key] = el;
+          }}
+          id={`admin-tab-${tab.key}`}
           type="button"
           role="tab"
           aria-selected={isSelected}
+          aria-controls={`admin-panel-${tab.key}`}
+          tabIndex={isSelected ? 0 : -1}
           onClick={() => setActiveTab(tab.key)}
           onKeyDown={(e) => handleTabKeyDown(e, tab.key)}
           className={`min-h-[40px] px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
@@ -271,9 +297,15 @@ export default function AdminView({ user }: AdminViewProps) {
     return (
       <button
         key={tab.key}
+        ref={(el) => {
+          tabButtonRefs.current[tab.key] = el;
+        }}
+        id={`admin-tab-${tab.key}`}
         type="button"
         role="tab"
         aria-selected={isSelected}
+        aria-controls={`admin-panel-${tab.key}`}
+        tabIndex={isSelected ? 0 : -1}
         onClick={() => setActiveTab(tab.key)}
         onKeyDown={(e) => handleTabKeyDown(e, tab.key)}
         className={`w-full min-h-[40px] px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-2 text-start transition-colors cursor-pointer whitespace-nowrap ${
@@ -289,7 +321,7 @@ export default function AdminView({ user }: AdminViewProps) {
   };
 
   return (
-    <main className="surface-card rounded-xl p-5 sm:p-6 space-y-6" dir="rtl">
+    <main ref={mainRef} className="surface-card rounded-xl p-4 sm:p-6 space-y-6 overflow-x-clip" dir="rtl">
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-border pb-5">
         <div className="space-y-1">
           <h1 className="text-2xl font-bold text-ink text-balance">مدیریت سیستم</h1>
@@ -343,11 +375,11 @@ export default function AdminView({ user }: AdminViewProps) {
             مهاجرت دیتابیس صفحهٔ مدیریت هنوز اجرا نشده است
           </h2>
           <p className="text-sm text-ink-muted leading-relaxed">
-            برای فعال‌شدن مدیریت کاربران، گزارش کیفیت داده و تاریخچهٔ تغییرات، فایل SQL زیر را روی Supabase اجرا کنید و سپس صفحه را دوباره بارگذاری نمایید:
+            برای فعال شدن مدیریت کاربران، گزارش کیفیت داده و تاریخچهٔ تغییرات، فایل SQL زیر را روی Supabase اجرا کنید و سپس صفحه را دوباره بارگذاری نمایید:
           </p>
           <code
             dir="ltr"
-            className="block w-fit px-3 py-1.5 rounded-lg bg-surface border border-border text-xs text-ink font-mono"
+            className="block w-fit max-w-full overflow-x-auto break-all px-3 py-1.5 rounded-lg bg-surface border border-border text-xs text-ink font-mono"
           >
             supabase/migrations/20261218030000_admin_console_rpcs.sql
           </code>
@@ -366,7 +398,7 @@ export default function AdminView({ user }: AdminViewProps) {
 
           <div
             className={`grid gap-6 items-start ${
-              isDesktop ? 'grid-cols-1 lg:grid-cols-[232px_minmax(0,1fr)]' : 'grid-cols-1'
+              isDesktop ? 'grid-cols-1 lg:grid-cols-[216px_minmax(0,1fr)]' : 'grid-cols-1'
             }`}
           >
             {isDesktop && (
@@ -403,7 +435,12 @@ export default function AdminView({ user }: AdminViewProps) {
               </aside>
             )}
 
-            <section className="min-w-0 space-y-4">
+            <section
+              id={`admin-panel-${activeTab}`}
+              role="tabpanel"
+              aria-labelledby={`admin-tab-${activeTab}`}
+              className="min-w-0 space-y-4"
+            >
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="text-lg font-bold text-ink">{activeTabMeta.label}</h2>
               </div>
@@ -474,6 +511,38 @@ export default function AdminView({ user }: AdminViewProps) {
               )}
             </section>
           </div>
+
+          {!isDesktop && (
+            <nav
+              aria-label="دسترسی سریع مدیریت"
+              className="border-t border-border pt-4 flex flex-wrap items-center gap-2"
+            >
+              <span className="text-xs font-semibold text-ink-muted w-full sm:w-auto sm:me-1">
+                دسترسی سریع:
+              </span>
+              <Link
+                to="/moderate"
+                className="min-h-[38px] px-3 py-1.5 rounded-lg border border-border bg-subtle/50 text-xs font-medium text-ink hover:border-accent hover:text-accent inline-flex items-center gap-1.5 whitespace-nowrap"
+              >
+                <ClipboardCheck className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>کارتابل بررسی</span>
+              </Link>
+              <Link
+                to="/first-print-review"
+                className="min-h-[38px] px-3 py-1.5 rounded-lg border border-border bg-subtle/50 text-xs font-medium text-ink hover:border-accent hover:text-accent inline-flex items-center gap-1.5 whitespace-nowrap"
+              >
+                <CalendarCheck className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>بررسی سال چاپ اول</span>
+              </Link>
+              <Link
+                to="/stats"
+                className="min-h-[38px] px-3 py-1.5 rounded-lg border border-border bg-subtle/50 text-xs font-medium text-ink hover:border-accent hover:text-accent inline-flex items-center gap-1.5 whitespace-nowrap"
+              >
+                <BarChart3 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>آمار عمومی کاتالوگ</span>
+              </Link>
+            </nav>
+          )}
         </>
       )}
     </main>

@@ -17,7 +17,7 @@ import {
 import { toast } from 'sonner';
 import { formatPersianNumber } from '../../utils/bilingual';
 import { extractErrorMessage } from '../../utils/formErrorUtils';
-import { normalizeFarsi } from '../../utils/textUtils';
+import { matchesFarsiSearch } from '../../utils/textUtils';
 import {
   deleteCuratedList,
   fetchCuratedLists,
@@ -63,16 +63,19 @@ export default function AdminCuratedListsTab({ userId }: AdminCuratedListsTabPro
   }, [listsQuery.data]);
 
   const filteredLists = useMemo(() => {
-    const normQuery = normalizeFarsi(searchQuery.trim());
+    const queryRaw = searchQuery.trim();
     return sortedLists.filter((item) => {
       if (statusFilter === 'published' && !item.is_published) return false;
       if (statusFilter === 'draft' && item.is_published) return false;
       if (statusFilter === 'featured' && !item.is_featured) return false;
-      if (!normQuery) return true;
-      const haystack = normalizeFarsi(
-        [item.title, item.subtitle || '', item.slug, getCuratedListCategoryLabel(item.category)].join(' ')
-      );
-      return haystack.includes(normQuery);
+      if (!queryRaw) return true;
+      const haystack = [
+        item.title,
+        item.subtitle || '',
+        item.slug,
+        getCuratedListCategoryLabel(item.category),
+      ].join(' ');
+      return matchesFarsiSearch(haystack, queryRaw);
     });
   }, [searchQuery, sortedLists, statusFilter]);
 
@@ -179,15 +182,15 @@ export default function AdminCuratedListsTab({ userId }: AdminCuratedListsTabPro
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="جستجو در عنوان، نشانی یا دستهٔ فهرست…"
-            aria-label="جستجو در فهرست‌های برگزیده"
+            placeholder="جست‌وجو در عنوان، نشانی یا دستهٔ فهرست…"
+            aria-label="جست‌وجو در فهرست‌های برگزیده"
             className="w-full min-h-[40px] ps-9 pe-3 py-1.5 rounded-lg border border-border-strong bg-canvas text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0 max-w-full">
           <div
-            className="flex items-center gap-1 p-1 bg-subtle rounded-lg"
+            className="flex items-center gap-1 p-1 bg-subtle rounded-lg max-w-full overflow-x-auto"
             role="group"
             aria-label="فیلتر وضعیت فهرست‌ها"
           >
@@ -199,7 +202,7 @@ export default function AdminCuratedListsTab({ userId }: AdminCuratedListsTabPro
                   type="button"
                   aria-pressed={active}
                   onClick={() => setStatusFilter(item.key)}
-                  className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     active ? 'bg-surface text-ink font-semibold shadow-sm' : 'text-ink-muted hover:text-ink'
                   }`}
                 >

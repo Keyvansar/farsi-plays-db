@@ -99,7 +99,7 @@ export default function MergeFieldCompareSection({
         </p>
       ) : (
         <div className="divide-y divide-border">
-          <div className="hidden sm:grid sm:grid-cols-[170px_minmax(0,1fr)_minmax(0,1fr)] gap-3 px-4 py-2 text-[11px] font-semibold text-ink-muted bg-subtle/20">
+          <div className="hidden md:grid md:grid-cols-[148px_minmax(0,1fr)_minmax(0,1fr)] gap-3 px-4 py-2 text-[11px] font-semibold text-ink-muted bg-subtle/20">
             <span>فیلد</span>
             <span className="text-danger">مبدأ (تکراری)</span>
             <span className="text-success">مقصد (اصلی)</span>
@@ -109,11 +109,11 @@ export default function MergeFieldCompareSection({
               key={row.key}
               role="radiogroup"
               aria-label={`انتخاب مقدار برای ${row.label}`}
-              className={`px-4 py-3 grid grid-cols-1 sm:grid-cols-[170px_minmax(0,1fr)_minmax(0,1fr)] gap-2 sm:gap-3 items-stretch ${
+              className={`px-4 py-3 grid grid-cols-1 md:grid-cols-[148px_minmax(0,1fr)_minmax(0,1fr)] gap-2 md:gap-3 items-stretch ${
                 row.isDifferent ? 'bg-warning-soft/15' : ''
               }`}
             >
-              <div className="flex sm:flex-col sm:justify-center gap-1.5 min-w-0">
+              <div className="flex md:flex-col md:justify-center gap-1.5 min-w-0">
                 <span className="text-xs font-semibold text-ink">{row.label}</span>
                 {row.isDifferent && (
                   <span className="text-[11px] text-warning font-medium">دارای اختلاف</span>
@@ -125,15 +125,15 @@ export default function MergeFieldCompareSection({
                 role="radio"
                 aria-checked={row.choice === 'source'}
                 onClick={() => onSelectFieldChoice(row.key, 'source')}
-                className={`w-full min-h-[42px] text-start px-3 py-2.5 rounded-lg border text-xs transition-colors flex items-start justify-between gap-2 cursor-pointer ${
+                className={`w-full min-w-0 min-h-[42px] text-start px-3 py-2.5 rounded-lg border text-xs transition-colors flex items-start justify-between gap-2 cursor-pointer ${
                   row.choice === 'source'
                     ? 'border-accent bg-accent-soft/25 text-ink font-semibold'
                     : 'border-border bg-canvas text-ink-muted hover:border-border-strong'
                 }`}
               >
-                <span className="min-w-0 break-words leading-relaxed tabular-nums">
-                  <span className="sm:hidden text-danger font-semibold me-1">مبدأ:</span>
-                  <bdi>{formatFieldDisplay(row.sourceValue)}</bdi>
+                <span className="min-w-0 break-words [overflow-wrap:anywhere] leading-relaxed tabular-nums">
+                  <span className="md:hidden text-danger font-semibold me-1">مبدأ:</span>
+                  <bdi className="[overflow-wrap:anywhere]">{formatFieldDisplay(row.sourceValue)}</bdi>
                 </span>
                 {row.choice === 'source' && (
                   <Check className="w-3.5 h-3.5 text-accent shrink-0 mt-0.5" strokeWidth={2.5} aria-hidden="true" />
@@ -145,15 +145,15 @@ export default function MergeFieldCompareSection({
                 role="radio"
                 aria-checked={row.choice === 'target'}
                 onClick={() => onSelectFieldChoice(row.key, 'target')}
-                className={`w-full min-h-[42px] text-start px-3 py-2.5 rounded-lg border text-xs transition-colors flex items-start justify-between gap-2 cursor-pointer ${
+                className={`w-full min-w-0 min-h-[42px] text-start px-3 py-2.5 rounded-lg border text-xs transition-colors flex items-start justify-between gap-2 cursor-pointer ${
                   row.choice === 'target'
                     ? 'border-accent bg-accent-soft/25 text-ink font-semibold'
                     : 'border-border bg-canvas text-ink-muted hover:border-border-strong'
                 }`}
               >
-                <span className="min-w-0 break-words leading-relaxed tabular-nums">
-                  <span className="sm:hidden text-success font-semibold me-1">مقصد:</span>
-                  <bdi>{formatFieldDisplay(row.targetValue)}</bdi>
+                <span className="min-w-0 break-words [overflow-wrap:anywhere] leading-relaxed tabular-nums">
+                  <span className="md:hidden text-success font-semibold me-1">مقصد:</span>
+                  <bdi className="[overflow-wrap:anywhere]">{formatFieldDisplay(row.targetValue)}</bdi>
                 </span>
                 {row.choice === 'target' && (
                   <Check className="w-3.5 h-3.5 text-accent shrink-0 mt-0.5" strokeWidth={2.5} aria-hidden="true" />

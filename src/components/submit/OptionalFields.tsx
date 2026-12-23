@@ -5,7 +5,7 @@ import FieldError from '../ui/FieldError';
 import TagsSection from './TagsSection';
 import ExternalLinksSection from './ExternalLinksSection';
 import { supabase } from '../../lib/supabase';
-import { normalizeFarsi } from '../../utils/textUtils';
+import { matchesFarsiSearch, normalizeFarsiSearchKey } from '../../utils/textUtils';
 import {
   CAST_AGE_GROUP_OPTIONS,
   PUBLICATION_STATUS_OPTIONS,
@@ -66,17 +66,17 @@ export default function OptionalFields({
   const [publisherActiveIndex, setPublisherActiveIndex] = useState(-1);
   const publisherValue = String(useWatch({ control, name: 'publisher' }) ?? '');
 
-  const normalizedPublisherQuery = normalizeFarsi(publisherValue).trim().toLowerCase();
+  const normalizedPublisherQuery = normalizeFarsiSearchKey(publisherValue);
   const filteredPublishers: string[] = [];
   if (publisherFocused && normalizedPublisherQuery && publisherSuggestions.length > 0) {
     let hasExactMatch = false;
     for (const pub of publisherSuggestions) {
-      const norm = normalizeFarsi(pub).trim().toLowerCase();
+      const norm = normalizeFarsiSearchKey(pub);
       if (norm === normalizedPublisherQuery) {
         hasExactMatch = true;
         break;
       }
-      if (norm.includes(normalizedPublisherQuery) && filteredPublishers.length < 6) {
+      if (matchesFarsiSearch(pub, publisherValue) && filteredPublishers.length < 6) {
         filteredPublishers.push(pub);
       }
     }
@@ -552,7 +552,7 @@ export default function OptionalFields({
           />
           <FieldError id="alternative_titles-error" message={getErrorMessage('alternative_titles')} />
           <p className="text-xs text-ink-muted mt-1.5">
-            نام‌های جایگزین یا املای‌های مختلف را با کاما (،) جدا کنید. این نام‌ها در جستجو نیز لحاظ می‌شوند.
+            نام‌های جایگزین یا املاهای مختلف را با کاما (،) جدا کنید. این نام‌ها در جست‌وجو نیز لحاظ می‌شوند.
           </p>
         </div>
       </div>

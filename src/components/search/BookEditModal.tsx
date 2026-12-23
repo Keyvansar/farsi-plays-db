@@ -13,7 +13,7 @@ import {
 import { supabase } from '../../lib/supabase';
 import { BOOK_PUBLICATION_STATUS_OPTIONS } from '../../constants/editionConstants';
 import { formatPersianNumber, mirrorHorizontalInRTL, parseFlexibleDigits } from '../../utils/bilingual';
-import { canonicalizePublisher, normalizeFarsi } from '../../utils/textUtils';
+import { canonicalizePublisher, standardizePersianSpelling } from '../../utils/textUtils';
 import { invalidateCatalogQueries } from '../../utils/cacheInvalidation';
 import { extractErrorMessage } from '../../utils/formErrorUtils';
 import type { Book } from '../../types';
@@ -105,7 +105,7 @@ export default function BookEditModal({ book, onClose, onSaved }: BookEditModalP
   const handleSaveDetails = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!supabase) return;
-    const cleanTitle = normalizeFarsi(titleFa);
+    const cleanTitle = standardizePersianSpelling(titleFa);
     if (!cleanTitle) {
       toast.error('عنوان کتاب الزامی است.');
       return;
@@ -164,7 +164,7 @@ export default function BookEditModal({ book, onClose, onSaved }: BookEditModalP
       const { data, error } = await supabase.rpc('extract_plays_from_book', {
         p_book_id: book.id,
         p_replace_edition_id: replaceId,
-        p_book_title: normalizeFarsi(extractBookTitle) || book.title_fa,
+        p_book_title: standardizePersianSpelling(extractBookTitle) || book.title_fa,
         p_plays: serialized,
       });
       if (error || !data?.success) {

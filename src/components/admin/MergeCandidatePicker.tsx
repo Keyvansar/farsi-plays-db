@@ -112,14 +112,14 @@ export default function MergeCandidatePicker({
               value={query}
               onChange={(e) => onQueryChange(e.target.value)}
               placeholder={kindMeta.searchHint}
-              aria-label={`جستجو برای ${roleLabel}`}
+              aria-label={`جست‌وجو برای ${roleLabel}`}
               className="w-full min-h-[38px] ps-9 pe-3 py-1.5 rounded-lg border border-border-strong bg-canvas text-xs sm:text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
             />
           </div>
 
           {migrationMissing ? (
             <p className="text-xs text-warning px-1 py-4 text-center">
-              برای فعال‌شدن ابزار ادغام، فایل مهاجرت{' '}
+              برای فعال شدن ابزار ادغام، فایل مهاجرت{' '}
               <code dir="ltr" className="font-mono text-[11px]">
                 20261218050000_admin_merge_fields_and_publishers.sql
               </code>{' '}
@@ -133,7 +133,7 @@ export default function MergeCandidatePicker({
             </div>
           ) : isError ? (
             <p className="text-xs text-danger py-4 text-center">
-              خطا در جستجوی رکوردها.
+              خطا در جست‌وجوی رکوردها.
             </p>
           ) : candidates.length === 0 ? (
             <p className="text-xs text-ink-muted py-4 text-center">

@@ -113,33 +113,39 @@ export default function AccountOverviewSection({
               {approvedClaims.length > 0 && (
                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-accent">
                   <BadgeCheck className="w-4 h-4 shrink-0" strokeWidth={2} aria-hidden="true" />
-                  <span>عضو تاییدشده</span>
+                  <span>عضو تأییدشده</span>
                 </span>
               )}
             </div>
 
-            <p className="text-xs text-ink-muted tabular-nums flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span dir="ltr">{user.email}</span>
-              <span>·</span>
-              <span className="text-accent font-medium">
-                {roleLoading ? 'در حال بررسی…' : roleLabelMap[userRole] || userRole}
-              </span>
-              {user.created_at && (
-                <>
-                  <span>·</span>
-                  <span>عضویت از {new Date(user.created_at).toLocaleDateString('fa-IR')}</span>
-                </>
+            <div className="text-xs text-ink-muted tabular-nums flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-2 gap-y-1 min-w-0">
+              {user.email && (
+                <span dir="ltr" className="break-all text-start">
+                  <bdi>{user.email}</bdi>
+                </span>
               )}
-              {profile?.city && (
-                <>
-                  <span>·</span>
-                  <span className="inline-flex items-center gap-1">
-                    <MapPin className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />
-                    <span>{profile.city}</span>
-                  </span>
-                </>
-              )}
-            </p>
+              {user.email && <span aria-hidden="true" className="hidden sm:inline text-border-strong">·</span>}
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="text-accent font-medium">
+                  {roleLoading ? 'در حال بررسی…' : roleLabelMap[userRole] || userRole}
+                </span>
+                {user.created_at && (
+                  <>
+                    <span aria-hidden="true" className="text-border-strong">·</span>
+                    <span>عضویت از {new Date(user.created_at).toLocaleDateString('fa-IR')}</span>
+                  </>
+                )}
+                {profile?.city && (
+                  <>
+                    <span aria-hidden="true" className="text-border-strong">·</span>
+                    <span className="inline-flex items-center gap-1">
+                      <MapPin className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />
+                      <span>{profile.city}</span>
+                    </span>
+                  </>
+                )}
+              </div>
+            </div>
 
             {theaterRoles.length > 0 && (
               <p className="text-xs text-ink pt-0.5">

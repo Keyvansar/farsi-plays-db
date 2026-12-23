@@ -86,7 +86,7 @@ export async function uploadScriptSamplePdf(file: File, userId: string): Promise
     throw new Error('اتصال به سرور برقرار نیست.');
   }
   if (!userId || !/^[0-9a-f-]{36}$/i.test(userId)) {
-    throw new Error('برای بارگذاری فایل نمونهٔ متن باید وارد حساب کاربری تاییدشده شوید.');
+    throw new Error('برای بارگذاری فایل نمونهٔ متن باید وارد حساب کاربری تأییدشده شوید.');
   }
 
   const validation = await validateScriptSampleFile(file);

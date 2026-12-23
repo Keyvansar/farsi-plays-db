@@ -1,5 +1,5 @@
 import { supabase } from '../../lib/supabase';
-import { normalizeFarsi, normalizePublisherKey } from '../../utils/textUtils';
+import { matchesFarsiSearch, normalizeFarsi, normalizePublisherKey } from '../../utils/textUtils';
 import type { Edition, PublisherProfile, SortOption } from '../../types';
 
 export interface PublisherInfoFormState {
@@ -248,23 +248,21 @@ export function filterAndSortPublisherEditions(
   filterStatus: string,
   sortBy: SortOption
 ): Edition[] {
-  const q = normalizeFarsi(filterText.trim()).toLowerCase();
+  const q = filterText.trim();
   const filtered = results.filter((ed) => {
     if (filterStatus !== 'all' && ed.publication_status !== filterStatus) return false;
     if (q) {
-      const hay = normalizeFarsi(
-        [
-          ed.title_fa,
-          ed.collection_title,
-          ...(ed.translator_fa || []),
-          ...(ed.works?.playwright_fa || []),
-          ed.works?.original_title,
-          ed.works?.title_en,
-        ]
-          .filter(Boolean)
-          .join(' ')
-      ).toLowerCase();
-      if (!hay.includes(q)) return false;
+      const hay = [
+        ed.title_fa,
+        ed.collection_title,
+        ...(ed.translator_fa || []),
+        ...(ed.works?.playwright_fa || []),
+        ed.works?.original_title,
+        ed.works?.title_en,
+      ]
+        .filter(Boolean)
+        .join(' ');
+      if (!matchesFarsiSearch(hay, q)) return false;
     }
     return true;
   });

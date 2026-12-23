@@ -222,7 +222,7 @@ export default function PersonProfileEditModal({
           {/* Bio */}
           <div>
             <label htmlFor="person-edit-bio" className="block text-xs font-semibold text-ink mb-1">
-              زندگینامه و معرفی کوتاه
+              زندگی‌نامه و معرفی کوتاه
             </label>
             <textarea
               id="person-edit-bio"

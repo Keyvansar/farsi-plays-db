@@ -15,7 +15,7 @@ import {
   type WorkLinkSearchResult,
 } from '../submit/submitActions';
 import { supabase } from '../../lib/supabase';
-import { normalizeFarsi } from '../../utils/textUtils';
+import { standardizePersianSpelling } from '../../utils/textUtils';
 import { formatPersianNumber } from '../../utils/bilingual';
 import { invalidateCatalogQueries } from '../../utils/cacheInvalidation';
 import { extractErrorMessage } from '../../utils/formErrorUtils';
@@ -74,7 +74,7 @@ export default function EditModalAdvancedSections({
       setLinkSearchResults(results.filter((r) => r.id !== edition.id));
     } catch (err) {
       console.error('Link search error:', err);
-      toast.error('خطا در جستجوی آثار.');
+      toast.error('خطا در جست‌وجوی آثار.');
     } finally {
       setLinkSearching(false);
     }
@@ -110,7 +110,7 @@ export default function EditModalAdvancedSections({
       const { data, error } = await supabase.rpc('extract_plays_from_book', {
         p_book_id: edition.book_id || null,
         p_replace_edition_id: replaceCurrentEdition ? edition.id : null,
-        p_book_title: normalizeFarsi(extractBookTitle) || edition.title_fa,
+        p_book_title: standardizePersianSpelling(extractBookTitle) || edition.title_fa,
         p_plays: serialized,
       });
       if (error || !data?.success) {
@@ -169,7 +169,7 @@ export default function EditModalAdvancedSections({
                 htmlFor="edit-link-work-search"
                 className="block text-xs font-semibold text-ink-muted mb-1.5"
               >
-                جستجوی اثر برای اتصال:
+                جست‌وجوی اثر برای اتصال:
               </label>
               <div className="flex gap-2">
                 <input
@@ -200,7 +200,7 @@ export default function EditModalAdvancedSections({
             {/* Search results */}
             {linkSearchResults.length > 0 && (
               <div className="space-y-2">
-                <p className="text-xs text-ink-muted">نتایج یافت شده:</p>
+                <p className="text-xs text-ink-muted">نتایج یافت‌شده:</p>
                 {linkSearchResults.map((result) => (
                   <div
                     key={result.id}

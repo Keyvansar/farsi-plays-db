@@ -54,8 +54,8 @@ export default function ModerationSubmissionQueue({
                 type="search"
                 value={searchQuery}
                 onChange={(e) => onSearchQueryChange(e.target.value)}
-                placeholder="جستجو بر اساس عنوان، فیلد یا نام ثبت‌کننده…"
-                aria-label="جستجو در درخواست‌ها"
+                placeholder="جست‌وجو بر اساس عنوان، فیلد یا نام ثبت‌کننده…"
+                aria-label="جست‌وجو در درخواست‌ها"
                 className="w-full min-h-[38px] ps-9 pe-3 py-1.5 rounded-lg border border-border-strong bg-canvas text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
               />
             </div>
@@ -95,7 +95,7 @@ export default function ModerationSubmissionQueue({
                     disabled={processingIds.size > 0}
                     className="min-h-[34px] px-3 py-1 bg-success text-accent-fg rounded-lg font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity cursor-pointer tabular-nums"
                   >
-                    تایید انتخاب‌شده‌ها
+                    تأیید انتخاب‌شده‌ها
                   </button>
                   <button
                     type="button"
@@ -122,7 +122,7 @@ export default function ModerationSubmissionQueue({
                   disabled={processingIds.size > 0}
                   className="min-h-[34px] px-2.5 py-1 text-success hover:underline font-semibold disabled:opacity-50 cursor-pointer tabular-nums"
                 >
-                  تایید همه ({formatPersianNumber(filtered.length)})
+                  تأیید همه ({formatPersianNumber(filtered.length)})
                 </button>
                 <button
                   type="button"
@@ -142,7 +142,7 @@ export default function ModerationSubmissionQueue({
         <div className="text-center py-12 px-4 text-sm text-ink-muted border border-dashed border-border-strong rounded-xl space-y-2">
           <p>
             {searchQuery.trim()
-              ? 'درخواستی مطابق عبارت جستجو پیدا نشد.'
+              ? 'درخواستی مطابق عبارت جست‌وجو پیدا نشد.'
               : 'موردی برای بررسی وجود ندارد.'}
           </p>
           {searchQuery.trim() && (
@@ -151,7 +151,7 @@ export default function ModerationSubmissionQueue({
               onClick={() => onSearchQueryChange('')}
               className="text-xs font-semibold text-accent hover:underline cursor-pointer"
             >
-              پاک کردن جستجو
+              پاک کردن جست‌وجو
             </button>
           )}
         </div>
@@ -162,6 +162,14 @@ export default function ModerationSubmissionQueue({
             const isSelected = selectedIds.has(sub.id);
             const isProcessing = processingIds.has(sub.id);
             const meta = getSubmissionRowMeta(sub);
+
+            const rawTimestamp =
+              sub.submitted_at || (sub as { created_at?: string | null }).created_at || null;
+            const parsedDate = rawTimestamp ? new Date(rawTimestamp) : null;
+            const formattedTimestamp =
+              parsedDate && !Number.isNaN(parsedDate.getTime())
+                ? parsedDate.toLocaleString('fa-IR')
+                : null;
 
             return (
               <article
@@ -187,26 +195,28 @@ export default function ModerationSubmissionQueue({
                         aria-expanded={isExpanded}
                         className="min-w-0 text-start cursor-pointer group"
                       >
-                        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-baseline gap-x-2 gap-y-0.5">
                           <span className={`text-xs font-semibold shrink-0 ${meta.typeTextClass}`}>
                             {meta.typeLabel}
                           </span>
-                          <span aria-hidden="true" className="text-border-strong text-xs">·</span>
+                          <span aria-hidden="true" className="hidden sm:inline text-border-strong text-xs">·</span>
                           <span className="font-bold text-ink text-sm sm:text-[15px] group-hover:text-accent transition-colors break-words">
                             <bdi>{meta.rowTitle}</bdi>
                           </span>
                           {meta.fieldLabel && meta.fieldLabel !== meta.rowTitle && (
                             <>
-                              <span aria-hidden="true" className="text-border-strong text-xs">·</span>
+                              <span aria-hidden="true" className="hidden sm:inline text-border-strong text-xs">·</span>
                               <span className="text-xs text-ink-muted">{meta.fieldLabel}</span>
                             </>
                           )}
                         </div>
                       </button>
 
-                      <span className="text-xs text-ink-muted tabular-nums shrink-0">
-                        {new Date(sub.submitted_at).toLocaleString('fa-IR')}
-                      </span>
+                      {formattedTimestamp && (
+                        <span className="text-xs text-ink-muted tabular-nums shrink-0">
+                          {formattedTimestamp}
+                        </span>
+                      )}
                     </div>
 
                     {!isExpanded && meta.hasInlineDiff && (
@@ -236,7 +246,7 @@ export default function ModerationSubmissionQueue({
                           className="min-h-[36px] px-3.5 py-1.5 bg-success text-accent-fg rounded-lg font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
                         >
                           <Check className="w-3.5 h-3.5" strokeWidth={2.25} aria-hidden="true" />
-                          <span>{isProcessing ? 'در حال ثبت…' : 'تایید'}</span>
+                          <span>{isProcessing ? 'در حال ثبت…' : 'تأیید'}</span>
                         </button>
                         <button
                           type="button"

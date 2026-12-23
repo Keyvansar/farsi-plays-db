@@ -4,7 +4,12 @@ import { toast } from 'sonner';
 import { supabase } from '../../lib/supabase';
 import Modal from '../ui/Modal';
 import { parseFlexibleDigits } from '../../utils/bilingual';
-import { isValidHttpUrl, normalizeFarsi } from '../../utils/textUtils';
+import {
+  canonicalizePublisher,
+  isValidHttpUrl,
+  normalizeLatinText,
+  standardizePersianSpelling,
+} from '../../utils/textUtils';
 import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
 import { extractErrorMessage } from '../../utils/formErrorUtils';
 import { FLAG_TYPE_OPTIONS } from '../../constants/editionConstants';
@@ -146,11 +151,23 @@ export default function EditSuggestModal({
       return;
     }
 
+    const LATIN_SUGGEST_FIELDS = new Set([
+      'playwright_latin',
+      'translator_latin',
+      'title_en',
+      'isbn',
+      'source_language',
+      'publication_status',
+      'cast_age_groups',
+    ]);
+
     let submittedValue: string | string[] | ExternalReferenceInput[] = effectiveNewValue;
     let submittedYearCalendar: 'solar' | 'gregorian' | null = null;
 
     if (!isFlag && selectedField === 'tags') {
-      const cleanTags = Array.from(new Set(suggestedTags.map((t) => normalizeFarsi(t)).filter(Boolean)));
+      const cleanTags = Array.from(
+        new Set(suggestedTags.map((t) => standardizePersianSpelling(t)).filter(Boolean))
+      );
       if (cleanTags.length === 0) {
         toast.error('لطفاً دست‌کم یک برچسب وارد کنید.');
         return;
@@ -171,7 +188,7 @@ export default function EditSuggestModal({
       submittedValue = filled.map((r) => ({
         url: r.url.trim(),
         ref_type: r.ref_type || 'other',
-        title: normalizeFarsi(r.title) || undefined,
+        title: standardizePersianSpelling(r.title) || undefined,
       }));
     } else if (!isFlag && INT_SUGGEST_FIELDS.has(selectedField)) {
       const pattern = selectedField === 'original_year' ? /^-?\d+$/ : /^\d+$/;
@@ -190,7 +207,16 @@ export default function EditSuggestModal({
         submittedValue = String(normalizedYear);
         submittedYearCalendar = normalizedYear < 0 || yearCalendar === 'bce' ? 'gregorian' : yearCalendar;
       }
+    } else if (!isFlag && selectedField === 'publisher') {
+      submittedValue = canonicalizePublisher(effectiveNewValue) || standardizePersianSpelling(effectiveNewValue);
+    } else if (!isFlag && LATIN_SUGGEST_FIELDS.has(selectedField)) {
+      submittedValue = normalizeLatinText(effectiveNewValue);
+    } else if (!isFlag) {
+      submittedValue = standardizePersianSpelling(effectiveNewValue);
     }
+
+    const cleanDescription = standardizePersianSpelling(description);
+    const cleanNote = standardizePersianSpelling(note) || null;
 
     setSubmitting(true);
 
@@ -198,12 +224,12 @@ export default function EditSuggestModal({
       if (isFlag) {
         const isVerifiedAccount = Boolean(user?.id && user?.email_confirmed_at);
         if (isVerifiedAccount) {
-          const result = await reportEditionFlag(edition.id, flagType, description.trim());
+          const result = await reportEditionFlag(edition.id, flagType, cleanDescription);
           invalidateModerationQueries(queryClient);
           invalidateCatalogQueries(queryClient);
           if (result.auto_hidden) {
             toast.success(
-              'گزارش ثبت شد. به دلیل دریافت ۳ گزارش، این اثر تا بررسی ویراستاران به‌صورت خودکار مخفی شد.'
+              'گزارش ثبت شد. به‌دلیل دریافت ۳ گزارش، این اثر تا بررسی ویراستاران به‌صورت خودکار مخفی شد.'
             );
           } else if (result.already_flagged) {
             toast.success('گزارش قبلی شما برای این اثر به‌روزرسانی شد.');
@@ -219,7 +245,7 @@ export default function EditSuggestModal({
             payload: {
               title_fa: edition.title_fa,
               flag_type: flagType,
-              description: description.trim(),
+              description: cleanDescription,
             },
           });
           if (error) throw error;
@@ -233,7 +259,7 @@ export default function EditSuggestModal({
           field_label: fieldDef?.label || selectedField,
           current_value: String(getEditionCurrentFieldValue(edition, selectedField)),
           new_value: submittedValue,
-          note: note.trim() || null,
+          note: cleanNote,
         };
         if (selectedField === 'original_year' && submittedYearCalendar) {
           payload.original_year_calendar = submittedYearCalendar;
@@ -314,7 +340,7 @@ export default function EditSuggestModal({
                 onChange={(e) => setDescription(e.target.value)}
                 rows={4}
                 className="w-full px-3.5 py-2.5 border border-border-strong rounded-xl focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 bg-surface text-ink placeholder:text-ink-muted transition-colors"
-                placeholder="لطفاً خطای مشاهده شده را شرح دهید..."
+                placeholder="لطفاً خطای مشاهده‌شده را شرح دهید..."
               />
             </div>
 

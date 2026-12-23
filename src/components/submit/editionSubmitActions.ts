@@ -1,5 +1,9 @@
 import { supabase } from '../../lib/supabase';
-import { canonicalizePublisher, normalizeFarsi } from '../../utils/textUtils';
+import {
+  canonicalizePublisher,
+  normalizeFarsi,
+  standardizePersianSpelling,
+} from '../../utils/textUtils';
 import type { EditionFormData, EditionFormInput } from '../../schemas/editionSchema';
 import type {
   DuplicateMatch,
@@ -78,7 +82,7 @@ export const buildPayload = (
       : null;
 
   return {
-    title_fa: normalizeFarsi(formData.title_fa),
+    title_fa: standardizePersianSpelling(formData.title_fa),
     playwright_fa: splitAndNormalizeCommaList(formData.playwright_fa),
     playwright_latin: splitAndNormalizeLatinList(formData.playwright_latin),
     source_language: sourceLanguage,
@@ -107,13 +111,13 @@ export const buildPayload = (
     duration_minutes: parseNullableInt(formData.duration_minutes),
     cast_age_groups: (formData.cast_age_groups || []).filter(Boolean),
     synopsis: normalizeOptionalText(formData.synopsis),
-    tags: (formData.tags || []).map((t) => normalizeFarsi(t)).filter(Boolean),
+    tags: (formData.tags || []).map((t) => standardizePersianSpelling(t)).filter(Boolean),
     external_references: (formData.external_references || [])
       .filter((r): r is { url: string; ref_type?: string; title?: string } => Boolean(r && r.url))
       .map((r) => ({
         url: r.url.trim(),
         ref_type: r.ref_type || 'other',
-        title: normalizeFarsi(r.title) || undefined,
+        title: standardizePersianSpelling(r.title) || undefined,
       })),
     submitter_name: normalizeOptionalText(formData.submitter_name),
     submitter_email: formData.submitter_email?.trim() || null,

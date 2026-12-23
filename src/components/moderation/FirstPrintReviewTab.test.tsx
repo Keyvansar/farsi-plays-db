@@ -101,7 +101,7 @@ describe('FirstPrintReviewTab', () => {
       'href',
       'https://www.gisoom.com/book/123/'
     );
-    expect(within(firstCard).getByRole('link', { name: 'جستجو در گیسوم' })).toBeInTheDocument();
+    expect(within(firstCard).getByRole('link', { name: 'جست‌وجو در گیسوم' })).toBeInTheDocument();
 
     // Reject first item (stays visible, SQL drops to 0)
     fireEvent.click(within(firstCard).getByRole('button', { name: 'رد شدن' }));
@@ -147,7 +147,7 @@ describe('FirstPrintReviewTab', () => {
   it('preserves medium source confidence when accepting from a source drawer', () => {
     renderWithSample();
 
-    const card = screen.getByRole('heading', { name: 'کلبه ی عمو تم' }).closest('article')!;
+    const card = screen.getByRole('heading', { name: 'کلبهٔ عمو تم' }).closest('article')!;
     fireEvent.click(within(card).getByRole('button', { name: 'رد شدن' }));
     fireEvent.click(within(card).getByRole('button', { name: /جزئیات و منابع/ }));
     fireEvent.click(within(card).getByRole('button', { name: 'پذیرش با ۱۳۸۵' }));
@@ -202,7 +202,7 @@ describe('FirstPrintReviewTab', () => {
       // Download SQL -> triggers inline confirmation prompt
       fireEvent.click(screen.getByRole('button', { name: 'دانلود فایل SQL نهایی' }));
       const promptBanner = screen.getByRole('region', {
-        name: 'تایید انتقال موارد خروجی‌گرفته‌شده به انجام‌شده',
+        name: 'تأیید انتقال موارد خروجی‌گرفته‌شده به انجام‌شده',
       });
       expect(promptBanner).toBeInTheDocument();
 
@@ -299,11 +299,11 @@ describe('FirstPrintReviewTab', () => {
     expect(screen.getByRole('button', { name: 'کپی SQL' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'دانلود فایل SQL نهایی' })).toBeDisabled();
 
-    fireEvent.change(screen.getByPlaceholderText(/جستجو در عنوان/), {
+    fireEvent.change(screen.getByPlaceholderText(/جست‌وجو در عنوان/), {
       target: { value: 'عبارت-ناموجود-تستی' },
     });
     expect(screen.getByText(/رکوردی در این فهرست با فیلترهای فعلی یافت نشد/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'پاک‌کردن فیلترها' }));
+    fireEvent.click(screen.getByRole('button', { name: 'پاک کردن فیلترها' }));
     expect(screen.getByRole('heading', { name: 'دست من' })).toBeInTheDocument();
   });
 

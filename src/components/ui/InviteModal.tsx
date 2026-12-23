@@ -376,7 +376,7 @@ export default function InviteModal({
               onClick={(e) => {
                 if (!emailValid) {
                   e.preventDefault();
-                  toast.error('لطفاً نشانی ایمیل را به شکل صحیح وارد کنید.');
+                  toast.error('لطفاً نشانی ایمیل را به‌شکل صحیح وارد کنید.');
                 }
               }}
               className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap ${

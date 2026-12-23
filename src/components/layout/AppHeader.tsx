@@ -134,16 +134,16 @@ export default function AppHeader({
         }`}
       >
         {user && <div className="h-0.5 w-full bg-success" aria-hidden="true" />}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-[60px] flex items-center justify-between gap-3">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-[60px] flex items-center justify-between gap-2 xl:gap-3">
           {/* Brand */}
           <Link
             to="/"
             className="inline-flex items-center text-ink hover:text-accent transition-colors duration-150 shrink-0 min-w-0"
           >
-            <span className="font-bold text-sm sm:text-base tracking-normal truncate sm:hidden">
+            <span className="font-bold text-sm sm:text-base tracking-normal truncate sm:hidden lg:inline xl:hidden">
               نمایشنامه‌های فارسی
             </span>
-            <span className="font-bold text-base tracking-normal truncate hidden sm:inline">
+            <span className="font-bold text-base tracking-normal truncate hidden sm:inline lg:hidden xl:inline">
               بانک اطلاعات نمایشنامه‌های فارسی
             </span>
           </Link>

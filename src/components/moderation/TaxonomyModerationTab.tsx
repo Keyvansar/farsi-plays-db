@@ -26,7 +26,7 @@ import {
   type ModerationTaxonomyTag,
 } from './taxonomyActions';
 import { formatPersianNumber } from '../../utils/bilingual';
-import { normalizeFarsi } from '../../utils/textUtils';
+import { matchesFarsiSearch } from '../../utils/textUtils';
 import { invalidateCatalogQueries } from '../../utils/cacheInvalidation';
 
 const TAXONOMY_MOD_QUERY_KEY = ['taxonomy_moderation'];
@@ -145,12 +145,12 @@ export default function TaxonomyModerationTab() {
   }, [allTags]);
 
   const filteredTags = useMemo(() => {
-    const normSearch = normalizeFarsi(search).trim().toLowerCase();
+    const queryRaw = search.trim();
     return allTags.filter((tag) => {
       if (categoryFilter !== 'all' && tag.category !== categoryFilter) return false;
       if (approvedFilter === 'approved' && !tag.is_approved) return false;
       if (approvedFilter === 'pending' && tag.is_approved) return false;
-      if (normSearch && !normalizeFarsi(tag.label_fa).toLowerCase().includes(normSearch)) {
+      if (queryRaw && !matchesFarsiSearch(tag.label_fa, queryRaw)) {
         return false;
       }
       return true;
@@ -159,10 +159,10 @@ export default function TaxonomyModerationTab() {
 
   const mergeCandidates = useMemo(() => {
     if (!mergingSourceId) return [];
-    const normQuery = normalizeFarsi(mergeTargetSearch).trim().toLowerCase();
+    const queryRaw = mergeTargetSearch.trim();
     return allTags.filter((t) => {
       if (t.id === mergingSourceId) return false;
-      if (normQuery && !normalizeFarsi(t.label_fa).toLowerCase().includes(normQuery)) {
+      if (queryRaw && !matchesFarsiSearch(t.label_fa, queryRaw)) {
         return false;
       }
       return true;
@@ -232,26 +232,26 @@ export default function TaxonomyModerationTab() {
   return (
     <section className="space-y-5" aria-label="مدیریت و استانداردسازی برچسب‌ها">
       {/* Compact archival summary strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-border rounded-xl border border-border bg-subtle/40 overflow-hidden">
-        <div className="p-3.5">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-border rounded-xl border border-border overflow-hidden">
+        <div className="bg-surface p-3.5">
           <div className="text-xs text-ink-muted">کل برچسب‌ها</div>
           <div className="mt-1 text-xl font-bold text-ink tabular-nums">
             {formatPersianNumber(summary.total)}
           </div>
         </div>
-        <div className="p-3.5">
+        <div className="bg-surface p-3.5">
           <div className="text-xs text-ink-muted">استاندارد و تأییدشده</div>
           <div className="mt-1 text-xl font-bold text-success tabular-nums">
             {formatPersianNumber(summary.approved)}
           </div>
         </div>
-        <div className="p-3.5">
+        <div className="bg-surface p-3.5">
           <div className="text-xs text-ink-muted">در انتظار تأیید</div>
           <div className="mt-1 text-xl font-bold text-warning tabular-nums">
             {formatPersianNumber(summary.pending)}
           </div>
         </div>
-        <div className="p-3.5">
+        <div className="bg-surface p-3.5">
           <div className="text-xs text-ink-muted">نیازمند دسته‌بندی</div>
           <div className="mt-1 text-xl font-bold text-accent tabular-nums">
             {formatPersianNumber(summary.uncategorized)}
@@ -312,8 +312,8 @@ export default function TaxonomyModerationTab() {
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="جستجو در عنوان برچسب‌ها..."
-            aria-label="جستجو در برچسب‌ها"
+            placeholder="جست‌وجو در عنوان برچسب‌ها..."
+            aria-label="جست‌وجو در برچسب‌ها"
             className="w-full min-h-[40px] ps-9 pe-3 py-2 rounded-lg border border-border-strong bg-surface text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           />
         </div>
@@ -333,7 +333,7 @@ export default function TaxonomyModerationTab() {
             ))}
           </select>
 
-          <div className="inline-flex rounded-lg border border-border-strong bg-subtle p-0.5">
+          <div className="inline-flex max-w-full overflow-x-auto rounded-lg border border-border-strong bg-subtle p-0.5">
             {(
               [
                 { key: 'all', label: 'همه' },
@@ -345,7 +345,7 @@ export default function TaxonomyModerationTab() {
                 key={opt.key}
                 type="button"
                 onClick={() => setApprovedFilter(opt.key)}
-                className={`min-h-[34px] px-3 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                className={`min-h-[34px] px-3 py-1 rounded-md text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   approvedFilter === opt.key
                     ? 'bg-accent text-accent-fg'
                     : 'text-ink-muted hover:text-ink'
@@ -497,7 +497,7 @@ export default function TaxonomyModerationTab() {
                       </button>
 
                       {isConfirmingDelete ? (
-                        <div className="flex items-center gap-1.5 ps-1">
+                        <div className="flex flex-wrap items-center gap-1.5 ps-1">
                           <span className="text-xs text-danger font-medium tabular-nums">
                             حذف ({formatPersianNumber(tag.edition_count)} اثر جدا می‌شود)؟
                           </span>
@@ -564,7 +564,7 @@ export default function TaxonomyModerationTab() {
                           setMergeTargetId('');
                         }}
                         placeholder="فیلتر برچسب مقصد..."
-                        aria-label="جستجوی برچسب مقصد برای ادغام"
+                        aria-label="جست‌وجوی برچسب مقصد برای ادغام"
                         className="sm:w-48 min-h-[38px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface text-xs text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
                       />
                       <select

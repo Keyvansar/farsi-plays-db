@@ -185,8 +185,8 @@ export default function AdminDataQualityTab({
   return (
     <div className="space-y-8">
       {/* Hairline-divided catalog totals strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 border border-border rounded-xl divide-y sm:divide-y-0 divide-x divide-x-reverse divide-border bg-surface overflow-hidden">
-        <div className="p-4 space-y-1">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-border border border-border rounded-xl overflow-hidden">
+        <div className="bg-surface p-4 space-y-1">
           <p className="text-xs text-ink-muted">آثار / نمایشنامه‌ها</p>
           <p className="text-xl font-bold text-ink tabular-nums">
             {formatPersianNumber(data.totals.works)}
@@ -195,7 +195,7 @@ export default function AdminDataQualityTab({
             {formatPersianNumber(data.totals.editions)} نسخه
           </p>
         </div>
-        <div className="p-4 space-y-1">
+        <div className="bg-surface p-4 space-y-1">
           <p className="text-xs text-ink-muted">کتاب‌ها و مجموعه‌ها</p>
           <p className="text-xl font-bold text-ink tabular-nums">
             {formatPersianNumber(data.totals.books)}
@@ -204,7 +204,7 @@ export default function AdminDataQualityTab({
             {formatPersianNumber(data.totals.productions)} اجرای ثبت‌شده
           </p>
         </div>
-        <div className="p-4 space-y-1">
+        <div className="bg-surface p-4 space-y-1">
           <p className="text-xs text-ink-muted">اعضای ثبت‌نام‌شده</p>
           <p className="text-xl font-bold text-ink tabular-nums">
             {formatPersianNumber(data.totals.users)}
@@ -213,7 +213,7 @@ export default function AdminDataQualityTab({
             {formatPersianNumber(data.totals.admins)} مدیر · {formatPersianNumber(data.totals.moderators)} ناظر
           </p>
         </div>
-        <div className="p-4 space-y-1">
+        <div className="bg-surface p-4 space-y-1">
           <p className="text-xs text-ink-muted">صف بررسی فعلی</p>
           <p className={`text-xl font-bold tabular-nums ${data.queue.pending_submissions > 0 ? 'text-accent' : 'text-ink'}`}>
             {formatPersianNumber(data.queue.pending_submissions)}
@@ -339,7 +339,11 @@ export default function AdminDataQualityTab({
           <h3 id="admin-samples-heading" className="text-base font-bold text-ink">
             نمونه رکوردهای نیازمند اصلاح
           </h3>
-          <div className="flex flex-wrap items-center gap-1 p-1 bg-subtle rounded-lg" role="group" aria-label="فیلتر نوع نقص">
+          <div
+            className="flex items-center gap-1 p-1 bg-subtle rounded-lg overflow-x-auto max-w-full"
+            role="group"
+            aria-label="فیلتر نوع نقص"
+          >
             {(Object.keys(ISSUE_FILTER_LABELS) as IssueFilter[]).map((key) => {
               const active = issueFilter === key;
               return (
@@ -348,7 +352,7 @@ export default function AdminDataQualityTab({
                   type="button"
                   onClick={() => setIssueFilter(key)}
                   aria-pressed={active}
-                  className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     active ? 'bg-surface text-ink font-semibold shadow-sm' : 'text-ink-muted hover:text-ink'
                   }`}
                 >
@@ -385,7 +389,7 @@ export default function AdminDataQualityTab({
                     </div>
                     {item.detail && (
                       <p className="text-xs text-ink-muted tabular-nums break-all">
-                        <bdi>{item.detail}</bdi>
+                        <bdi className="break-all">{item.detail}</bdi>
                       </p>
                     )}
                   </div>

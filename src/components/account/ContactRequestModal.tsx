@@ -91,7 +91,7 @@ export default function ContactRequestModal({
       subtitle={
         editionTitle
           ? `${roleLabel} · در ارتباط با اثر «${editionTitle}»`
-          : `${roleLabel} تاییدشده در سامانه`
+          : `${roleLabel} تأییدشده در سامانه`
       }
       maxWidth="max-w-lg"
     >
@@ -103,7 +103,7 @@ export default function ContactRequestModal({
               حفظ حریم خصوصی
             </p>
             <p>
-              اطلاعات تماس مستقیم به‌صورت عمومی منتشر نمی‌شود. درخواست شما به حساب تاییدشدهٔ{' '}
+              اطلاعات تماس مستقیم به‌صورت عمومی منتشر نمی‌شود. درخواست شما به حساب تأییدشدهٔ{' '}
               <bdi className="font-semibold text-ink">{personName}</bdi> ارسال می‌شود تا در صورت تمایل به شما پاسخ دهد یا راه ارتباطی دلخواهش را ارسال کند.
             </p>
           </div>

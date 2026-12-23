@@ -450,9 +450,10 @@ export default function QuickSearchModal({ onClose }: QuickSearchModalProps) {
             type="button"
             onClick={onClose}
             aria-label="بستن جست‌وجوی سریع"
-            className="px-2 py-1 rounded-md border border-border text-[11px] font-medium text-ink-muted hover:text-ink hover:border-border-strong transition-colors cursor-pointer shrink-0"
+            title="بستن (Esc)"
+            className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-border text-ink-muted hover:text-ink hover:border-border-strong transition-colors cursor-pointer shrink-0"
           >
-            Esc
+            <X className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
           </button>
         </div>
 
@@ -541,8 +542,8 @@ export default function QuickSearchModal({ onClose }: QuickSearchModalProps) {
 
         {/* Subtle Keyboard Footer */}
         <div className="px-4 py-2 border-t border-border bg-subtle/40 flex items-center justify-between gap-3 text-[11px] text-ink-muted">
-          <span>برای جست‌وجو از هر صفحه کلید «/» را بزنید</span>
-          <span className="hidden sm:inline tabular-nums">↑↓ جابه‌جایی · Enter انتخاب</span>
+          <span>برای جست‌وجو از هر صفحه، کلید «/» را بزنید</span>
+          <span className="hidden sm:inline tabular-nums">↑↓ جابه‌جایی · Enter انتخاب · Esc بستن</span>
         </div>
       </div>
     </dialog>

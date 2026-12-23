@@ -189,7 +189,7 @@ export default function FlaggedEditionsTab({
                 className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-surface border border-border-strong text-ink text-xs font-medium hover:bg-subtle disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <EyeOff className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-                <span>مخفی نگه داشتن</span>
+                <span>مخفی نگه‌داشتن</span>
               </button>
 
               <a

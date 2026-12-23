@@ -104,7 +104,7 @@ export default function PersonMergeRenameModal({
           <span>تغییر نام یا ادغام پدیدآورنده</span>
         </span>
       }
-      subtitle={`همهٔ آثار، ترجمه‌ها، اجراها، زندگینامه و ادعاهای «${sourceName}» به‌صورت یکجا به نام مقصد منتقل می‌شوند.`}
+      subtitle={`همهٔ آثار، ترجمه‌ها، اجراها، زندگی‌نامه و ادعاهای «${sourceName}» به‌صورت یکجا به نام مقصد منتقل می‌شوند.`}
       maxWidth="max-w-xl"
       hideClose={submitting}
     >

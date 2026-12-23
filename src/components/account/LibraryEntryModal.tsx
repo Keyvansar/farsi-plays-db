@@ -106,7 +106,7 @@ export default function LibraryEntryModal({
           if (lendingStatus === 'lent') {
             return {
               ...res,
-              successMessage: 'ذخیره شد؛ وضعیت نسخه به «امانت داده شده» تغییر کرد.',
+              successMessage: 'ذخیره شد؛ وضعیت نسخه به «امانت‌داده‌شده» تغییر کرد.',
             };
           }
           return {

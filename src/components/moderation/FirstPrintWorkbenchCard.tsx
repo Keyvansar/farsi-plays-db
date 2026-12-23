@@ -463,7 +463,7 @@ export default function FirstPrintWorkbenchCard({
                 className="inline-flex items-center gap-1 text-ink-muted hover:text-accent"
               >
                 <ExternalLink className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />
-                <span>جستجو در کتابخانهٔ ملی</span>
+                <span>جست‌وجو در کتابخانهٔ ملی</span>
               </a>
             )}
             {safeKetabSearchUrl !== 'about:blank' && (
@@ -474,7 +474,7 @@ export default function FirstPrintWorkbenchCard({
                 className="inline-flex items-center gap-1 text-ink-muted hover:text-accent"
               >
                 <ExternalLink className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />
-                <span>جستجوی پیشرفته ketab.ir</span>
+                <span>جست‌وجوی پیشرفته ketab.ir</span>
               </a>
             )}
             {safeGisoomSearchUrl !== 'about:blank' && (
@@ -485,7 +485,7 @@ export default function FirstPrintWorkbenchCard({
                 className="inline-flex items-center gap-1 text-ink-muted hover:text-accent"
               >
                 <ExternalLink className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />
-                <span>جستجو در گیسوم</span>
+                <span>جست‌وجو در گیسوم</span>
               </a>
             )}
           </div>

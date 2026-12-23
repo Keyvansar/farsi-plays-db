@@ -24,7 +24,7 @@ import LibraryShelfToolbar, {
   type ShelfFilter,
 } from './LibraryShelfToolbar';
 import { getTodayIsoDate } from '../../utils/jalaliDate';
-import { normalizeFarsi } from '../../utils/textUtils';
+import { matchesFarsiSearch, normalizeFarsi } from '../../utils/textUtils';
 import { invalidateAccountQueries } from '../../utils/cacheInvalidation';
 import { extractErrorMessage } from '../../utils/formErrorUtils';
 import type {
@@ -208,7 +208,7 @@ export default function PersonalLibrarySection({
                 ...listNames,
                 ...tagNames,
               ];
-        if (!hayParts.join(' ').toLowerCase().includes(q)) return false;
+        if (!matchesFarsiSearch(hayParts.join(' '), q)) return false;
       }
 
       return true;

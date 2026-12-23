@@ -8,6 +8,7 @@ import {
   getPublicationStatusLabel,
 } from '../../constants/editionConstants';
 import { formatPersianNumber, formatPersianYear, parseFlexibleDigits } from '../../utils/bilingual';
+import { canonicalizePublisher, standardizePersianSpelling } from '../../utils/textUtils';
 import { invalidateModerationQueries } from '../../utils/cacheInvalidation';
 import { extractErrorMessage } from '../../utils/formErrorUtils';
 import type { Book } from '../../types';
@@ -112,6 +113,13 @@ export default function BookEditSuggestModal({
       }
     }
 
+    const normalizedSuggestedValue =
+      selectedField === 'publisher'
+        ? canonicalizePublisher(effectiveNewValue) || standardizePersianSpelling(effectiveNewValue)
+        : selectedField === 'title_fa'
+          ? standardizePersianSpelling(effectiveNewValue)
+          : effectiveNewValue;
+
     const fieldDef = BOOK_SUGGESTABLE_FIELDS.find((f) => f.key === selectedField);
     const firstEditionId = book.plays?.[0]?.edition_id ?? null;
 
@@ -129,8 +137,8 @@ export default function BookEditSuggestModal({
           title_fa: book.title_fa,
           field_label: fieldDef?.label || selectedField,
           current_value: getCurrentValue(selectedField),
-          new_value: effectiveNewValue,
-          note: note.trim() || null,
+          new_value: normalizedSuggestedValue,
+          note: standardizePersianSpelling(note) || null,
         },
       });
       if (error) throw error;

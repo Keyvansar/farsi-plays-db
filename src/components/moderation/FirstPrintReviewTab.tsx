@@ -51,7 +51,7 @@ export default function FirstPrintReviewTab({
     return (
       <div
         role="region"
-        aria-label="تایید انتقال موارد خروجی‌گرفته‌شده به انجام‌شده"
+        aria-label="تأیید انتقال موارد خروجی‌گرفته‌شده به انجام‌شده"
         className="editorial-drawer-enter px-4 py-3 rounded-xl border border-accent/35 bg-accent-soft/60 flex flex-wrap items-center justify-between gap-3 text-xs"
       >
         <div className="flex items-start gap-2 text-ink">
@@ -215,7 +215,7 @@ export default function FirstPrintReviewTab({
                         onClick={wb.handleClearFilters}
                         className="min-h-[40px] px-4 rounded-lg border border-border bg-surface text-xs font-semibold text-accent hover:bg-accent-soft cursor-pointer"
                       >
-                        پاک‌کردن فیلترها
+                        پاک کردن فیلترها
                       </button>
                     )}
                   </div>

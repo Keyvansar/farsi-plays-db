@@ -210,7 +210,7 @@ describe('PersonProfileView unified multi-role profile', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'کیوان سررشته' })).toBeInTheDocument();
     expect(await screen.findByText('نمایشنامه‌نویس · مترجم · کارگردان')).toBeInTheDocument();
-    expect(screen.getByText('عضو تاییدشده در سامانه')).toBeInTheDocument();
+    expect(screen.getByText('عضو تأییدشده در سامانه')).toBeInTheDocument();
     expect(screen.getByText('نمایشنامه‌نویس، مترجم و کارگردان تئاتر.')).toBeInTheDocument();
 
     // Quick submit link includes prefilled person params

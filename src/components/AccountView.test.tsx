@@ -187,7 +187,7 @@ describe('AccountView Dashboard', () => {
     const user = userEvent.setup();
     renderAccount('/account');
 
-    expect(await screen.findByText('عضو تاییدشده')).toBeInTheDocument();
+    expect(await screen.findByText('عضو تأییدشده')).toBeInTheDocument();
     expect(screen.getByText('تهران')).toBeInTheDocument();
 
     // Switch to saved searches tab via button

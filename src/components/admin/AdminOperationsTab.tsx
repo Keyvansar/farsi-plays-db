@@ -126,9 +126,9 @@ export default function AdminOperationsTab({
           مهاجرت پایش عملیات و اعلان‌ها هنوز اجرا نشده است
         </h3>
         <p className="text-xs text-ink-muted leading-6">
-          برای فعال‌شدن پایش ارسال ایمیل‌ها و مدیریت آثار مخفی‌شده، فایل مهاجرت زیر را روی Supabase اجرا کنید:
+          برای فعال شدن پایش ارسال ایمیل‌ها و مدیریت آثار مخفی‌شده، فایل مهاجرت زیر را روی Supabase اجرا کنید:
         </p>
-        <code dir="ltr" className="block w-fit px-3 py-1.5 rounded-lg bg-surface border border-border text-xs font-mono text-ink">
+        <code dir="ltr" className="block w-fit max-w-full overflow-x-auto break-all px-3 py-1.5 rounded-lg bg-surface border border-border text-xs font-mono text-ink">
           supabase/migrations/20261223020000_admin_controls_and_settings.sql
         </code>
       </div>
@@ -162,22 +162,22 @@ export default function AdminOperationsTab({
           <h3 className="text-sm font-bold text-ink">پایش ارسال ایمیل‌های ارتباط امن</h3>
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 tabular-nums">
-          <div className="border border-border rounded-xl bg-surface p-4 space-y-1">
-            <p className="text-xs text-ink-muted">ارسال‌شده (۲۴ ساعت اخیر)</p>
-            <p className="text-2xl font-extrabold text-success">{formatPersianNumber(delivery_counts.sent_24h)}</p>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-border border border-border rounded-xl overflow-hidden tabular-nums">
+          <div className="bg-surface p-4 space-y-1">
+            <p className="text-xs text-ink-muted">ارسال‌شده (۲۴ ساعت)</p>
+            <p className="text-xl font-bold text-success">{formatPersianNumber(delivery_counts.sent_24h)}</p>
           </div>
-          <div className="border border-border rounded-xl bg-surface p-4 space-y-1">
+          <div className="bg-surface p-4 space-y-1">
             <p className="text-xs text-ink-muted">در صف ارسال</p>
-            <p className="text-2xl font-extrabold text-ink">{formatPersianNumber(delivery_counts.pending)}</p>
+            <p className="text-xl font-bold text-ink">{formatPersianNumber(delivery_counts.pending)}</p>
           </div>
-          <div className="border border-border rounded-xl bg-surface p-4 space-y-1">
+          <div className="bg-surface p-4 space-y-1">
             <p className="text-xs text-ink-muted">در حال ارسال</p>
-            <p className="text-2xl font-extrabold text-warning">{formatPersianNumber(delivery_counts.sending)}</p>
+            <p className="text-xl font-bold text-warning">{formatPersianNumber(delivery_counts.sending)}</p>
           </div>
-          <div className="border border-border rounded-xl bg-surface p-4 space-y-1">
+          <div className="bg-surface p-4 space-y-1">
             <p className="text-xs text-ink-muted">ناموفق</p>
-            <p className={`text-2xl font-extrabold ${delivery_counts.failed > 0 ? 'text-danger' : 'text-ink'}`}>
+            <p className={`text-xl font-bold ${delivery_counts.failed > 0 ? 'text-danger' : 'text-ink'}`}>
               {formatPersianNumber(delivery_counts.failed)}
             </p>
           </div>
@@ -185,11 +185,11 @@ export default function AdminOperationsTab({
 
         {/* Failed / Stuck Deliveries */}
         <div className="border border-border rounded-xl bg-surface overflow-hidden">
-          <div className="px-4 py-3 border-b border-border bg-subtle/40 flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold text-ink">
+          <div className="px-4 py-3 border-b border-border bg-subtle/40 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-2">
+            <p className="text-xs font-semibold text-ink shrink-0">
               اعلان‌های ناموفق یا متوقف‌شده ({formatPersianNumber(failed_notifications.length)})
             </p>
-            <span className="text-[11px] text-ink-muted">
+            <span className="text-[11px] text-ink-muted leading-5">
               متن پیام‌های خصوصی کاربران برای حفظ حریم خصوصی نمایش داده نمی‌شود
             </span>
           </div>
@@ -206,11 +206,10 @@ export default function AdminOperationsTab({
                   className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="space-y-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="font-semibold text-ink">
-                        مخاطب: <bdi>{item.person_name || 'نامشخص'}</bdi>
-                      </span>
-                      <span aria-hidden="true" className="text-border-strong">·</span>
+                    <p className="text-xs font-semibold text-ink break-words">
+                      مخاطب: <bdi>{item.person_name || 'نامشخص'}</bdi>
+                    </p>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
                       <span className="text-ink-muted">
                         {SUBJECT_LABELS_FA[item.subject_type] || item.subject_type}
                       </span>
@@ -290,7 +289,7 @@ export default function AdminOperationsTab({
                           ({PUB_STATUS_LABELS_FA[ed.publication_status] || ed.publication_status})
                         </span>
                       </div>
-                      <p className="text-xs text-ink-muted tabular-nums">
+                      <p className="text-xs text-ink-muted tabular-nums break-words">
                         {formatPersianNumber(ed.flag_count)} گزارش باز
                         <span aria-hidden="true" className="mx-1.5 text-border-strong">·</span>
                         ثبت‌کننده: <bdi>{ed.submitter_name}</bdi>

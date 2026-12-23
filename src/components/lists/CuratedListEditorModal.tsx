@@ -16,6 +16,7 @@ import {
 import { PUBLICATION_STATUS_OPTIONS, SOURCE_LANGUAGE_OPTIONS } from '../../constants/editionConstants';
 import { SORT_OPTIONS, type SortOption } from '../../hooks/useSearch';
 import { parseFlexibleDigits } from '../../utils/bilingual';
+import { standardizePersianSpelling } from '../../utils/textUtils';
 
 interface CuratedListEditorModalProps {
   existingList?: CuratedList | null;
@@ -91,7 +92,7 @@ export default function CuratedListEditorModal({
     e.preventDefault();
     setError('');
 
-    const cleanTitle = title.trim();
+    const cleanTitle = standardizePersianSpelling(title);
     const cleanSlug = slugifyHint(slug);
     if (cleanTitle.length < 2) {
       setError('عنوان فهرست باید حداقل ۲ حرف باشد.');
@@ -110,8 +111,8 @@ export default function CuratedListEditorModal({
     const payload = {
       title: cleanTitle,
       slug: cleanSlug,
-      subtitle: subtitle.trim() || null,
-      description: description.trim() || null,
+      subtitle: standardizePersianSpelling(subtitle) || null,
+      description: standardizePersianSpelling(description) || null,
       category,
       list_type: listType,
       filter_params: listType === 'dynamic' ? filterParams : {},

@@ -236,23 +236,25 @@ body {
   color: var(--color-ink);
 }
 
-:lang(fa),
-:lang(ar) {
-  letter-spacing: 0 !important;
-  text-transform: none;
-  word-break: normal;
-  text-decoration-skip-ink: auto;
-  text-underline-offset: 0.25em;
-}
+@layer base {
+  :lang(fa),
+  :lang(ar) {
+    letter-spacing: 0 !important;
+    text-transform: none;
+    word-break: normal;
+    text-decoration-skip-ink: auto;
+    text-underline-offset: 0.25em;
+  }
 
-body:lang(fa),
-body:lang(ar) {
-  line-height: 1.75;
-}
+  body:lang(fa),
+  body:lang(ar) {
+    line-height: 1.75;
+  }
 
-input:not([type="checkbox"]):not([type="radio"]),
-select {
-  line-height: normal;
+  input:not([type="checkbox"]):not([type="radio"]),
+  select {
+    line-height: normal;
+  }
 }
 
 /* Ensure focused elements clear the 60px sticky top bar (WCAG 2.4.11 Focus Not Obscured) */

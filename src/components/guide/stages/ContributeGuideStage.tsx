@@ -18,7 +18,7 @@ type PhaseTab = 0 | 1 | 2;
 const PHASE_TABS: Array<{ id: PhaseTab; code: string; label: string }> = [
   { id: 0, code: 'فاز ۱', label: 'چاپی و کتاب' },
   { id: 1, code: 'فاز ۲', label: 'اجراشدهٔ چاپ‌نشده' },
-  { id: 2, code: 'فاز ۳', label: 'اجرا‌نشده و PDF' },
+  { id: 2, code: 'فاز ۳', label: 'اجرانشده و PDF' },
 ];
 
 export default function ContributeGuideStage({
@@ -210,7 +210,7 @@ export default function ContributeGuideStage({
           )}
 
           <p className="text-xs text-ink-muted leading-6">
-            حتی اگر متن هرگز به صورت کتاب چاپ نشده باشد، هویت اجرایی و مشخصات دراماتیک آن در آرشیو
+            حتی اگر متن هرگز به‌صورت کتاب چاپ نشده باشد، هویت اجرایی و مشخصات دراماتیک آن در آرشیو
             مستند می‌شود.
           </p>
         </div>
@@ -232,7 +232,7 @@ export default function ContributeGuideStage({
                 </div>
                 <div className="text-xs text-ink-muted">
                   {phase3Author ? `نویسنده: ${phase3Author} · ` : ''}
-                  نمایشنامهٔ اجرا‌نشده در کاتالوگ
+                  نمایشنامهٔ اجرانشده در کاتالوگ
                 </div>
               </div>
               {phase3Play.script_sample_path && (
@@ -250,9 +250,9 @@ export default function ContributeGuideStage({
           ) : (
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <div className="text-sm font-bold text-ink">ویترین متون اجرا‌نشده (فاز ۳)</div>
+                <div className="text-sm font-bold text-ink">ویترین متون اجرانشده (فاز ۳)</div>
                 <div className="text-xs text-ink-muted">
-                  هنوز اثر اجرا‌نشده‌ای ثبت نشده است — نویسندگان می‌توانند نخستین اثر را ثبت کنند.
+                  هنوز اثر اجرانشده‌ای ثبت نشده است — نویسندگان می‌توانند نخستین اثر را ثبت کنند.
                 </div>
               </div>
               <span className="inline-flex items-center gap-1 text-xs font-medium text-accent">

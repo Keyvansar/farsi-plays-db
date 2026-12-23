@@ -97,7 +97,7 @@ describe('Lending UI workflow', () => {
     fireEvent.click(availableRadio);
     expect(availableRadio).toHaveAttribute('aria-checked', 'true');
     fireEvent.keyDown(availableRadio, { key: 'ArrowLeft' });
-    expect(screen.getByRole('radio', { name: 'امانت داده شده' })).toHaveAttribute(
+    expect(screen.getByRole('radio', { name: 'امانت‌داده‌شده' })).toHaveAttribute(
       'aria-checked',
       'true'
     );
@@ -235,7 +235,7 @@ describe('Lending UI workflow', () => {
     expect(screen.getByRole('link', { name: 'مرگ یزدگرد' })).toHaveAttribute('href', '/play/ed-99');
     expect(screen.getByRole('button', { name: 'پاسخ به درخواست امانت' })).toBeInTheDocument();
 
-    const markLentBtn = screen.getByRole('button', { name: 'علامت به‌عنوان امانت داده شده' });
+    const markLentBtn = screen.getByRole('button', { name: 'علامت به‌عنوان امانت‌داده‌شده' });
     fireEvent.click(markLentBtn);
     await waitFor(() => {
       expect(mockUpdateEditionLendingStatus).toHaveBeenCalledWith({
@@ -243,7 +243,7 @@ describe('Lending UI workflow', () => {
         lendingStatus: 'lent',
       });
     });
-    expect(await screen.findByText('ثبت شد: امانت داده شده')).toBeInTheDocument();
+    expect(await screen.findByText('ثبت شد: امانت‌داده‌شده')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('tab', { name: /درخواست‌های ارسالی من/ }));
 

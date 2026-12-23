@@ -1,5 +1,9 @@
 import { supabase } from '../../lib/supabase';
-import { isValidHttpUrl, normalizeFarsi, normalizeLatinText } from '../../utils/textUtils';
+import {
+  isValidHttpUrl,
+  normalizeLatinText,
+  standardizePersianSpelling,
+} from '../../utils/textUtils';
 import { parseFlexibleDigits } from '../../utils/bilingual';
 
 export const requireSupabase = () => {
@@ -13,7 +17,7 @@ export const splitAndNormalizeCommaList = (str: string | null | undefined): stri
   if (!str) return [];
   return str
     .split(/[,،]/)
-    .map((s) => normalizeFarsi(s))
+    .map((s) => standardizePersianSpelling(s))
     .filter(Boolean);
 };
 
@@ -26,7 +30,7 @@ export const parseNullableInt = (val: string | null | undefined): number | null 
 export const isSafeHttpUrl = (url: string | null | undefined): boolean => isValidHttpUrl(url);
 
 export const normalizeOptionalText = (val: string | null | undefined): string | null => {
-  const normalized = normalizeFarsi(val);
+  const normalized = standardizePersianSpelling(val);
   return normalized || null;
 };
 

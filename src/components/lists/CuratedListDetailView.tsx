@@ -196,7 +196,7 @@ export default function CuratedListDetailView({ user, canModerate }: CuratedList
   if (detailQuery.isError || !list) {
     return (
       <main className="max-w-lg mx-auto py-16 text-center space-y-4" dir="rtl">
-        <h1 className="text-2xl font-bold text-ink">فهرست موردنظر یافت نشد</h1>
+        <h1 className="text-2xl font-bold text-ink">فهرست مورد نظر یافت نشد</h1>
         <p className="text-sm text-ink-muted">
           ممکن است این فهرست هنوز منتشر نشده باشد یا نشانی آن تغییر کرده باشد.
         </p>

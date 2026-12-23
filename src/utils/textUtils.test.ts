@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import {
   normalizeFarsi,
+  standardizePersianSpelling,
+  normalizeFarsiSearchKey,
+  normalizeFarsiCompactKey,
+  matchesFarsiSearch,
   normalizePublisherKey,
   canonicalizePublisher,
   parseNamesToArray,
@@ -85,6 +89,104 @@ describe('normalizeFarsi', () => {
   });
 });
 
+describe('standardizePersianSpelling', () => {
+  it('converts silent-heh ezafe variants (خانه‌ی / خانه ی / خانۀ) to خانهٔ', () => {
+    expect(standardizePersianSpelling('خانه‌ی برناردا آلبا')).toBe('خانهٔ برناردا آلبا');
+    expect(standardizePersianSpelling('خانه ی برناردا آلبا')).toBe('خانهٔ برناردا آلبا');
+    expect(standardizePersianSpelling('خانۀ برناردا آلبا')).toBe('خانهٔ برناردا آلبا');
+    expect(standardizePersianSpelling('خانه‌ی')).toBe('خانهٔ');
+    expect(standardizePersianSpelling('در حاشیه‌ی تاتر')).toBe('در حاشیهٔ تئاتر');
+  });
+
+  it('standardizes hamza words including موسسه, تایید, مسئله, مسئول, هیئت, تئاتر, رئیس, جزئیات', () => {
+    expect(standardizePersianSpelling('موسسه فرهنگی')).toBe('مؤسسه فرهنگی');
+    expect(standardizePersianSpelling('موسسه‌ی فرهنگی و هنری')).toBe('مؤسسهٔ فرهنگی و هنری');
+    expect(standardizePersianSpelling('موسسه ی فرهنگی')).toBe('مؤسسهٔ فرهنگی');
+    expect(standardizePersianSpelling('موسسات نمایشی')).toBe('مؤسسات نمایشی');
+    expect(standardizePersianSpelling('تایید و تائید نهایی')).toBe('تأیید و تأیید نهایی');
+    expect(standardizePersianSpelling('مساله‌ی اصلی و مسأله مهم')).toBe('مسئلهٔ اصلی و مسئله مهم');
+    expect(standardizePersianSpelling('مسوول و مسؤول فنی')).toBe('مسئول و مسئول فنی');
+    expect(standardizePersianSpelling('هیات داوران و هیأت تحریریه')).toBe('هیئت داوران و هیئت تحریریه');
+    expect(standardizePersianSpelling('تاتر و تآتر معاصر')).toBe('تئاتر و تئاتر معاصر');
+    expect(standardizePersianSpelling('رییس و جزییات اثر')).toBe('رئیس و جزئیات اثر');
+    expect(standardizePersianSpelling('تالیف مولفان و تاثیر موثر')).toBe('تألیف مؤلفان و تأثیر مؤثر');
+  });
+
+  it('standardizes compound forms, strips invalid ZWNJ after non-joining letters, and adds unambiguous tanvin', () => {
+    expect(standardizePersianSpelling('جستجو و جستجوی متن')).toBe('جست‌وجو و جست‌وجوی متن');
+    expect(standardizePersianSpelling('گفتگو با کارگردان')).toBe('گفت‌وگو با کارگردان');
+    expect(standardizePersianSpelling('زندگینامه‌ی نویسنده')).toBe('زندگی‌نامهٔ نویسنده');
+    expect(standardizePersianSpelling('کتاب\u200cخانه و نمایش\u200cنامه')).toBe('کتابخانه و نمایشنامه');
+    expect(standardizePersianSpelling('اجرا\u200cنشده و چاپ\u200cنشده')).toBe('اجرانشده و چاپ‌نشده');
+    expect(standardizePersianSpelling('لطفا قبلا و معمولا بررسی شود')).toBe('لطفاً قبلاً و معمولاً بررسی شود');
+  });
+
+  it('stays conservative and preserves literary phrases, suffixes, proper names, and Latin text', () => {
+    expect(standardizePersianSpelling('باغ وحش شیشه‌ای')).toBe('باغ وحش شیشه‌ای');
+    expect(standardizePersianSpelling('نمایشنامه‌ای تک‌پرده‌ای')).toBe('نمایشنامه‌ای تک‌پرده‌ای');
+    expect(standardizePersianSpelling('به یک نفر')).toBe('به یک نفر');
+    expect(standardizePersianSpelling('که یک روز آمد')).toBe('که یک روز آمد');
+    expect(standardizePersianSpelling('ماهی سیاه کوچولو')).toBe('ماهی سیاه کوچولو');
+    expect(standardizePersianSpelling('می ناب')).toBe('می ناب');
+    expect(standardizePersianSpelling('نگاهی به صورت ماه')).toBe('نگاهی به صورت ماه');
+    expect(standardizePersianSpelling('میرحسین موسوی')).toBe('میرحسین موسوی');
+    expect(standardizePersianSpelling('The House of Bernarda Alba')).toBe('The House of Bernarda Alba');
+    expect(standardizePersianSpelling('')).toBe('');
+    expect(standardizePersianSpelling(null)).toBe('');
+  });
+});
+
+describe('Persian orthographic-tolerant search matching', () => {
+  it('produces identical search keys across all spelling, ezafe, hamza, and ZWNJ variants', () => {
+    expect(normalizeFarsiSearchKey('موسسه')).toBe(normalizeFarsiSearchKey('مؤسسه'));
+    expect(normalizeFarsiSearchKey('موسسه‌ی فرهنگی')).toBe(normalizeFarsiSearchKey('مؤسسهٔ فرهنگی'));
+
+    const houseVariants = [
+      'خانهٔ برناردا آلبا',
+      'خانه‌ی برناردا آلبا',
+      'خانه ی برناردا آلبا',
+      'خانۀ برناردا آلبا',
+      'خانه برناردا آلبا',
+    ];
+    const houseKey = normalizeFarsiSearchKey(houseVariants[0]);
+    for (const variant of houseVariants) {
+      expect(normalizeFarsiSearchKey(variant)).toBe(houseKey);
+    }
+
+    expect(normalizeFarsiSearchKey('جستجو')).toBe(normalizeFarsiSearchKey('جست‌وجو'));
+    expect(normalizeFarsiSearchKey('جست و جو')).toBe(normalizeFarsiSearchKey('جست‌وجو'));
+    expect(normalizeFarsiSearchKey('گفتگو')).toBe(normalizeFarsiSearchKey('گفت‌وگو'));
+    expect(normalizeFarsiSearchKey('گفت و گو')).toBe(normalizeFarsiSearchKey('گفت‌وگو'));
+    expect(normalizeFarsiSearchKey('تایید')).toBe(normalizeFarsiSearchKey('تأیید'));
+    expect(normalizeFarsiSearchKey('تائید')).toBe(normalizeFarsiSearchKey('تأیید'));
+    expect(normalizeFarsiSearchKey('مسئله')).toBe(normalizeFarsiSearchKey('مساله'));
+    expect(normalizeFarsiSearchKey('مسئله')).toBe(normalizeFarsiSearchKey('مسأله'));
+    expect(normalizeFarsiSearchKey('مسئول')).toBe(normalizeFarsiSearchKey('مسوول'));
+    expect(normalizeFarsiSearchKey('مسئول')).toBe(normalizeFarsiSearchKey('مسؤول'));
+    expect(normalizeFarsiSearchKey('هیئت')).toBe(normalizeFarsiSearchKey('هیات'));
+    expect(normalizeFarsiSearchKey('هیئت')).toBe(normalizeFarsiSearchKey('هیأت'));
+    expect(normalizeFarsiSearchKey('تئاتر')).toBe(normalizeFarsiSearchKey('تاتر'));
+    expect(normalizeFarsiSearchKey('تئاتر')).toBe(normalizeFarsiSearchKey('تآتر'));
+    expect(normalizeFarsiSearchKey('زندگینامه')).toBe(normalizeFarsiSearchKey('زندگی‌نامه'));
+    expect(normalizeFarsiSearchKey('کتابخانه')).toBe(normalizeFarsiSearchKey('کتاب‌خانه'));
+  });
+
+  it('matches bidirectionally via matchesFarsiSearch including spacing differences', () => {
+    expect(matchesFarsiSearch('مؤسسهٔ فرهنگی و هنری', 'موسسه')).toBe(true);
+    expect(matchesFarsiSearch('موسسه فرهنگی و هنری', 'مؤسسهٔ')).toBe(true);
+    expect(matchesFarsiSearch('خانهٔ برناردا آلبا', 'خانه‌ی برناردا')).toBe(true);
+    expect(matchesFarsiSearch('خانهٔ برناردا آلبا', 'خانه ی برناردا')).toBe(true);
+    expect(matchesFarsiSearch('خانهٔ برناردا آلبا', 'خانۀ برناردا')).toBe(true);
+    expect(matchesFarsiSearch('خانهٔ برناردا آلبا', 'خانه برناردا')).toBe(true);
+    expect(matchesFarsiSearch('در جست‌وجوی زمان ازدست‌رفته', 'جستجو')).toBe(true);
+    expect(matchesFarsiSearch('در جستجوی زمان', 'جست‌وجو')).toBe(true);
+    expect(matchesFarsiSearch('کارگاه تئاتر تهران', 'تاتر')).toBe(true);
+    expect(matchesFarsiSearch('امیررضا کوهستانی', 'امیر رضا')).toBe(true);
+    expect(normalizeFarsiCompactKey('امیر رضا')).toBe(normalizeFarsiCompactKey('امیررضا'));
+    expect(matchesFarsiSearch('خانهٔ برناردا آلبا', 'مکبث')).toBe(false);
+  });
+});
+
 describe('joinNamesFromArray', () => {
   it('joins array with Persian comma and space', () => {
     expect(joinNamesFromArray(['بهرام بیضایی', 'اکبر رادی'])).toBe('بهرام بیضایی، اکبر رادی');
@@ -132,6 +234,7 @@ describe('publisher canonicalization', () => {
   it('unifies all Norooz Honar variants to نشر نوروز هنر', () => {
     expect(canonicalizePublisher('نشر نوروز هنر')).toBe('نشر نوروز هنر');
     expect(canonicalizePublisher('مؤسسهٔ فرهنگی و هنری نوروز هنر')).toBe('نشر نوروز هنر');
+    expect(canonicalizePublisher('موسسه‌ی فرهنگی و هنری نوروز هنر')).toBe('نشر نوروز هنر');
     expect(canonicalizePublisher('مؤسسه فرهنگی هنری نوروز هنر')).toBe('نشر نوروز هنر');
     expect(canonicalizePublisher('انتشارات فرهنگی هنری نوروز هنر')).toBe('نشر نوروز هنر');
     expect(canonicalizePublisher('انتشارات نوروز هنر')).toBe('نشر نوروز هنر');
@@ -164,11 +267,12 @@ describe('publisher canonicalization', () => {
     expect(canonicalizePublisher('اختران')).toBe('نشر اختران');
   });
 
-  it('applies fallback standard cleanly to unseen publishers and empty values', () => {
+  it('applies fallback standard and Persian orthography cleanly to unseen publishers and empty values', () => {
     expect(canonicalizePublisher('')).toBe('');
     expect(canonicalizePublisher('   ')).toBe('');
     expect(canonicalizePublisher('اطراف')).toBe('نشر اطراف');
     expect(canonicalizePublisher('مؤسسهٔ فرهنگی و هنری تستی')).toBe('نشر تستی');
     expect(canonicalizePublisher('دانشگاه تهران')).toBe('دانشگاه تهران');
+    expect(canonicalizePublisher('انتشارات خانه‌ی تاتر')).toBe('انتشارات خانهٔ تئاتر');
   });
 });

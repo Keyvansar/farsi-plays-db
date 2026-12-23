@@ -188,7 +188,7 @@ export default function DetailsGuideStage({
     if (!anthology) {
       return (
         <div className="rounded-xl border border-border bg-surface p-6 text-center text-xs text-ink-muted">
-          کتاب مجموعه‌نمایشنامه‌ای برای پیش‌نمایش در دسترس نیست.
+          کتاب مجموعه نمایشنامه‌ای برای پیش‌نمایش در دسترس نیست.
         </div>
       );
     }
@@ -226,7 +226,7 @@ export default function DetailsGuideStage({
               <BookOpen className="w-4 h-4" strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <div className="text-[11px] text-ink-muted">کتاب مجموعه‌نمایشنامه (آنتولوژی)</div>
+              <div className="text-[11px] text-ink-muted">کتاب مجموعه نمایشنامه (آنتولوژی)</div>
               <h4 className="text-sm font-extrabold text-ink mt-0.5">
                 <Link to={`/book/${anthology.id}`} className="hover:text-accent transition-colors">
                   {anthology.title_fa}

@@ -163,7 +163,7 @@ describe('GuideView', () => {
     expect(libraryTab).toHaveAttribute('aria-selected', 'true');
     expect(libraryTab).toHaveAttribute('tabindex', '0');
 
-    const searchTab = screen.getByRole('tab', { name: /جستجو و فیلترها/ });
+    const searchTab = screen.getByRole('tab', { name: /جست‌وجو و فیلترها/ });
     expect(searchTab).toHaveAttribute('aria-selected', 'false');
     expect(searchTab).toHaveAttribute('tabindex', '-1');
 

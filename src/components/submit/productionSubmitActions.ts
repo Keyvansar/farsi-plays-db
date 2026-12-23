@@ -1,4 +1,4 @@
-import { normalizeFarsi } from '../../utils/textUtils';
+import { standardizePersianSpelling } from '../../utils/textUtils';
 import type { ProductionItemFormData, StagedPlayFormData } from '../../schemas/stagedPlaySchema';
 import {
   isSafeHttpUrl,
@@ -16,8 +16,8 @@ export const buildProductionPayload = (item: ProductionItemFormData, index = 0) 
   cast_fa: splitAndNormalizeCommaList(item.cast_fa),
   crew: (item.crew || [])
     .map((member) => ({
-      role: normalizeFarsi(member.role),
-      name: normalizeFarsi(member.name),
+      role: standardizePersianSpelling(member.role),
+      name: standardizePersianSpelling(member.name),
     }))
     .filter((member) => Boolean(member.name))
     .slice(0, 50),
@@ -38,7 +38,7 @@ export const buildStagedPlayPayload = (formData: StagedPlayFormData) => {
     resolveOriginalYear(formData.original_year, formData.original_year_calendar, sourceLanguage);
 
   const play = {
-    title_fa: normalizeFarsi(formData.title_fa),
+    title_fa: standardizePersianSpelling(formData.title_fa),
     playwright_fa: splitAndNormalizeCommaList(formData.playwright_fa),
     playwright_latin: splitAndNormalizeLatinList(formData.playwright_latin),
     source_language: sourceLanguage,
@@ -57,7 +57,7 @@ export const buildStagedPlayPayload = (formData: StagedPlayFormData) => {
     duration_minutes: parseNullableInt(formData.duration_minutes),
     cast_age_groups: [] as string[],
     synopsis: normalizeOptionalText(formData.synopsis),
-    tags: (formData.tags || []).map((t) => normalizeFarsi(t)).filter(Boolean),
+    tags: (formData.tags || []).map((t) => standardizePersianSpelling(t)).filter(Boolean),
     submitter_name: normalizeOptionalText(formData.submitter_name),
   };
 

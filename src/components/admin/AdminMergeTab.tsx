@@ -261,7 +261,7 @@ export default function AdminMergeTab({ initialDraft, onMerged }: AdminMergeTabP
         </p>
 
         <div
-          className="flex items-center gap-1 p-1 bg-subtle rounded-lg w-fit max-w-full overflow-x-auto"
+          className="grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 bg-subtle rounded-lg w-full sm:w-auto max-w-full"
           role="group"
           aria-label="نوع رکورد برای ادغام"
         >
@@ -273,7 +273,7 @@ export default function AdminMergeTab({ initialDraft, onMerged }: AdminMergeTabP
                 type="button"
                 aria-pressed={active}
                 onClick={() => handleKindChange(item.key)}
-                className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 text-center transition-colors cursor-pointer ${
                   active ? 'bg-surface text-ink font-semibold shadow-sm' : 'text-ink-muted hover:text-ink'
                 }`}
               >

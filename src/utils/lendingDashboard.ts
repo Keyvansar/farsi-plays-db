@@ -1,5 +1,5 @@
 import { formatPersianYear } from './bilingual';
-import { joinNamesFromArray, normalizeFarsi } from './textUtils';
+import { joinNamesFromArray, matchesFarsiSearch } from './textUtils';
 import type {
   LendingStatus,
   PersonContactRequest,
@@ -163,7 +163,7 @@ export function filterAndSortCheckedOut(
   searchTerm: string,
   sortMode: LendingCheckoutSort
 ): CheckedOutCopyItem[] {
-  const q = normalizeFarsi(searchTerm).trim().toLowerCase();
+  const q = searchTerm.trim();
   const filtered = q
     ? items.filter(({ entry, matchedRequest }) => {
         const hay = [
@@ -175,10 +175,8 @@ export function filterAndSortCheckedOut(
           entry.personal_note || '',
           matchedRequest?.requester_name || '',
           matchedRequest?.requester_group || '',
-        ]
-          .join(' ')
-          .toLowerCase();
-        return normalizeFarsi(hay).includes(q);
+        ].join(' ');
+        return matchesFarsiSearch(hay, q);
       })
     : items;
 
@@ -198,7 +196,7 @@ export function filterOwnedInventory(
   statusFilter: LendingInventoryFilter,
   searchTerm: string
 ): UserLibraryEntry[] {
-  const q = normalizeFarsi(searchTerm).trim().toLowerCase();
+  const q = searchTerm.trim();
   return entries.filter((entry) => {
     const status = getEffectiveLendingStatus(entry);
     if (statusFilter !== 'all' && status !== statusFilter) return false;
@@ -210,10 +208,8 @@ export function filterOwnedInventory(
       entry.publisher || '',
       entry.lending_note || '',
       entry.personal_note || '',
-    ]
-      .join(' ')
-      .toLowerCase();
-    return normalizeFarsi(hay).includes(q);
+    ].join(' ');
+    return matchesFarsiSearch(hay, q);
   });
 }
 

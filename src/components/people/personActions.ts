@@ -1,5 +1,5 @@
 import { supabase } from '../../lib/supabase';
-import { normalizeFarsi } from '../../utils/textUtils';
+import { normalizeFarsi, standardizePersianSpelling } from '../../utils/textUtils';
 import type { PersonSocialLink } from '../../types';
 
 export interface PersonProfilePayload {
@@ -100,7 +100,7 @@ export function sanitizeSocialLinks(links: PersonSocialLink[]): {
     if (seenUrls.has(url)) continue;
     seenUrls.add(url);
     cleaned.push({
-      label: (label || 'پیوند').slice(0, 60),
+      label: (standardizePersianSpelling(label) || 'پیوند').slice(0, 60),
       url,
     });
     if (cleaned.length >= 8) break;
@@ -141,17 +141,21 @@ export async function savePersonProfileUnified(
     return { success: false, error: 'اتصال به پایگاه داده برقرار نیست.' };
   }
 
+  const cleanBio = standardizePersianSpelling(payload.bio) || null;
+  const cleanNationality = standardizePersianSpelling(payload.nationality) || null;
+  const cleanAwards = standardizePersianSpelling(payload.awards) || null;
+
   const { data, error } = await client.rpc('upsert_person_profile_unified', {
     p_person_name: personName,
-    p_bio: payload.bio?.trim() || null,
+    p_bio: cleanBio,
     p_birth_year: payload.birth_year?.trim() || null,
     p_death_year: payload.death_year?.trim() || null,
-    p_nationality: payload.nationality?.trim() || null,
+    p_nationality: cleanNationality,
     p_latin_name: payload.latin_name?.trim() || null,
     p_wikipedia_url: payload.wikipedia_url?.trim() || null,
     p_website_url: payload.website_url?.trim() || null,
     p_aliases: cleanAliases,
-    p_awards: payload.awards?.trim() || null,
+    p_awards: cleanAwards,
     p_social_links: cleanLinks,
   });
 
@@ -160,10 +164,10 @@ export async function savePersonProfileUnified(
     if (isRpcMissingError(error)) {
       const legacyRes = await client.rpc('upsert_person_profile_unified', {
         p_person_name: personName,
-        p_bio: payload.bio?.trim() || null,
+        p_bio: cleanBio,
         p_birth_year: payload.birth_year?.trim() || null,
         p_death_year: payload.death_year?.trim() || null,
-        p_nationality: payload.nationality?.trim() || null,
+        p_nationality: cleanNationality,
         p_latin_name: payload.latin_name?.trim() || null,
         p_wikipedia_url: payload.wikipedia_url?.trim() || null,
         p_website_url: payload.website_url?.trim() || null,
@@ -212,18 +216,18 @@ export async function submitPersonProfileSuggestion(
   const { data, error } = await client.rpc('submit_person_profile_suggestion', {
     p_person_name: personName,
     p_proposed: {
-      bio: payload.bio?.trim() || null,
+      bio: standardizePersianSpelling(payload.bio) || null,
       birth_year: payload.birth_year?.trim() || null,
       death_year: payload.death_year?.trim() || null,
-      nationality: payload.nationality?.trim() || null,
+      nationality: standardizePersianSpelling(payload.nationality) || null,
       latin_name: payload.latin_name?.trim() || null,
       wikipedia_url: payload.wikipedia_url?.trim() || null,
       website_url: payload.website_url?.trim() || null,
       aliases: cleanAliases,
-      awards: payload.awards?.trim() || null,
+      awards: standardizePersianSpelling(payload.awards) || null,
       social_links: cleanLinks,
     },
-    p_note: note.trim() || null,
+    p_note: standardizePersianSpelling(note) || null,
   });
 
   if (error) {

@@ -130,7 +130,7 @@ export default function LibraryTaxonomyFilters({
                       : 'bg-subtle text-ink hover:bg-accent-soft hover:text-accent'
                   }`}
                 >
-                  <bdi>{list.name}</bdi> ({formatPersianNumber(list.item_count)})
+                  <bdi>{list.name}</bdi> ({formatPersianNumber(list.item_count ?? 0)})
                 </button>
                 {active && (
                   <>
@@ -231,7 +231,7 @@ export default function LibraryTaxonomyFilters({
                   <span>
                     #<bdi>{tag.name}</bdi>
                   </span>{' '}
-                  <span className="opacity-70">({formatPersianNumber(tag.item_count)})</span>
+                  <span className="opacity-70">({formatPersianNumber(tag.item_count ?? 0)})</span>
                 </button>
                 {active && (
                   <>

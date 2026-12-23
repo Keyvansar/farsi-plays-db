@@ -4,7 +4,7 @@ import { RefreshCw } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { formatPersianNumber, mirrorHorizontalInRTL } from '../utils/bilingual';
-import { normalizeFarsi } from '../utils/textUtils';
+import { matchesFarsiSearch } from '../utils/textUtils';
 import { invalidateAccountQueries, invalidateCatalogQueries } from '../utils/cacheInvalidation';
 import {
   fetchPersonClaimsForModeration,
@@ -164,12 +164,12 @@ export default function ModerationView() {
       }
 
       if (errorCount === 0) {
-        toast.success(`${formatPersianNumber(successCount)} مورد با موفقیت تایید شد.`);
+        toast.success(`${formatPersianNumber(successCount)} مورد با موفقیت تأیید شد.`);
       } else if (successCount === 0) {
         const firstErr = results.find((r) => r.errorMessage)?.errorMessage;
-        toast.error(firstErr ? `خطا در تایید: ${firstErr}` : 'تایید موارد انتخاب‌شده ناموفق بود.');
+        toast.error(firstErr ? `خطا در تأیید: ${firstErr}` : 'تأیید موارد انتخاب‌شده ناموفق بود.');
       } else {
-        toast.warning(`${formatPersianNumber(successCount)} تایید شد، ${formatPersianNumber(errorCount)} خطا داشت.`);
+        toast.warning(`${formatPersianNumber(successCount)} تأیید شد، ${formatPersianNumber(errorCount)} خطا داشت.`);
       }
       setSelectedIds(new Set());
     },
@@ -342,17 +342,21 @@ export default function ModerationView() {
           ? []
           : submissions.filter((s) => s.action_type === activeTab);
 
-    const normQuery = normalizeFarsi(searchQuery.trim());
-    if (!normQuery) return byTab;
+    const queryRaw = searchQuery.trim();
+    if (!queryRaw) return byTab;
 
     return byTab.filter((sub) => {
       const meta = getSubmissionRowMeta(sub);
-      const haystack = normalizeFarsi(
-        [meta.rowTitle, meta.typeLabel, meta.fieldLabel, meta.submitterName, meta.submitterEmail]
-          .filter(Boolean)
-          .join(' ')
-      );
-      return haystack.includes(normQuery);
+      const haystack = [
+        meta.rowTitle,
+        meta.typeLabel,
+        meta.fieldLabel,
+        meta.submitterName,
+        meta.submitterEmail,
+      ]
+        .filter(Boolean)
+        .join(' ');
+      return matchesFarsiSearch(haystack, queryRaw);
     });
   }, [activeTab, searchQuery, submissions]);
 

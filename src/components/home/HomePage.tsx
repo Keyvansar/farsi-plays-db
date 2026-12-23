@@ -38,21 +38,21 @@ const SCOPE_OPTIONS: Array<{
     id: 'works',
     label: 'در آثار',
     shortLabel: 'آثار',
-    placeholderFull: 'جستجوی عنوان نمایشنامه…',
+    placeholderFull: 'جست‌وجوی عنوان نمایشنامه…',
     placeholderShort: 'عنوان نمایشنامه…',
   },
   {
     id: 'people',
     label: 'در پدیدآورندگان',
     shortLabel: 'پدیدآورندگان',
-    placeholderFull: 'جستجوی نام نمایشنامه‌نویس، مترجم یا کارگردان…',
+    placeholderFull: 'جست‌وجوی نام نمایشنامه‌نویس، مترجم یا کارگردان…',
     placeholderShort: 'نام پدیدآورنده…',
   },
   {
     id: 'publishers',
     label: 'در ناشران',
     shortLabel: 'ناشران',
-    placeholderFull: 'جستجوی نام انتشارات یا ناشر نمایشنامه…',
+    placeholderFull: 'جست‌وجوی نام انتشارات یا ناشر نمایشنامه…',
     placeholderShort: 'نام ناشر…',
   },
 ];
@@ -458,7 +458,7 @@ export default function HomePage() {
                   تازه وارد پایگاه شده‌اید؟
                 </div>
                 <p className="text-[11px] text-ink-muted leading-5 mt-0.5">
-                  در ۳ دقیقه با راهنمای تعاملی و روایت صوتی فارسی، امکانات جستجو، مقایسه و
+                  در ۳ دقیقه با راهنمای تعاملی و روایت صوتی فارسی، امکانات جست‌وجو، مقایسه و
                   کتابخانه را ببینید.
                 </p>
               </div>
@@ -529,32 +529,32 @@ export default function HomePage() {
             ) : null}
           </div>
 
-          <div className="pt-1.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-xs text-ink-muted">
+          <div className="pt-1 flex flex-wrap items-center justify-center gap-x-2.5 sm:gap-x-3 gap-y-0.5 text-xs text-ink-muted">
             <Link
               to="/guide"
-              className="hover:text-accent transition-colors whitespace-nowrap"
+              className="inline-flex items-center min-h-[32px] py-1 px-1 hover:text-accent transition-colors whitespace-nowrap"
             >
               راهنمای استفاده
             </Link>
-            <span aria-hidden="true" className="text-border-strong">·</span>
+            <span aria-hidden="true" className="hidden sm:inline text-border-strong">·</span>
             <button
               type="button"
               onClick={() => setInviteOpen(true)}
-              className="hover:text-accent transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center min-h-[32px] py-1 px-1 hover:text-accent transition-colors whitespace-nowrap cursor-pointer"
             >
               دعوت دوستان
             </button>
-            <span aria-hidden="true" className="text-border-strong">·</span>
+            <span aria-hidden="true" className="hidden sm:inline text-border-strong">·</span>
             <Link
               to="/stats"
-              className="hover:text-accent transition-colors whitespace-nowrap"
+              className="inline-flex items-center min-h-[32px] py-1 px-1 hover:text-accent transition-colors whitespace-nowrap"
             >
               آمار کاتالوگ
             </Link>
-            <span aria-hidden="true" className="text-border-strong">·</span>
+            <span aria-hidden="true" className="hidden sm:inline text-border-strong">·</span>
             <Link
               to="/about"
-              className="hover:text-accent transition-colors whitespace-nowrap"
+              className="inline-flex items-center min-h-[32px] py-1 px-1 hover:text-accent transition-colors whitespace-nowrap"
             >
               دربارهٔ پایگاه و راهنمای مشارکت
             </Link>

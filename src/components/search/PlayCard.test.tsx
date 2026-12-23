@@ -52,7 +52,7 @@ describe('PlayCard', () => {
 
   it('renders the verification badge if is_verified is true', () => {
     render(<PlayCard edition={mockEdition} onClick={vi.fn()} />);
-    expect(screen.getByText('تایید شده')).toBeInTheDocument();
+    expect(screen.getByText('تأییدشده')).toBeInTheDocument();
   });
 
   it('renders explicit unverified badge if is_verified is false', () => {

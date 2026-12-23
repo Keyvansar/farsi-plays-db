@@ -157,7 +157,7 @@ export default function SubmissionPayloadDetails({ submission }: { submission: P
         { key: 'nationality', label: 'ملیت' },
         { key: 'birth_year', label: 'سال تولد' },
         { key: 'death_year', label: 'سال درگذشت' },
-        { key: 'bio', label: 'زندگینامه' },
+        { key: 'bio', label: 'زندگی‌نامه' },
         { key: 'awards', label: 'جوایز و افتخارات' },
         { key: 'aliases', label: 'نام‌های جایگزین (Aliases)' },
         { key: 'wikipedia_url', label: 'ویکی‌پدیا', dir: 'ltr' },

@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { useFormContext, useFieldArray } from 'react-hook-form';
 import { ExternalLink, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { isValidHttpUrl, normalizeFarsi } from '../../utils/textUtils';
+import { isValidHttpUrl, standardizePersianSpelling } from '../../utils/textUtils';
 import {
   EXTERNAL_REF_SHORT_LABELS,
   EXTERNAL_REF_TYPE_OPTIONS,
@@ -53,7 +53,7 @@ export default function ExternalLinksSection({ lockedFields = {} }: ExternalLink
     }
 
     append({
-      title: normalizeFarsi(newLink.title ?? ''),
+      title: standardizePersianSpelling(newLink.title ?? ''),
       url: trimmedUrl,
       ref_type: newLink.ref_type,
     });

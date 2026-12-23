@@ -38,7 +38,7 @@ function ContactStatusLabel({ status }: { status: PersonContactRequest['status']
     return (
       <span className="inline-flex items-center gap-1 text-xs font-semibold text-success">
         <CheckCircle2 className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-        <span>پاسخ داده شده</span>
+        <span>پاسخ‌داده‌شده</span>
       </span>
     );
   }
@@ -46,7 +46,7 @@ function ContactStatusLabel({ status }: { status: PersonContactRequest['status']
     return (
       <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink-muted">
         <XCircle className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-        <span>رد شده</span>
+        <span>ردشده</span>
       </span>
     );
   }
@@ -139,7 +139,7 @@ export default function ContactRequestsSection({
         return next;
       });
       invalidateAccountQueries(queryClient);
-      toast.success('وضعیت نسخه به «امانت داده شده» تغییر کرد.');
+      toast.success('وضعیت نسخه به «امانت‌داده‌شده» تغییر کرد.');
     } catch (err) {
       toast.error(extractErrorMessage(err, 'خطا در تغییر وضعیت امانت نسخه'));
     } finally {
@@ -443,7 +443,7 @@ export default function ContactRequestsSection({
                           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
                             <span className="inline-flex items-center gap-1.5 font-semibold text-warning">
                               <Handshake className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-                              <span>ثبت شد: امانت داده شده</span>
+                              <span>ثبت شد: امانت‌داده‌شده</span>
                             </span>
                             <Link
                               to="/library?tab=lending"
@@ -463,7 +463,7 @@ export default function ContactRequestsSection({
                             <span>
                               {markingLentId === req.id
                                 ? 'در حال ثبت…'
-                                : 'علامت به‌عنوان امانت داده شده'}
+                                : 'علامت به‌عنوان امانت‌داده‌شده'}
                             </span>
                           </button>
                         )}
@@ -479,7 +479,7 @@ export default function ContactRequestsSection({
           <Send className="w-8 h-8 text-ink-muted/60 mx-auto" strokeWidth={1.5} aria-hidden="true" />
           <p className="text-sm font-medium text-ink">هنوز درخواست تماس یا امانتی ارسال نکرده‌اید.</p>
           <p className="text-xs text-ink-muted max-w-md mx-auto leading-relaxed">
-            در صفحهٔ نویسندگان و مترجمان تاییدشده می‌توانید «درخواست تماس» بفرستید و در صفحهٔ نمایشنامه‌های دارای نسخهٔ قابل امانت، درخواست امانت ثبت کنید.
+            در صفحهٔ نویسندگان و مترجمان تأییدشده می‌توانید «درخواست تماس» بفرستید و در صفحهٔ نمایشنامه‌های دارای نسخهٔ قابل امانت، درخواست امانت ثبت کنید.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 pt-1">
             <Link

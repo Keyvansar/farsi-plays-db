@@ -80,7 +80,7 @@ describe('ModerationView', () => {
 
     expect(await screen.findByText('هملت')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'تایید' }));
+    await user.click(screen.getByRole('button', { name: 'تأیید' }));
 
     await waitFor(() => {
       expect(rpcMock).toHaveBeenCalledWith('approve_pending_submission', { submission_id: 'sub-1' });

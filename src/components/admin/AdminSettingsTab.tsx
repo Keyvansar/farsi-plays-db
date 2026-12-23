@@ -154,7 +154,7 @@ export default function AdminSettingsTab({
   const handleSaveBanner = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (bannerDraft.enabled && !bannerDraft.message.trim()) {
-      toast.error('برای فعال‌کردن اعلان سراسری، متن پیام را وارد کنید.');
+      toast.error('برای فعال کردن اعلان سراسری، متن پیام را وارد کنید.');
       return;
     }
 
@@ -199,32 +199,32 @@ export default function AdminSettingsTab({
       <div
         role="group"
         aria-label="زیربخش‌های تنظیمات و ساختار"
-        className="inline-flex items-center gap-1 p-1 bg-subtle rounded-lg"
+        className="grid grid-cols-1 sm:inline-flex items-center gap-1 p-1 bg-subtle rounded-lg w-full sm:w-auto max-w-full"
       >
         <button
           type="button"
           aria-pressed={subView === 'platform'}
           onClick={() => setSubView('platform')}
-          className={`min-h-[40px] px-3.5 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+          className={`min-h-[40px] px-3.5 py-1.5 rounded-md text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
             subView === 'platform'
               ? 'bg-surface text-ink shadow-sm'
               : 'text-ink-muted hover:text-ink'
           }`}
         >
-          <SlidersHorizontal className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+          <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           <span>تنظیمات سامانه و اعلان سراسری</span>
         </button>
         <button
           type="button"
           aria-pressed={subView === 'taxonomy'}
           onClick={() => setSubView('taxonomy')}
-          className={`min-h-[40px] px-3.5 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+          className={`min-h-[40px] px-3.5 py-1.5 rounded-md text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
             subView === 'taxonomy'
               ? 'bg-surface text-ink shadow-sm'
               : 'text-ink-muted hover:text-ink'
           }`}
         >
-          <Tag className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+          <Tag className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           <span>برچسب‌های استاندارد و مراجع</span>
         </button>
       </div>
@@ -278,9 +278,9 @@ export default function AdminSettingsTab({
             مهاجرت تنظیمات و کنترل‌های جدید مدیریت هنوز اجرا نشده است
           </h3>
           <p className="text-xs text-ink-muted leading-6">
-            برای فعال‌شدن تنظیمات سامانه، اعلان سراسری و تعلیق کاربران، فایل مهاجرت زیر را روی Supabase اجرا کنید:
+            برای فعال شدن تنظیمات سامانه، اعلان سراسری و تعلیق کاربران، فایل مهاجرت زیر را روی Supabase اجرا کنید:
           </p>
-          <code dir="ltr" className="block w-fit px-3 py-1.5 rounded-lg bg-surface border border-border text-xs font-mono text-ink">
+          <code dir="ltr" className="block w-fit max-w-full overflow-x-auto break-all px-3 py-1.5 rounded-lg bg-surface border border-border text-xs font-mono text-ink">
             supabase/migrations/20261223020000_admin_controls_and_settings.sql
           </code>
         </div>
@@ -383,7 +383,7 @@ export default function AdminSettingsTab({
                     آستانهٔ مخفی‌سازی خودکار گزارش‌ها (۱ تا ۲۰)
                   </label>
                   <p className="text-xs text-ink-muted leading-6">
-                    تعداد گزارش از حساب‌های معتبر (تأییدشده با قدمت بیش از ۲۴ ساعت یا ناظران) که باعث مخفی‌شدن موقت اثر تأییدنشده می‌شود.
+                    تعداد گزارش از حساب‌های معتبر (تأییدشده با قدمت بیش از ۲۴ ساعت یا ناظران) که باعث مخفی شدن موقت اثر تأییدنشده می‌شود.
                   </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -435,7 +435,7 @@ export default function AdminSettingsTab({
                   <span>نمایش نوار اعلان برای همهٔ بازدیدکنندگان</span>
                 </label>
 
-                <div className="inline-flex items-center gap-1.5" role="group" aria-label="لحن نوار اعلان">
+                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="لحن نوار اعلان">
                   {(
                     [
                       { key: 'info', label: 'اطلاع‌رسانی' },
@@ -448,7 +448,7 @@ export default function AdminSettingsTab({
                       type="button"
                       aria-pressed={bannerDraft.tone === item.key}
                       onClick={() => updateBannerDraft((prev) => ({ ...prev, tone: item.key }))}
-                      className={`min-h-[34px] px-3 py-1 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
+                      className={`min-h-[34px] px-3 py-1 rounded-lg border text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
                         bannerDraft.tone === item.key
                           ? 'border-accent bg-accent-soft/60 text-accent font-semibold'
                           : 'border-border bg-subtle/40 text-ink-muted hover:text-ink'
@@ -466,7 +466,7 @@ export default function AdminSettingsTab({
                 </label>
                 <textarea
                   id="admin-banner-message"
-                  rows={2}
+                  rows={3}
                   maxLength={400}
                   value={bannerDraft.message}
                   onChange={(e) => updateBannerDraft((prev) => ({ ...prev, message: e.target.value }))}

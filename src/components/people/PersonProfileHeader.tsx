@@ -116,7 +116,7 @@ export default function PersonProfileHeader({
               {contactStatus?.is_claimed && (
                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-success">
                   <BadgeCheck className="w-4 h-4 shrink-0" strokeWidth={2} aria-hidden="true" />
-                  <span>عضو تاییدشده در سامانه</span>
+                  <span>عضو تأییدشده در سامانه</span>
                 </span>
               )}
             </div>
@@ -296,7 +296,7 @@ export default function PersonProfileHeader({
             </p>
           ) : (
             <p className="text-xs text-ink-muted">
-              زندگینامهٔ کوتاه و مشخصات عمومی برای{' '}
+              زندگی‌نامهٔ کوتاه و مشخصات عمومی برای{' '}
               <bdi className="font-semibold text-ink">{canonicalPersonName}</bdi> هنوز تکمیل نشده است.
             </p>
           )}

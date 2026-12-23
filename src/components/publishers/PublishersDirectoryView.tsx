@@ -7,7 +7,7 @@ import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { useSearchSuggestions } from '../../hooks/useSearchSuggestions';
 import { formatPersianNumber, formatPersianYear } from '../../utils/bilingual';
-import { normalizeFarsi } from '../../utils/textUtils';
+import { matchesFarsiSearch, normalizeFarsi } from '../../utils/textUtils';
 
 type PublisherSortKey = 'edition_count' | 'book_count' | 'latest_year' | 'name_asc' | 'name_desc';
 
@@ -67,7 +67,7 @@ async function fetchPublishersDirectory(
   }
 
   const map = new Map<string, Bucket>();
-  const qNorm = normalizeFarsi(search.trim()).toLowerCase();
+  const qRaw = search.trim();
 
   for (const row of (fallbackRows as Array<{
     id: string;
@@ -78,7 +78,7 @@ async function fetchPublishersDirectory(
     const raw = (row.publisher || '').trim();
     if (!raw) continue;
     const norm = normalizeFarsi(raw);
-    if (qNorm && !norm.toLowerCase().includes(qNorm)) continue;
+    if (qRaw && !matchesFarsiSearch(raw, qRaw)) continue;
 
     const existing: Bucket = map.get(norm) || {
       publisher_name: raw,

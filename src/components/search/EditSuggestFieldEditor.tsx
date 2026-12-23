@@ -5,7 +5,7 @@ import {
   PUBLICATION_STATUS_OPTIONS,
   SOURCE_LANGUAGE_OPTIONS,
 } from '../../constants/editionConstants';
-import { normalizeFarsi } from '../../utils/textUtils';
+import { standardizePersianSpelling } from '../../utils/textUtils';
 import { REF_TYPE_OPTIONS, type YearCalendarSelection } from './editSuggestHelpers';
 
 const FIELD_CONTROL_CLASS =
@@ -51,7 +51,7 @@ export default function EditSuggestFieldEditor({
   setSuggestedRefs,
 }: EditSuggestFieldEditorProps) {
   const addTagDraft = () => {
-    const clean = normalizeFarsi(tagDraft);
+    const clean = standardizePersianSpelling(tagDraft);
     if (clean && !suggestedTags.includes(clean)) {
       setSuggestedTags((prev) => [...prev, clean]);
     }

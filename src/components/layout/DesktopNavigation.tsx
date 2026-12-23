@@ -23,7 +23,7 @@ export default function DesktopNavigation({ pathname, isHomePage }: DesktopNavig
             aria-current={active ? 'page' : undefined}
             className={
               isHomePage
-                ? 'inline-flex items-center min-h-[38px] px-2.5 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap shrink-0 text-ink-muted hover:text-ink transition-colors duration-150'
+                ? 'inline-flex items-center min-h-[38px] px-2 xl:px-2.5 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap shrink-0 text-ink-muted hover:text-ink transition-colors duration-150'
                 : navLinkClass(active)
             }
           >
@@ -36,7 +36,7 @@ export default function DesktopNavigation({ pathname, isHomePage }: DesktopNavig
       })}
 
       <span
-        className={`h-4 w-px mx-1.5 shrink-0 ${
+        className={`h-4 w-px mx-1 xl:mx-1.5 shrink-0 ${
           isHomePage ? 'bg-border/70' : 'bg-border'
         }`}
         aria-hidden="true"
@@ -44,7 +44,7 @@ export default function DesktopNavigation({ pathname, isHomePage }: DesktopNavig
       <Link
         to="/submit"
         aria-current={submitActive ? 'page' : undefined}
-        className={`inline-flex items-center gap-1.5 min-h-[38px] px-2.5 py-1.5 rounded-lg text-sm whitespace-nowrap shrink-0 transition-colors duration-150 border border-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+        className={`inline-flex items-center gap-1.5 min-h-[38px] px-2 xl:px-2.5 py-1.5 rounded-lg text-sm whitespace-nowrap shrink-0 transition-colors duration-150 border border-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
           submitActive
             ? 'bg-accent-soft text-accent font-semibold'
             : isHomePage

@@ -212,7 +212,7 @@ export default function SubmitView({ user }: SubmitViewProps) {
         if (canModerate) {
           await insertNewEdition(p, existingWorkId);
           invalidateCatalogQueries(queryClient);
-          toast.success('نسخه جدید با موفقیت ثبت و تایید شد.');
+          toast.success('نسخه جدید با موفقیت ثبت و تأیید شد.');
         } else {
           await queueNewEdition(p, existingWorkId, user);
           invalidateModerationQueries(queryClient);
@@ -231,7 +231,7 @@ export default function SubmitView({ user }: SubmitViewProps) {
       } else if (canModerate) {
         await insertDirectly(p);
         invalidateCatalogQueries(queryClient);
-        toast.success('اثر با موفقیت ثبت و تایید شد.');
+        toast.success('اثر با موفقیت ثبت و تأیید شد.');
       } else {
         if (!supabase) throw new Error('اتصال به پایگاه داده برقرار نیست');
         const { error: qErr } = await supabase.from('pending_submissions').insert({
@@ -241,7 +241,7 @@ export default function SubmitView({ user }: SubmitViewProps) {
         });
         if (qErr) throw qErr;
         invalidateModerationQueries(queryClient);
-        toast.success('اثر شما برای بررسی ثبت شد. پس از تایید ویراستاران منتشر خواهد شد.');
+        toast.success('اثر شما برای بررسی ثبت شد. پس از تأیید ویراستاران منتشر خواهد شد.');
       }
 
       setLastSubmitTime(Date.now());
@@ -278,7 +278,7 @@ export default function SubmitView({ user }: SubmitViewProps) {
         <p className="text-sm text-ink-muted mb-5">
           {user
             ? 'نوع اثر را انتخاب کنید و اطلاعات را وارد نمایید. فیلدهای ستاره‌دار الزامی هستند.'
-            : 'شما به عنوان مهمان ثبت می‌کنید؛ اثر پس از بررسی ویراستاران منتشر خواهد شد.'}
+            : 'شما به‌عنوان مهمان ثبت می‌کنید؛ اثر پس از بررسی ویراستاران منتشر خواهد شد.'}
         </p>
 
         {!user && !publicSettings.guestSubmissionsEnabled && (

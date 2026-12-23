@@ -22,7 +22,7 @@ export default function PlayCardHeader({ edition, work, onClick }: PlayCardHeade
   const sourceLangLabel = getSourceLanguageLabel(work.source_language);
   const isStagedUnpublished = edition.publication_status === 'staged_unpublished';
   const isUnproduced = edition.publication_status === 'unproduced';
-  const statusText = edition.is_verified ? 'تایید شده' : 'تأییدنشده';
+  const statusText = edition.is_verified ? 'تأییدشده' : 'تأییدنشده';
   const writtenYearLabel = formatWrittenYear(
     edition.original_year,
     work.source_language,
@@ -37,7 +37,7 @@ export default function PlayCardHeader({ edition, work, onClick }: PlayCardHeade
     <div className="mb-3">
       {/* Tier 1 Primary: Title + verification indicator | Source language, written year & status */}
       <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1.5 sm:gap-3">
-        <div className="flex items-center gap-2 flex-wrap min-w-0">
+        <div className="min-w-0">
           <h3 className="text-lg sm:text-[1.2rem] font-extrabold leading-snug text-ink text-balance transition-colors duration-150 line-clamp-3 break-words">
             <button
               type="button"
@@ -50,27 +50,27 @@ export default function PlayCardHeader({ edition, work, onClick }: PlayCardHeade
               <span className="editorial-title-text">
                 <bdi>{edition.title_fa}</bdi>
               </span>
+              {edition.is_verified ? (
+                <span
+                  title={statusText}
+                  aria-label={statusText}
+                  className="inline-flex items-center justify-center align-middle ms-1.5 text-success"
+                >
+                  <CheckCircle2 className="w-4 h-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  <span className="sr-only">{statusText}</span>
+                </span>
+              ) : (
+                <span
+                  title="ثبت‌شده توسط مشارکت‌کننده — در انتظار بررسی ویراستاران"
+                  aria-label={statusText}
+                  className="inline-flex items-center gap-1 align-middle ms-2 text-xs font-semibold text-warning"
+                >
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  <span>تأییدنشده</span>
+                </span>
+              )}
             </button>
           </h3>
-          {edition.is_verified ? (
-            <span
-              title={statusText}
-              aria-label={statusText}
-              className="inline-flex items-center justify-center shrink-0 text-success"
-            >
-              <CheckCircle2 className="w-4 h-4 shrink-0" strokeWidth={2} aria-hidden="true" />
-              <span className="sr-only">{statusText}</span>
-            </span>
-          ) : (
-            <span
-              title="ثبت‌شده توسط مشارکت‌کننده — در انتظار بررسی ویراستاران"
-              aria-label={statusText}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-warning shrink-0"
-            >
-              <AlertTriangle className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-              <span>تأییدنشده</span>
-            </span>
-          )}
         </div>
 
         {hasTopEndMeta && (

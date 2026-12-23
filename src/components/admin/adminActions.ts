@@ -351,7 +351,7 @@ export async function searchAdminMergeCandidates(
   if (error) throw error;
   const result = (data || {}) as { success?: boolean; items?: MergeCandidateItem[]; error?: string };
   if (result.success === false) {
-    throw new Error(result.error || 'جستجوی رکوردها ناموفق بود.');
+    throw new Error(result.error || 'جست‌وجوی رکوردها ناموفق بود.');
   }
   return result.items || [];
 }

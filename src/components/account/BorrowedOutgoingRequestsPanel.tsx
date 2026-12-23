@@ -11,13 +11,13 @@ function RequestStatusText({ status }: { status: PersonContactRequest['status'] 
     return (
       <span className="inline-flex items-center gap-1 text-xs font-semibold text-success whitespace-nowrap">
         <CheckCircle2 className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-        <span>پاسخ داده شده</span>
+        <span>پاسخ‌داده‌شده</span>
       </span>
     );
   }
   if (status === 'declined') {
     return (
-      <span className="text-xs font-semibold text-ink-muted whitespace-nowrap">رد شده</span>
+      <span className="text-xs font-semibold text-ink-muted whitespace-nowrap">ردشده</span>
     );
   }
   return (
@@ -86,9 +86,9 @@ export default function BorrowedOutgoingRequestsPanel({
           {(
             [
               { id: 'all', label: 'همه' },
-              { id: 'responded', label: 'پاسخ داده شده' },
+              { id: 'responded', label: 'پاسخ‌داده‌شده' },
               { id: 'pending', label: 'در انتظار پاسخ' },
-              { id: 'declined', label: 'رد شده' },
+              { id: 'declined', label: 'ردشده' },
             ] as const
           ).map((opt) => {
             const active = requestFilter === opt.id;

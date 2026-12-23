@@ -179,7 +179,7 @@ export default function DuplicateWarning({
             />
             <span className="text-sm text-ink">
               <strong className="text-warning">تکمیل رکورد:</strong> فیلدهای خالی اثر موجود را تکمیل می‌کنم.
-              فیلدهای پُر شده قفل می‌شوند و فقط فیلدهای خالی قابل ویرایش هستند.
+              فیلدهای پُرشده قفل می‌شوند و فقط فیلدهای خالی قابل ویرایش هستند.
             </span>
           </label>
 

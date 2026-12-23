@@ -143,9 +143,9 @@ describe('EditModal', () => {
     await user.type(synopsisField, 'خلاصه ویرایش‌شده توسط مدیر');
 
     await user.click(screen.getByRole('button', { name: /پیش‌نمایش/ }));
-    expect(await screen.findByText('تایید تغییرات')).toBeInTheDocument();
+    expect(await screen.findByText('تأیید تغییرات')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'تایید و اعمال تغییرات' }));
+    await user.click(screen.getByRole('button', { name: 'تأیید و اعمال تغییرات' }));
 
     await waitFor(() => {
       expect(mockRpc).toHaveBeenCalledWith(
@@ -175,7 +175,7 @@ describe('EditModal', () => {
     await user.type(synopsisField, 'تغییر خلاصه روی رکورد قدیمی');
 
     await user.click(screen.getByRole('button', { name: /پیش‌نمایش/ }));
-    expect(await screen.findByText('تایید تغییرات')).toBeInTheDocument();
+    expect(await screen.findByText('تأیید تغییرات')).toBeInTheDocument();
   });
 
   it('displays the actual Supabase PostgrestError message instead of [object Object] on RPC failure', async () => {
@@ -202,7 +202,7 @@ describe('EditModal', () => {
     await user.type(synopsisField, 'تغییر برای تست خطای سرور');
 
     await user.click(screen.getByRole('button', { name: /پیش‌نمایش/ }));
-    await user.click(await screen.findByRole('button', { name: 'تایید و اعمال تغییرات' }));
+    await user.click(await screen.findByRole('button', { name: 'تأیید و اعمال تغییرات' }));
 
     await waitFor(() => {
       expect(mockToastError).toHaveBeenCalledWith(

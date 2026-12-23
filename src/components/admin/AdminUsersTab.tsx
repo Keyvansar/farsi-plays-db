@@ -289,8 +289,8 @@ export default function AdminUsersTab({
             type="search"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="جستجو بر اساس نام، ایمیل یا شهر…"
-            aria-label="جستجو در کاربران"
+            placeholder="جست‌وجو بر اساس نام، ایمیل یا شهر…"
+            aria-label="جست‌وجو در کاربران"
             className="w-full min-h-[40px] ps-9 pe-3 py-1.5 rounded-lg border border-border-strong bg-canvas text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           />
         </div>
@@ -340,7 +340,7 @@ export default function AdminUsersTab({
               type="button"
               aria-pressed={active}
               onClick={() => onRoleFilterChange(item.key)}
-              className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer tabular-nums ${
+              className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer tabular-nums ${
                 active ? 'bg-surface text-ink font-semibold shadow-sm' : 'text-ink-muted hover:text-ink'
               }`}
             >
@@ -384,125 +384,162 @@ export default function AdminUsersTab({
           )}
         </div>
       ) : (
-        <div className="border border-border rounded-xl bg-surface overflow-x-auto">
-          <table className="w-full text-start border-collapse min-w-[740px]">
-            <thead>
-              <tr className="border-b border-border bg-subtle/40 text-xs font-semibold text-ink-muted">
-                <th className="py-3 px-4 text-start">کاربر</th>
-                <th className="py-3 px-3 text-start">نقش و وضعیت</th>
-                <th className="py-3 px-3 text-start">مشارکت‌ها</th>
-                <th className="py-3 px-3 text-start">عضویت</th>
-                <th className="py-3 px-3 text-start">آخرین ورود</th>
-                <th className="py-3 px-4 text-end">اقدام</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border text-sm">
-              {users.map((u) => {
-                const isSelf = u.user_id === currentUserId;
-                const isSuspended = Boolean(u.is_suspended);
-                const canSuspend = !isSelf && u.role !== 'admin';
-                return (
-                  <tr
-                    key={u.user_id}
-                    className={`hover:bg-subtle/35 transition-colors ${isSuspended ? 'bg-danger-soft/20' : ''}`}
-                  >
-                    <td className="py-3 px-4">
-                      <div className="font-semibold text-ink flex items-center gap-1.5 flex-wrap">
-                        <bdi>{u.display_name}</bdi>
+        <div className="border border-border rounded-xl bg-surface overflow-hidden">
+          <div
+            className="hidden md:grid md:grid-cols-[minmax(0,1.55fr)_84px_minmax(0,1fr)_116px_auto] items-center gap-3 px-4 py-3 border-b border-border bg-subtle/40 text-xs font-semibold text-ink-muted"
+            aria-hidden="true"
+          >
+            <span>کاربر</span>
+            <span>نقش</span>
+            <span>مشارکت‌ها</span>
+            <span>عضویت / ورود</span>
+            <span className="text-end">اقدام</span>
+          </div>
+
+          <ul className="divide-y divide-border text-sm">
+            {users.map((u) => {
+              const isSelf = u.user_id === currentUserId;
+              const isSuspended = Boolean(u.is_suspended);
+              const canSuspend = !isSelf && u.role !== 'admin';
+              const joinedLabel = u.created_at
+                ? new Date(u.created_at).toLocaleDateString('fa-IR')
+                : '—';
+              const lastSignInLabel = u.last_sign_in_at
+                ? new Date(u.last_sign_in_at).toLocaleDateString('fa-IR')
+                : '—';
+
+              return (
+                <li
+                  key={u.user_id}
+                  className={`px-4 py-3.5 grid grid-cols-1 md:grid-cols-[minmax(0,1.55fr)_84px_minmax(0,1fr)_116px_auto] items-start md:items-center gap-2.5 md:gap-3 hover:bg-subtle/35 transition-colors ${
+                    isSuspended ? 'bg-danger-soft/20' : ''
+                  }`}
+                >
+                  {/* Identity */}
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center justify-between gap-2 md:block">
+                      <div className="font-semibold text-ink flex items-center gap-1.5 flex-wrap min-w-0">
+                        <bdi className="break-words">{u.display_name}</bdi>
                         {isSelf && (
-                          <span className="text-xs font-normal text-ink-muted">(شما)</span>
+                          <span className="text-xs font-normal text-ink-muted shrink-0">(شما)</span>
                         )}
                         {isSuspended && (
-                          <span className="text-[11px] font-semibold text-danger">
+                          <span className="text-[11px] font-semibold text-danger shrink-0">
                             · معلق‌شده
                           </span>
                         )}
                       </div>
-                      <div className="text-xs text-ink-muted break-all">
-                        <bdi dir="ltr">{u.email}</bdi>
-                        {u.city && (
-                          <>
-                            <span aria-hidden="true" className="mx-1.5 text-border-strong">·</span>
-                            <span>{u.city}</span>
-                          </>
-                        )}
-                      </div>
-                      {isSuspended && (u.suspended_reason || u.suspended_expires_at) && (
-                        <div className="text-[11px] text-danger/90 mt-1 space-x-reverse space-x-1.5">
-                          {u.suspended_reason && <span>دلیل: {u.suspended_reason}</span>}
-                          {u.suspended_expires_at && (
-                            <span className="tabular-nums">
-                              (تا {new Date(u.suspended_expires_at).toLocaleDateString('fa-IR')})
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </td>
-                    <td className="py-3 px-3 whitespace-nowrap">
-                      <span className={`text-xs ${ROLE_TEXT_CLASSES[u.role] || 'text-ink-muted'}`}>
+
+                      <span
+                        className={`md:hidden text-xs whitespace-nowrap shrink-0 ${
+                          ROLE_TEXT_CLASSES[u.role] || 'text-ink-muted'
+                        }`}
+                      >
                         {ROLE_LABELS_FA[u.role] || u.role}
                       </span>
-                    </td>
-                    <td className="py-3 px-3 text-xs text-ink-muted tabular-nums whitespace-nowrap">
-                      <span>{formatPersianNumber(u.submissions_total)} درخواست</span>
-                      <span aria-hidden="true" className="mx-1.5 text-border-strong">·</span>
-                      <span>{formatPersianNumber(u.edits_total)} ویرایش</span>
-                      {u.approved_claims > 0 && (
+                    </div>
+
+                    <div className="text-xs text-ink-muted flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 min-w-0">
+                      <bdi dir="ltr" className="break-all">
+                        {u.email}
+                      </bdi>
+                      {u.city && (
                         <>
-                          <span aria-hidden="true" className="mx-1.5 text-border-strong">·</span>
-                          <span className="text-success font-medium">
-                            {formatPersianNumber(u.approved_claims)} پروفایل متصل
-                          </span>
+                          <span aria-hidden="true" className="text-border-strong">·</span>
+                          <span>{u.city}</span>
                         </>
                       )}
-                    </td>
-                    <td className="py-3 px-3 text-xs text-ink-muted tabular-nums whitespace-nowrap">
-                      {u.created_at ? new Date(u.created_at).toLocaleDateString('fa-IR') : '—'}
-                    </td>
-                    <td className="py-3 px-3 text-xs text-ink-muted tabular-nums whitespace-nowrap">
-                      {u.last_sign_in_at ? new Date(u.last_sign_in_at).toLocaleDateString('fa-IR') : '—'}
-                    </td>
-                    <td className="py-3 px-4 text-end whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1.5 justify-end">
-                        <button
-                          type="button"
-                          onClick={() => openRoleModal(u)}
-                          className="min-h-[40px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface text-xs font-semibold text-ink hover:border-accent hover:text-accent inline-flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <Shield className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-                          <span>تغییر نقش</span>
-                        </button>
+                    </div>
 
-                        {canSuspend && (
-                          <button
-                            type="button"
-                            onClick={() => openSuspendModal(u)}
-                            className={`min-h-[40px] px-3 py-1.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-                              isSuspended
-                                ? 'border-success/40 bg-success-soft/40 text-success hover:bg-success-soft/70'
-                                : 'border-border-strong bg-surface text-danger hover:border-danger hover:bg-danger-soft/40'
-                            }`}
-                          >
-                            {isSuspended ? (
-                              <>
-                                <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-                                <span>رفع تعلیق</span>
-                              </>
-                            ) : (
-                              <>
-                                <Ban className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-                                <span>تعلیق</span>
-                              </>
-                            )}
-                          </button>
+                    {isSuspended && (u.suspended_reason || u.suspended_expires_at) && (
+                      <div className="text-[11px] text-danger/90 mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 break-words">
+                        {u.suspended_reason && <span>دلیل: {u.suspended_reason}</span>}
+                        {u.suspended_expires_at && (
+                          <span className="tabular-nums shrink-0">
+                            (تا {new Date(u.suspended_expires_at).toLocaleDateString('fa-IR')})
+                          </span>
                         )}
                       </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                    )}
+                  </div>
+
+                  {/* Role (desktop column) */}
+                  <div className="hidden md:block whitespace-nowrap">
+                    <span className={`text-xs ${ROLE_TEXT_CLASSES[u.role] || 'text-ink-muted'}`}>
+                      {ROLE_LABELS_FA[u.role] || u.role}
+                    </span>
+                  </div>
+
+                  {/* Activity */}
+                  <div className="text-xs text-ink-muted tabular-nums flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 min-w-0">
+                    <span className="whitespace-nowrap">
+                      {formatPersianNumber(u.submissions_total)} درخواست
+                    </span>
+                    <span aria-hidden="true" className="text-border-strong">·</span>
+                    <span className="whitespace-nowrap">
+                      {formatPersianNumber(u.edits_total)} ویرایش
+                    </span>
+                    {u.approved_claims > 0 && (
+                      <>
+                        <span aria-hidden="true" className="text-border-strong">·</span>
+                        <span className="text-success font-medium whitespace-nowrap">
+                          {formatPersianNumber(u.approved_claims)} پروفایل متصل
+                        </span>
+                      </>
+                    )}
+                  </div>
+
+                  {/* Dates (compact 2-line on desktop, inline on mobile) */}
+                  <div className="text-[11px] sm:text-xs text-ink-muted tabular-nums flex flex-wrap md:flex-col gap-x-2.5 gap-y-0.5">
+                    <span className="whitespace-nowrap">
+                      <span className="text-ink-muted/80">عضویت: </span>
+                      {joinedLabel}
+                    </span>
+                    <span className="whitespace-nowrap">
+                      <span className="text-ink-muted/80">ورود: </span>
+                      {lastSignInLabel}
+                    </span>
+                  </div>
+
+                  {/* Actions */}
+                  <div className="flex flex-wrap items-center gap-1.5 md:justify-end pt-1 md:pt-0">
+                    <button
+                      type="button"
+                      onClick={() => openRoleModal(u)}
+                      className="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-border-strong bg-surface text-xs font-semibold text-ink hover:border-accent hover:text-accent inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <Shield className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                      <span>تغییر نقش</span>
+                    </button>
+
+                    {canSuspend && (
+                      <button
+                        type="button"
+                        onClick={() => openSuspendModal(u)}
+                        className={`min-h-[38px] px-2.5 py-1.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+                          isSuspended
+                            ? 'border-success/40 bg-success-soft/40 text-success hover:bg-success-soft/70'
+                            : 'border-border-strong bg-surface text-danger hover:border-danger hover:bg-danger-soft/40'
+                        }`}
+                      >
+                        {isSuspended ? (
+                          <>
+                            <RotateCcw className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                            <span>رفع تعلیق</span>
+                          </>
+                        ) : (
+                          <>
+                            <Ban className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                            <span>تعلیق</span>
+                          </>
+                        )}
+                      </button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         </div>
       )}
 
@@ -551,8 +588,8 @@ export default function AdminUsersTab({
         >
           <form onSubmit={handleSaveRole} className="p-6 space-y-4">
             <div className="text-xs text-ink-muted space-y-0.5">
-              <p>
-                ایمیل: <bdi dir="ltr" className="text-ink font-medium">{editingUser.email}</bdi>
+              <p className="break-words">
+                ایمیل: <bdi dir="ltr" className="text-ink font-medium break-all">{editingUser.email}</bdi>
               </p>
               <p>
                 نقش فعلی:{' '}
@@ -607,7 +644,7 @@ export default function AdminUsersTab({
               </div>
               {editingUser.user_id === currentUserId && (
                 <p className="text-xs text-ink-muted">
-                  برای جلوگیری از قفل‌شدن صفحهٔ مدیریت، کاهش نقش خودتان غیرفعال است.
+                  برای جلوگیری از قفل شدن صفحهٔ مدیریت، کاهش نقش خودتان غیرفعال است.
                 </p>
               )}
             </fieldset>
@@ -667,7 +704,7 @@ export default function AdminUsersTab({
                 </>
               ) : (
                 <>
-                  با تعلیق این حساب (<bdi dir="ltr" className="text-ink font-medium">{suspendingUser.email}</bdi>)،
+                  با تعلیق این حساب (<bdi dir="ltr" className="text-ink font-medium break-all">{suspendingUser.email}</bdi>)،
                   امکان ثبت درخواست، گزارش خطا و ارتباط امن مسدود شده و نشست‌های فعال آن لغو می‌شوند.
                 </>
               )}
@@ -728,7 +765,7 @@ export default function AdminUsersTab({
                 className={`flex-1 min-h-[42px] px-4 py-2 rounded-lg text-sm font-semibold disabled:opacity-50 cursor-pointer ${
                   suspendingUser.is_suspended
                     ? 'bg-accent hover:bg-accent-hover text-accent-fg'
-                    : 'bg-danger hover:opacity-90 text-white'
+                    : 'bg-danger hover:opacity-90 text-accent-fg'
                 }`}
               >
                 {savingSuspension

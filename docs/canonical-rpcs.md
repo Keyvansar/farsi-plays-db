@@ -3,7 +3,7 @@
 > Auto-generated from `supabase/migrations/*.sql` by `node scripts/generate-canonical-rpc-index.mjs`.
 > Use this index to locate the **latest active definition** of any RPC or trigger function without grepping across all migrations.
 
-- **Total migrations scanned:** 80
+- **Total migrations scanned:** 81
 - **Active `public.*` functions:** 134
 - **SECURITY DEFINER functions:** 110
 
@@ -111,7 +111,7 @@
 | `public.merge_taxonomy_tags` | 1 | `20261217020000_taxonomy_standardization.sql` | `supabase/migrations/20261217020000_taxonomy_standardization.sql` | SECURITY DEFINER |
 | `public.moderate_flagged_edition` | 1 | `20261212030000_sprint3_phase2_productions_and_trust.sql` | `supabase/migrations/20261212030000_sprint3_phase2_productions_and_trust.sql` | SECURITY DEFINER |
 | `public.normalize_farsi_compact_key` | 1 | `20261213040000_fix_collections_and_fuzzy_search.sql` | `supabase/migrations/20261213040000_fix_collections_and_fuzzy_search.sql` | INVOKER |
-| `public.normalize_farsi_search_key` | 1 | `20261209040000_farsi_search_key_and_fuzzy_suggestions.sql` | `supabase/migrations/20261209040000_farsi_search_key_and_fuzzy_suggestions.sql` | INVOKER |
+| `public.normalize_farsi_search_key` | 2 | `20261209040000_farsi_search_key_and_fuzzy_suggestions.sql` | `supabase/migrations/20261223030000_persian_orthography_search_parity.sql` | INVOKER |
 | `public.normalize_farsi_text` | 2 | `20260822194312_remote_schema.sql` | `supabase/migrations/20261205140000_work_title_en_and_playwright_latin.sql` | INVOKER |
 | `public.normalize_production_fields` | 2 | `20261212030000_sprint3_phase2_productions_and_trust.sql` | `supabase/migrations/20261213020000_production_cast_and_crew.sql` | INVOKER |
 | `public.normalize_publisher_key` | 2 | `20261209020000_canonicalize_publishers.sql` | `supabase/migrations/20261214020000_seed_publishers_and_import_bidgol_mahi_elmi.sql` | INVOKER |

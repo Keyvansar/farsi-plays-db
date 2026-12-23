@@ -30,25 +30,25 @@ export const MERGE_KIND_ITEMS: MergeKindMeta[] = [
     key: 'edition',
     label: 'نمایشنامه‌ها و نسخه‌ها',
     countUnit: 'اجرا',
-    searchHint: 'جستجو با عنوان فارسی، عنوان اصلی، نویسنده، ناشر یا شابک…',
+    searchHint: 'جست‌وجو با عنوان فارسی، عنوان اصلی، نویسنده، ناشر یا شابک…',
   },
   {
     key: 'book',
     label: 'کتاب‌ها',
     countUnit: 'نمایشنامه',
-    searchHint: 'جستجو با عنوان کتاب، ناشر یا شابک…',
+    searchHint: 'جست‌وجو با عنوان کتاب، ناشر یا شابک…',
   },
   {
     key: 'publisher',
     label: 'ناشران',
     countUnit: 'رکورد',
-    searchHint: 'جستجو با نام ناشر…',
+    searchHint: 'جست‌وجو با نام ناشر…',
   },
   {
     key: 'person',
     label: 'پدیدآورندگان',
     countUnit: 'ارجاع',
-    searchHint: 'جستجو با نام نویسنده، مترجم یا کارگردان…',
+    searchHint: 'جست‌وجو با نام نویسنده، مترجم یا کارگردان…',
   },
 ];
 

@@ -9,7 +9,11 @@ import {
   SOURCE_LANGUAGE_OPTIONS,
 } from '../../constants/editionConstants';
 import { formatPersianNumber, parseFlexibleDigits } from '../../utils/bilingual';
-import { canonicalizePublisher, isValidHttpUrl, normalizeFarsi } from '../../utils/textUtils';
+import {
+  canonicalizePublisher,
+  isValidHttpUrl,
+  standardizePersianSpelling,
+} from '../../utils/textUtils';
 import { invalidateCatalogQueries, invalidateModerationQueries } from '../../utils/cacheInvalidation';
 import { useDuplicateDetection } from '../../hooks/useDuplicateDetection';
 import { readStoredDraft, removeStoredDraft, useAutoSaveDraft } from '../../hooks/useSubmitDraft';
@@ -213,7 +217,7 @@ export default function CollectionSubmitForm({ user, canModerate }: CollectionSu
       toast.error('اتصال به سرور برقرار نیست.');
       return;
     }
-    const cleanTitle = normalizeFarsi(bookTitle);
+    const cleanTitle = standardizePersianSpelling(bookTitle);
     const errors: FormErrorItem[] = [];
     if (!cleanTitle) {
       errors.push({ fieldId: 'col-book-title', message: 'عنوان کتاب مجموعه الزامی است.' });
@@ -257,7 +261,7 @@ export default function CollectionSubmitForm({ user, canModerate }: CollectionSu
       publication_year_gregorian: parseIntOrNull(yearGreg),
       total_page_count: parseIntOrNull(totalPages),
       external_references: refUrl.trim()
-        ? [{ url: refUrl.trim(), ref_type: 'other', title: normalizeFarsi(refTitle) || 'صفحه در سایت ناشر' }]
+        ? [{ url: refUrl.trim(), ref_type: 'other', title: standardizePersianSpelling(refTitle) || 'صفحه در سایت ناشر' }]
         : [],
     };
     const playsPayload = serializePlayDraftsForRpc(plays);
@@ -287,7 +291,7 @@ export default function CollectionSubmitForm({ user, canModerate }: CollectionSu
             publisher: bookPayload.publisher,
             book: bookPayload,
             plays: playsPayload,
-            submitter_name: !user ? normalizeFarsi(submitterName) || null : null,
+            submitter_name: !user ? standardizePersianSpelling(submitterName) || null : null,
             submitter_email: !user ? submitterEmail.trim() || null : null,
           },
         });

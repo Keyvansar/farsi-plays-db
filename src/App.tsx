@@ -269,7 +269,7 @@ function AppContent() {
                   <RouteLoader />
                 ) : user && canModerate ? (
                   <ErrorBoundary boundaryName="FirstPrintReviewTab" resetKeys={[location.pathname, location.search]}>
-                    <FirstPrintReviewTab standalone theme={theme} onToggleTheme={handleToggleTheme} />
+                    <FirstPrintReviewTab standalone theme={theme} />
                   </ErrorBoundary>
                 ) : (
                   <Navigate to="/" replace />

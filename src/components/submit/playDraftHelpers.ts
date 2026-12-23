@@ -1,5 +1,9 @@
 import { formatPersianNumber, parseFlexibleDigits } from '../../utils/bilingual';
-import { normalizeFarsi, normalizeLatinText } from '../../utils/textUtils';
+import {
+  normalizeFarsi,
+  normalizeLatinText,
+  standardizePersianSpelling,
+} from '../../utils/textUtils';
 
 export interface CollectionPlayDraft {
   id: string;
@@ -41,7 +45,7 @@ export function serializePlayDraftsForRpc(items: CollectionPlayDraft[]) {
   const splitList = (raw: string, isLatin = false) =>
     (raw || '')
       .split(/[,،]/)
-      .map((s) => (isLatin ? normalizeLatinText(s) : normalizeFarsi(s)))
+      .map((s) => (isLatin ? normalizeLatinText(s) : standardizePersianSpelling(s)))
       .filter(Boolean);
 
   return items
@@ -69,7 +73,7 @@ export function serializePlayDraftsForRpc(items: CollectionPlayDraft[]) {
         : NaN;
 
       return {
-        title_fa: normalizeFarsi(item.title_fa),
+        title_fa: standardizePersianSpelling(item.title_fa),
         playwright_fa: splitList(item.playwright_fa, false),
         playwright_latin: splitList(item.playwright_latin, true),
         translator_fa: lang === 'fa' ? [] : splitList(item.translator_fa, false),
@@ -78,9 +82,9 @@ export function serializePlayDraftsForRpc(items: CollectionPlayDraft[]) {
         title_en: normalizeLatinText(item.title_en) || null,
         original_year: resolvedYear,
         original_year_calendar: resolvedCal,
-        page_range: normalizeFarsi(item.page_range) || null,
+        page_range: standardizePersianSpelling(item.page_range) || null,
         page_count: Number.isNaN(parsedPages) ? null : parsedPages,
-        synopsis: normalizeFarsi(item.synopsis) || null,
+        synopsis: standardizePersianSpelling(item.synopsis) || null,
       };
     });
 }

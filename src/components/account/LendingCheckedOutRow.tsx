@@ -66,7 +66,7 @@ export default function LendingCheckedOutRow({
             </Link>
             <span className="inline-flex items-center gap-1 text-xs font-semibold text-warning whitespace-nowrap">
               <Handshake className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-              <span>امانت داده شده</span>
+              <span>امانت‌داده‌شده</span>
             </span>
           </div>
 

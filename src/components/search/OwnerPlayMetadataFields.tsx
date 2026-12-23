@@ -3,7 +3,7 @@ import type { FieldErrors, FieldValues, Path, UseFormRegister } from 'react-hook
 import { Plus, X } from 'lucide-react';
 import FieldError from '../ui/FieldError';
 import { CAST_AGE_GROUP_OPTIONS, SOURCE_LANGUAGE_OPTIONS } from '../../constants/editionConstants';
-import { normalizeFarsi } from '../../utils/textUtils';
+import { standardizePersianSpelling } from '../../utils/textUtils';
 import { OWNER_FORM_INPUT_CLASS } from './playDetailHelpers';
 
 function getFieldErrorMessage<T extends FieldValues>(
@@ -379,7 +379,7 @@ export function OwnerPlayTagEditor({ idPrefix, tags, onChange }: OwnerPlayTagEdi
   const [tagInput, setTagInput] = useState('');
 
   const handleAddTag = () => {
-    const clean = normalizeFarsi(tagInput);
+    const clean = standardizePersianSpelling(tagInput);
     if (!clean) return;
     if (!tags.includes(clean)) {
       onChange([...tags, clean]);

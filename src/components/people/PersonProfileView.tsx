@@ -15,7 +15,7 @@ import PersonProfileModals from './PersonProfileModals';
 import { usePersonProfileData, type ProfileRoleTab } from './usePersonProfileData';
 import { getPersonProfilePath } from '../../constants/editionConstants';
 import { formatPersianNumber } from '../../utils/bilingual';
-import { normalizeFarsi } from '../../utils/textUtils';
+import { matchesFarsiSearch } from '../../utils/textUtils';
 import type { Book, Edition, SortOption, Work } from '../../types';
 
 export interface PersonProfileViewProps {
@@ -114,51 +114,47 @@ export default function PersonProfileView({
   };
 
   const filteredEditions = useMemo(() => {
-    const q = normalizeFarsi(filterText.trim()).toLowerCase();
+    const q = filterText.trim();
     return profile.activeEditions.filter((ed) => {
       if (filterPublisher && ed.publisher !== filterPublisher) return false;
       if (filterStatus !== 'all' && ed.publication_status !== filterStatus) return false;
       if (filterMonologue && ed.cast_total !== 1) return false;
       if (q) {
-        const hay = normalizeFarsi(
-          [
-            ed.title_fa,
-            ed.publisher,
-            ed.collection_title,
-            ...(ed.translator_fa || []),
-            ...(ed.works?.playwright_fa || []),
-            ed.works?.original_title,
-            ed.works?.title_en,
-          ]
-            .filter(Boolean)
-            .join(' ')
-        ).toLowerCase();
-        if (!hay.includes(q)) return false;
+        const hay = [
+          ed.title_fa,
+          ed.publisher,
+          ed.collection_title,
+          ...(ed.translator_fa || []),
+          ...(ed.works?.playwright_fa || []),
+          ed.works?.original_title,
+          ed.works?.title_en,
+        ]
+          .filter(Boolean)
+          .join(' ');
+        if (!matchesFarsiSearch(hay, q)) return false;
       }
       return true;
     });
   }, [profile.activeEditions, filterText, filterPublisher, filterStatus, filterMonologue]);
 
   const filteredDirectedProductions = useMemo(() => {
-    const q = normalizeFarsi(filterText.trim()).toLowerCase();
+    const q = filterText.trim();
     if (!q) return profile.directedProductions;
     return profile.directedProductions.filter((prod) => {
-      const hay = normalizeFarsi(
-        [
-          prod.title_fa,
-          prod.original_title,
-          ...(prod.playwright_fa || []),
-          ...(prod.translator_fa || []),
-          ...(prod.director_fa || []),
-          prod.venue,
-          prod.city,
-          prod.theater_group,
-          prod.festival,
-        ]
-          .filter(Boolean)
-          .join(' ')
-      ).toLowerCase();
-      return hay.includes(q);
+      const hay = [
+        prod.title_fa,
+        prod.original_title,
+        ...(prod.playwright_fa || []),
+        ...(prod.translator_fa || []),
+        ...(prod.director_fa || []),
+        prod.venue,
+        prod.city,
+        prod.theater_group,
+        prod.festival,
+      ]
+        .filter(Boolean)
+        .join(' ');
+      return matchesFarsiSearch(hay, q);
     });
   }, [profile.directedProductions, filterText]);
 

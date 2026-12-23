@@ -61,7 +61,7 @@ describe('editionSchema', () => {
       const result = editionSchema.safeParse(translatedPlay);
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.issues[0].message).toBe('نام مترجم برای آثار ترجمه شده الزامی است');
+        expect(result.error.issues[0].message).toBe('نام مترجم برای آثار ترجمه‌شده الزامی است');
       }
     });
 

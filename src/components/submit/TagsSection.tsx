@@ -8,7 +8,11 @@ import {
   type TaxonomyCategory,
 } from '../../constants/editionConstants';
 import { fetchApprovedTaxonomyTags, type ApprovedTaxonomyTag } from '../moderation/taxonomyActions';
-import { normalizeFarsi } from '../../utils/textUtils';
+import {
+  matchesFarsiSearch,
+  normalizeFarsiSearchKey,
+  standardizePersianSpelling,
+} from '../../utils/textUtils';
 import { formatPersianNumber } from '../../utils/bilingual';
 
 interface TagsSectionProps {
@@ -36,22 +40,23 @@ export default function TagsSection({ lockedFields = {} }: TagsSectionProps) {
   });
 
   const selectedNormSet = useMemo(
-    () => new Set(tags.map((t) => normalizeFarsi(t).toLowerCase())),
+    () => new Set(tags.map((t) => normalizeFarsiSearchKey(t))),
     [tags]
   );
 
   const addTagValue = (rawLabel: string) => {
     if (isLocked) return;
-    const normalized = normalizeFarsi(rawLabel).trim();
+    const normalized = standardizePersianSpelling(rawLabel);
     if (!normalized) return;
+    const searchKey = normalizeFarsiSearchKey(normalized);
 
     // Prefer canonical casing/spelling if it matches an approved tag
     const canonicalMatch = catalogTags.find(
-      (t) => normalizeFarsi(t.label_fa).toLowerCase() === normalized.toLowerCase()
+      (t) => normalizeFarsiSearchKey(t.label_fa) === searchKey
     );
     const finalLabel = canonicalMatch ? canonicalMatch.label_fa : normalized;
 
-    if (!selectedNormSet.has(normalizeFarsi(finalLabel).toLowerCase())) {
+    if (!selectedNormSet.has(normalizeFarsiSearchKey(finalLabel))) {
       setValue('tags', [...tags, finalLabel], { shouldDirty: true });
     }
     setTagInput('');
@@ -72,11 +77,11 @@ export default function TagsSection({ lockedFields = {} }: TagsSectionProps) {
 
   const handleToggleStandardTag = (label: string) => {
     if (isLocked) return;
-    const norm = normalizeFarsi(label).toLowerCase();
+    const norm = normalizeFarsiSearchKey(label);
     if (selectedNormSet.has(norm)) {
       setValue(
         'tags',
-        tags.filter((t) => normalizeFarsi(t).toLowerCase() !== norm),
+        tags.filter((t) => normalizeFarsiSearchKey(t) !== norm),
         { shouldDirty: true }
       );
     } else {
@@ -90,10 +95,10 @@ export default function TagsSection({ lockedFields = {} }: TagsSectionProps) {
   }, [catalogTags]);
 
   const filteredCatalogTags = useMemo(() => {
-    const queryNorm = normalizeFarsi(tagInput).trim().toLowerCase();
+    const queryRaw = tagInput.trim();
     return catalogTags.filter((tag) => {
-      if (queryNorm) {
-        return normalizeFarsi(tag.label_fa).toLowerCase().includes(queryNorm);
+      if (queryRaw) {
+        return matchesFarsiSearch(tag.label_fa, queryRaw);
       }
       if (activeCategory === 'all') return true;
       return tag.category === activeCategory;
@@ -108,11 +113,11 @@ export default function TagsSection({ lockedFields = {} }: TagsSectionProps) {
   }, [filteredCatalogTags, showAllTags, tagInput, activeCategory]);
 
   const hasExactSelectedOrCatalogMatch = useMemo(() => {
-    const norm = normalizeFarsi(tagInput).trim().toLowerCase();
+    const norm = normalizeFarsiSearchKey(tagInput);
     if (!norm) return true;
     return (
       selectedNormSet.has(norm) ||
-      catalogTags.some((t) => normalizeFarsi(t.label_fa).toLowerCase() === norm)
+      catalogTags.some((t) => normalizeFarsiSearchKey(t.label_fa) === norm)
     );
   }, [tagInput, selectedNormSet, catalogTags]);
 
@@ -134,7 +139,7 @@ export default function TagsSection({ lockedFields = {} }: TagsSectionProps) {
         <div className="flex flex-wrap gap-1.5" aria-label="برچسب‌های انتخاب‌شده">
           {tags.map((tag) => {
             const matchedMeta = catalogTags.find(
-              (ct) => normalizeFarsi(ct.label_fa).toLowerCase() === normalizeFarsi(tag).toLowerCase()
+              (ct) => normalizeFarsiSearchKey(ct.label_fa) === normalizeFarsiSearchKey(tag)
             );
             return (
               <span
@@ -177,7 +182,7 @@ export default function TagsSection({ lockedFields = {} }: TagsSectionProps) {
               handleAddTag();
             }
           }}
-          placeholder="جستجو در برچسب‌های استاندارد یا نوشتن برچسب دلخواه (مثلاً: تراژدی، ابزورد، تک‌پرده‌ای)..."
+          placeholder="جست‌وجو در برچسب‌های استاندارد یا نوشتن برچسب دلخواه (مثلاً: تراژدی، ابزورد، تک‌پرده‌ای)..."
           className="flex-1 min-w-0 min-h-[40px] px-3 py-2 border border-border-strong rounded-lg bg-surface text-ink text-sm placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 disabled:opacity-60"
         />
         <button
@@ -242,7 +247,7 @@ export default function TagsSection({ lockedFields = {} }: TagsSectionProps) {
           {visibleCatalogTags.length > 0 ? (
             <div className="flex flex-wrap gap-1.5">
               {visibleCatalogTags.map((tag) => {
-                const isSelected = selectedNormSet.has(normalizeFarsi(tag.label_fa).toLowerCase());
+                const isSelected = selectedNormSet.has(normalizeFarsiSearchKey(tag.label_fa));
                 return (
                   <button
                     key={tag.id}
@@ -303,7 +308,7 @@ export default function TagsSection({ lockedFields = {} }: TagsSectionProps) {
 
       {!isLocked && (
         <p className="text-xs text-ink-muted">
-          انتخاب از برچسب‌های استاندارد به جستجوی دقیق‌تر کمک می‌کند؛ در صورت نیاز می‌توانید برچسب دلخواه نیز بنویسید.
+          انتخاب از برچسب‌های استاندارد به جست‌وجوی دقیق‌تر کمک می‌کند؛ در صورت نیاز می‌توانید برچسب دلخواه نیز بنویسید.
         </p>
       )}
     </div>

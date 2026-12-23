@@ -19,9 +19,9 @@ export default function EditModalDiffPreview({
 }: EditModalDiffPreviewProps) {
   return (
     <div className="p-6">
-      <h3 className="text-lg font-bold text-ink mb-4">تایید تغییرات</h3>
+      <h3 className="text-lg font-bold text-ink mb-4">تأیید تغییرات</h3>
       <p className="text-sm text-ink-muted mb-4 tabular-nums">
-        {formatPersianNumber(changes.length)} فیلد تغییر کرده است. لطفاً تایید کنید:
+        {formatPersianNumber(changes.length)} فیلد تغییر کرده است. لطفاً تأیید کنید:
       </p>
 
       <div className="space-y-3 mb-6 max-h-80 overflow-y-auto">
@@ -41,10 +41,10 @@ export default function EditModalDiffPreview({
             {change.field === 'tags' ? (
               <div className="space-y-1 text-sm">
                 {change.addedTags && change.addedTags.length > 0 && (
-                  <p className="text-success">اضافه شده: {change.addedTags.join('، ')}</p>
+                  <p className="text-success">اضافه‌شده: {change.addedTags.join('، ')}</p>
                 )}
                 {change.removedTags && change.removedTags.length > 0 && (
-                  <p className="text-danger">حذف شده: {change.removedTags.join('، ')}</p>
+                  <p className="text-danger">حذف‌شده: {change.removedTags.join('، ')}</p>
                 )}
               </div>
             ) : change.field === 'external_references' ? (
@@ -90,7 +90,7 @@ export default function EditModalDiffPreview({
           disabled={submitting}
           className="min-h-[42px] px-6 py-2 bg-success text-accent-fg rounded-xl text-sm font-bold hover:opacity-90 disabled:opacity-50 transition-opacity cursor-pointer disabled:cursor-not-allowed"
         >
-          {submitting ? 'در حال ثبت...' : 'تایید و اعمال تغییرات'}
+          {submitting ? 'در حال ثبت...' : 'تأیید و اعمال تغییرات'}
         </button>
       </div>
     </div>

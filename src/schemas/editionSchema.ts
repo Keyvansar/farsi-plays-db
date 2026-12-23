@@ -101,7 +101,7 @@ export const editionSchema = z.object({
     }
     return true;
   },
-  { message: 'نام مترجم برای آثار ترجمه شده الزامی است', path: ['translator_fa'] }
+  { message: 'نام مترجم برای آثار ترجمه‌شده الزامی است', path: ['translator_fa'] }
 );
 
 // ===== INFERRED TYPES =====

@@ -161,8 +161,8 @@ export default function AdminAuditLogTab({
             type="search"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="جستجو در نام اقدام‌کننده، اثر یا یادداشت…"
-            aria-label="جستجو در تاریخچهٔ تغییرات"
+            placeholder="جست‌وجو در نام اقدام‌کننده، اثر یا یادداشت…"
+            aria-label="جست‌وجو در تاریخچهٔ تغییرات"
             className="w-full min-h-[40px] ps-9 pe-3 py-1.5 rounded-lg border border-border-strong bg-canvas text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           />
         </div>
@@ -180,7 +180,7 @@ export default function AdminAuditLogTab({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onSourceFilterChange(item.key)}
-                className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   active ? 'bg-surface text-ink font-semibold shadow-sm' : 'text-ink-muted hover:text-ink'
                 }`}
               >
@@ -230,10 +230,10 @@ export default function AdminAuditLogTab({
                       {meta.label}
                     </span>
                     <span aria-hidden="true" className="text-border-strong text-xs">·</span>
-                    <span className="text-sm font-semibold text-ink">{describeAction(entry)}</span>
+                    <span className="text-sm font-semibold text-ink break-words">{describeAction(entry)}</span>
                     <span aria-hidden="true" className="text-border-strong text-xs">·</span>
-                    <span className="text-sm text-ink-muted break-words">
-                      <bdi>{entry.target_label}</bdi>
+                    <span className="text-sm text-ink-muted min-w-0 max-w-full break-all">
+                      <bdi className="break-all">{entry.target_label}</bdi>
                     </span>
                   </div>
 
@@ -264,13 +264,13 @@ export default function AdminAuditLogTab({
                 )}
 
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-0.5">
-                  <span className="text-ink-muted">
+                  <span className="text-ink-muted min-w-0 break-words">
                     انجام‌دهنده:{' '}
                     <span className="text-ink font-medium"><bdi>{entry.actor_name}</bdi></span>
                     {entry.actor_email && (
                       <>
                         <span aria-hidden="true" className="mx-1.5 text-border-strong">·</span>
-                        <bdi dir="ltr" className="text-ink-muted">{entry.actor_email}</bdi>
+                        <bdi dir="ltr" className="text-ink-muted break-all">{entry.actor_email}</bdi>
                       </>
                     )}
                   </span>
@@ -303,7 +303,7 @@ export default function AdminAuditLogTab({
                 {isExpanded && (
                   <pre
                     dir="ltr"
-                    className="mt-2 p-3 rounded-lg bg-subtle text-[11px] text-ink-muted overflow-x-auto leading-relaxed"
+                    className="mt-2 p-3 rounded-lg bg-subtle text-[11px] text-ink-muted whitespace-pre-wrap break-all leading-relaxed"
                   >
                     {JSON.stringify(
                       {

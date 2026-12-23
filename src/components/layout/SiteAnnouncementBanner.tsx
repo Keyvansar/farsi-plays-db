@@ -66,29 +66,31 @@ export function SiteBannerStrip({
       dir="rtl"
       className={`border-b ${toneStyle.container}`}
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3 text-xs sm:text-sm">
-        <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
-          <Icon className="w-4 h-4 shrink-0 text-accent" strokeWidth={1.8} aria-hidden="true" />
-          <p className="font-medium leading-6">{banner.message}</p>
-          {safeLink && (
-            safeLink.kind === 'internal' ? (
-              <Link
-                to={safeLink.href}
-                className="font-semibold text-accent underline underline-offset-4 hover:opacity-85 whitespace-nowrap"
-              >
-                {banner.link_label || 'اطلاعات بیشتر'}
-              </Link>
-            ) : (
-              <a
-                href={safeLink.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-semibold text-accent underline underline-offset-4 hover:opacity-85 whitespace-nowrap"
-              >
-                {banner.link_label || 'اطلاعات بیشتر'}
-              </a>
-            )
-          )}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex items-start sm:items-center justify-between gap-3 text-xs sm:text-sm">
+        <div className="flex items-start gap-2.5 min-w-0 flex-1">
+          <Icon className="w-4 h-4 shrink-0 mt-1 text-accent" strokeWidth={1.8} aria-hidden="true" />
+          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 min-w-0">
+            <p className="font-medium leading-6 break-words">{banner.message}</p>
+            {safeLink && (
+              safeLink.kind === 'internal' ? (
+                <Link
+                  to={safeLink.href}
+                  className="font-semibold text-accent underline underline-offset-4 hover:opacity-85 whitespace-nowrap shrink-0"
+                >
+                  {banner.link_label || 'اطلاعات بیشتر'}
+                </Link>
+              ) : (
+                <a
+                  href={safeLink.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-accent underline underline-offset-4 hover:opacity-85 whitespace-nowrap shrink-0"
+                >
+                  {banner.link_label || 'اطلاعات بیشتر'}
+                </a>
+              )
+            )}
+          </div>
         </div>
 
         {dismissible && onDismiss && (
