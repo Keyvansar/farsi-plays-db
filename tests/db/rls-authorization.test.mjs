@@ -702,15 +702,38 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
     const suspendedTarget = await createAuthedUser('suspend-target');
     const secondAdmin = await createAuthedUser('second-admin', 'admin');
     try {
-      // 15a. Non-admin cannot read private app_settings or write app_settings / user_suspensions directly
-      const { data: contribPrivateSettings } = await contributor.client
+      // 15a. Non-admin can read public app_settings, cannot read private ones (is_public = false), and cannot write
+      const { data: contribPublicSettings, error: contribPublicErr } = await contributor.client
         .from('app_settings')
         .select('key')
-        .eq('key', 'contact_relay_paused');
+        .in('key', ['guest_submissions_enabled', 'contact_relay_paused']);
+      assert.equal(contribPublicErr, null, `Reading public app_settings should succeed: ${contribPublicErr?.message}`);
+      assert.equal(
+        (contribPublicSettings || []).length,
+        2,
+        'Public app_settings keys (guest_submissions_enabled, contact_relay_paused) should be readable',
+      );
+
+      const { data: contribPrivateSettings, error: contribSettingsErr } = await contributor.client
+        .from('app_settings')
+        .select('key')
+        .eq('key', 'auto_hide_flag_threshold');
+      assert.equal(contribSettingsErr, null, `Reading app_settings should not error: ${contribSettingsErr?.message}`);
       assert.equal(
         (contribPrivateSettings || []).length,
         0,
-        'Non-admin must not read non-public app_settings rows',
+        'Non-admin must not read non-public app_settings rows (auto_hide_flag_threshold)',
+      );
+
+      const { data: adminPrivateSettings, error: adminSettingsErr } = await admin.client
+        .from('app_settings')
+        .select('key')
+        .eq('key', 'auto_hide_flag_threshold');
+      assert.equal(adminSettingsErr, null, `Admin reading app_settings should succeed: ${adminSettingsErr?.message}`);
+      assert.equal(
+        (adminPrivateSettings || []).length,
+        1,
+        'Admin must be able to read non-public app_settings rows',
       );
 
       const { error: directSettingWriteErr } = await contributor.client
@@ -719,33 +742,57 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
         .eq('key', 'guest_submissions_enabled');
       assert.notEqual(directSettingWriteErr, null, 'Non-admin must be blocked from updating app_settings');
 
-      const { error: nonAdminSuspendRpcErr } = await moderator.client.rpc('admin_set_user_suspension', {
-        p_target_user_id: suspendedTarget.userId,
-        p_suspend: true,
-        p_reason: 'unauthorized attempt',
-      });
-      assert.notEqual(nonAdminSuspendRpcErr, null, 'Moderator must not call admin_set_user_suspension');
+      const { data: nonAdminSuspendRes, error: nonAdminSuspendRpcErr } = await moderator.client.rpc(
+        'admin_set_user_suspension',
+        {
+          p_target_user_id: suspendedTarget.userId,
+          p_suspend: true,
+          p_reason: 'unauthorized attempt',
+        },
+      );
+      assert.ok(
+        nonAdminSuspendRpcErr !== null || nonAdminSuspendRes?.success === false,
+        'Moderator must be rejected by admin_set_user_suspension',
+      );
 
-      const { error: nonAdminSettingsRpcErr } = await moderator.client.rpc('admin_update_setting', {
-        p_key: 'guest_submissions_enabled',
-        p_value: false,
-      });
-      assert.notEqual(nonAdminSettingsRpcErr, null, 'Moderator must not call admin_update_setting');
+      const { data: nonAdminSettingsRes, error: nonAdminSettingsRpcErr } = await moderator.client.rpc(
+        'admin_update_setting',
+        {
+          p_key: 'guest_submissions_enabled',
+          p_value: false,
+        },
+      );
+      assert.ok(
+        nonAdminSettingsRpcErr !== null || nonAdminSettingsRes?.success === false,
+        'Moderator must be rejected by admin_update_setting',
+      );
+
+      const { error: nonAdminOpsErr } = await moderator.client.rpc('admin_list_operations_health');
+      assert.notEqual(nonAdminOpsErr, null, 'Moderator must not call admin_list_operations_health');
 
       // 15b. Admin cannot self-suspend or suspend another admin
-      const { error: selfSuspendErr } = await admin.client.rpc('admin_set_user_suspension', {
+      const { data: selfSuspendRes, error: selfSuspendErr } = await admin.client.rpc('admin_set_user_suspension', {
         p_target_user_id: admin.userId,
         p_suspend: true,
         p_reason: 'self test',
       });
-      assert.notEqual(selfSuspendErr, null, 'Admin must not be able to self-suspend');
+      assert.ok(
+        selfSuspendErr !== null || selfSuspendRes?.success === false,
+        'Admin must not be able to self-suspend',
+      );
 
-      const { error: otherAdminSuspendErr } = await admin.client.rpc('admin_set_user_suspension', {
-        p_target_user_id: secondAdmin.userId,
-        p_suspend: true,
-        p_reason: 'other admin test',
-      });
-      assert.notEqual(otherAdminSuspendErr, null, 'Admin must not suspend another admin directly');
+      const { data: otherAdminSuspendRes, error: otherAdminSuspendErr } = await admin.client.rpc(
+        'admin_set_user_suspension',
+        {
+          p_target_user_id: secondAdmin.userId,
+          p_suspend: true,
+          p_reason: 'other admin test',
+        },
+      );
+      assert.ok(
+        otherAdminSuspendErr !== null || otherAdminSuspendRes?.success === false,
+        'Admin must not suspend another admin directly',
+      );
 
       // 15c. Admin suspends contributor -> suspended user cannot submit, flag, or self-unsuspend
       const { data: suspendRes, error: suspendErr } = await admin.client.rpc('admin_set_user_suspension', {
@@ -755,9 +802,10 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
         p_expires_at: null,
       });
       assert.equal(suspendErr, null, `Admin suspension should succeed: ${suspendErr?.message}`);
+      assert.equal(suspendRes?.success, true, 'Suspension RPC should return success: true');
       assert.equal(suspendRes?.suspended, true, 'Suspension RPC should confirm suspended: true');
 
-      // Suspended user cannot delete or update their own user_suspensions row
+      // Suspended user cannot delete their own user_suspensions row
       const { error: selfUnsuspendErr } = await suspendedTarget.client
         .from('user_suspensions')
         .delete()
@@ -775,12 +823,25 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
       assert.notEqual(suspendedSubmitErr, null, 'Suspended user must be blocked from inserting pending_submissions');
 
       // Suspended user is blocked from flagging
-      const { error: suspendedFlagErr } = await suspendedTarget.client.rpc('report_edition_flag', {
-        p_edition_id: unverifiedPublishedEdition.id,
-        p_reason: 'wrong_info',
-        p_details: 'تلاش گزارش از حساب معلق',
-      });
-      assert.notEqual(suspendedFlagErr, null, 'Suspended user must be blocked from report_edition_flag');
+      const { data: suspendedFlagRes, error: suspendedFlagErr } = await suspendedTarget.client.rpc(
+        'report_edition_flag',
+        {
+          p_edition_id: unverifiedPublishedEdition.id,
+          p_reason: 'wrong_info',
+          p_details: 'تلاش گزارش از حساب معلق',
+        },
+      );
+      assert.ok(
+        suspendedFlagErr !== null || suspendedFlagRes?.success === false,
+        'Suspended user must be blocked from report_edition_flag',
+      );
+      if (!suspendedFlagErr) {
+        assert.match(
+          String(suspendedFlagRes?.error || ''),
+          /معلق/,
+          `Expected suspension error from report_edition_flag, got: ${suspendedFlagRes?.error}`,
+        );
+      }
 
       // Restore suspended user
       const { data: unsuspendRes, error: unsuspendErr } = await admin.client.rpc('admin_set_user_suspension', {
@@ -789,15 +850,17 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
         p_reason: 'پایان تست',
       });
       assert.equal(unsuspendErr, null, `Admin unsuspend should succeed: ${unsuspendErr?.message}`);
+      assert.equal(unsuspendRes?.success, true, 'Unsuspend RPC should return success: true');
       assert.equal(unsuspendRes?.suspended, false, 'Unsuspend RPC should confirm suspended: false');
 
       // 15d. Guest submissions kill switch blocks anonymous inserts when disabled
-      const { error: disableGuestErr } = await admin.client.rpc('admin_update_setting', {
+      const { data: disableGuestRes, error: disableGuestErr } = await admin.client.rpc('admin_update_setting', {
         p_key: 'guest_submissions_enabled',
         p_value: false,
         p_reason: 'تست کلید اضطراری',
       });
       assert.equal(disableGuestErr, null, `Disabling guest submissions should succeed: ${disableGuestErr?.message}`);
+      assert.equal(disableGuestRes?.success, true, 'Disabling guest submissions must return success: true');
 
       const { error: blockedGuestInsertErr } = await guest
         .from('pending_submissions')
@@ -812,20 +875,22 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
       );
 
       // Re-enable guest submissions
-      const { error: enableGuestErr } = await admin.client.rpc('admin_update_setting', {
+      const { data: enableGuestRes, error: enableGuestErr } = await admin.client.rpc('admin_update_setting', {
         p_key: 'guest_submissions_enabled',
         p_value: true,
         p_reason: 'بازگردانی پس از تست',
       });
       assert.equal(enableGuestErr, null, `Re-enabling guest submissions should succeed: ${enableGuestErr?.message}`);
+      assert.equal(enableGuestRes?.success, true, 'Re-enabling guest submissions must return success: true');
 
       // 15e. Contact relay kill switch blocks submit_person_contact_request when paused
-      const { error: pauseRelayErr } = await admin.client.rpc('admin_update_setting', {
+      const { data: pauseRelayRes, error: pauseRelayErr } = await admin.client.rpc('admin_update_setting', {
         p_key: 'contact_relay_paused',
         p_value: true,
         p_reason: 'تست توقف ارتباط امن',
       });
       assert.equal(pauseRelayErr, null, `Pausing contact relay should succeed: ${pauseRelayErr?.message}`);
+      assert.equal(pauseRelayRes?.success, true, 'Pausing contact relay must return success: true');
 
       const { data: pausedContactRes, error: pausedContactRpcErr } = await contributor.client.rpc(
         'submit_person_contact_request',
@@ -838,16 +903,30 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
           p_edition_id: ownerUnproducedEdition.id,
         },
       );
-      assert.equal(pausedContactRpcErr, null, `Paused contact RPC should return structured response: ${pausedContactRpcErr?.message}`);
-      assert.equal(pausedContactRes?.success, false, 'Contact request must be rejected while contact_relay_paused is true');
+      assert.equal(
+        pausedContactRpcErr,
+        null,
+        `Paused contact RPC should return structured response: ${pausedContactRpcErr?.message}`,
+      );
+      assert.equal(
+        pausedContactRes?.success,
+        false,
+        'Contact request must be rejected while contact_relay_paused is true',
+      );
+      assert.match(
+        String(pausedContactRes?.error || ''),
+        /متوقف/,
+        `Expected paused-relay error message, got: ${pausedContactRes?.error}`,
+      );
 
       // Restore contact_relay_paused to false
-      const { error: unpauseRelayErr } = await admin.client.rpc('admin_update_setting', {
+      const { data: unpauseRelayRes, error: unpauseRelayErr } = await admin.client.rpc('admin_update_setting', {
         p_key: 'contact_relay_paused',
         p_value: false,
         p_reason: 'بازگردانی پس از تست',
       });
       assert.equal(unpauseRelayErr, null, `Unpausing contact relay should succeed: ${unpauseRelayErr?.message}`);
+      assert.equal(unpauseRelayRes?.success, true, 'Unpausing contact relay must return success: true');
     } finally {
       await adminClient.from('app_settings').update({ value: true }).eq('key', 'guest_submissions_enabled');
       await adminClient.from('app_settings').update({ value: false }).eq('key', 'contact_relay_paused');
