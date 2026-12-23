@@ -33,6 +33,14 @@ const MOCK_EDITION = {
 async function mockCatalogEndpoints(page: Page) {
   await page.route('**/rest/v1/**', async (route) => {
     const url = route.request().url();
+    if (url.includes('/rpc/get_public_app_settings')) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ guest_submissions_enabled: true }),
+      });
+      return;
+    }
     if (url.includes('/rpc/get_catalog_stats')) {
       await route.fulfill({
         status: 200,

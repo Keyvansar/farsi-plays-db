@@ -11,6 +11,7 @@ import { installResponsivePlaceholders } from './utils/responsivePlaceholders';
 import { useUserRole } from './hooks/useUserRole';
 import ErrorBoundary from './components/ui/ErrorBoundary';
 import AppHeader from './components/layout/AppHeader';
+import SiteAnnouncementBanner from './components/layout/SiteAnnouncementBanner';
 import AppFooter from './components/layout/AppFooter';
 import ProfileSetupGate from './components/layout/ProfileSetupGate';
 import HomePage from './components/home/HomePage';
@@ -175,6 +176,8 @@ function AppContent() {
         onOpenQuickSearch={handleOpenQuickSearch}
         onSignOut={handleSignOut}
       />
+
+      <SiteAnnouncementBanner />
 
       {/* PAGE CONTENT (Opens directly on the characteristic artifact) */}
       <div id="main-content" tabIndex={-1} className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-6 focus:outline-none">

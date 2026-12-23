@@ -697,4 +697,164 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
       }
     }
   });
+
+  await t.test('15. Admin Controls, Suspensions & Platform Kill Switches', async () => {
+    const suspendedTarget = await createAuthedUser('suspend-target');
+    const secondAdmin = await createAuthedUser('second-admin', 'admin');
+    try {
+      // 15a. Non-admin cannot read private app_settings or write app_settings / user_suspensions directly
+      const { data: contribPrivateSettings } = await contributor.client
+        .from('app_settings')
+        .select('key')
+        .eq('key', 'contact_relay_paused');
+      assert.equal(
+        (contribPrivateSettings || []).length,
+        0,
+        'Non-admin must not read non-public app_settings rows',
+      );
+
+      const { error: directSettingWriteErr } = await contributor.client
+        .from('app_settings')
+        .update({ value: false })
+        .eq('key', 'guest_submissions_enabled');
+      assert.notEqual(directSettingWriteErr, null, 'Non-admin must be blocked from updating app_settings');
+
+      const { error: nonAdminSuspendRpcErr } = await moderator.client.rpc('admin_set_user_suspension', {
+        p_target_user_id: suspendedTarget.userId,
+        p_suspend: true,
+        p_reason: 'unauthorized attempt',
+      });
+      assert.notEqual(nonAdminSuspendRpcErr, null, 'Moderator must not call admin_set_user_suspension');
+
+      const { error: nonAdminSettingsRpcErr } = await moderator.client.rpc('admin_update_setting', {
+        p_key: 'guest_submissions_enabled',
+        p_value: false,
+      });
+      assert.notEqual(nonAdminSettingsRpcErr, null, 'Moderator must not call admin_update_setting');
+
+      // 15b. Admin cannot self-suspend or suspend another admin
+      const { error: selfSuspendErr } = await admin.client.rpc('admin_set_user_suspension', {
+        p_target_user_id: admin.userId,
+        p_suspend: true,
+        p_reason: 'self test',
+      });
+      assert.notEqual(selfSuspendErr, null, 'Admin must not be able to self-suspend');
+
+      const { error: otherAdminSuspendErr } = await admin.client.rpc('admin_set_user_suspension', {
+        p_target_user_id: secondAdmin.userId,
+        p_suspend: true,
+        p_reason: 'other admin test',
+      });
+      assert.notEqual(otherAdminSuspendErr, null, 'Admin must not suspend another admin directly');
+
+      // 15c. Admin suspends contributor -> suspended user cannot submit, flag, or self-unsuspend
+      const { data: suspendRes, error: suspendErr } = await admin.client.rpc('admin_set_user_suspension', {
+        p_target_user_id: suspendedTarget.userId,
+        p_suspend: true,
+        p_reason: 'تست تعلیق امنیتی',
+        p_expires_at: null,
+      });
+      assert.equal(suspendErr, null, `Admin suspension should succeed: ${suspendErr?.message}`);
+      assert.equal(suspendRes?.suspended, true, 'Suspension RPC should confirm suspended: true');
+
+      // Suspended user cannot delete or update their own user_suspensions row
+      const { error: selfUnsuspendErr } = await suspendedTarget.client
+        .from('user_suspensions')
+        .delete()
+        .eq('user_id', suspendedTarget.userId);
+      assert.notEqual(selfUnsuspendErr, null, 'Suspended user must not delete their own user_suspensions row');
+
+      // Suspended user is blocked from pending_submissions insert
+      const { error: suspendedSubmitErr } = await suspendedTarget.client
+        .from('pending_submissions')
+        .insert({
+          submission_type: 'new_edition',
+          payload: { title_fa: 'تلاش کاربر معلق' },
+          submitted_by: suspendedTarget.userId,
+        });
+      assert.notEqual(suspendedSubmitErr, null, 'Suspended user must be blocked from inserting pending_submissions');
+
+      // Suspended user is blocked from flagging
+      const { error: suspendedFlagErr } = await suspendedTarget.client.rpc('report_edition_flag', {
+        p_edition_id: unverifiedPublishedEdition.id,
+        p_reason: 'wrong_info',
+        p_details: 'تلاش گزارش از حساب معلق',
+      });
+      assert.notEqual(suspendedFlagErr, null, 'Suspended user must be blocked from report_edition_flag');
+
+      // Restore suspended user
+      const { data: unsuspendRes, error: unsuspendErr } = await admin.client.rpc('admin_set_user_suspension', {
+        p_target_user_id: suspendedTarget.userId,
+        p_suspend: false,
+        p_reason: 'پایان تست',
+      });
+      assert.equal(unsuspendErr, null, `Admin unsuspend should succeed: ${unsuspendErr?.message}`);
+      assert.equal(unsuspendRes?.suspended, false, 'Unsuspend RPC should confirm suspended: false');
+
+      // 15d. Guest submissions kill switch blocks anonymous inserts when disabled
+      const { error: disableGuestErr } = await admin.client.rpc('admin_update_setting', {
+        p_key: 'guest_submissions_enabled',
+        p_value: false,
+        p_reason: 'تست کلید اضطراری',
+      });
+      assert.equal(disableGuestErr, null, `Disabling guest submissions should succeed: ${disableGuestErr?.message}`);
+
+      const { error: blockedGuestInsertErr } = await guest
+        .from('pending_submissions')
+        .insert({
+          submission_type: 'new_edition',
+          payload: { title_fa: 'تلاش مهمان هنگام توقف' },
+        });
+      assert.notEqual(
+        blockedGuestInsertErr,
+        null,
+        'Anonymous pending_submissions insert must be rejected when guest_submissions_enabled is false',
+      );
+
+      // Re-enable guest submissions
+      const { error: enableGuestErr } = await admin.client.rpc('admin_update_setting', {
+        p_key: 'guest_submissions_enabled',
+        p_value: true,
+        p_reason: 'بازگردانی پس از تست',
+      });
+      assert.equal(enableGuestErr, null, `Re-enabling guest submissions should succeed: ${enableGuestErr?.message}`);
+
+      // 15e. Contact relay kill switch blocks submit_person_contact_request when paused
+      const { error: pauseRelayErr } = await admin.client.rpc('admin_update_setting', {
+        p_key: 'contact_relay_paused',
+        p_value: true,
+        p_reason: 'تست توقف ارتباط امن',
+      });
+      assert.equal(pauseRelayErr, null, `Pausing contact relay should succeed: ${pauseRelayErr?.message}`);
+
+      const { data: pausedContactRes, error: pausedContactRpcErr } = await contributor.client.rpc(
+        'submit_person_contact_request',
+        {
+          p_person_name: 'نویسنده نمونه',
+          p_person_role: 'playwright',
+          p_subject_type: 'read_script',
+          p_message: 'پیام آزمایشی هنگام توقف موقت سرویس ارتباط امن پایگاه نمایشنامه‌ها.',
+          p_requester_name: 'کاربر آزمایشی',
+          p_edition_id: ownerUnproducedEdition.id,
+        },
+      );
+      assert.equal(pausedContactRpcErr, null, `Paused contact RPC should return structured response: ${pausedContactRpcErr?.message}`);
+      assert.equal(pausedContactRes?.success, false, 'Contact request must be rejected while contact_relay_paused is true');
+
+      // Restore contact_relay_paused to false
+      const { error: unpauseRelayErr } = await admin.client.rpc('admin_update_setting', {
+        p_key: 'contact_relay_paused',
+        p_value: false,
+        p_reason: 'بازگردانی پس از تست',
+      });
+      assert.equal(unpauseRelayErr, null, `Unpausing contact relay should succeed: ${unpauseRelayErr?.message}`);
+    } finally {
+      await adminClient.from('app_settings').update({ value: true }).eq('key', 'guest_submissions_enabled');
+      await adminClient.from('app_settings').update({ value: false }).eq('key', 'contact_relay_paused');
+      await adminClient.from('user_suspensions').delete().eq('user_id', suspendedTarget.userId);
+      await adminClient.auth.admin.deleteUser(suspendedTarget.userId).catch(() => {});
+      await adminClient.auth.admin.deleteUser(secondAdmin.userId).catch(() => {});
+    }
+  });
 });
+

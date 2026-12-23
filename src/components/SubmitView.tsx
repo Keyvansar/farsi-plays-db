@@ -8,8 +8,10 @@ import { editionSchema, type EditionFormData } from '../schemas/editionSchema';
 import { useCastTotal } from '../hooks/useCastTotal';
 import { useSubmitDraft } from '../hooks/useSubmitDraft';
 import { useDuplicateDetection, type DuplicateMode } from '../hooks/useDuplicateDetection';
+import { Link } from 'react-router-dom';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { useUserRole } from '../hooks/useUserRole';
+import { usePublicAppSettings } from '../hooks/usePublicAppSettings';
 import {
   getUserRole,
   buildPayload,
@@ -47,6 +49,7 @@ interface SubmitViewProps {
 export default function SubmitView({ user }: SubmitViewProps) {
   const queryClient = useQueryClient();
   const { canModerate: roleCanModerate, isLoading: roleLoading } = useUserRole(user);
+  const { settings: publicSettings } = usePublicAppSettings();
 
   const [prefillPerson] = useState<{
     name: string;
@@ -277,6 +280,23 @@ export default function SubmitView({ user }: SubmitViewProps) {
             ? 'نوع اثر را انتخاب کنید و اطلاعات را وارد نمایید. فیلدهای ستاره‌دار الزامی هستند.'
             : 'شما به عنوان مهمان ثبت می‌کنید؛ اثر پس از بررسی ویراستاران منتشر خواهد شد.'}
         </p>
+
+        {!user && !publicSettings.guestSubmissionsEnabled && (
+          <div
+            role="alert"
+            className="mb-5 p-4 rounded-xl border border-warning/40 bg-warning-soft/40 text-sm text-ink flex flex-wrap items-center justify-between gap-3"
+          >
+            <p className="leading-6">
+              ثبت اثر توسط کاربران مهمان موقتاً غیرفعال شده است. برای ارسال اثر لطفاً وارد حساب کاربری خود شوید.
+            </p>
+            <Link
+              to="/login"
+              className="min-h-[40px] px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold inline-flex items-center whitespace-nowrap"
+            >
+              ورود / ثبت‌نام
+            </Link>
+          </div>
+        )}
 
         <SubmitKindTabs value={submitKind} onChange={setSubmitKind} />
 

@@ -13,6 +13,10 @@ import {
   type ScriptSampleAdminClient,
   type ScriptSampleEditionRow,
 } from '../get-script-sample-url/handler.ts';
+import {
+  createAdminUserOpsHandler,
+  type AdminUserOpsAdminClient,
+} from '../admin-user-ops/handler.ts';
 
 export interface EdgeTestCase {
   name: string;
@@ -79,6 +83,8 @@ function makeInMemoryNotifyHarness(options?: {
   initialRow?: ContactRequestRow | null;
   throttleResult?: { data: unknown; error: { message?: string } | null };
   callerUserId?: string | null;
+  relayPaused?: boolean;
+  callerIsAdmin?: boolean;
   fetchImpl?: typeof fetch;
   now?: () => number;
   envOverrides?: Record<string, string | undefined>;
@@ -90,6 +96,18 @@ function makeInMemoryNotifyHarness(options?: {
   const resendCalls: Array<{ url: string; headers: Record<string, string>; body: Record<string, unknown> }> = [];
 
   const adminClient: NotifyAdminClient = {
+    async isRelayPaused() {
+      return options?.relayPaused ?? false;
+    },
+    async isCallerAdmin() {
+      return options?.callerIsAdmin ?? false;
+    },
+    async getContactRequestById(requestId) {
+      if (!row || row.id !== requestId) {
+        return { data: null, error: null };
+      }
+      return { data: { ...row }, error: null };
+    },
     async checkThrottle() {
       return options?.throttleResult ?? { data: true, error: null };
     },
@@ -428,6 +446,37 @@ export const NOTIFY_CONTACT_REQUEST_TESTS: EdgeTestCase[] = [
       assertEqual((await rMax.json()).reason, 'max_attempts_exceeded', 'Reason must be max_attempts_exceeded');
     },
   },
+  {
+    name: 'returns HTTP 503 relay_paused when contact_relay_paused kill switch is enabled',
+    async run() {
+      const harness = makeInMemoryNotifyHarness({ relayPaused: true });
+      const res = await harness.post();
+      assertEqual(res.status, 503, 'Paused contact relay must return 503');
+      const body = await res.json();
+      assertEqual(body.reason, 'relay_paused', 'Reason must be relay_paused');
+      assertEqual(harness.resendCalls.length, 0, 'Paused relay must not call email provider');
+    },
+  },
+  {
+    name: 'allows verified admin to retry another user contact request while blocking non-admins',
+    async run() {
+      const adminRetry = makeInMemoryNotifyHarness({
+        callerUserId: OTHER_USER_ID,
+        callerIsAdmin: true,
+        initialRow: makeContactRow({
+          requester_user_id: CALLER_ID,
+          email_notification_status: 'failed',
+          email_notification_attempts: 1,
+        }),
+      });
+      const resAdmin = await adminRetry.post();
+      assertEqual(resAdmin.status, 200, 'Verified admin should be allowed to retry delivery');
+      const bodyAdmin = await resAdmin.json();
+      assertEqual(bodyAdmin.notified, true, 'Admin retry must deliver notification');
+      assertEqual(adminRetry.resendCalls.length, 1, 'Resend should be called once on admin retry');
+      assertEqual(adminRetry.getRow()?.email_notification_status, 'sent', 'Row must transition to sent');
+    },
+  },
 ];
 
 export const GET_SCRIPT_SAMPLE_URL_TESTS: EdgeTestCase[] = [
@@ -529,3 +578,186 @@ export const GET_SCRIPT_SAMPLE_URL_TESTS: EdgeTestCase[] = [
     },
   },
 ];
+
+function makeAdminOpsHarness(options?: {
+  callerUserId?: string | null;
+  isAdmin?: boolean;
+  targetIsAdmin?: boolean;
+  roleError?: { message: string } | null;
+  inviteResult?: { userId: string | null; error: { message?: string } | null };
+  signOutError?: { message?: string } | null;
+}) {
+  const invitedRoles: Array<{ userId: string; role: string; grantedBy: string }> = [];
+  const signedOutUsers: Array<{ userId: string; banDuration: string }> = [];
+  const auditLogs: Array<{ action: string; targetId: string; details: Record<string, unknown> }> = [];
+  const callerId = options?.callerUserId === undefined ? CALLER_ID : options.callerUserId;
+
+  const adminClient: AdminUserOpsAdminClient = {
+    async isCallerAdmin(userId) {
+      if (userId === callerId) {
+        return {
+          isAdmin: options?.isAdmin ?? true,
+          error: options?.roleError ?? null,
+        };
+      }
+      return {
+        isAdmin: options?.targetIsAdmin ?? false,
+        error: options?.roleError ?? null,
+      };
+    },
+    async inviteUserByEmail() {
+      return options?.inviteResult ?? { userId: TARGET_ID, error: null };
+    },
+    async assignInvitedRole(params) {
+      invitedRoles.push(params);
+      return { error: null };
+    },
+    async signOutUserGlobally(userId, banDuration) {
+      if (options?.signOutError) {
+        return { error: options.signOutError };
+      }
+      signedOutUsers.push({ userId, banDuration });
+      return { error: null };
+    },
+    async writeAuditLog(params) {
+      auditLogs.push({ action: params.action, targetId: params.targetId, details: params.details });
+    },
+  };
+
+  const handler = createAdminUserOpsHandler({
+    getEnv: makeEnv(),
+    createCallerClient: () => ({
+      auth: {
+        getUser: async () =>
+          options?.callerUserId === null
+            ? { data: { user: null }, error: { message: 'invalid token' } }
+            : { data: { user: { id: options?.callerUserId ?? CALLER_ID } }, error: null },
+      },
+    }),
+    createAdminClient: () => adminClient,
+    logError: () => {},
+  });
+
+  const post = (body: unknown, authHeader = 'Bearer valid-admin-jwt') =>
+    handler(
+      new Request('https://example.supabase.co/functions/v1/admin-user-ops', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(authHeader ? { Authorization: authHeader } : {}),
+        },
+        body: JSON.stringify(body),
+      }),
+    );
+
+  return { handler, post, invitedRoles, signedOutUsers, auditLogs };
+}
+
+export const ADMIN_USER_OPS_TESTS: EdgeTestCase[] = [
+  {
+    name: 'rejects missing/invalid JWT (401) and non-admin callers (403)',
+    async run() {
+      const noAuth = makeAdminOpsHarness();
+      const r401 = await noAuth.post({ action: 'revoke_sessions', target_user_id: TARGET_ID }, '');
+      assertEqual(r401.status, 401, 'Missing bearer token must return 401');
+
+      const badJwt = makeAdminOpsHarness({ callerUserId: null });
+      const rBadJwt = await badJwt.post({ action: 'revoke_sessions', target_user_id: TARGET_ID });
+      assertEqual(rBadJwt.status, 401, 'Invalid JWT must return 401');
+
+      const nonAdmin = makeAdminOpsHarness({ isAdmin: false });
+      const r403 = await nonAdmin.post({ action: 'invite_moderator', email: 'mod@example.test', role: 'moderator' });
+      assertEqual(r403.status, 403, 'Non-admin caller must return 403');
+      assertEqual(nonAdmin.invitedRoles.length, 0, 'Non-admin must never invite users');
+    },
+  },
+  {
+    name: 'validates invite email and forbids direct admin invites (400)',
+    async run() {
+      const harness = makeAdminOpsHarness();
+      const rBadEmail = await harness.post({ action: 'invite_moderator', email: 'not-an-email', role: 'moderator' });
+      assertEqual(rBadEmail.status, 400, 'Malformed email must return 400');
+
+      const rAdminRole = await harness.post({ action: 'invite_moderator', email: 'boss@example.test', role: 'admin' });
+      assertEqual(rAdminRole.status, 400, 'Inviting admin role directly must be rejected with 400');
+      assertEqual(harness.invitedRoles.length, 0, 'Rejected invite must not assign roles');
+    },
+  },
+  {
+    name: 'invites moderator by email, assigns role, records audit log, and maps duplicates to 409',
+    async run() {
+      const okHarness = makeAdminOpsHarness();
+      const res = await okHarness.post({
+        action: 'invite_moderator',
+        email: 'NewMod@Example.Test',
+        display_name: 'ناظر جدید',
+        role: 'moderator',
+        reason: 'توسعهٔ تیم بررسی',
+      });
+      assertEqual(res.status, 200, 'Valid moderator invite must return 200');
+      const body = await res.json();
+      assertEqual(body.ok, true, 'Invite response ok must be true');
+      assertEqual(body.email, 'newmod@example.test', 'Email must be normalized to lowercase');
+      assertEqual(body.role, 'moderator', 'Assigned role must be returned');
+      assertEqual(okHarness.invitedRoles.length, 1, 'Invited user role must be explicitly assigned');
+      assertEqual(okHarness.auditLogs.length, 1, 'Invite must write an audit log entry');
+      assertEqual(okHarness.auditLogs[0].action, 'moderator_invited', 'Audit action must be moderator_invited');
+
+      const dupHarness = makeAdminOpsHarness({
+        inviteResult: { userId: null, error: { message: 'User has already been registered' } },
+      });
+      const rDup = await dupHarness.post({
+        action: 'invite_moderator',
+        email: 'existing@example.test',
+        role: 'moderator',
+      });
+      assertEqual(rDup.status, 409, 'Already-registered email must return 409');
+    },
+  },
+  {
+    name: 'blocks self-session revocation (400) and globally revokes target user sessions (200)',
+    async run() {
+      const harness = makeAdminOpsHarness({ callerUserId: CALLER_ID });
+      const rSelf = await harness.post({ action: 'revoke_sessions', target_user_id: CALLER_ID });
+      assertEqual(rSelf.status, 400, 'Self-revocation must return 400');
+      assertEqual(harness.signedOutUsers.length, 0, 'Self-revocation must not call signOut');
+
+      const rBadId = await harness.post({ action: 'revoke_sessions', target_user_id: 'invalid-uuid' });
+      assertEqual(rBadId.status, 400, 'Invalid target UUID must return 400');
+
+      const rBadDuration = await harness.post({
+        action: 'revoke_sessions',
+        target_user_id: TARGET_ID,
+        ban_duration: 'forever;DROP',
+      });
+      assertEqual(rBadDuration.status, 400, 'Invalid ban_duration must return 400');
+
+      const rOk = await harness.post({
+        action: 'revoke_sessions',
+        target_user_id: TARGET_ID,
+        ban_duration: '168h',
+      });
+      assertEqual(rOk.status, 200, 'Valid target revocation must return 200');
+      assertEqual(harness.signedOutUsers.length, 1, 'Target user must be banned/signed out');
+      assertEqual(harness.signedOutUsers[0].userId, TARGET_ID, 'Signed out user ID must match target');
+      assertEqual(harness.signedOutUsers[0].banDuration, '168h', 'Ban duration must match requested window');
+
+      const rUnban = await harness.post({
+        action: 'revoke_sessions',
+        target_user_id: TARGET_ID,
+        ban_duration: 'none',
+      });
+      assertEqual(rUnban.status, 200, 'Unbanning with ban_duration=none must return 200');
+      assertEqual(harness.signedOutUsers[1].banDuration, 'none', 'Unban must pass none to Auth Admin API');
+
+      const otherAdminHarness = makeAdminOpsHarness({ callerUserId: CALLER_ID, targetIsAdmin: true });
+      const rOtherAdmin = await otherAdminHarness.post({
+        action: 'revoke_sessions',
+        target_user_id: TARGET_ID,
+      });
+      assertEqual(rOtherAdmin.status, 400, 'Banning another admin must return 400');
+      assertEqual(otherAdminHarness.signedOutUsers.length, 0, 'Other admin must never be banned directly');
+    },
+  },
+];
+

@@ -1,5 +1,6 @@
 import { describe, it } from 'vitest';
 import {
+  ADMIN_USER_OPS_TESTS,
   GET_SCRIPT_SAMPLE_URL_TESTS,
   NOTIFY_CONTACT_REQUEST_TESTS,
 } from '../../supabase/functions/_shared/edgeTestScenarios.ts';
@@ -14,6 +15,14 @@ describe('Edge Function: notify-contact-request', () => {
 
 describe('Edge Function: get-script-sample-url', () => {
   for (const tc of GET_SCRIPT_SAMPLE_URL_TESTS) {
+    it(tc.name, async () => {
+      await tc.run();
+    });
+  }
+});
+
+describe('Edge Function: admin-user-ops', () => {
+  for (const tc of ADMIN_USER_OPS_TESTS) {
     it(tc.name, async () => {
       await tc.run();
     });

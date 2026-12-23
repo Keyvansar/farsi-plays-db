@@ -32,6 +32,10 @@ export interface AdminUserRow {
   submissions_pending: number;
   edits_total: number;
   approved_claims: number;
+  is_suspended?: boolean;
+  suspended_at?: string | null;
+  suspended_reason?: string | null;
+  suspended_expires_at?: string | null;
 }
 
 export interface AdminUsersResponse {
@@ -42,8 +46,68 @@ export interface AdminUsersResponse {
     admin: number;
     moderator: number;
     contributor: number;
+    suspended?: number;
   };
   users: AdminUserRow[];
+}
+
+export interface AdminSettingItem {
+  key: string;
+  value: unknown;
+  is_public: boolean;
+  description: string | null;
+  updated_at: string | null;
+  updated_by: string | null;
+}
+
+export interface AdminSettingsResponse {
+  success: boolean;
+  settings: AdminSettingItem[];
+}
+
+export interface AdminFailedNotificationItem {
+  id: string;
+  person_name: string | null;
+  subject_type: string;
+  status: 'pending' | 'sending' | 'failed';
+  attempts: number;
+  last_error: string | null;
+  updated_at: string;
+  created_at: string;
+}
+
+export interface AdminAutoHiddenEditionItem {
+  id: string;
+  title_fa: string;
+  publication_status: string;
+  flag_count: number;
+  auto_hidden_at: string | null;
+  submitter_name: string;
+  href: string;
+}
+
+export interface AdminTopFlaggedEditionItem {
+  id: string;
+  title_fa: string;
+  publication_status: string;
+  is_auto_hidden: boolean;
+  open_flags: number;
+  distinct_reporters: number;
+  latest_flag_at: string;
+  href: string;
+}
+
+export interface AdminOperationsHealthResponse {
+  success: boolean;
+  delivery_counts: {
+    pending: number;
+    sending: number;
+    failed: number;
+    sent_24h: number;
+  };
+  failed_notifications: AdminFailedNotificationItem[];
+  auto_hidden_editions: AdminAutoHiddenEditionItem[];
+  top_flagged_editions: AdminTopFlaggedEditionItem[];
 }
 
 export interface AdminDuplicateItem {
@@ -402,3 +466,229 @@ export async function mergeAdminPerson(params: {
   }
   return res;
 }
+
+export function isAdminControlsMigrationMissingError(error: unknown): boolean {
+  if (!error) return false;
+  const raw =
+    typeof error === 'string'
+      ? error
+      : typeof (error as { message?: unknown }).message === 'string'
+        ? (error as { message: string }).message
+        : '';
+  const code =
+    typeof (error as { code?: unknown }).code === 'string'
+      ? (error as { code: string }).code
+      : '';
+  if (code === 'PGRST202' || code === '42883') return true;
+  return /admin_get_settings|admin_update_setting|admin_set_user_suspension|admin_list_operations_health|admin_restore_auto_hidden_edition|admin_retry_contact_notification|user_suspensions|app_settings/i.test(
+    raw
+  );
+}
+
+async function extractEdgeFunctionError(error: unknown, fallback: string): Promise<string> {
+  if (error && typeof error === 'object') {
+    const context = (error as { context?: Response }).context;
+    if (context && typeof context.json === 'function') {
+      try {
+        const payload = (await context.clone().json()) as { error?: unknown };
+        if (typeof payload?.error === 'string' && payload.error.trim()) {
+          return payload.error.trim();
+        }
+      } catch {
+        // Ignore JSON parsing failure on non-JSON response
+      }
+    }
+    const msg = (error as { message?: unknown }).message;
+    if (typeof msg === 'string' && msg.trim()) {
+      return msg.trim();
+    }
+  }
+  return fallback;
+}
+
+export async function setAdminUserSuspension(params: {
+  targetUserId: string;
+  suspend: boolean;
+  reason?: string;
+  expiresAt?: string | null;
+}): Promise<{ success: boolean; suspended: boolean; sessionsRevoked?: boolean }> {
+  if (!supabase) {
+    throw new Error('اتصال به سرور برقرار نیست.');
+  }
+  const { data, error } = await supabase.rpc('admin_set_user_suspension', {
+    p_target_user_id: params.targetUserId,
+    p_suspend: params.suspend,
+    p_reason: params.reason?.trim() || null,
+    p_expires_at: params.expiresAt || null,
+  });
+  if (error) throw error;
+  const result = (data || {}) as { success?: boolean; suspended?: boolean; error?: string };
+  if (!result.success) {
+    throw new Error(result.error || 'به‌روزرسانی وضعیت تعلیق انجام نشد.');
+  }
+
+  let sessionsRevoked = false;
+  if (typeof supabase.functions?.invoke === 'function') {
+    let banDuration = 'none';
+    if (params.suspend) {
+      if (params.expiresAt) {
+        const remainingMs = Date.parse(params.expiresAt) - Date.now();
+        const remainingHours = Math.max(1, Math.ceil(remainingMs / (60 * 60 * 1000)));
+        banDuration = `${Math.min(remainingHours, 876000)}h`;
+      } else {
+        banDuration = '876000h';
+      }
+    }
+    try {
+      const { error: fnErr } = await supabase.functions.invoke('admin-user-ops', {
+        body: {
+          action: 'revoke_sessions',
+          target_user_id: params.targetUserId,
+          ban_duration: banDuration,
+        },
+      });
+      if (!fnErr) sessionsRevoked = true;
+    } catch {
+      // Best-effort Auth ban/session sync; DB suspension is already active
+    }
+  }
+
+  return {
+    success: true,
+    suspended: Boolean(result.suspended),
+    sessionsRevoked,
+  };
+}
+
+export async function inviteAdminUser(params: {
+  email: string;
+  displayName?: string;
+  role: 'moderator' | 'contributor';
+  reason?: string;
+}): Promise<{ ok: boolean; user_id?: string; email?: string; role?: string }> {
+  if (!supabase || typeof supabase.functions?.invoke !== 'function') {
+    throw new Error('سرویس دعوت کاربر در دسترس نیست.');
+  }
+  const { data, error } = await supabase.functions.invoke('admin-user-ops', {
+    body: {
+      action: 'invite_moderator',
+      email: params.email.trim(),
+      display_name: params.displayName?.trim() || '',
+      role: params.role,
+      reason: params.reason?.trim() || '',
+    },
+  });
+  if (error) {
+    throw new Error(await extractEdgeFunctionError(error, 'ارسال دعوت‌نامه ناموفق بود.'));
+  }
+  const payload = (data || {}) as { ok?: boolean; user_id?: string; email?: string; role?: string; error?: string };
+  if (!payload.ok) {
+    throw new Error(payload.error || 'ارسال دعوت‌نامه ناموفق بود.');
+  }
+  return {
+    ok: true,
+    user_id: payload.user_id,
+    email: payload.email,
+    role: payload.role,
+  };
+}
+
+export async function fetchAdminSettings(): Promise<AdminSettingsResponse> {
+  if (!supabase) {
+    throw new Error('اتصال به سرور برقرار نیست.');
+  }
+  const { data, error } = await supabase.rpc('admin_get_settings');
+  if (error) throw error;
+  return data as AdminSettingsResponse;
+}
+
+export async function updateAdminSetting(params: {
+  key: string;
+  value: unknown;
+  reason?: string;
+}): Promise<{ success: boolean; key?: string; value?: unknown }> {
+  if (!supabase) {
+    throw new Error('اتصال به سرور برقرار نیست.');
+  }
+  const { data, error } = await supabase.rpc('admin_update_setting', {
+    p_key: params.key,
+    p_value: params.value,
+    p_reason: params.reason?.trim() || null,
+  });
+  if (error) throw error;
+  const result = (data || {}) as { success?: boolean; key?: string; value?: unknown; error?: string };
+  if (!result.success) {
+    throw new Error(result.error || 'ذخیرهٔ تنظیم انجام نشد.');
+  }
+  return { success: true, key: result.key, value: result.value };
+}
+
+export async function fetchAdminOperationsHealth(limit = 40): Promise<AdminOperationsHealthResponse> {
+  if (!supabase) {
+    throw new Error('اتصال به سرور برقرار نیست.');
+  }
+  const { data, error } = await supabase.rpc('admin_list_operations_health', {
+    p_limit: limit,
+  });
+  if (error) throw error;
+  return data as AdminOperationsHealthResponse;
+}
+
+export async function restoreAutoHiddenEdition(params: {
+  editionId: string;
+  dismissFlags?: boolean;
+  reason?: string;
+}): Promise<{ success: boolean; dismissed_flags?: number }> {
+  if (!supabase) {
+    throw new Error('اتصال به سرور برقرار نیست.');
+  }
+  const { data, error } = await supabase.rpc('admin_restore_auto_hidden_edition', {
+    p_edition_id: params.editionId,
+    p_dismiss_flags: params.dismissFlags ?? true,
+    p_reason: params.reason?.trim() || null,
+  });
+  if (error) throw error;
+  const result = (data || {}) as { success?: boolean; dismissed_flags?: number; error?: string };
+  if (!result.success) {
+    throw new Error(result.error || 'بازگردانی اثر انجام نشد.');
+  }
+  return { success: true, dismissed_flags: result.dismissed_flags };
+}
+
+export async function retryContactNotification(requestId: string): Promise<{
+  success: boolean;
+  dispatched: boolean;
+  reason?: string;
+}> {
+  if (!supabase) {
+    throw new Error('اتصال به سرور برقرار نیست.');
+  }
+  const { data, error } = await supabase.rpc('admin_retry_contact_notification', {
+    p_request_id: requestId,
+  });
+  if (error) throw error;
+  const result = (data || {}) as { success?: boolean; error?: string };
+  if (!result.success) {
+    throw new Error(result.error || 'بازنشانی اعلان ناموفق بود.');
+  }
+
+  let dispatched = false;
+  let reason: string | undefined;
+  if (typeof supabase.functions?.invoke === 'function') {
+    try {
+      const { data: fnData, error: fnErr } = await supabase.functions.invoke('notify-contact-request', {
+        body: { request_id: requestId },
+      });
+      if (!fnErr && fnData && typeof fnData === 'object') {
+        const parsed = fnData as { notified?: boolean; reason?: string };
+        dispatched = Boolean(parsed.notified);
+        reason = parsed.reason;
+      }
+    } catch {
+      // Queue reset succeeded even if immediate Edge dispatch failed
+    }
+  }
+
+  return { success: true, dispatched, reason };
+}
+

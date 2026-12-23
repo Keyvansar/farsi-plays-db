@@ -1,14 +1,25 @@
-import React, { useState } from 'react';
-import { RefreshCw, Search, Shield } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import {
+  Ban,
+  ChevronLeft,
+  ChevronRight,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  Shield,
+  UserPlus,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { formatPersianNumber } from '../../utils/bilingual';
 import { extractErrorMessage } from '../../utils/formErrorUtils';
 import Modal from '../ui/Modal';
 import {
   ASSIGNABLE_ROLES,
+  inviteAdminUser,
   ROLE_LABELS_FA,
   ROLE_TEXT_CLASSES,
   setAdminUserRole,
+  setAdminUserSuspension,
   type AdminUserRow,
   type AdminUsersResponse,
   type AssignableRole,
@@ -21,18 +32,40 @@ interface AdminUsersTabProps {
   isError: boolean;
   searchQuery: string;
   roleFilter: string;
+  page?: number;
+  pageSize?: number;
   onSearchChange: (val: string) => void;
   onRoleFilterChange: (val: string) => void;
+  onPageChange?: (page: number) => void;
   onRefetch: () => void;
   onRoleUpdated: () => void;
 }
+
+type UserSortKey = 'default' | 'newest' | 'last_sign_in' | 'activity';
+type SuspensionDuration = 'permanent' | '24h' | '7d' | '30d';
 
 const ROLE_FILTER_ITEMS = [
   { key: 'all', label: 'همه' },
   { key: 'admin', label: 'مدیران' },
   { key: 'moderator', label: 'ناظران' },
   { key: 'contributor', label: 'مشارکت‌کنندگان' },
+  { key: 'suspended', label: 'معلق‌شده‌ها' },
 ];
+
+const DURATION_OPTIONS: Array<{ key: SuspensionDuration; label: string }> = [
+  { key: '24h', label: '۲۴ ساعت' },
+  { key: '7d', label: '۷ روز' },
+  { key: '30d', label: '۳۰ روز' },
+  { key: 'permanent', label: 'دائمی (تا رفع دستی)' },
+];
+
+function computeExpiresAtIso(duration: SuspensionDuration): string | null {
+  const now = Date.now();
+  if (duration === '24h') return new Date(now + 24 * 60 * 60 * 1000).toISOString();
+  if (duration === '7d') return new Date(now + 7 * 24 * 60 * 60 * 1000).toISOString();
+  if (duration === '30d') return new Date(now + 30 * 24 * 60 * 60 * 1000).toISOString();
+  return null;
+}
 
 function UsersSkeleton() {
   return (
@@ -58,15 +91,35 @@ export default function AdminUsersTab({
   isError,
   searchQuery,
   roleFilter,
+  page = 1,
+  pageSize = 50,
   onSearchChange,
   onRoleFilterChange,
+  onPageChange,
   onRefetch,
   onRoleUpdated,
 }: AdminUsersTabProps) {
+  const [sortBy, setSortBy] = useState<UserSortKey>('default');
+
+  // Role modal state
   const [editingUser, setEditingUser] = useState<AdminUserRow | null>(null);
   const [selectedRole, setSelectedRole] = useState<AssignableRole>('contributor');
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
+
+  // Suspension modal state
+  const [suspendingUser, setSuspendingUser] = useState<AdminUserRow | null>(null);
+  const [suspendDuration, setSuspendDuration] = useState<SuspensionDuration>('7d');
+  const [suspendReason, setSuspendReason] = useState('');
+  const [savingSuspension, setSavingSuspension] = useState(false);
+
+  // Invite modal state
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteDisplayName, setInviteDisplayName] = useState('');
+  const [inviteRole, setInviteRole] = useState<'moderator' | 'contributor'>('moderator');
+  const [inviteReason, setInviteReason] = useState('');
+  const [sendingInvite, setSendingInvite] = useState(false);
 
   const openRoleModal = (user: AdminUserRow) => {
     setEditingUser(user);
@@ -78,6 +131,27 @@ export default function AdminUsersTab({
     if (saving) return;
     setEditingUser(null);
     setReason('');
+  };
+
+  const openSuspendModal = (user: AdminUserRow) => {
+    setSuspendingUser(user);
+    setSuspendDuration('7d');
+    setSuspendReason('');
+  };
+
+  const closeSuspendModal = () => {
+    if (savingSuspension) return;
+    setSuspendingUser(null);
+    setSuspendReason('');
+  };
+
+  const closeInviteModal = () => {
+    if (sendingInvite) return;
+    setInviteOpen(false);
+    setInviteEmail('');
+    setInviteDisplayName('');
+    setInviteRole('moderator');
+    setInviteReason('');
   };
 
   const handleSaveRole = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -108,13 +182,103 @@ export default function AdminUsersTab({
     }
   };
 
+  const handleSaveSuspension = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!suspendingUser) return;
+    const willSuspend = !suspendingUser.is_suspended;
+
+    setSavingSuspension(true);
+    try {
+      const res = await setAdminUserSuspension({
+        targetUserId: suspendingUser.user_id,
+        suspend: willSuspend,
+        reason: suspendReason,
+        expiresAt: willSuspend ? computeExpiresAtIso(suspendDuration) : null,
+      });
+      if (willSuspend) {
+        toast.success(
+          res.sessionsRevoked
+            ? `حساب «${suspendingUser.display_name}» معلق شد و نشست‌های فعال آن لغو گردید.`
+            : `حساب «${suspendingUser.display_name}» معلق شد.`
+        );
+      } else {
+        toast.success(`تعلیق حساب «${suspendingUser.display_name}» برداشته شد.`);
+      }
+      setSuspendingUser(null);
+      setSuspendReason('');
+      onRoleUpdated();
+    } catch (err) {
+      toast.error(extractErrorMessage(err, 'خطا در تغییر وضعیت تعلیق کاربر'));
+    } finally {
+      setSavingSuspension(false);
+    }
+  };
+
+  const handleSendInvite = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!inviteEmail.trim()) {
+      toast.error('وارد کردن نشانی ایمیل الزامی است.');
+      return;
+    }
+
+    setSendingInvite(true);
+    try {
+      await inviteAdminUser({
+        email: inviteEmail,
+        displayName: inviteDisplayName,
+        role: inviteRole,
+        reason: inviteReason,
+      });
+      toast.success(
+        `دعوت‌نامه با نقش «${ROLE_LABELS_FA[inviteRole]}» به ${inviteEmail.trim()} ارسال شد.`
+      );
+      setInviteOpen(false);
+      setInviteEmail('');
+      setInviteDisplayName('');
+      setInviteRole('moderator');
+      setInviteReason('');
+      onRoleUpdated();
+    } catch (err) {
+      toast.error(extractErrorMessage(err, 'ارسال دعوت‌نامه ناموفق بود.'));
+    } finally {
+      setSendingInvite(false);
+    }
+  };
+
   const counts = data?.counts;
-  const users = data?.users || [];
+  const usersList = data?.users;
+  const rawLength = usersList?.length ?? 0;
+  const totalUsers = data?.total ?? rawLength;
+  const totalPages = Math.max(1, Math.ceil(totalUsers / pageSize));
+  const safePage = Math.min(Math.max(1, page), totalPages);
+  const rangeStart = totalUsers === 0 ? 0 : (safePage - 1) * pageSize + 1;
+  const rangeEnd = Math.min(totalUsers, (safePage - 1) * pageSize + rawLength);
+
+  const users = useMemo(() => {
+    const list = usersList || [];
+    if (sortBy === 'default') return list;
+    const copy = [...list];
+    if (sortBy === 'newest') {
+      copy.sort((a, b) => Date.parse(b.created_at || '') - Date.parse(a.created_at || ''));
+    } else if (sortBy === 'last_sign_in') {
+      copy.sort(
+        (a, b) =>
+          (b.last_sign_in_at ? Date.parse(b.last_sign_in_at) : 0) -
+          (a.last_sign_in_at ? Date.parse(a.last_sign_in_at) : 0)
+      );
+    } else if (sortBy === 'activity') {
+      copy.sort(
+        (a, b) =>
+          b.submissions_total + b.edits_total - (a.submissions_total + a.edits_total)
+      );
+    }
+    return copy;
+  }, [usersList, sortBy]);
 
   return (
     <div className="space-y-4">
-      {/* Search & role segmented filter */}
-      <div className="flex flex-col md:flex-row md:items-center gap-3">
+      {/* Top bar: Search, Sort & Invite CTA */}
+      <div className="flex flex-col lg:flex-row lg:items-center gap-3">
         <div className="relative flex-1 min-w-0">
           <Search
             className="w-4 h-4 text-ink-muted absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -131,35 +295,62 @@ export default function AdminUsersTab({
           />
         </div>
 
-        <div
-          className="flex items-center gap-1 p-1 bg-subtle rounded-lg overflow-x-auto shrink-0"
-          role="group"
-          aria-label="فیلتر نقش کاربران"
-        >
-          {ROLE_FILTER_ITEMS.map((item) => {
-            const active = roleFilter === item.key;
-            const count =
-              item.key === 'all'
-                ? counts?.total
-                : counts?.[item.key as keyof typeof counts];
-            return (
-              <button
-                key={item.key}
-                type="button"
-                aria-pressed={active}
-                onClick={() => onRoleFilterChange(item.key)}
-                className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer tabular-nums ${
-                  active ? 'bg-surface text-ink font-semibold shadow-sm' : 'text-ink-muted hover:text-ink'
-                }`}
-              >
-                {item.label}
-                {typeof count === 'number' && (
-                  <span className="ms-1 text-ink-muted">({formatPersianNumber(count)})</span>
-                )}
-              </button>
-            );
-          })}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <label htmlFor="admin-users-sort" className="sr-only">
+            مرتب‌سازی فهرست کاربران
+          </label>
+          <select
+            id="admin-users-sort"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as UserSortKey)}
+            className="min-h-[40px] px-3 py-1.5 rounded-lg border border-border-strong bg-canvas text-xs font-medium text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 cursor-pointer"
+          >
+            <option value="default">مرتب‌سازی: نقش و عضویت</option>
+            <option value="newest">جدیدترین عضویت</option>
+            <option value="last_sign_in">آخرین ورود</option>
+            <option value="activity">بیشترین مشارکت</option>
+          </select>
+
+          <button
+            type="button"
+            onClick={() => setInviteOpen(true)}
+            className="min-h-[40px] px-3.5 py-2 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <UserPlus className="w-3.5 h-3.5" strokeWidth={1.8} aria-hidden="true" />
+            <span>دعوت ناظر جدید</span>
+          </button>
         </div>
+      </div>
+
+      {/* Role & Status segmented filter */}
+      <div
+        className="flex items-center gap-1 p-1 bg-subtle rounded-lg overflow-x-auto"
+        role="group"
+        aria-label="فیلتر نقش کاربران"
+      >
+        {ROLE_FILTER_ITEMS.map((item) => {
+          const active = roleFilter === item.key;
+          const count =
+            item.key === 'all'
+              ? counts?.total
+              : counts?.[item.key as keyof typeof counts];
+          return (
+            <button
+              key={item.key}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onRoleFilterChange(item.key)}
+              className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer tabular-nums ${
+                active ? 'bg-surface text-ink font-semibold shadow-sm' : 'text-ink-muted hover:text-ink'
+              }`}
+            >
+              {item.label}
+              {typeof count === 'number' && (
+                <span className="ms-1 text-ink-muted">({formatPersianNumber(count)})</span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
       {loading ? (
@@ -194,11 +385,11 @@ export default function AdminUsersTab({
         </div>
       ) : (
         <div className="border border-border rounded-xl bg-surface overflow-x-auto">
-          <table className="w-full text-start border-collapse min-w-[680px]">
+          <table className="w-full text-start border-collapse min-w-[740px]">
             <thead>
               <tr className="border-b border-border bg-subtle/40 text-xs font-semibold text-ink-muted">
                 <th className="py-3 px-4 text-start">کاربر</th>
-                <th className="py-3 px-3 text-start">نقش</th>
+                <th className="py-3 px-3 text-start">نقش و وضعیت</th>
                 <th className="py-3 px-3 text-start">مشارکت‌ها</th>
                 <th className="py-3 px-3 text-start">عضویت</th>
                 <th className="py-3 px-3 text-start">آخرین ورود</th>
@@ -208,13 +399,23 @@ export default function AdminUsersTab({
             <tbody className="divide-y divide-border text-sm">
               {users.map((u) => {
                 const isSelf = u.user_id === currentUserId;
+                const isSuspended = Boolean(u.is_suspended);
+                const canSuspend = !isSelf && u.role !== 'admin';
                 return (
-                  <tr key={u.user_id} className="hover:bg-subtle/35 transition-colors">
+                  <tr
+                    key={u.user_id}
+                    className={`hover:bg-subtle/35 transition-colors ${isSuspended ? 'bg-danger-soft/20' : ''}`}
+                  >
                     <td className="py-3 px-4">
-                      <div className="font-semibold text-ink flex items-center gap-1.5">
+                      <div className="font-semibold text-ink flex items-center gap-1.5 flex-wrap">
                         <bdi>{u.display_name}</bdi>
                         {isSelf && (
                           <span className="text-xs font-normal text-ink-muted">(شما)</span>
+                        )}
+                        {isSuspended && (
+                          <span className="text-[11px] font-semibold text-danger">
+                            · معلق‌شده
+                          </span>
                         )}
                       </div>
                       <div className="text-xs text-ink-muted break-all">
@@ -226,6 +427,16 @@ export default function AdminUsersTab({
                           </>
                         )}
                       </div>
+                      {isSuspended && (u.suspended_reason || u.suspended_expires_at) && (
+                        <div className="text-[11px] text-danger/90 mt-1 space-x-reverse space-x-1.5">
+                          {u.suspended_reason && <span>دلیل: {u.suspended_reason}</span>}
+                          {u.suspended_expires_at && (
+                            <span className="tabular-nums">
+                              (تا {new Date(u.suspended_expires_at).toLocaleDateString('fa-IR')})
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </td>
                     <td className="py-3 px-3 whitespace-nowrap">
                       <span className={`text-xs ${ROLE_TEXT_CLASSES[u.role] || 'text-ink-muted'}`}>
@@ -252,14 +463,40 @@ export default function AdminUsersTab({
                       {u.last_sign_in_at ? new Date(u.last_sign_in_at).toLocaleDateString('fa-IR') : '—'}
                     </td>
                     <td className="py-3 px-4 text-end whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => openRoleModal(u)}
-                        className="min-h-[40px] px-3.5 py-1.5 rounded-lg border border-border-strong bg-surface text-xs font-semibold text-ink hover:border-accent hover:text-accent inline-flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <Shield className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-                        <span>تغییر نقش</span>
-                      </button>
+                      <div className="inline-flex items-center gap-1.5 justify-end">
+                        <button
+                          type="button"
+                          onClick={() => openRoleModal(u)}
+                          className="min-h-[40px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface text-xs font-semibold text-ink hover:border-accent hover:text-accent inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Shield className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                          <span>تغییر نقش</span>
+                        </button>
+
+                        {canSuspend && (
+                          <button
+                            type="button"
+                            onClick={() => openSuspendModal(u)}
+                            className={`min-h-[40px] px-3 py-1.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                              isSuspended
+                                ? 'border-success/40 bg-success-soft/40 text-success hover:bg-success-soft/70'
+                                : 'border-border-strong bg-surface text-danger hover:border-danger hover:bg-danger-soft/40'
+                            }`}
+                          >
+                            {isSuspended ? (
+                              <>
+                                <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                                <span>رفع تعلیق</span>
+                              </>
+                            ) : (
+                              <>
+                                <Ban className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                                <span>تعلیق</span>
+                              </>
+                            )}
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 );
@@ -269,10 +506,40 @@ export default function AdminUsersTab({
         </div>
       )}
 
+      {/* Footer count + Pagination */}
       {data && users.length > 0 && (
-        <p className="text-xs text-ink-muted tabular-nums">
-          نمایش {formatPersianNumber(users.length)} از {formatPersianNumber(data.total)} کاربر
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-ink-muted tabular-nums">
+          <p>
+            نمایش {formatPersianNumber(rangeStart)} تا {formatPersianNumber(rangeEnd)} از{' '}
+            {formatPersianNumber(totalUsers)} کاربر
+          </p>
+
+          {onPageChange && totalPages > 1 && (
+            <div className="inline-flex items-center gap-2">
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => onPageChange(safePage - 1)}
+                className="min-h-[36px] px-3 py-1 rounded-lg border border-border-strong bg-surface text-ink font-semibold hover:border-accent hover:text-accent disabled:opacity-45 disabled:cursor-not-allowed inline-flex items-center gap-1 cursor-pointer"
+              >
+                <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>قبلی</span>
+              </button>
+              <span className="px-1 font-medium text-ink">
+                صفحه {formatPersianNumber(safePage)} از {formatPersianNumber(totalPages)}
+              </span>
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => onPageChange(safePage + 1)}
+                className="min-h-[36px] px-3 py-1 rounded-lg border border-border-strong bg-surface text-ink font-semibold hover:border-accent hover:text-accent disabled:opacity-45 disabled:cursor-not-allowed inline-flex items-center gap-1 cursor-pointer"
+              >
+                <span>بعدی</span>
+                <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+        </div>
       )}
 
       {/* Role change confirmation modal */}
@@ -371,6 +638,217 @@ export default function AdminUsersTab({
                 type="button"
                 onClick={closeRoleModal}
                 disabled={saving}
+                className="min-h-[42px] px-4 py-2 bg-subtle text-ink rounded-lg text-sm font-medium hover:opacity-90 disabled:opacity-50 cursor-pointer"
+              >
+                انصراف
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {/* Suspend / Restore modal */}
+      {suspendingUser && (
+        <Modal
+          onClose={closeSuspendModal}
+          title={
+            suspendingUser.is_suspended
+              ? `رفع تعلیق: ${suspendingUser.display_name}`
+              : `تعلیق حساب: ${suspendingUser.display_name}`
+          }
+          maxWidth="max-w-md"
+        >
+          <form onSubmit={handleSaveSuspension} className="p-6 space-y-4">
+            <p className="text-xs text-ink-muted leading-6">
+              {suspendingUser.is_suspended ? (
+                <>
+                  با رفع تعلیق، کاربر <bdi className="text-ink font-semibold">{suspendingUser.display_name}</bdi>{' '}
+                  دوباره می‌تواند اثر ثبت کند، گزارش خطا بفرستد و درخواست تماس ارسال کند.
+                </>
+              ) : (
+                <>
+                  با تعلیق این حساب (<bdi dir="ltr" className="text-ink font-medium">{suspendingUser.email}</bdi>)،
+                  امکان ثبت درخواست، گزارش خطا و ارتباط امن مسدود شده و نشست‌های فعال آن لغو می‌شوند.
+                </>
+              )}
+            </p>
+
+            {!suspendingUser.is_suspended && (
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-medium text-ink">مدت تعلیق</legend>
+                <div className="grid grid-cols-2 gap-2">
+                  {DURATION_OPTIONS.map((opt) => (
+                    <label
+                      key={opt.key}
+                      htmlFor={`suspend-duration-${opt.key}`}
+                      className={`flex items-center gap-2 p-2.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
+                        suspendDuration === opt.key
+                          ? 'border-danger bg-danger-soft/30 text-ink'
+                          : 'border-border hover:bg-subtle/40 text-ink-muted'
+                      }`}
+                    >
+                      <input
+                        id={`suspend-duration-${opt.key}`}
+                        type="radio"
+                        name="suspend-duration"
+                        value={opt.key}
+                        checked={suspendDuration === opt.key}
+                        onChange={() => setSuspendDuration(opt.key)}
+                        className="accent-danger"
+                      />
+                      <span>{opt.label}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+
+            <div>
+              <label htmlFor="admin-suspend-reason" className="block text-sm font-medium text-ink mb-1.5">
+                دلیل (ثبت در تاریخچهٔ مدیریت)
+              </label>
+              <textarea
+                id="admin-suspend-reason"
+                rows={2}
+                value={suspendReason}
+                onChange={(e) => setSuspendReason(e.target.value)}
+                placeholder={
+                  suspendingUser.is_suspended
+                    ? 'مثلاً: بررسی انجام شد و دسترسی بازیابی گردید…'
+                    : 'مثلاً: ارسال هرزنامه یا گزارش‌های نادرست مکرر…'
+                }
+                className="w-full px-3 py-2 border border-border-strong rounded-lg bg-canvas text-ink text-sm focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+              />
+            </div>
+
+            <div className="flex items-center gap-2 pt-1">
+              <button
+                type="submit"
+                disabled={savingSuspension}
+                className={`flex-1 min-h-[42px] px-4 py-2 rounded-lg text-sm font-semibold disabled:opacity-50 cursor-pointer ${
+                  suspendingUser.is_suspended
+                    ? 'bg-accent hover:bg-accent-hover text-accent-fg'
+                    : 'bg-danger hover:opacity-90 text-white'
+                }`}
+              >
+                {savingSuspension
+                  ? 'در حال اعمال…'
+                  : suspendingUser.is_suspended
+                    ? 'تأیید رفع تعلیق'
+                    : 'تأیید تعلیق حساب'}
+              </button>
+              <button
+                type="button"
+                onClick={closeSuspendModal}
+                disabled={savingSuspension}
+                className="min-h-[42px] px-4 py-2 bg-subtle text-ink rounded-lg text-sm font-medium hover:opacity-90 disabled:opacity-50 cursor-pointer"
+              >
+                انصراف
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {/* Direct Moderator / User Invite modal */}
+      {inviteOpen && (
+        <Modal
+          onClose={closeInviteModal}
+          title="دعوت مستقیم ناظر یا همکار جدید"
+          maxWidth="max-w-md"
+        >
+          <form onSubmit={handleSendInvite} className="p-6 space-y-4">
+            <p className="text-xs text-ink-muted leading-6">
+              دعوت‌نامهٔ امن از طریق ایمیل برای کاربر ارسال می‌شود و پس از پذیرش، نقش انتخاب‌شده به‌صورت خودکار برای حساب او فعال خواهد شد.
+            </p>
+
+            <div>
+              <label htmlFor="admin-invite-email" className="block text-sm font-medium text-ink mb-1.5">
+                نشانی ایمیل *
+              </label>
+              <input
+                id="admin-invite-email"
+                type="email"
+                dir="ltr"
+                required
+                value={inviteEmail}
+                onChange={(e) => setInviteEmail(e.target.value)}
+                placeholder="moderator@example.com"
+                className="w-full min-h-[40px] px-3 py-2 border border-border-strong rounded-lg bg-canvas text-ink text-sm focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="admin-invite-name" className="block text-sm font-medium text-ink mb-1.5">
+                نام نمایشی (اختیاری)
+              </label>
+              <input
+                id="admin-invite-name"
+                type="text"
+                value={inviteDisplayName}
+                onChange={(e) => setInviteDisplayName(e.target.value)}
+                placeholder="مثلاً: مریم کریمی"
+                className="w-full min-h-[40px] px-3 py-2 border border-border-strong rounded-lg bg-canvas text-ink text-sm focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+              />
+            </div>
+
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium text-ink">نقش دعوت‌شده</legend>
+              <div className="grid grid-cols-2 gap-2">
+                {(['moderator', 'contributor'] as const).map((r) => (
+                  <label
+                    key={r}
+                    htmlFor={`admin-invite-role-${r}`}
+                    className={`flex items-center gap-2 p-2.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                      inviteRole === r
+                        ? 'border-accent bg-accent-soft/25 text-ink'
+                        : 'border-border hover:bg-subtle/40 text-ink-muted'
+                    }`}
+                  >
+                    <input
+                      id={`admin-invite-role-${r}`}
+                      type="radio"
+                      name="admin-invite-role"
+                      value={r}
+                      checked={inviteRole === r}
+                      onChange={() => setInviteRole(r)}
+                      className="accent-accent"
+                    />
+                    <span>{ROLE_LABELS_FA[r]}</span>
+                  </label>
+                ))}
+              </div>
+              <p className="text-[11px] text-ink-muted">
+                ارتقا به نقش «مدیر» برای امنیت بیشتر فقط پس از عضویت کاربر از جدول کاربران انجام می‌شود.
+              </p>
+            </fieldset>
+
+            <div>
+              <label htmlFor="admin-invite-reason" className="block text-sm font-medium text-ink mb-1.5">
+                یادداشت داخلی (اختیاری، ثبت در تاریخچه)
+              </label>
+              <textarea
+                id="admin-invite-reason"
+                rows={2}
+                value={inviteReason}
+                onChange={(e) => setInviteReason(e.target.value)}
+                placeholder="مثلاً: دعوت برای بررسی آثار معاصر…"
+                className="w-full px-3 py-2 border border-border-strong rounded-lg bg-canvas text-ink text-sm focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+              />
+            </div>
+
+            <div className="flex items-center gap-2 pt-1">
+              <button
+                type="submit"
+                disabled={sendingInvite || !inviteEmail.trim()}
+                className="flex-1 min-h-[42px] px-4 py-2 bg-accent hover:bg-accent-hover text-accent-fg rounded-lg text-sm font-semibold disabled:opacity-50 cursor-pointer"
+              >
+                {sendingInvite ? 'در حال ارسال دعوت‌نامه…' : 'ارسال دعوت‌نامه'}
+              </button>
+              <button
+                type="button"
+                onClick={closeInviteModal}
+                disabled={sendingInvite}
                 className="min-h-[42px] px-4 py-2 bg-subtle text-ink rounded-lg text-sm font-medium hover:opacity-90 disabled:opacity-50 cursor-pointer"
               >
                 انصراف

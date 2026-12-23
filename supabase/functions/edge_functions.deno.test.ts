@@ -1,6 +1,7 @@
 // Deno-native behavioral test runner for Supabase Edge Functions (executed in CI).
 
 import {
+  ADMIN_USER_OPS_TESTS,
   GET_SCRIPT_SAMPLE_URL_TESTS,
   NOTIFY_CONTACT_REQUEST_TESTS,
 } from './_shared/edgeTestScenarios.ts';
@@ -13,6 +14,12 @@ for (const tc of NOTIFY_CONTACT_REQUEST_TESTS) {
 
 for (const tc of GET_SCRIPT_SAMPLE_URL_TESTS) {
   Deno.test(`get-script-sample-url: ${tc.name}`, async () => {
+    await tc.run();
+  });
+}
+
+for (const tc of ADMIN_USER_OPS_TESTS) {
+  Deno.test(`admin-user-ops: ${tc.name}`, async () => {
     await tc.run();
   });
 }

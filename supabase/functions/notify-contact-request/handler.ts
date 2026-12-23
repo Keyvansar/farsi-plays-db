@@ -76,6 +76,11 @@ export interface NotifyAdminClient {
     sentAt: string;
     providerId: string | null;
   }) => Promise<void>;
+  isRelayPaused?: () => Promise<boolean>;
+  isCallerAdmin?: (userId: string) => Promise<boolean>;
+  getContactRequestById?: (
+    requestId: string,
+  ) => Promise<{ data: ContactRequestRow | null; error: { message?: string } | null }>;
 }
 
 export interface NotifyContactRequestDeps {
@@ -199,11 +204,38 @@ export function createNotifyContactRequestHandler(deps: NotifyContactRequestDeps
       );
     }
 
-    // Load contact request row scoped to caller ownership in a single query
-    const { data: contactReq, error: reqError } = await adminClient.getOwnedContactRequest(
+    // Respect admin contact-relay pause kill switch
+    if (adminClient.isRelayPaused) {
+      const paused = await adminClient.isRelayPaused();
+      if (paused) {
+        return jsonResponse(
+          {
+            ok: false,
+            notified: false,
+            reason: 'relay_paused',
+            error: 'ارسال ایمیل‌های ارتباط امن موقتاً توسط مدیر سامانه متوقف شده است.',
+          },
+          503,
+          { ...corsHeaders, 'Retry-After': '300' },
+        );
+      }
+    }
+
+    // Load contact request row scoped to caller ownership in a single query;
+    // verified admins may also retry delivery for any existing request.
+    let { data: contactReq, error: reqError } = await adminClient.getOwnedContactRequest(
       requestId,
       caller.id,
     );
+
+    if ((!contactReq || reqError) && adminClient.isCallerAdmin && adminClient.getContactRequestById) {
+      const callerIsAdmin = await adminClient.isCallerAdmin(caller.id);
+      if (callerIsAdmin) {
+        const adminLookup = await adminClient.getContactRequestById(requestId);
+        contactReq = adminLookup.data;
+        reqError = adminLookup.error;
+      }
+    }
 
     if (reqError || !contactReq) {
       return jsonResponse({ ok: false, error: 'Forbidden' }, 403, corsHeaders);
@@ -260,7 +292,7 @@ export function createNotifyContactRequestHandler(deps: NotifyContactRequestDeps
 
     const { claimed, error: claimErr } = await adminClient.claimNotificationDelivery({
       requestId,
-      requesterUserId: caller.id,
+      requesterUserId: contactReq.requester_user_id,
       expectedStatus: contactReq.email_notification_status,
       expectedUpdatedAt:
         contactReq.email_notification_status === 'sending'

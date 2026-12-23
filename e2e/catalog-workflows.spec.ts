@@ -64,6 +64,14 @@ const MOCK_WORKS = [
 ];
 
 async function mockCatalogNetwork(page: Page, options?: { failSearch?: boolean }) {
+  await page.route('**/rest/v1/rpc/get_public_app_settings*', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ guest_submissions_enabled: true }),
+    });
+  });
+
   await page.route('**/rest/v1/rpc/search_editions*', async (route) => {
     if (options?.failSearch) {
       await route.abort('failed');

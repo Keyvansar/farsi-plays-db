@@ -117,6 +117,35 @@ function buildAdminClient(supabaseUrl: string, serviceRoleKey: string): NotifyAd
         })
         .eq('id', requestId);
     },
+
+    async isRelayPaused() {
+      const { data } = await client
+        .from('app_settings')
+        .select('value')
+        .eq('key', 'contact_relay_paused')
+        .maybeSingle();
+      return data?.value === true;
+    },
+
+    async isCallerAdmin(userId) {
+      const { data } = await client
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', userId)
+        .maybeSingle();
+      return data?.role === 'admin';
+    },
+
+    async getContactRequestById(requestId) {
+      const { data, error } = await client
+        .from('person_contact_requests')
+        .select(
+          'id, requester_user_id, target_user_id, person_name, subject_type, requester_name, requester_group, requester_contact, message, edition_id, status, email_notified_at, email_notification_status, email_notification_attempts, email_notification_updated_at',
+        )
+        .eq('id', requestId)
+        .maybeSingle();
+      return { data: (data as ContactRequestRow | null) ?? null, error };
+    },
   };
 }
 

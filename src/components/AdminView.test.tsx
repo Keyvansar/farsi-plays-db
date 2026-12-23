@@ -9,6 +9,7 @@ import type { User as SupabaseUser } from '@supabase/supabase-js';
 import AdminView from './AdminView';
 
 const rpcMock = vi.fn();
+const functionsInvokeMock = vi.fn();
 const toastSuccessMock = vi.fn();
 const toastErrorMock = vi.fn();
 
@@ -27,6 +28,9 @@ vi.mock('sonner', () => ({
 vi.mock('../lib/supabase', () => ({
   supabase: {
     rpc: (...args: unknown[]) => rpcMock(...args),
+    functions: {
+      invoke: (...args: unknown[]) => functionsInvokeMock(...args),
+    },
   },
 }));
 
@@ -101,7 +105,7 @@ const sampleQuality = {
 const sampleUsers = {
   success: true,
   total: 2,
-  counts: { total: 2, admin: 1, moderator: 0, contributor: 1 },
+  counts: { total: 2, admin: 1, moderator: 0, contributor: 1, suspended: 0 },
   users: [
     {
       user_id: 'admin-1',
@@ -116,6 +120,10 @@ const sampleUsers = {
       submissions_pending: 0,
       edits_total: 22,
       approved_claims: 0,
+      is_suspended: false,
+      suspended_at: null,
+      suspended_reason: null,
+      suspended_expires_at: null,
     },
     {
       user_id: 'user-2',
@@ -130,6 +138,99 @@ const sampleUsers = {
       submissions_pending: 1,
       edits_total: 4,
       approved_claims: 1,
+      is_suspended: false,
+      suspended_at: null,
+      suspended_reason: null,
+      suspended_expires_at: null,
+    },
+  ],
+};
+
+const sampleSettings = {
+  success: true,
+  settings: [
+    {
+      key: 'guest_submissions_enabled',
+      value: true,
+      description: 'امکان ثبت اثر و پیشنهاد ویرایش توسط مهمانان',
+      is_public: true,
+      updated_at: '2026-12-23T08:00:00Z',
+      updated_by: 'admin-1',
+    },
+    {
+      key: 'contact_relay_paused',
+      value: false,
+      description: 'توقف موقت ارتباط امن',
+      is_public: false,
+      updated_at: '2026-12-23T08:00:00Z',
+      updated_by: 'admin-1',
+    },
+    {
+      key: 'auto_hide_flag_threshold',
+      value: 3,
+      description: 'آستانه مخفی‌سازی خودکار',
+      is_public: false,
+      updated_at: '2026-12-23T08:00:00Z',
+      updated_by: 'admin-1',
+    },
+    {
+      key: 'site_banner',
+      value: {
+        enabled: false,
+        tone: 'info',
+        message: '',
+        link_label: '',
+        link_url: '',
+        expires_at: null,
+      },
+      description: 'نوار اعلان سراسری',
+      is_public: true,
+      updated_at: '2026-12-23T08:00:00Z',
+      updated_by: 'admin-1',
+    },
+  ],
+};
+
+const sampleOperationsHealth = {
+  success: true,
+  delivery_counts: {
+    pending: 1,
+    sending: 1,
+    sent_24h: 14,
+    failed: 1,
+  },
+  failed_notifications: [
+    {
+      id: 'req-fail-1',
+      person_name: 'بهرام بیضایی',
+      subject_type: 'read_script',
+      status: 'failed',
+      attempts: 2,
+      last_error: 'resend_http_502',
+      created_at: '2026-12-23T07:00:00Z',
+      updated_at: '2026-12-23T07:05:00Z',
+    },
+  ],
+  auto_hidden_editions: [
+    {
+      id: 'ed-hidden-1',
+      work_id: 'w-1',
+      title_fa: 'نمایشنامهٔ مخفی‌شده',
+      publication_status: 'unproduced',
+      flag_count: 3,
+      auto_hidden_at: '2026-12-22T14:00:00Z',
+      submitter_name: 'مشارکت‌کننده',
+      href: '/edition/ed-hidden-1',
+    },
+  ],
+  top_flagged_editions: [
+    {
+      id: 'ed-hidden-1',
+      title_fa: 'نمایشنامهٔ مخفی‌شده',
+      is_auto_hidden: true,
+      open_flags: 3,
+      distinct_reporters: 3,
+      href: '/edition/ed-hidden-1',
     },
   ],
 };
@@ -286,7 +387,61 @@ describe('AdminView', () => {
           error: null,
         });
       }
+      if (fnName === 'admin_set_user_suspension') {
+        return Promise.resolve({
+          data: { success: true, suspended: Boolean((params as { p_suspend?: boolean })?.p_suspend) },
+          error: null,
+        });
+      }
+      if (fnName === 'admin_get_settings') {
+        return Promise.resolve({ data: sampleSettings, error: null });
+      }
+      if (fnName === 'admin_update_setting') {
+        return Promise.resolve({
+          data: { success: true, key: (params as { p_key?: string })?.p_key },
+          error: null,
+        });
+      }
+      if (fnName === 'admin_list_operations_health') {
+        return Promise.resolve({ data: sampleOperationsHealth, error: null });
+      }
+      if (fnName === 'admin_restore_auto_hidden_edition') {
+        return Promise.resolve({
+          data: { success: true, edition_id: 'ed-hidden-1', dismissed_flags: 3 },
+          error: null,
+        });
+      }
+      if (fnName === 'admin_retry_contact_notification') {
+        return Promise.resolve({
+          data: { success: true, request_id: 'req-fail-1' },
+          error: null,
+        });
+      }
       return Promise.resolve({ data: null, error: null });
+    });
+
+    functionsInvokeMock.mockImplementation((fnName: string, options?: { body?: Record<string, unknown> }) => {
+      if (fnName === 'admin-user-ops') {
+        const action = options?.body?.action;
+        if (action === 'revoke_sessions') {
+          return Promise.resolve({ data: { ok: true, revoked: true }, error: null });
+        }
+        if (action === 'invite_moderator') {
+          return Promise.resolve({
+            data: {
+              ok: true,
+              user_id: 'new-mod-1',
+              email: options?.body?.email,
+              role: options?.body?.role || 'moderator',
+            },
+            error: null,
+          });
+        }
+      }
+      if (fnName === 'notify-contact-request') {
+        return Promise.resolve({ data: { ok: true, notified: true }, error: null });
+      }
+      return Promise.resolve({ data: { ok: true }, error: null });
     });
 
     mockFetchCuratedLists.mockResolvedValue({
@@ -496,4 +651,134 @@ describe('AdminView', () => {
     });
     expect(toastSuccessMock).toHaveBeenCalled();
   });
+
+  it('suspends a non-admin user via RPC and revokes active sessions via Edge Function', async () => {
+    const user = userEvent.setup();
+    renderAdmin();
+
+    await user.click(await screen.findByRole('tab', { name: /کاربران و نقش‌ها/ }));
+    expect(await screen.findByText('سارا رضایی')).toBeInTheDocument();
+
+    // Only non-admin users have a suspend button
+    const suspendButtons = screen.getAllByRole('button', { name: /^تعلیق$/ });
+    expect(suspendButtons).toHaveLength(1);
+    await user.click(suspendButtons[0]);
+
+    await user.click(screen.getByRole('radio', { name: /دائمی/ }));
+    await user.type(screen.getByLabelText(/دلیل \(ثبت در تاریخچهٔ مدیریت\)/), 'گزارش‌های نادرست مکرر');
+    await user.click(screen.getByRole('button', { name: 'تأیید تعلیق حساب' }));
+
+    await waitFor(() => {
+      expect(rpcMock).toHaveBeenCalledWith('admin_set_user_suspension', {
+        p_target_user_id: 'user-2',
+        p_suspend: true,
+        p_reason: 'گزارش‌های نادرست مکرر',
+        p_expires_at: null,
+      });
+    });
+    expect(functionsInvokeMock).toHaveBeenCalledWith('admin-user-ops', {
+      body: { action: 'revoke_sessions', target_user_id: 'user-2', ban_duration: '876000h' },
+    });
+    expect(toastSuccessMock).toHaveBeenCalledWith(
+      'حساب «سارا رضایی» معلق شد و نشست‌های فعال آن لغو گردید.'
+    );
+  });
+
+  it('invites a new moderator directly by email via admin-user-ops Edge Function', async () => {
+    const user = userEvent.setup();
+    renderAdmin();
+
+    await user.click(await screen.findByRole('tab', { name: /کاربران و نقش‌ها/ }));
+    await user.click(await screen.findByRole('button', { name: /دعوت ناظر جدید/ }));
+
+    await user.type(screen.getByLabelText(/نشانی ایمیل/), 'newmod@example.com');
+    await user.type(screen.getByLabelText(/نام نمایشی/), 'مریم کریمی');
+    await user.type(screen.getByLabelText(/یادداشت داخلی/), 'تیم بررسی معاصر');
+    await user.click(screen.getByRole('button', { name: 'ارسال دعوت‌نامه' }));
+
+    await waitFor(() => {
+      expect(functionsInvokeMock).toHaveBeenCalledWith('admin-user-ops', {
+        body: {
+          action: 'invite_moderator',
+          email: 'newmod@example.com',
+          display_name: 'مریم کریمی',
+          role: 'moderator',
+          reason: 'تیم بررسی معاصر',
+        },
+      });
+    });
+    expect(toastSuccessMock).toHaveBeenCalledWith(
+      'دعوت‌نامه با نقش «ناظر» به newmod@example.com ارسال شد.'
+    );
+  });
+
+  it('toggles guest submissions and saves site-wide banner in Settings tab', async () => {
+    const user = userEvent.setup();
+    renderAdmin();
+
+    await user.click(await screen.findByRole('tab', { name: /تنظیمات و ساختار/ }));
+
+    const guestSwitch = await screen.findByRole('switch', { name: 'ثبت اثر توسط کاربران مهمان' });
+    expect(guestSwitch).toHaveAttribute('aria-checked', 'true');
+    await user.click(guestSwitch);
+
+    await waitFor(() => {
+      expect(rpcMock).toHaveBeenCalledWith('admin_update_setting', {
+        p_key: 'guest_submissions_enabled',
+        p_value: false,
+        p_reason: null,
+      });
+    });
+
+    await user.click(screen.getByRole('checkbox', { name: /نمایش نوار اعلان برای همهٔ بازدیدکنندگان/ }));
+    await user.type(screen.getByLabelText(/متن پیام/), 'نسخهٔ جدید راهنمای تعاملی منتشر شد.');
+    await user.click(screen.getByRole('button', { name: 'ذخیرهٔ اعلان سراسری' }));
+
+    await waitFor(() => {
+      expect(rpcMock).toHaveBeenCalledWith('admin_update_setting', {
+        p_key: 'site_banner',
+        p_value: {
+          enabled: true,
+          tone: 'info',
+          message: 'نسخهٔ جدید راهنمای تعاملی منتشر شد.',
+          link_label: '',
+          link_url: '',
+          expires_at: null,
+        },
+        p_reason: null,
+      });
+    });
+  });
+
+  it('retries failed contact notifications and restores auto-hidden editions in Operations tab', async () => {
+    const user = userEvent.setup();
+    renderAdmin();
+
+    await user.click(await screen.findByRole('tab', { name: /عملیات و اعلان‌ها/ }));
+
+    expect(await screen.findByText(/resend_http_502/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /تلاش مجدد ارسال/ }));
+
+    await waitFor(() => {
+      expect(rpcMock).toHaveBeenCalledWith('admin_retry_contact_notification', {
+        p_request_id: 'req-fail-1',
+      });
+    });
+    expect(functionsInvokeMock).toHaveBeenCalledWith('notify-contact-request', {
+      body: { request_id: 'req-fail-1' },
+    });
+
+    await user.click(screen.getByRole('button', { name: /بازگردانی به نمایش عمومی/ }));
+    await user.type(screen.getByLabelText(/دلیل بازگردانی/), 'اطلاعات معتبر است');
+    await user.click(screen.getByRole('button', { name: 'تأیید بازگردانی' }));
+
+    await waitFor(() => {
+      expect(rpcMock).toHaveBeenCalledWith('admin_restore_auto_hidden_edition', {
+        p_edition_id: 'ed-hidden-1',
+        p_dismiss_flags: true,
+        p_reason: 'اطلاعات معتبر است',
+      });
+    });
+  });
 });
+

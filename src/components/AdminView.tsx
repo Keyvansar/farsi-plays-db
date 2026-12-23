@@ -4,21 +4,27 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
   BarChart3,
+  BellRing,
   CalendarCheck,
   ClipboardCheck,
   History,
   ListChecks,
   Merge,
   RefreshCw,
+  SlidersHorizontal,
   Users,
 } from 'lucide-react';
 import type { User as SupabaseUser } from '@supabase/supabase-js';
 import { usePageMeta } from '../hooks/usePageMeta';
+import { PUBLIC_APP_SETTINGS_QUERY_KEY } from '../hooks/usePublicAppSettings';
 import { formatPersianNumber, mirrorHorizontalInRTL } from '../utils/bilingual';
 import {
   fetchAdminAuditLog,
   fetchAdminDataQualitySummary,
+  fetchAdminOperationsHealth,
+  fetchAdminSettings,
   fetchAdminUsers,
+  isAdminControlsMigrationMissingError,
   isAdminMigrationMissingError,
   type AdminDuplicateGroup,
   type AuditLogSource,
@@ -28,12 +34,14 @@ import AdminUsersTab from './admin/AdminUsersTab';
 import AdminAuditLogTab from './admin/AdminAuditLogTab';
 import AdminMergeTab, { type MergeInitialDraft } from './admin/AdminMergeTab';
 import AdminCuratedListsTab from './admin/AdminCuratedListsTab';
+import AdminSettingsTab from './admin/AdminSettingsTab';
+import AdminOperationsTab from './admin/AdminOperationsTab';
 
 interface AdminViewProps {
   user: SupabaseUser;
 }
 
-type AdminTabKey = 'quality' | 'merge' | 'lists' | 'users' | 'audit';
+type AdminTabKey = 'quality' | 'merge' | 'lists' | 'users' | 'operations' | 'settings' | 'audit';
 
 interface AdminTabItem {
   key: AdminTabKey;
@@ -46,8 +54,12 @@ const ADMIN_TABS: AdminTabItem[] = [
   { key: 'merge', label: 'ادغام تکراری‌ها', icon: Merge },
   { key: 'lists', label: 'فهرست‌های برگزیده', icon: ListChecks },
   { key: 'users', label: 'کاربران و نقش‌ها', icon: Users },
+  { key: 'operations', label: 'عملیات و اعلان‌ها', icon: BellRing },
+  { key: 'settings', label: 'تنظیمات و ساختار', icon: SlidersHorizontal },
   { key: 'audit', label: 'تاریخچهٔ تغییرات', icon: History },
 ];
+
+const USERS_PAGE_SIZE = 50;
 
 const DESKTOP_MEDIA_QUERY = '(min-width: 1024px)';
 
@@ -85,8 +97,19 @@ export default function AdminView({ user }: AdminViewProps) {
   const [mergeDraft, setMergeDraft] = useState<{ key: number; draft: MergeInitialDraft } | null>(null);
   const [userSearch, setUserSearch] = useState('');
   const [userRoleFilter, setUserRoleFilter] = useState('all');
+  const [userPage, setUserPage] = useState(1);
   const [auditSourceFilter, setAuditSourceFilter] = useState<AuditLogSource>('all');
   const [auditSearch, setAuditSearch] = useState('');
+
+  const handleUserSearchChange = (val: string) => {
+    setUserSearch(val);
+    setUserPage(1);
+  };
+
+  const handleUserRoleFilterChange = (val: string) => {
+    setUserRoleFilter(val);
+    setUserPage(1);
+  };
 
   const handleStartMergeFromGroup = (group: AdminDuplicateGroup) => {
     const kind = group.kind === 'book_isbn' ? 'book' : 'edition';
@@ -130,10 +153,30 @@ export default function AdminView({ user }: AdminViewProps) {
   });
 
   const usersQuery = useQuery({
-    queryKey: ['admin', 'users', userSearch, userRoleFilter],
-    queryFn: () => fetchAdminUsers({ search: userSearch, role: userRoleFilter }),
+    queryKey: ['admin', 'users', userSearch, userRoleFilter, userPage],
+    queryFn: () =>
+      fetchAdminUsers({
+        search: userSearch,
+        role: userRoleFilter,
+        limit: USERS_PAGE_SIZE,
+        offset: (userPage - 1) * USERS_PAGE_SIZE,
+      }),
     enabled: activeTab === 'users',
     retry: (count, err) => !isAdminMigrationMissingError(err) && count < 1,
+  });
+
+  const settingsQuery = useQuery({
+    queryKey: ['admin', 'settings'],
+    queryFn: fetchAdminSettings,
+    enabled: activeTab === 'settings',
+    retry: (count, err) => !isAdminControlsMigrationMissingError(err) && count < 1,
+  });
+
+  const operationsQuery = useQuery({
+    queryKey: ['admin', 'operations'],
+    queryFn: () => fetchAdminOperationsHealth(40),
+    enabled: activeTab === 'operations',
+    retry: (count, err) => !isAdminControlsMigrationMissingError(err) && count < 1,
   });
 
   const auditQuery = useQuery({
@@ -149,12 +192,18 @@ export default function AdminView({ user }: AdminViewProps) {
     isAdminMigrationMissingError(auditQuery.error);
 
   const isRefreshing =
-    qualityQuery.isFetching || usersQuery.isFetching || auditQuery.isFetching;
+    qualityQuery.isFetching ||
+    usersQuery.isFetching ||
+    settingsQuery.isFetching ||
+    operationsQuery.isFetching ||
+    auditQuery.isFetching;
 
   const handleRefreshAll = () => {
     void Promise.all([
       qualityQuery.refetch(),
       activeTab === 'users' ? usersQuery.refetch() : Promise.resolve(),
+      activeTab === 'settings' ? settingsQuery.refetch() : Promise.resolve(),
+      activeTab === 'operations' ? operationsQuery.refetch() : Promise.resolve(),
       activeTab === 'audit' ? auditQuery.refetch() : Promise.resolve(),
     ]);
   };
@@ -163,6 +212,18 @@ export default function AdminView({ user }: AdminViewProps) {
     void queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
     void queryClient.invalidateQueries({ queryKey: ['admin', 'audit_log'] });
     void queryClient.invalidateQueries({ queryKey: ['admin', 'data_quality'] });
+  };
+
+  const handleSettingUpdated = () => {
+    void queryClient.invalidateQueries({ queryKey: ['admin', 'settings'] });
+    void queryClient.invalidateQueries({ queryKey: ['admin', 'audit_log'] });
+    void queryClient.invalidateQueries({ queryKey: PUBLIC_APP_SETTINGS_QUERY_KEY });
+  };
+
+  const handleOperationsUpdated = () => {
+    void queryClient.invalidateQueries({ queryKey: ['admin', 'operations'] });
+    void queryClient.invalidateQueries({ queryKey: ['admin', 'data_quality'] });
+    void queryClient.invalidateQueries({ queryKey: ['admin', 'audit_log'] });
   };
 
   const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, key: AdminTabKey) => {
@@ -373,10 +434,31 @@ export default function AdminView({ user }: AdminViewProps) {
                   isError={usersQuery.isError}
                   searchQuery={userSearch}
                   roleFilter={userRoleFilter}
-                  onSearchChange={setUserSearch}
-                  onRoleFilterChange={setUserRoleFilter}
+                  page={userPage}
+                  pageSize={USERS_PAGE_SIZE}
+                  onSearchChange={handleUserSearchChange}
+                  onRoleFilterChange={handleUserRoleFilterChange}
+                  onPageChange={setUserPage}
                   onRefetch={() => void usersQuery.refetch()}
                   onRoleUpdated={handleRoleUpdated}
+                />
+              ) : activeTab === 'operations' ? (
+                <AdminOperationsTab
+                  data={operationsQuery.data}
+                  loading={operationsQuery.isLoading}
+                  isError={operationsQuery.isError}
+                  error={operationsQuery.error}
+                  onRefetch={() => void operationsQuery.refetch()}
+                  onActionCompleted={handleOperationsUpdated}
+                />
+              ) : activeTab === 'settings' ? (
+                <AdminSettingsTab
+                  data={settingsQuery.data}
+                  loading={settingsQuery.isLoading}
+                  isError={settingsQuery.isError}
+                  error={settingsQuery.error}
+                  onRefetch={() => void settingsQuery.refetch()}
+                  onSettingUpdated={handleSettingUpdated}
                 />
               ) : (
                 <AdminAuditLogTab

@@ -58,6 +58,25 @@ function describeAction(entry: AdminAuditLogEntry): string {
   if (entry.source === 'admin' && entry.action_code === 'publisher_merged') {
     return `ادغام ناشر «${String(details.source_name || 'مبدأ')}» در «${String(details.target_name || 'مقصد')}»`;
   }
+  if (entry.source === 'admin' && entry.action_code === 'user_suspended') {
+    return 'تعلیق حساب کاربری';
+  }
+  if (entry.source === 'admin' && entry.action_code === 'user_unsuspended') {
+    return 'رفع تعلیق حساب کاربری';
+  }
+  if (entry.source === 'admin' && entry.action_code === 'moderator_invited') {
+    const invitedRole = ROLE_LABELS_FA[String(details.role || 'moderator')] || 'ناظر';
+    return `دعوت مستقیم با نقش «${invitedRole}»`;
+  }
+  if (entry.source === 'admin' && entry.action_code === 'setting_updated') {
+    return `به‌روزرسانی تنظیم سامانه (${String(details.setting_key || entry.target_id || '—')})`;
+  }
+  if (entry.source === 'admin' && entry.action_code === 'auto_hidden_restored') {
+    return `بازگردانی اثر مخفی‌شده «${String(details.edition_title || entry.target_label || 'اثر')}»`;
+  }
+  if (entry.source === 'admin' && entry.action_code === 'notification_retry_queued') {
+    return `صف‌بندی مجدد اعلان ارتباط امن (${String(details.person_name || 'درخواست')})`;
+  }
   if (entry.source === 'submission') {
     const status = String(details.status || '');
     const statusLabel = status === 'approved' ? 'تأیید' : status === 'rejected' ? 'رد' : status;

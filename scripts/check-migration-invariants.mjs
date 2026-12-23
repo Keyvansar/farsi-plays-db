@@ -676,8 +676,9 @@ const RPC_INVARIANTS = [
       { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
       { label: 'email confirmation check', pattern: /is_email_confirmed\(\)/i },
       { label: 'FOR UPDATE row lock', pattern: /\bFOR\s+UPDATE\b/i },
+      { label: 'user suspension guard', pattern: /is_user_suspended\(v_user_id\)/i },
       { label: 'sybil-resistant 24h account-age check for trusted flags', pattern: /email_confirmed_at\s+IS\s+NOT\s+NULL[\s\S]*?INTERVAL\s+'24 hours'/i },
-      { label: 'trusted 3-flag auto-hide threshold', pattern: /COUNT\(DISTINCT\s+f\.user_id\)[\s\S]*?v_trusted_cnt\s*>=\s*3[\s\S]*?is_auto_hidden\s*=\s*true/i },
+      { label: 'trusted flag auto-hide threshold (configurable, default 3)', pattern: /COUNT\(DISTINCT\s+f\.user_id\)[\s\S]*?_get_app_setting_int\('auto_hide_flag_threshold',\s*3,[\s\S]*?v_trusted_cnt\s*>=\s*v_threshold[\s\S]*?is_auto_hidden\s*=\s*true/i },
     ],
   },
   {
@@ -1105,6 +1106,65 @@ const RPC_INVARIANTS = [
       { label: 'written_year restoration', pattern: /NEW\.written_year\s*:=\s*OLD\.written_year/i },
     ],
   },
+  {
+    fn: 'is_user_suspended',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'SECURITY DEFINER', pattern: /\bSECURITY\s+DEFINER\b/i },
+      { label: 'expiration window check', pattern: /expires_at\s+IS\s+NULL\s+OR\s+s\.expires_at\s*>\s*now\(\)/i },
+    ],
+  },
+  {
+    fn: 'admin_set_user_suspension',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'admin role check', pattern: /get_user_role\(\)\s*<>\s*'admin'/i },
+      { label: 'self-suspension block', pattern: /v_caller_id\s*=\s*p_target_user_id/i },
+      { label: 'admin target protection', pattern: /v_target_role\s*=\s*'admin'/i },
+      { label: 'audit logging', pattern: /INSERT\s+INTO\s+public\.admin_audit_log/i },
+    ],
+  },
+  {
+    fn: 'admin_get_settings',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'admin role check', pattern: /get_user_role\(\)\s*<>\s*'admin'/i },
+    ],
+  },
+  {
+    fn: 'admin_update_setting',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'admin role check', pattern: /get_user_role\(\)\s*<>\s*'admin'/i },
+      { label: 'banner URL safety check', pattern: /\^https\?:\/\//i },
+      { label: 'audit logging', pattern: /INSERT\s+INTO\s+public\.admin_audit_log/i },
+    ],
+  },
+  {
+    fn: 'admin_list_operations_health',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'admin role check', pattern: /get_user_role\(\)\s*<>\s*'admin'/i },
+    ],
+  },
+  {
+    fn: 'admin_restore_auto_hidden_edition',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'admin role check', pattern: /get_user_role\(\)\s*<>\s*'admin'/i },
+      { label: 'FOR UPDATE row lock', pattern: /\bFOR\s+UPDATE\b/i },
+      { label: 'audit logging', pattern: /INSERT\s+INTO\s+public\.admin_audit_log/i },
+    ],
+  },
+  {
+    fn: 'admin_retry_contact_notification',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'admin role check', pattern: /get_user_role\(\)\s*<>\s*'admin'/i },
+      { label: 'FOR UPDATE row lock', pattern: /\bFOR\s+UPDATE\b/i },
+      { label: 'audit logging', pattern: /INSERT\s+INTO\s+public\.admin_audit_log/i },
+    ],
+  },
 ];
 
 const REQUIRED_INDEXES = [
@@ -1134,10 +1194,13 @@ const REQUIRED_INDEXES = [
   'idx_taxonomy_label_fa_norm_unique',
   'idx_taxonomy_approved_category',
   'idx_edition_interaction_throttle_window',
+  'idx_user_suspensions_expires_at',
 ];
 
 const REQUIRED_RLS_TABLES = [
   'public.user_profiles',
+  'public.user_suspensions',
+  'public.app_settings',
   'public.user_library_entries',
   'public.user_book_library_entries',
   'public.user_reading_lists',
