@@ -903,36 +903,39 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
             title_fa: 'نمایشنامه اجراشده غیرمجاز کاربر معلق',
             playwright_fa: ['نویسنده نمونه'],
             source_language: 'fa',
-            director_fa: ['کارگردان نمونه'],
-            performance_year_solar: 1403,
-            city: 'تهران',
-            venue: 'تالار نمونه',
           },
+          p_productions: [
+            {
+              director_fa: ['کارگردان نمونه'],
+              performance_year_solar: 1403,
+              city: 'تهران',
+              venue: 'تالار نمونه',
+            },
+          ],
         },
       );
-      assert.ok(
-        suspendedStagedErr !== null || suspendedStagedRes?.success === false,
-        'Suspended contributor MUST be blocked from create_staged_play',
+      assert.equal(suspendedStagedErr, null, `create_staged_play RPC should return structured response: ${suspendedStagedErr?.message}`);
+      assert.equal(suspendedStagedRes?.success, false, 'Suspended contributor MUST be blocked from create_staged_play');
+      assert.match(
+        String(suspendedStagedRes?.error || ''),
+        /معلق/,
+        `Expected clear suspension error from create_staged_play, got: ${suspendedStagedRes?.error}`,
       );
-      if (!suspendedStagedErr) {
-        assert.match(
-          String(suspendedStagedRes?.error || ''),
-          /معلق/,
-          `Expected clear suspension error from create_staged_play, got: ${suspendedStagedRes?.error}`,
-        );
-      }
 
       const { data: suspendedClaimRes, error: suspendedClaimErr } = await suspendedTarget.client.rpc(
         'submit_person_claim',
         {
           p_person_name: 'نویسنده نمونه',
-          p_person_role: 'playwright',
-          p_evidence_note: 'درخواست آزمایشی از حساب معلق.',
+          p_role: 'playwright',
+          p_verification_note: 'درخواست آزمایشی از حساب معلق.',
         },
       );
-      assert.ok(
-        suspendedClaimErr !== null || suspendedClaimRes?.success === false,
-        'Suspended contributor MUST be blocked from submit_person_claim',
+      assert.equal(suspendedClaimErr, null, `submit_person_claim RPC should return structured response: ${suspendedClaimErr?.message}`);
+      assert.equal(suspendedClaimRes?.success, false, 'Suspended contributor MUST be blocked from submit_person_claim');
+      assert.match(
+        String(suspendedClaimRes?.error || ''),
+        /معلق/,
+        `Expected clear suspension error from submit_person_claim, got: ${suspendedClaimRes?.error}`,
       );
 
       // Restore suspended contributor
@@ -978,7 +981,8 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
         // Suspended moderator must be blocked from update_edition_direct on verified edition
         const { data: modEditRpcRes, error: modEditRpcErr } = await suspendedMod.client.rpc('update_edition_direct', {
           p_edition_id: verifiedEdition.id,
-          p_data: { title_fa: 'ویرایش غیرمجاز ناظر معلق' },
+          p_work_updates: {},
+          p_edition_updates: { title_fa: 'ویرایش غیرمجاز ناظر معلق' },
         });
         assert.ok(
           modEditRpcErr !== null || modEditRpcRes?.success === false,
