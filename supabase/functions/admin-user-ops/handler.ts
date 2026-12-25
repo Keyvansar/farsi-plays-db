@@ -24,6 +24,7 @@ export interface AdminUserOpsCallerClient {
 
 export interface AdminUserOpsAdminClient {
   isCallerAdmin: (userId: string) => Promise<{ isAdmin: boolean; error: { message?: string } | null }>;
+  isUserSuspended?: (userId: string) => Promise<{ suspended: boolean; error: { message?: string } | null }>;
   inviteUserByEmail: (params: {
     email: string;
     displayName: string;
@@ -112,6 +113,17 @@ export function createAdminUserOpsHandler(deps: AdminUserOpsDeps) {
       return jsonResponse({ ok: false, error: 'Admin privileges required' }, 403, corsHeaders);
     }
 
+    if (adminClient.isUserSuspended) {
+      const { suspended, error: suspError } = await adminClient.isUserSuspended(caller.id);
+      if (suspError) {
+        logError('Failed verifying caller suspension status in admin-user-ops:', suspError.message);
+        return jsonResponse({ ok: false, error: 'Authorization check failed' }, 503, corsHeaders);
+      }
+      if (suspended) {
+        return jsonResponse({ ok: false, error: 'حساب کاربری شما موقتاً معلق شده است.' }, 403, corsHeaders);
+      }
+    }
+
     let body: Record<string, unknown>;
     try {
       const parsed = await req.json();
@@ -180,6 +192,35 @@ export function createAdminUserOpsHandler(deps: AdminUserOpsDeps) {
 
       if (roleAssignErr) {
         logError('Failed assigning role after invite:', roleAssignErr.message);
+
+        await adminClient.writeAuditLog({
+          actorId: caller.id,
+          action: 'moderator_invited',
+          targetType: 'user',
+          targetId: userId,
+          reason,
+          details: {
+            target_email: email,
+            role: targetRole,
+            display_name: displayName || null,
+            role_assigned: false,
+            role_error: roleAssignErr.message || 'unknown',
+          },
+        });
+
+        return jsonResponse(
+          {
+            ok: false,
+            user_id: userId,
+            email,
+            role: targetRole,
+            role_assigned: false,
+            error:
+              'دعوت‌نامه ارسال شد اما تخصیص نقش با خطا مواجه شد. لطفاً نقش کاربر را از فهرست کاربران به صورت دستی بررسی و تنظیم کنید.',
+          },
+          502,
+          corsHeaders,
+        );
       }
 
       await adminClient.writeAuditLog({
@@ -192,6 +233,7 @@ export function createAdminUserOpsHandler(deps: AdminUserOpsDeps) {
           target_email: email,
           role: targetRole,
           display_name: displayName || null,
+          role_assigned: true,
         },
       });
 
@@ -201,6 +243,7 @@ export function createAdminUserOpsHandler(deps: AdminUserOpsDeps) {
           user_id: userId,
           email,
           role: targetRole,
+          role_assigned: true,
         },
         200,
         corsHeaders,

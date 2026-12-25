@@ -116,26 +116,36 @@ export default defineConfig(({ mode }) => {
       dedupe: ['react', 'react-dom', 'react-router', 'react-router-dom'],
     },
     build: {
-      rollupOptions: {
+      rolldownOptions: {
         output: {
-          manualChunks(id) {
-            if (!id.includes('node_modules')) return undefined;
-            if (id.includes('@supabase/')) return 'vendor-supabase';
-            if (id.includes('@tanstack/')) return 'vendor-query';
-            if (id.includes('lucide-react')) return 'vendor-icons';
-            if (id.includes('react-hook-form') || id.includes('@hookform/') || id.includes('/zod/')) {
-              return 'vendor-forms';
-            }
-            if (id.includes('sonner')) return 'vendor-toast';
-            if (
-              id.includes('/react/') ||
-              id.includes('/react-dom/') ||
-              id.includes('/react-router') ||
-              id.includes('/scheduler/')
-            ) {
-              return 'vendor-react';
-            }
-            return undefined;
+          codeSplitting: {
+            groups: [
+              {
+                name: 'vendor-react',
+                test: /node_modules\/(react|react-dom|react-router|react-router-dom|scheduler)\//,
+                priority: 30,
+              },
+              {
+                name: 'vendor-supabase',
+                test: /node_modules\/@supabase\//,
+                priority: 25,
+              },
+              {
+                name: 'vendor-query',
+                test: /node_modules\/@tanstack\//,
+                priority: 20,
+              },
+              {
+                name: 'vendor-icons',
+                test: /node_modules\/lucide-react\//,
+                priority: 15,
+              },
+              {
+                name: 'vendor-toast',
+                test: /node_modules\/sonner\//,
+                priority: 15,
+              },
+            ],
           },
         },
       },

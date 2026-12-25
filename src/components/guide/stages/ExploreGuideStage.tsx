@@ -57,14 +57,14 @@ export default function ExploreGuideStage({
               <UserRound className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
             </div>
             <div>
-              <h4 className="text-base font-extrabold text-ink">
+              <h3 className="text-base font-extrabold text-ink">
                 <Link
                   to={`/person/${encodeURIComponent(creator.name)}`}
                   className="hover:text-accent transition-colors"
                 >
                   {creator.name}
                 </Link>
-              </h4>
+              </h3>
               <p className="text-xs text-ink-muted">{creator.rolesSummary}</p>
             </div>
           </div>

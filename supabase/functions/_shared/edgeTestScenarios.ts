@@ -582,9 +582,11 @@ export const GET_SCRIPT_SAMPLE_URL_TESTS: EdgeTestCase[] = [
 function makeAdminOpsHarness(options?: {
   callerUserId?: string | null;
   isAdmin?: boolean;
+  callerSuspended?: boolean;
   targetIsAdmin?: boolean;
   roleError?: { message: string } | null;
   inviteResult?: { userId: string | null; error: { message?: string } | null };
+  assignRoleError?: { message: string } | null;
   signOutError?: { message?: string } | null;
 }) {
   const invitedRoles: Array<{ userId: string; role: string; grantedBy: string }> = [];
@@ -605,11 +607,20 @@ function makeAdminOpsHarness(options?: {
         error: options?.roleError ?? null,
       };
     },
+    async isUserSuspended(userId) {
+      return {
+        suspended: userId === callerId ? (options?.callerSuspended ?? false) : false,
+        error: null,
+      };
+    },
     async inviteUserByEmail() {
       return options?.inviteResult ?? { userId: TARGET_ID, error: null };
     },
     async assignInvitedRole(params) {
       invitedRoles.push(params);
+      if (options?.assignRoleError) {
+        return { error: options.assignRoleError };
+      }
       return { error: null };
     },
     async signOutUserGlobally(userId, banDuration) {
@@ -669,6 +680,11 @@ export const ADMIN_USER_OPS_TESTS: EdgeTestCase[] = [
       const r403 = await nonAdmin.post({ action: 'invite_moderator', email: 'mod@example.test', role: 'moderator' });
       assertEqual(r403.status, 403, 'Non-admin caller must return 403');
       assertEqual(nonAdmin.invitedRoles.length, 0, 'Non-admin must never invite users');
+
+      const suspendedAdmin = makeAdminOpsHarness({ isAdmin: true, callerSuspended: true });
+      const rSusp = await suspendedAdmin.post({ action: 'invite_moderator', email: 'mod@example.test', role: 'moderator' });
+      assertEqual(rSusp.status, 403, 'Suspended admin caller must be rejected with 403');
+      assertEqual(suspendedAdmin.invitedRoles.length, 0, 'Suspended admin must never invite users');
     },
   },
   {
@@ -697,11 +713,13 @@ export const ADMIN_USER_OPS_TESTS: EdgeTestCase[] = [
       assertEqual(res.status, 200, 'Valid moderator invite must return 200');
       const body = await res.json();
       assertEqual(body.ok, true, 'Invite response ok must be true');
+      assertEqual(body.role_assigned, true, 'Invite response must confirm role_assigned: true');
       assertEqual(body.email, 'newmod@example.test', 'Email must be normalized to lowercase');
       assertEqual(body.role, 'moderator', 'Assigned role must be returned');
       assertEqual(okHarness.invitedRoles.length, 1, 'Invited user role must be explicitly assigned');
       assertEqual(okHarness.auditLogs.length, 1, 'Invite must write an audit log entry');
       assertEqual(okHarness.auditLogs[0].action, 'moderator_invited', 'Audit action must be moderator_invited');
+      assertEqual(okHarness.auditLogs[0].details.role_assigned, true, 'Audit log must record role_assigned: true');
 
       const dupHarness = makeAdminOpsHarness({
         inviteResult: { userId: null, error: { message: 'User has already been registered' } },
@@ -712,6 +730,27 @@ export const ADMIN_USER_OPS_TESTS: EdgeTestCase[] = [
         role: 'moderator',
       });
       assertEqual(rDup.status, 409, 'Already-registered email must return 409');
+    },
+  },
+  {
+    name: 'returns HTTP 502 with ok:false and role_assigned:false when role assignment fails after invite',
+    async run() {
+      const failRoleHarness = makeAdminOpsHarness({
+        assignRoleError: { message: 'user_roles upsert failed' },
+      });
+      const res = await failRoleHarness.post({
+        action: 'invite_moderator',
+        email: 'PartialMod@Example.Test',
+        role: 'moderator',
+      });
+      assertEqual(res.status, 502, 'Role assignment failure after invite must return 502, not 200');
+      const body = await res.json();
+      assertEqual(body.ok, false, 'Role assignment failure must return ok: false');
+      assertEqual(body.role_assigned, false, 'Response must explicitly flag role_assigned: false');
+      assertEqual(body.user_id, TARGET_ID, 'Response should include created user_id for manual follow-up');
+      assert(typeof body.error === 'string' && body.error.length > 0, 'Response must include a clear error message');
+      assertEqual(failRoleHarness.auditLogs.length, 1, 'Partial invite failure must still write an audit log entry');
+      assertEqual(failRoleHarness.auditLogs[0].details.role_assigned, false, 'Audit log must record role_assigned: false');
     },
   },
   {

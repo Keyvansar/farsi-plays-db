@@ -60,13 +60,16 @@ export function SiteBannerStrip({
   const safeLink = useMemo(() => getSafeBannerLink(banner.link_url), [banner.link_url]);
 
   return (
-    <div
-      role="status"
-      aria-live="polite"
+    <aside
+      aria-label="اعلان سراسری"
       dir="rtl"
       className={`border-b ${toneStyle.container}`}
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex items-start sm:items-center justify-between gap-3 text-xs sm:text-sm">
+      <div
+        role="status"
+        aria-live="polite"
+        className="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex items-start sm:items-center justify-between gap-3 text-xs sm:text-sm"
+      >
         <div className="flex items-start gap-2.5 min-w-0 flex-1">
           <Icon className="w-4 h-4 shrink-0 mt-1 text-accent" strokeWidth={1.8} aria-hidden="true" />
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 min-w-0">
@@ -104,7 +107,7 @@ export function SiteBannerStrip({
           </button>
         )}
       </div>
-    </div>
+    </aside>
   );
 }
 

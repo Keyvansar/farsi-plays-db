@@ -234,7 +234,7 @@ export async function fetchPublisherProfile(
   const norm = normalizeFarsi(publisherName);
   const { data, error } = await supabase
     .from('publisher_profiles')
-    .select('*')
+    .select('id, publisher_name, publisher_name_norm, description, city, founded_year, website_url, updated_at')
     .eq('publisher_name_norm', norm)
     .maybeSingle();
 

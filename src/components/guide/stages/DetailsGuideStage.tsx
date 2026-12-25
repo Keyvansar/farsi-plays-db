@@ -72,11 +72,11 @@ export default function DetailsGuideStage({
           <div className="p-4 space-y-2.5">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h4 className="text-base font-extrabold text-ink">
+                <h3 className="text-base font-extrabold text-ink">
                   <Link to={`/play/${ed.id}`} className="hover:text-accent transition-colors">
                     {ed.title_fa}
                   </Link>
-                </h4>
+                </h3>
                 {(latinTitle || writtenLabel) && (
                   <p className="text-xs text-ink-muted mt-0.5">
                     {latinTitle && <bdi>{latinTitle}</bdi>}
@@ -227,11 +227,11 @@ export default function DetailsGuideStage({
             </div>
             <div className="min-w-0">
               <div className="text-[11px] text-ink-muted">کتاب مجموعه نمایشنامه (آنتولوژی)</div>
-              <h4 className="text-sm font-extrabold text-ink mt-0.5">
+              <h3 className="text-sm font-extrabold text-ink mt-0.5">
                 <Link to={`/book/${anthology.id}`} className="hover:text-accent transition-colors">
                   {anthology.title_fa}
                 </Link>
-              </h4>
+              </h3>
               {bookMeta && (
                 <p className="text-xs text-ink-muted mt-0.5 tabular-nums">{bookMeta}</p>
               )}

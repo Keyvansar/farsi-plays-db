@@ -180,7 +180,9 @@ export async function fetchLegacyPersonBioProfile(
   const norm = normalizeFarsi(personName);
   const { data, error } = await supabase
     .from('person_profiles')
-    .select('*')
+    .select(
+      'id, person_name, person_name_norm, role, bio, birth_year, death_year, nationality, latin_name, aliases, awards, social_links, wikipedia_url, website_url, updated_at'
+    )
     .eq('person_name_norm', norm);
 
   if (error || !Array.isArray(data) || data.length === 0) {

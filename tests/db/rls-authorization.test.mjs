@@ -191,7 +191,7 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
     assert.equal((modRows || []).length, 3, 'Moderator should see verified, hidden, and unverified editions');
   });
 
-  await t.test('2. Column-level privacy: anon cannot read private submitter/storage columns directly', async () => {
+  await t.test('2. Column-level privacy: anon cannot read private submitter/account-UUID columns directly', async () => {
     for (const col of ['submitter_email', 'submitter_name', 'submitted_by', 'script_sample_path']) {
       const { error } = await guest
         .from('farsi_editions')
@@ -203,6 +203,35 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
         `Anonymous direct SELECT on farsi_editions.${col} MUST be denied by column grants`,
       );
     }
+
+    // Account UUID columns on public tables must not be readable by anon
+    const hiddenAnonColumns = [
+      ['app_settings', 'updated_by'],
+      ['productions', 'submitted_by'],
+      ['person_profiles', 'updated_by'],
+      ['publisher_profiles', 'updated_by'],
+      ['curated_lists', 'created_by'],
+      ['curated_list_items', 'added_by'],
+    ];
+    for (const [table, col] of hiddenAnonColumns) {
+      const { error } = await guest.from(table).select(col).limit(1);
+      assert.notEqual(
+        error,
+        null,
+        `Anonymous direct SELECT on ${table}.${col} MUST be denied by column grants`,
+      );
+    }
+
+    // Non-admin authenticated users also cannot read app_settings.updated_by directly
+    const { error: contribUpdatedByErr } = await contributor.client
+      .from('app_settings')
+      .select('key, updated_by')
+      .eq('key', 'guest_submissions_enabled');
+    assert.notEqual(
+      contribUpdatedByErr,
+      null,
+      'Authenticated direct SELECT on app_settings.updated_by MUST be denied by column grants',
+    );
   });
 
   await t.test('3. HIGH #1 Regression: guest pending_submissions 64 KB cap & 40/5min rate limit enforced', async () => {
@@ -843,7 +872,70 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
         );
       }
 
-      // Restore suspended user
+      // Suspended contributor is blocked from direct-publish RPCs with a clear suspension message
+      const { data: suspendedUnprodRes, error: suspendedUnprodErr } = await suspendedTarget.client.rpc(
+        'create_unproduced_play',
+        {
+          p_play: {
+            title_fa: 'نمایشنامه غیرمجاز کاربر معلق',
+            playwright_fa: ['نویسنده نمونه'],
+            source_language: 'fa',
+            synopsis: 'خلاصه آزمایشی به اندازه کافی طولانی برای آزمون جلوگیری از انتشار نمایشنامه توسط کاربر معلق.',
+          },
+        },
+      );
+      assert.ok(
+        suspendedUnprodErr !== null || suspendedUnprodRes?.success === false,
+        'Suspended contributor MUST be blocked from create_unproduced_play',
+      );
+      if (!suspendedUnprodErr) {
+        assert.match(
+          String(suspendedUnprodRes?.error || ''),
+          /معلق/,
+          `Expected clear suspension error from create_unproduced_play, got: ${suspendedUnprodRes?.error}`,
+        );
+      }
+
+      const { data: suspendedStagedRes, error: suspendedStagedErr } = await suspendedTarget.client.rpc(
+        'create_staged_play',
+        {
+          p_play: {
+            title_fa: 'نمایشنامه اجراشده غیرمجاز کاربر معلق',
+            playwright_fa: ['نویسنده نمونه'],
+            source_language: 'fa',
+            director_fa: ['کارگردان نمونه'],
+            performance_year_solar: 1403,
+            city: 'تهران',
+            venue: 'تالار نمونه',
+          },
+        },
+      );
+      assert.ok(
+        suspendedStagedErr !== null || suspendedStagedRes?.success === false,
+        'Suspended contributor MUST be blocked from create_staged_play',
+      );
+      if (!suspendedStagedErr) {
+        assert.match(
+          String(suspendedStagedRes?.error || ''),
+          /معلق/,
+          `Expected clear suspension error from create_staged_play, got: ${suspendedStagedRes?.error}`,
+        );
+      }
+
+      const { data: suspendedClaimRes, error: suspendedClaimErr } = await suspendedTarget.client.rpc(
+        'submit_person_claim',
+        {
+          p_person_name: 'نویسنده نمونه',
+          p_person_role: 'playwright',
+          p_evidence_note: 'درخواست آزمایشی از حساب معلق.',
+        },
+      );
+      assert.ok(
+        suspendedClaimErr !== null || suspendedClaimRes?.success === false,
+        'Suspended contributor MUST be blocked from submit_person_claim',
+      );
+
+      // Restore suspended contributor
       const { data: unsuspendRes, error: unsuspendErr } = await admin.client.rpc('admin_set_user_suspension', {
         p_target_user_id: suspendedTarget.userId,
         p_suspend: false,
@@ -852,6 +944,95 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
       assert.equal(unsuspendErr, null, `Admin unsuspend should succeed: ${unsuspendErr?.message}`);
       assert.equal(unsuspendRes?.success, true, 'Unsuspend RPC should return success: true');
       assert.equal(unsuspendRes?.suspended, false, 'Unsuspend RPC should confirm suspended: false');
+
+      // 15c-ii. Suspending a moderator IMMEDIATELY revokes moderator role, hidden visibility, and direct edit/delete
+      const suspendedMod = await createAuthedUser('suspended-mod', 'moderator');
+      try {
+        const { data: preRole } = await suspendedMod.client.rpc('get_user_role');
+        assert.equal(preRole, 'moderator', 'Fresh moderator should have role moderator before suspension');
+
+        const { data: modSuspRes, error: modSuspErr } = await admin.client.rpc('admin_set_user_suspension', {
+          p_target_user_id: suspendedMod.userId,
+          p_suspend: true,
+          p_reason: 'تست لغو فوری دسترسی ناظر',
+          p_expires_at: null,
+        });
+        assert.equal(modSuspErr, null, `Suspending moderator should succeed: ${modSuspErr?.message}`);
+        assert.equal(modSuspRes?.success, true);
+
+        // Existing valid JWT must immediately downgrade to 'guest'
+        const { data: postRole } = await suspendedMod.client.rpc('get_user_role');
+        assert.equal(postRole, 'guest', 'Suspended moderator get_user_role() MUST immediately return guest');
+
+        // Suspended moderator must lose visibility to hidden editions
+        const { data: hiddenWhileSuspended } = await suspendedMod.client
+          .from('farsi_editions')
+          .select('id')
+          .eq('id', hiddenEdition.id);
+        assert.deepEqual(
+          hiddenWhileSuspended || [],
+          [],
+          'Suspended moderator MUST immediately lose visibility to hidden editions',
+        );
+
+        // Suspended moderator must be blocked from update_edition_direct on verified edition
+        const { data: modEditRpcRes, error: modEditRpcErr } = await suspendedMod.client.rpc('update_edition_direct', {
+          p_edition_id: verifiedEdition.id,
+          p_data: { title_fa: 'ویرایش غیرمجاز ناظر معلق' },
+        });
+        assert.ok(
+          modEditRpcErr !== null || modEditRpcRes?.success === false,
+          'Suspended moderator MUST be blocked from update_edition_direct',
+        );
+
+        // Suspended moderator must be blocked from direct UPDATE and DELETE on farsi_editions
+        const { data: modDirectUpd, error: modDirectUpdErr } = await suspendedMod.client
+          .from('farsi_editions')
+          .update({ title_fa: 'تغییر مستقیم ناظر معلق' })
+          .eq('id', verifiedEdition.id)
+          .select('id');
+        assert.ok(
+          modDirectUpdErr !== null || !modDirectUpd || modDirectUpd.length === 0,
+          'Suspended moderator MUST be blocked from direct UPDATE on farsi_editions',
+        );
+
+        const { data: modDirectDel, error: modDirectDelErr } = await suspendedMod.client
+          .from('farsi_editions')
+          .delete()
+          .eq('id', verifiedEdition.id)
+          .select('id');
+        assert.ok(
+          modDirectDelErr !== null || !modDirectDel || modDirectDel.length === 0,
+          'Suspended moderator MUST be blocked from direct DELETE on farsi_editions',
+        );
+
+        // Confirm verified edition still exists with original title
+        const { data: verifiedStillIntact } = await adminClient
+          .from('farsi_editions')
+          .select('id, title_fa')
+          .eq('id', verifiedEdition.id)
+          .single();
+        assert.equal(
+          verifiedStillIntact?.title_fa,
+          'نمایشنامه تاییدشده نمونه',
+          'Verified edition must remain intact after suspended moderator attacks',
+        );
+
+        // Unsuspending restores moderator role cleanly
+        const { data: modUnsuspRes, error: modUnsuspErr } = await admin.client.rpc('admin_set_user_suspension', {
+          p_target_user_id: suspendedMod.userId,
+          p_suspend: false,
+          p_reason: 'بازگردانی پس از تست',
+        });
+        assert.equal(modUnsuspErr, null);
+        assert.equal(modUnsuspRes?.success, true);
+
+        const { data: restoredRole } = await suspendedMod.client.rpc('get_user_role');
+        assert.equal(restoredRole, 'moderator', 'Unsuspended moderator should regain moderator role');
+      } finally {
+        await adminClient.from('user_suspensions').delete().eq('user_id', suspendedMod.userId);
+        await adminClient.auth.admin.deleteUser(suspendedMod.userId).catch(() => {});
+      }
 
       // 15d. Guest submissions kill switch blocks anonymous inserts when disabled
       const { data: disableGuestRes, error: disableGuestErr } = await admin.client.rpc('admin_update_setting', {

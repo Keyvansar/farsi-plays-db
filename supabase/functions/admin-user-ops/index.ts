@@ -27,6 +27,16 @@ function buildAdminClient(supabaseUrl: string, serviceRoleKey: string): AdminUse
       };
     },
 
+    async isUserSuspended(userId) {
+      const { data, error } = await client.rpc('is_user_suspended', {
+        p_user_id: userId,
+      });
+      return {
+        suspended: data === true,
+        error,
+      };
+    },
+
     async inviteUserByEmail({ email, displayName, redirectTo }) {
       const options: { data?: Record<string, unknown>; redirectTo?: string } = {};
       if (displayName) {

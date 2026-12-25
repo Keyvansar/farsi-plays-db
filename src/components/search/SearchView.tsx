@@ -453,6 +453,7 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
           role="tabpanel"
           aria-labelledby={`catalog-tab-${viewMode}`}
         >
+          <h2 className="sr-only">نتایج فهرست</h2>
           <SearchResults
             results={results}
             books={books}

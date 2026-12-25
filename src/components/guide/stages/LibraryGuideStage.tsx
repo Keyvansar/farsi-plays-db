@@ -56,7 +56,7 @@ export default function LibraryGuideStage({
           <div className="flex items-start justify-between gap-2">
             <div>
               <div className="text-[11px] text-ink-muted">نمونهٔ ثبت در کتابخانهٔ شخصی</div>
-              <h4 className="text-base font-extrabold text-ink mt-0.5">
+              <h3 className="text-base font-extrabold text-ink mt-0.5">
                 {libraryPlay ? (
                   <Link to={`/play/${libraryPlay.id}`} className="hover:text-accent transition-colors">
                     {libraryPlay.title_fa}
@@ -64,7 +64,7 @@ export default function LibraryGuideStage({
                 ) : (
                   'نمایشنامهٔ انتخابی شما'
                 )}
-              </h4>
+              </h3>
               {subtitle && <p className="text-xs text-ink-muted">{subtitle}</p>}
             </div>
             <BookMarked className="w-5 h-5 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />

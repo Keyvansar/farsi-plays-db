@@ -69,9 +69,9 @@ export default function MergeCandidatePicker({
       {selected ? (
         <div className="p-4 space-y-2">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h4 className="text-base font-bold text-ink break-words">
+            <h3 className="text-base font-bold text-ink break-words">
               <bdi>{selected.title}</bdi>
-            </h4>
+            </h3>
             {selectedHref && (
               <Link
                 to={selectedHref}
