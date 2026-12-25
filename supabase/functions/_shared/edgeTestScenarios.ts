@@ -83,8 +83,12 @@ function makeInMemoryNotifyHarness(options?: {
   initialRow?: ContactRequestRow | null;
   throttleResult?: { data: unknown; error: { message?: string } | null };
   callerUserId?: string | null;
+  callerSuspended?: boolean;
+  suspensionCheckError?: { message?: string } | null;
   relayPaused?: boolean;
+  relayPauseError?: { message?: string } | null;
   callerIsAdmin?: boolean;
+  adminRoleError?: { message?: string } | null;
   fetchImpl?: typeof fetch;
   now?: () => number;
   envOverrides?: Record<string, string | undefined>;
@@ -96,11 +100,23 @@ function makeInMemoryNotifyHarness(options?: {
   const resendCalls: Array<{ url: string; headers: Record<string, string>; body: Record<string, unknown> }> = [];
 
   const adminClient: NotifyAdminClient = {
+    async isUserSuspended() {
+      return {
+        suspended: options?.callerSuspended ?? false,
+        error: options?.suspensionCheckError ?? null,
+      };
+    },
     async isRelayPaused() {
-      return options?.relayPaused ?? false;
+      return {
+        paused: options?.relayPaused ?? false,
+        error: options?.relayPauseError ?? null,
+      };
     },
     async isCallerAdmin() {
-      return options?.callerIsAdmin ?? false;
+      return {
+        isAdmin: options?.callerIsAdmin ?? false,
+        error: options?.adminRoleError ?? null,
+      };
     },
     async getContactRequestById(requestId) {
       if (!row || row.id !== requestId) {
@@ -475,6 +491,63 @@ export const NOTIFY_CONTACT_REQUEST_TESTS: EdgeTestCase[] = [
       assertEqual(bodyAdmin.notified, true, 'Admin retry must deliver notification');
       assertEqual(adminRetry.resendCalls.length, 1, 'Resend should be called once on admin retry');
       assertEqual(adminRetry.getRow()?.email_notification_status, 'sent', 'Row must transition to sent');
+    },
+  },
+  {
+    name: 'blocks suspended requesters and suspended admins (403) and fails closed on suspension lookup error (503)',
+    async run() {
+      const suspendedRequester = makeInMemoryNotifyHarness({
+        callerUserId: CALLER_ID,
+        callerSuspended: true,
+        initialRow: makeContactRow({
+          requester_user_id: CALLER_ID,
+          email_notification_status: 'pending',
+        }),
+      });
+      const resReq = await suspendedRequester.post();
+      assertEqual(resReq.status, 403, 'Suspended requester must be rejected with 403');
+      const bodyReq = await resReq.json();
+      assertEqual(bodyReq.reason, 'user_suspended', 'Reason must be user_suspended');
+      assertEqual(suspendedRequester.resendCalls.length, 0, 'Suspended requester must never trigger email');
+
+      const suspendedAdmin = makeInMemoryNotifyHarness({
+        callerUserId: OTHER_USER_ID,
+        callerIsAdmin: true,
+        callerSuspended: true,
+        initialRow: makeContactRow({
+          requester_user_id: CALLER_ID,
+          email_notification_status: 'failed',
+          email_notification_attempts: 1,
+        }),
+      });
+      const resAdmin = await suspendedAdmin.post();
+      assertEqual(resAdmin.status, 403, 'Suspended admin attempting retry must be rejected with 403');
+      const bodyAdmin = await resAdmin.json();
+      assertEqual(bodyAdmin.reason, 'user_suspended', 'Reason must be user_suspended for suspended admin');
+      assertEqual(suspendedAdmin.resendCalls.length, 0, 'Suspended admin must never trigger email');
+
+      const suspErrHarness = makeInMemoryNotifyHarness({
+        suspensionCheckError: { message: 'rpc timeout' },
+      });
+      const resErr = await suspErrHarness.post();
+      assertEqual(resErr.status, 503, 'Suspension check DB failure must fail closed with 503');
+      assertEqual(resErr.headers.get('Retry-After'), '60', '503 must include Retry-After: 60');
+      assertEqual(suspErrHarness.resendCalls.length, 0, 'Suspension check error must never trigger email');
+    },
+  },
+  {
+    name: 'fails closed with HTTP 503 when contact_relay_paused lookup errors instead of sending email',
+    async run() {
+      const pauseErrHarness = makeInMemoryNotifyHarness({
+        relayPaused: false,
+        relayPauseError: { message: 'connection reset' },
+      });
+      const res = await pauseErrHarness.post();
+      assertEqual(res.status, 503, 'Pause setting query failure must fail closed with 503');
+      assertEqual(res.headers.get('Retry-After'), '60', '503 must include Retry-After: 60');
+      const body = await res.json();
+      assertEqual(body.reason, 'relay_status_unavailable', 'Reason must be relay_status_unavailable');
+      assertEqual(pauseErrHarness.resendCalls.length, 0, 'Pause lookup error must never trigger email');
     },
   },
 ];

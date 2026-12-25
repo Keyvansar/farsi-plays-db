@@ -3,7 +3,7 @@
 > Auto-generated from `supabase/migrations/*.sql` by `node scripts/generate-canonical-rpc-index.mjs`.
 > Use this index to locate the **latest active definition** of any RPC or trigger function without grepping across all migrations.
 
-- **Total migrations scanned:** 82
+- **Total migrations scanned:** 83
 - **Active `public.*` functions:** 135
 - **SECURITY DEFINER functions:** 111
 
@@ -103,7 +103,7 @@
 | `public.immutable_array_to_string` | 1 | `20260822194312_remote_schema.sql` | `supabase/migrations/20260822194312_remote_schema.sql` | INVOKER |
 | `public.is_edition_publicly_visible` | 3 | `20261215015000_fix_rls_visibility_and_unlimited_profiles.sql` | `supabase/migrations/20261217030000_security_audit_hardening.sql` | SECURITY DEFINER |
 | `public.is_email_confirmed` | 1 | `20261212030000_sprint3_phase2_productions_and_trust.sql` | `supabase/migrations/20261212030000_sprint3_phase2_productions_and_trust.sql` | SECURITY DEFINER |
-| `public.is_user_suspended` | 1 | `20261223020000_admin_controls_and_settings.sql` | `supabase/migrations/20261223020000_admin_controls_and_settings.sql` | SECURITY DEFINER |
+| `public.is_user_suspended` | 2 | `20261223020000_admin_controls_and_settings.sql` | `supabase/migrations/20261224020000_scope_is_user_suspended_privacy.sql` | SECURITY DEFINER |
 | `public.is_work_publicly_visible` | 3 | `20261215015000_fix_rls_visibility_and_unlimited_profiles.sql` | `supabase/migrations/20261217030000_security_audit_hardening.sql` | SECURITY DEFINER |
 | `public.link_existing_edition_to_person` | 1 | `20261217010000_advanced_person_management_and_linking.sql` | `supabase/migrations/20261217010000_advanced_person_management_and_linking.sql` | SECURITY DEFINER |
 | `public.list_approved_taxonomy_tags` | 1 | `20261217020000_taxonomy_standardization.sql` | `supabase/migrations/20261217020000_taxonomy_standardization.sql` | SECURITY DEFINER |

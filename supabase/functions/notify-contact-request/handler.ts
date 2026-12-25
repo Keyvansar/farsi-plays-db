@@ -76,8 +76,13 @@ export interface NotifyAdminClient {
     sentAt: string;
     providerId: string | null;
   }) => Promise<void>;
-  isRelayPaused?: () => Promise<boolean>;
-  isCallerAdmin?: (userId: string) => Promise<boolean>;
+  isUserSuspended?: (
+    userId: string,
+  ) => Promise<{ suspended: boolean; error: { message?: string } | null }>;
+  isRelayPaused?: () => Promise<{ paused: boolean; error: { message?: string } | null }>;
+  isCallerAdmin?: (
+    userId: string,
+  ) => Promise<{ isAdmin: boolean; error: { message?: string } | null }>;
   getContactRequestById?: (
     requestId: string,
   ) => Promise<{ data: ContactRequestRow | null; error: { message?: string } | null }>;
@@ -204,9 +209,61 @@ export function createNotifyContactRequestHandler(deps: NotifyContactRequestDeps
       );
     }
 
-    // Respect admin contact-relay pause kill switch
+    // Block suspended callers (both ordinary requesters and suspended admins) — FAIL CLOSED
+    if (adminClient.isUserSuspended) {
+      const { suspended, error: suspErr } = await adminClient.isUserSuspended(caller.id);
+      if (suspErr || typeof suspended !== 'boolean') {
+        logError(
+          JSON.stringify({
+            event: 'contact_notify_suspension_check_unavailable',
+            caller_id: caller.id,
+            request_id: requestId,
+            error: suspErr?.message || 'unexpected_non_boolean_response',
+          }),
+        );
+        return jsonResponse(
+          { ok: false, error: 'Notification service temporarily unavailable. Please try again shortly.' },
+          503,
+          { ...corsHeaders, 'Retry-After': '60' },
+        );
+      }
+      if (suspended) {
+        return jsonResponse(
+          {
+            ok: false,
+            notified: false,
+            reason: 'user_suspended',
+            error: 'حساب کاربری شما موقتاً معلق شده است.',
+          },
+          403,
+          corsHeaders,
+        );
+      }
+    }
+
+    // Respect admin contact-relay pause kill switch — FAIL CLOSED on lookup error
     if (adminClient.isRelayPaused) {
-      const paused = await adminClient.isRelayPaused();
+      const { paused, error: pauseErr } = await adminClient.isRelayPaused();
+      if (pauseErr || typeof paused !== 'boolean') {
+        logError(
+          JSON.stringify({
+            event: 'contact_notify_pause_check_unavailable',
+            caller_id: caller.id,
+            request_id: requestId,
+            error: pauseErr?.message || 'unexpected_non_boolean_response',
+          }),
+        );
+        return jsonResponse(
+          {
+            ok: false,
+            notified: false,
+            reason: 'relay_status_unavailable',
+            error: 'بررسی وضعیت سرویس ارتباط امن موقتاً با خطا مواجه شد. لطفاً لحظاتی دیگر تلاش کنید.',
+          },
+          503,
+          { ...corsHeaders, 'Retry-After': '60' },
+        );
+      }
       if (paused) {
         return jsonResponse(
           {
@@ -229,7 +286,15 @@ export function createNotifyContactRequestHandler(deps: NotifyContactRequestDeps
     );
 
     if ((!contactReq || reqError) && adminClient.isCallerAdmin && adminClient.getContactRequestById) {
-      const callerIsAdmin = await adminClient.isCallerAdmin(caller.id);
+      const { isAdmin: callerIsAdmin, error: adminRoleErr } = await adminClient.isCallerAdmin(caller.id);
+      if (adminRoleErr) {
+        logError('Failed verifying admin role in notify-contact-request:', adminRoleErr.message);
+        return jsonResponse(
+          { ok: false, error: 'Authorization check failed' },
+          503,
+          { ...corsHeaders, 'Retry-After': '60' },
+        );
+      }
       if (callerIsAdmin) {
         const adminLookup = await adminClient.getContactRequestById(requestId);
         contactReq = adminLookup.data;

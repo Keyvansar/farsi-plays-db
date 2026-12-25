@@ -1121,6 +1121,7 @@ const RPC_INVARIANTS = [
       { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
       { label: 'SECURITY DEFINER', pattern: /\bSECURITY\s+DEFINER\b/i },
       { label: 'expiration window check', pattern: /expires_at\s+IS\s+NULL\s+OR\s+s\.expires_at\s*>\s*now\(\)/i },
+      { label: 'cross-user lookup guard (42501 for non-admins)', pattern: /v_target_id\s+IS\s+DISTINCT\s+FROM\s+v_caller_id[\s\S]*?ERRCODE\s*=\s*'42501'/i },
     ],
   },
   {

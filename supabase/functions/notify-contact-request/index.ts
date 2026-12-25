@@ -118,22 +118,38 @@ function buildAdminClient(supabaseUrl: string, serviceRoleKey: string): NotifyAd
         .eq('id', requestId);
     },
 
+    async isUserSuspended(userId) {
+      const { data, error } = await client.rpc('is_user_suspended', {
+        p_user_id: userId,
+      });
+      return {
+        suspended: data === true,
+        error,
+      };
+    },
+
     async isRelayPaused() {
-      const { data } = await client
+      const { data, error } = await client
         .from('app_settings')
         .select('value')
         .eq('key', 'contact_relay_paused')
         .maybeSingle();
-      return data?.value === true;
+      return {
+        paused: data?.value === true,
+        error,
+      };
     },
 
     async isCallerAdmin(userId) {
-      const { data } = await client
+      const { data, error } = await client
         .from('user_roles')
         .select('role')
         .eq('user_id', userId)
         .maybeSingle();
-      return data?.role === 'admin';
+      return {
+        isAdmin: data?.role === 'admin',
+        error,
+      };
     },
 
     async getContactRequestById(requestId) {

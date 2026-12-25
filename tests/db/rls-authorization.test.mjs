@@ -841,6 +841,39 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
         .eq('user_id', suspendedTarget.userId);
       assert.notEqual(selfUnsuspendErr, null, 'Suspended user must not delete their own user_suspensions row');
 
+      // Suspension-status privacy: self-check & admin check succeed; cross-user probes by contributor/moderator fail
+      const { data: selfSuspendedCheck, error: selfSuspendedErr } = await suspendedTarget.client.rpc('is_user_suspended');
+      assert.equal(selfSuspendedErr, null, `Self is_user_suspended() check should succeed: ${selfSuspendedErr?.message}`);
+      assert.equal(selfSuspendedCheck, true, 'Suspended user self-check must return true');
+
+      const { data: contribSelfCheck, error: contribSelfErr } = await contributor.client.rpc('is_user_suspended');
+      assert.equal(contribSelfErr, null, `Contributor self is_user_suspended() check should succeed: ${contribSelfErr?.message}`);
+      assert.equal(contribSelfCheck, false, 'Active contributor self-check must return false');
+
+      const { error: contribCrossProbeErr } = await contributor.client.rpc('is_user_suspended', {
+        p_user_id: suspendedTarget.userId,
+      });
+      assert.notEqual(
+        contribCrossProbeErr,
+        null,
+        'Ordinary authenticated user MUST be denied querying another user’s suspension status',
+      );
+
+      const { error: modCrossProbeErr } = await moderator.client.rpc('is_user_suspended', {
+        p_user_id: suspendedTarget.userId,
+      });
+      assert.notEqual(
+        modCrossProbeErr,
+        null,
+        'Moderator MUST be denied querying another user’s suspension status via is_user_suspended(uuid)',
+      );
+
+      const { data: adminCrossCheck, error: adminCrossErr } = await admin.client.rpc('is_user_suspended', {
+        p_user_id: suspendedTarget.userId,
+      });
+      assert.equal(adminCrossErr, null, `Active admin is_user_suspended(target) should succeed: ${adminCrossErr?.message}`);
+      assert.equal(adminCrossCheck, true, 'Active admin should see suspendedTarget as suspended');
+
       // Suspended user is blocked from pending_submissions insert
       const { error: suspendedSubmitErr } = await suspendedTarget.client
         .from('pending_submissions')
