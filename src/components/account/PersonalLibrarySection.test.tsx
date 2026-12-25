@@ -279,9 +279,11 @@ describe('PersonalLibrarySection', () => {
     await user.click(screen.getByRole('button', { name: /همهٔ برچسب‌ها/ }));
     const searchInput = screen.getByPlaceholderText(/جست‌وجو در عنوان، نویسنده/);
     await user.type(searchInput, 'کمدی سیاه');
+    await waitFor(() => {
+      expect(screen.queryByText('باغ آلبالو')).not.toBeInTheDocument();
+    });
     expect(screen.getByText('مرگ یزدگرد')).toBeInTheDocument();
     expect(screen.getByText('مجموعه آثار پینتر')).toBeInTheDocument();
-    expect(screen.queryByText('باغ آلبالو')).not.toBeInTheDocument();
   });
 
   it('creates a new personal tag via inline form', async () => {

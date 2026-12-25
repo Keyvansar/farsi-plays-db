@@ -292,7 +292,7 @@ export default function LibraryItemRow({
       {item.entry.personal_note && (
         <div className="flex items-start gap-2 p-2.5 rounded-lg bg-subtle/60 border border-border text-xs text-ink">
           <StickyNote className="w-3.5 h-3.5 text-accent shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
-          <p className="leading-relaxed whitespace-pre-wrap">
+          <p className="leading-relaxed whitespace-pre-wrap min-w-0 [overflow-wrap:anywhere]">
             <bdi>{item.entry.personal_note}</bdi>
           </p>
         </div>

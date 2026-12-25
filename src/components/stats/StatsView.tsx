@@ -148,14 +148,18 @@ function BarListCard({
       ) : (
         <ul className="space-y-2.5">
           {items.map((item) => {
-            const pct = Math.max(4, Math.round((item.count / max) * 100));
+            const pct =
+              item.count > 0 ? Math.max(4, Math.min(100, Math.round((item.count / max) * 100))) : 0;
             const displayLabel = formatLabel ? formatLabel(item.label) : item.label;
             const href = getLink ? getLink(item) : null;
 
             const rowContent = (
               <>
                 <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="font-semibold text-ink group-hover:text-accent group-hover:underline truncate">
+                  <span
+                    title={displayLabel}
+                    className="font-semibold text-ink group-hover:text-accent group-hover:underline truncate"
+                  >
                     <bdi>{displayLabel}</bdi>
                   </span>{' '}
                   <span className="text-ink-muted font-semibold tabular-nums shrink-0">
@@ -225,7 +229,7 @@ export default function StatsView() {
   const writtenSummary = stats?.written_year_summary ?? null;
   const writtenCoveragePct =
     writtenSummary && writtenSummary.total_works > 0
-      ? Math.round((writtenSummary.works_with_year / writtenSummary.total_works) * 100)
+      ? Math.min(100, Math.max(0, Math.round((writtenSummary.works_with_year / writtenSummary.total_works) * 100)))
       : null;
 
   return (
@@ -256,7 +260,7 @@ export default function StatsView() {
 
       {isLoading ? (
         <div className="space-y-6" role="status" aria-live="polite">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
             {Array.from({ length: 6 }).map((_, idx) => (
               <div key={idx} className="h-24 surface-card rounded-xl animate-pulse" />
             ))}
@@ -270,22 +274,28 @@ export default function StatsView() {
       ) : stats ? (
         <>
           {/* KPI Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-            {kpiCards.map(({ label, value, Icon, to }) => (
-              <Link
-                key={label}
-                to={to}
-                className="surface-card surface-card-interactive rounded-xl p-4 flex flex-col justify-between gap-2"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-ink-muted">{label}</span>
-                  <Icon className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                </div>
-                <p className="text-2xl font-extrabold text-ink tabular-nums">
-                  {formatPersianNumber(value)}
-                </p>
-              </Link>
-            ))}
+          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
+            {kpiCards.map(({ label, value, Icon, to }) => {
+              const formattedValue = formatPersianNumber(value);
+              return (
+                <Link
+                  key={label}
+                  to={to}
+                  className="surface-card surface-card-interactive rounded-xl p-4 flex flex-col justify-between gap-2 min-w-0"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-ink-muted">{label}</span>
+                    <Icon className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  </div>
+                  <p
+                    title={formattedValue}
+                    className="text-xl sm:text-2xl font-extrabold text-ink tabular-nums min-w-0 break-words"
+                  >
+                    {formattedValue}
+                  </p>
+                </Link>
+              );
+            })}
           </div>
 
           {/* Charts Grid */}

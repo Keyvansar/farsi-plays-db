@@ -8,8 +8,11 @@ import { usePageMeta } from '../../hooks/usePageMeta';
 import { useSearchSuggestions } from '../../hooks/useSearchSuggestions';
 import { formatPersianNumber, formatPersianYear } from '../../utils/bilingual';
 import { matchesFarsiSearch, normalizeFarsi } from '../../utils/textUtils';
+import Pagination from '../search/Pagination';
 
 type PublisherSortKey = 'edition_count' | 'book_count' | 'latest_year' | 'name_asc' | 'name_desc';
+
+const PAGE_SIZE = 60;
 
 interface PublisherDirectoryRow {
   publisher_name: string;
@@ -20,6 +23,12 @@ interface PublisherDirectoryRow {
   city: string | null;
   founded_year: string | null;
   website_url: string | null;
+  total_count?: number | string | null;
+}
+
+interface PublishersDirectoryResult {
+  items: PublisherDirectoryRow[];
+  totalCount: number;
 }
 
 const SORT_OPTIONS: Array<{ value: PublisherSortKey; label: string }> = [
@@ -32,19 +41,26 @@ const SORT_OPTIONS: Array<{ value: PublisherSortKey; label: string }> = [
 
 async function fetchPublishersDirectory(
   search: string,
-  sortBy: PublisherSortKey
-): Promise<PublisherDirectoryRow[]> {
-  if (!supabase) return [];
+  sortBy: PublisherSortKey,
+  page: number
+): Promise<PublishersDirectoryResult> {
+  if (!supabase) return { items: [], totalCount: 0 };
 
   const { data, error } = await supabase.rpc('get_publishers_directory', {
     search_query: normalizeFarsi(search),
     sort_by: sortBy,
-    page_num: 1,
-    page_size: 250,
+    page_num: page,
+    page_size: PAGE_SIZE,
   });
 
   if (!error && Array.isArray(data)) {
-    return data as PublisherDirectoryRow[];
+    const rows = data as PublisherDirectoryRow[];
+    const totalCount =
+      rows.length > 0 ? Number(rows[0].total_count ?? rows.length) : 0;
+    return {
+      items: rows,
+      totalCount: Number.isFinite(totalCount) ? totalCount : rows.length,
+    };
   }
 
   const { data: fallbackRows, error: fbErr } = await supabase
@@ -117,12 +133,18 @@ async function fetchPublishersDirectory(
     return (b.edition_count - a.edition_count) || a.publisher_name.localeCompare(b.publisher_name, 'fa');
   });
 
-  return list;
+  const start = (page - 1) * PAGE_SIZE;
+  return {
+    items: list.slice(start, start + PAGE_SIZE),
+    totalCount: list.length,
+  };
 }
 
 export default function PublishersDirectoryView() {
   const [searchParams, setSearchParams] = useSearchParams();
   const searchTerm = searchParams.get('q') ?? '';
+  const rawPage = Number(searchParams.get('page') || '1');
+  const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
   const [sortBy, setSortBy] = useState<PublisherSortKey>('edition_count');
   const debouncedSearch = useDebouncedValue(searchTerm, 250);
 
@@ -135,20 +157,42 @@ export default function PublishersDirectoryView() {
     const next = new URLSearchParams(searchParams);
     if (value) next.set('q', value);
     else next.delete('q');
+    next.delete('page');
     setSearchParams(next, { replace: true });
   };
 
-  const { data: publishers = [], isLoading, error, refetch } = useQuery({
-    queryKey: ['publishers_directory', debouncedSearch, sortBy],
-    queryFn: () => fetchPublishersDirectory(debouncedSearch, sortBy),
+  const handleSortChange = (nextSort: PublisherSortKey) => {
+    setSortBy(nextSort);
+    if (searchParams.has('page')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('page');
+      setSearchParams(next, { replace: true });
+    }
+  };
+
+  const handlePageChange = (nextPage: number) => {
+    const next = new URLSearchParams(searchParams);
+    if (nextPage > 1) next.set('page', String(nextPage));
+    else next.delete('page');
+    setSearchParams(next);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ['publishers_directory', debouncedSearch, sortBy, page],
+    queryFn: () => fetchPublishersDirectory(debouncedSearch, sortBy, page),
     staleTime: 60 * 1000,
   });
+
+  const publishers = data?.items ?? [];
+  const totalCount = data?.totalCount ?? 0;
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
 
   const normalizedDebouncedSearch = normalizeFarsi(debouncedSearch);
   const { suggestions } = useSearchSuggestions({
     searchTerm: normalizedDebouncedSearch,
     searchScope: 'publisher',
-    enabled: !isLoading && !error && publishers.length === 0 && normalizedDebouncedSearch.length >= 2,
+    enabled: !isLoading && !error && totalCount === 0 && normalizedDebouncedSearch.length >= 2,
     maxResults: 4,
   });
 
@@ -172,7 +216,7 @@ export default function PublishersDirectoryView() {
             <select
               id="publishers-sort"
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as PublisherSortKey)}
+              onChange={(e) => handleSortChange(e.target.value as PublisherSortKey)}
               className="min-h-[40px] px-3 py-2 border border-border-strong rounded-xl bg-surface text-ink text-xs font-semibold focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 cursor-pointer"
             >
               {SORT_OPTIONS.map((opt) => (
@@ -235,7 +279,9 @@ export default function PublishersDirectoryView() {
       <p className="text-sm text-ink-muted tabular-nums" role="status" aria-live="polite">
         {isLoading
           ? 'در حال بارگذاری فهرست ناشران…'
-          : `${formatPersianNumber(publishers.length)} ناشر یافت شد`}
+          : totalPages > 1
+            ? `${formatPersianNumber(totalCount)} ناشر یافت شد (صفحهٔ ${formatPersianNumber(page)} از ${formatPersianNumber(totalPages)})`
+            : `${formatPersianNumber(totalCount)} ناشر یافت شد`}
       </p>
 
       {error && (
@@ -299,50 +345,61 @@ export default function PublishersDirectoryView() {
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {publishers.map((pub) => (
-            <Link
-              key={pub.publisher_name}
-              to={`/publishers/${encodeURIComponent(pub.publisher_name)}`}
-              className="group surface-card surface-card-interactive p-4 rounded-xl flex items-center justify-between gap-3"
-            >
-              <div className="min-w-0 space-y-1.5">
-                <h2 className="font-bold text-ink group-hover:text-accent transition-colors duration-150 truncate">
-                  <bdi>{pub.publisher_name}</bdi>
-                </h2>
-                {pub.city && (
-                  <p className="text-xs text-ink-muted inline-flex items-center gap-1">
-                    <MapPin className="w-3 h-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                    <span><bdi>{pub.city}</bdi></span>
-                  </p>
-                )}
-                {pub.description && (
-                  <p className="text-xs text-ink-muted line-clamp-2">{pub.description}</p>
-                )}
-                <div className="flex flex-wrap items-center gap-2 pt-1 text-xs tabular-nums">
-                  <span className="px-2 py-0.5 bg-accent-soft text-accent rounded-full font-semibold">
-                    {formatPersianNumber(pub.edition_count)} نمایشنامه
-                  </span>
-                  {pub.book_count > 0 && (
-                    <span className="px-2 py-0.5 bg-subtle text-ink-muted rounded-full font-medium">
-                      {formatPersianNumber(pub.book_count)} کتاب
-                    </span>
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {publishers.map((pub) => (
+              <Link
+                key={pub.publisher_name}
+                to={`/publishers/${encodeURIComponent(pub.publisher_name)}`}
+                className="group surface-card surface-card-interactive p-4 rounded-xl flex items-center justify-between gap-3"
+              >
+                <div className="min-w-0 space-y-1.5">
+                  <h2
+                    title={pub.publisher_name}
+                    className="font-bold text-ink group-hover:text-accent transition-colors duration-150 truncate"
+                  >
+                    <bdi>{pub.publisher_name}</bdi>
+                  </h2>
+                  {pub.city && (
+                    <p className="text-xs text-ink-muted inline-flex items-center gap-1">
+                      <MapPin className="w-3 h-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                      <span><bdi>{pub.city}</bdi></span>
+                    </p>
                   )}
-                  {pub.latest_year && (
-                    <span className="text-ink-muted">
-                      تا {formatPersianYear(pub.latest_year)}
-                    </span>
+                  {pub.description && (
+                    <p className="text-xs text-ink-muted line-clamp-2">{pub.description}</p>
                   )}
+                  <div className="flex flex-wrap items-center gap-2 pt-1 text-xs tabular-nums">
+                    <span className="px-2 py-0.5 bg-accent-soft text-accent rounded-full font-semibold">
+                      {formatPersianNumber(pub.edition_count)} نمایشنامه
+                    </span>
+                    {pub.book_count > 0 && (
+                      <span className="px-2 py-0.5 bg-subtle text-ink-muted rounded-full font-medium">
+                        {formatPersianNumber(pub.book_count)} کتاب
+                      </span>
+                    )}
+                    {pub.latest_year && (
+                      <span className="text-ink-muted">
+                        تا {formatPersianYear(pub.latest_year)}
+                      </span>
+                    )}
+                  </div>
                 </div>
-              </div>
-              <ChevronRight
-                className="w-4 h-4 text-ink-muted group-hover:text-accent icon-mirror shrink-0 transition-colors duration-150"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-            </Link>
-          ))}
-        </div>
+                <ChevronRight
+                  className="w-4 h-4 text-ink-muted group-hover:text-accent icon-mirror shrink-0 transition-colors duration-150"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+              </Link>
+            ))}
+          </div>
+
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            onPageChange={handlePageChange}
+          />
+        </>
       )}
     </main>
   );

@@ -134,4 +134,19 @@ describe('editionSchema', () => {
       }).success
     ).toBe(false);
   });
+
+  it('rejects overly long title_fa, synopsis, and too many tags', () => {
+    expect(
+      editionSchema.safeParse({ ...validPersianPlay, title_fa: 'الف'.repeat(301) }).success
+    ).toBe(false);
+    expect(
+      editionSchema.safeParse({ ...validPersianPlay, synopsis: 'ب'.repeat(5001) }).success
+    ).toBe(false);
+    expect(
+      editionSchema.safeParse({
+        ...validPersianPlay,
+        tags: Array.from({ length: 31 }, (_, i) => `برچسب ${i}`),
+      }).success
+    ).toBe(false);
+  });
 });

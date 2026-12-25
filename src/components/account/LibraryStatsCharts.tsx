@@ -52,7 +52,8 @@ function RankingBarCard({
       ) : (
         <ul className="space-y-2.5">
           {items.map((item) => {
-            const pct = Math.max(6, Math.round((item.count / max) * 100));
+            const pct =
+              item.count > 0 ? Math.max(6, Math.min(100, Math.round((item.count / max) * 100))) : 0;
             const displayLabel = formatLabel ? formatLabel(item.label) : item.label;
             const href = getLink ? getLink(item) : null;
 
@@ -62,12 +63,13 @@ function RankingBarCard({
                   {href ? (
                     <Link
                       to={href}
+                      title={displayLabel}
                       className="font-semibold text-ink hover:text-accent hover:underline truncate"
                     >
                       <bdi>{displayLabel}</bdi>
                     </Link>
                   ) : (
-                    <span className="font-semibold text-ink truncate">
+                    <span title={displayLabel} className="font-semibold text-ink truncate">
                       <bdi>{displayLabel}</bdi>
                     </span>
                   )}
@@ -105,7 +107,7 @@ export function LibraryKpiStrip({
           <span className="text-xs font-medium text-ink-muted">نمایشنامه‌های خوانده‌شده</span>
           <CheckCircle2 className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
         </div>
-        <p className="text-2xl font-extrabold text-ink tabular-nums">
+        <p className="text-xl sm:text-2xl font-extrabold text-ink tabular-nums min-w-0 break-words">
           {formatPersianNumber(totals.playsRead)}
         </p>
         <p className="text-[11px] text-ink-muted tabular-nums">
@@ -120,7 +122,7 @@ export function LibraryKpiStrip({
           <span className="text-xs font-medium text-ink-muted">صفحات خوانده‌شده</span>
           <BookOpen className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
         </div>
-        <p className="text-2xl font-extrabold text-ink tabular-nums">
+        <p className="text-xl sm:text-2xl font-extrabold text-ink tabular-nums min-w-0 break-words">
           {formatPersianNumber(totals.pagesRead)}
         </p>
         <p className="text-[11px] text-ink-muted tabular-nums">
@@ -135,10 +137,17 @@ export function LibraryKpiStrip({
           <span className="text-xs font-medium text-ink-muted">میانگین مطالعهٔ ماهانه</span>
           <TrendingUp className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
         </div>
-        <p className="text-2xl font-extrabold text-ink tabular-nums">
+        <p className="text-xl sm:text-2xl font-extrabold text-ink tabular-nums min-w-0 break-words">
           {totals.playsPerMonthAvg !== null ? formatPersianNumber(totals.playsPerMonthAvg) : '۰'}
         </p>
-        <p className="text-[11px] text-ink-muted tabular-nums truncate">
+        <p
+          title={
+            totals.busiestMonth
+              ? `پرمطالعه‌ترین ماه: ${totals.busiestMonth.label} (${formatPersianNumber(totals.busiestMonth.plays)})`
+              : undefined
+          }
+          className="text-[11px] text-ink-muted tabular-nums truncate"
+        >
           {totals.busiestMonth
             ? `پرمطالعه‌ترین ماه: ${totals.busiestMonth.label} (${formatPersianNumber(totals.busiestMonth.plays)})`
             : totals.avgDaysPerPlay !== null
@@ -152,7 +161,7 @@ export function LibraryKpiStrip({
           <span className="text-xs font-medium text-ink-muted">تنوع مطالعاتی</span>
           <Feather className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
         </div>
-        <p className="text-2xl font-extrabold text-ink tabular-nums">
+        <p className="text-xl sm:text-2xl font-extrabold text-ink tabular-nums min-w-0 break-words">
           {formatPersianNumber(totals.uniquePlaywrights)}
         </p>
         <p className="text-[11px] text-ink-muted tabular-nums">
@@ -305,7 +314,8 @@ export function LibraryActivityCharts({
           <ul className="space-y-3">
             {[...yearly].reverse().map((yr) => {
               const val = metric === 'plays' ? yr.plays : yr.pages;
-              const pct = Math.max(8, Math.round((val / maxYearlyValue) * 100));
+              const pct =
+                val > 0 ? Math.max(8, Math.min(100, Math.round((val / maxYearlyValue) * 100))) : 0;
               const isActiveYear = selectedYear === yr.solarYear;
 
               return (

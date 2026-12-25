@@ -116,7 +116,7 @@ function ProductionCard({
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-2 sm:gap-3 mb-2.5">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
-            <h3 className="text-lg font-bold text-ink transition-colors duration-150 line-clamp-2">
+            <h3 className="text-lg font-bold text-ink transition-colors duration-150 line-clamp-2 min-w-0 break-words">
               <button
                 type="button"
                 aria-label={`نمایش جزئیات اجرای ${edition.title_fa}`}
@@ -182,25 +182,39 @@ function ProductionCard({
 
       {/* Author & Translator */}
       <div className="space-y-1 mb-3 text-sm text-ink-muted">
-        <p className="truncate flex items-center gap-1.5">
+        <p className="flex items-center gap-1.5 min-w-0">
           <Feather className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-          <span className="font-medium text-ink">
+          <span
+            className="font-medium text-ink min-w-0 truncate"
+            title={joinNamesFromArray(work.playwright_fa) || 'نامشخص'}
+          >
             <bdi>{joinNamesFromArray(work.playwright_fa) || 'نامشخص'}</bdi>
           </span>
           {work.playwright_latin && work.playwright_latin.length > 0 && (
-            <span className="text-xs text-ink-muted truncate" dir="ltr">
+            <span
+              className="text-xs text-ink-muted min-w-0 truncate"
+              dir="ltr"
+              title={joinNamesFromArray(work.playwright_latin)}
+            >
               ({joinNamesFromArray(work.playwright_latin)})
             </span>
           )}
         </p>
         {edition.translator_fa?.length > 0 && (
-          <p className="truncate flex items-center gap-1.5 text-xs">
+          <p className="flex items-center gap-1.5 text-xs min-w-0">
             <Languages className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            <span>
+            <span
+              className="min-w-0 truncate"
+              title={joinNamesFromArray(edition.translator_fa)}
+            >
               <bdi>{joinNamesFromArray(edition.translator_fa)}</bdi>
             </span>
             {edition.translator_latin && edition.translator_latin.length > 0 && (
-              <span className="text-xs text-ink-muted truncate" dir="ltr">
+              <span
+                className="text-xs text-ink-muted min-w-0 truncate"
+                dir="ltr"
+                title={joinNamesFromArray(edition.translator_latin)}
+              >
                 ({joinNamesFromArray(edition.translator_latin)})
               </span>
             )}

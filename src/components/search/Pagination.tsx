@@ -19,6 +19,10 @@ export default function Pagination({
 }: PaginationProps) {
   if (totalPages <= 1) return null;
 
+  const safePage = Math.min(Math.max(1, page), totalPages);
+  const prevPage = Math.max(1, safePage - 1);
+  const nextPage = Math.min(totalPages, safePage + 1);
+
   const triggerPrefetch = (targetPage: number) => {
     if (!onPrefetchPage) return;
     if (targetPage < 1 || targetPage > totalPages || targetPage === page) return;
@@ -29,10 +33,10 @@ export default function Pagination({
     <nav aria-label="صفحه‌بندی نتایج" className={`flex flex-wrap justify-center items-center gap-1.5 sm:gap-2 ${className}`}>
       <button
         type="button"
-        onClick={() => onPageChange(page - 1)}
-        onMouseEnter={() => triggerPrefetch(page - 1)}
-        onFocus={() => triggerPrefetch(page - 1)}
-        disabled={page === 1}
+        onClick={() => onPageChange(prevPage)}
+        onMouseEnter={() => triggerPrefetch(prevPage)}
+        onFocus={() => triggerPrefetch(prevPage)}
+        disabled={page <= 1}
         className="inline-flex items-center gap-1 min-h-[40px] ps-2.5 pe-3 sm:ps-3 sm:pe-3.5 py-2 bg-surface border border-border rounded-lg text-xs sm:text-sm font-medium text-ink disabled:opacity-40 hover:border-border-strong transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed"
       >
         <ChevronLeft className="w-4 h-4 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
@@ -43,9 +47,9 @@ export default function Pagination({
         {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
           let pageNum: number;
           if (totalPages <= 5) pageNum = i + 1;
-          else if (page <= 3) pageNum = i + 1;
-          else if (page >= totalPages - 2) pageNum = totalPages - 4 + i;
-          else pageNum = page - 2 + i;
+          else if (safePage <= 3) pageNum = i + 1;
+          else if (safePage >= totalPages - 2) pageNum = totalPages - 4 + i;
+          else pageNum = safePage - 2 + i;
 
           const active = pageNum === page;
 
@@ -72,10 +76,10 @@ export default function Pagination({
 
       <button
         type="button"
-        onClick={() => onPageChange(page + 1)}
-        onMouseEnter={() => triggerPrefetch(page + 1)}
-        onFocus={() => triggerPrefetch(page + 1)}
-        disabled={page === totalPages}
+        onClick={() => onPageChange(nextPage)}
+        onMouseEnter={() => triggerPrefetch(nextPage)}
+        onFocus={() => triggerPrefetch(nextPage)}
+        disabled={page >= totalPages}
         className="inline-flex items-center gap-1 min-h-[40px] ps-3 pe-2.5 sm:ps-3.5 sm:pe-3 py-2 bg-surface border border-border rounded-lg text-xs sm:text-sm font-medium text-ink disabled:opacity-40 hover:border-border-strong transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed"
       >
         <span>بعدی</span>

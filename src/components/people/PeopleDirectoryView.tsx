@@ -471,16 +471,23 @@ export default function PeopleDirectoryView() {
                   className="group surface-card surface-card-interactive p-4 rounded-xl flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0 space-y-1">
-                    <h2 className="font-bold text-ink group-hover:text-accent transition-colors duration-150 truncate">
+                    <h2
+                      title={person.person_name}
+                      className="font-bold text-ink group-hover:text-accent transition-colors duration-150 truncate"
+                    >
                       <bdi>{person.person_name}</bdi>
                     </h2>
                     {person.latin_names && person.latin_names.length > 0 && (
-                      <p className="text-xs text-ink-muted truncate" dir="ltr">
+                      <p
+                        title={person.latin_names.join(', ')}
+                        className="text-xs text-ink-muted truncate"
+                        dir="ltr"
+                      >
                         <bdi>{person.latin_names.join(', ')}</bdi>
                       </p>
                     )}
                     {roleSummary && (
-                      <p className="text-xs font-semibold text-accent truncate">
+                      <p title={roleSummary} className="text-xs font-semibold text-accent truncate">
                         {roleSummary}
                       </p>
                     )}

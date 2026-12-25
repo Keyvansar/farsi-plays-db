@@ -328,7 +328,7 @@ export function computeLibraryAnalytics(
   let goalProgress: AnnualGoalProgress | null = null;
   if (typeof selectedYear === 'number') {
     const goal = goals.find((g) => g.solar_year === selectedYear);
-    if (goal) {
+    if (goal && goal.target_plays > 0) {
       const completedPlays = scopedReadEntries.length;
       const completedPages = pagesRead;
       const playsPercent = Math.min(100, Math.round((completedPlays / goal.target_plays) * 100));

@@ -12,6 +12,7 @@ import {
 import { toast } from 'sonner';
 import { formatPersianNumber } from '../../utils/bilingual';
 import { extractErrorMessage } from '../../utils/formErrorUtils';
+import { formatSafePersianLocaleDate } from '../../utils/jalaliDate';
 import Modal from '../ui/Modal';
 import {
   ASSIGNABLE_ROLES,
@@ -386,7 +387,7 @@ export default function AdminUsersTab({
       ) : (
         <div className="border border-border rounded-xl bg-surface overflow-hidden">
           <div
-            className="hidden md:grid md:grid-cols-[minmax(0,1.55fr)_84px_minmax(0,1fr)_116px_auto] items-center gap-3 px-4 py-3 border-b border-border bg-subtle/40 text-xs font-semibold text-ink-muted"
+            className="hidden lg:grid lg:grid-cols-[minmax(0,1.55fr)_minmax(96px,auto)_minmax(0,1fr)_minmax(132px,auto)_auto] items-center gap-3 px-4 py-3 border-b border-border bg-subtle/40 text-xs font-semibold text-ink-muted"
             aria-hidden="true"
           >
             <span>کاربر</span>
@@ -401,23 +402,19 @@ export default function AdminUsersTab({
               const isSelf = u.user_id === currentUserId;
               const isSuspended = Boolean(u.is_suspended);
               const canSuspend = !isSelf && u.role !== 'admin';
-              const joinedLabel = u.created_at
-                ? new Date(u.created_at).toLocaleDateString('fa-IR')
-                : '—';
-              const lastSignInLabel = u.last_sign_in_at
-                ? new Date(u.last_sign_in_at).toLocaleDateString('fa-IR')
-                : '—';
+              const joinedLabel = formatSafePersianLocaleDate(u.created_at);
+              const lastSignInLabel = formatSafePersianLocaleDate(u.last_sign_in_at);
 
               return (
                 <li
                   key={u.user_id}
-                  className={`px-4 py-3.5 grid grid-cols-1 md:grid-cols-[minmax(0,1.55fr)_84px_minmax(0,1fr)_116px_auto] items-start md:items-center gap-2.5 md:gap-3 hover:bg-subtle/35 transition-colors ${
+                  className={`px-4 py-3.5 grid grid-cols-1 lg:grid-cols-[minmax(0,1.55fr)_minmax(96px,auto)_minmax(0,1fr)_minmax(132px,auto)_auto] items-start lg:items-center gap-2.5 lg:gap-3 hover:bg-subtle/35 transition-colors ${
                     isSuspended ? 'bg-danger-soft/20' : ''
                   }`}
                 >
                   {/* Identity */}
                   <div className="min-w-0 space-y-0.5">
-                    <div className="flex items-center justify-between gap-2 md:block">
+                    <div className="flex items-center justify-between gap-2 lg:block">
                       <div className="font-semibold text-ink flex items-center gap-1.5 flex-wrap min-w-0">
                         <bdi className="break-words">{u.display_name}</bdi>
                         {isSelf && (
@@ -431,7 +428,7 @@ export default function AdminUsersTab({
                       </div>
 
                       <span
-                        className={`md:hidden text-xs whitespace-nowrap shrink-0 ${
+                        className={`lg:hidden text-xs whitespace-nowrap shrink-0 ${
                           ROLE_TEXT_CLASSES[u.role] || 'text-ink-muted'
                         }`}
                       >
@@ -452,11 +449,11 @@ export default function AdminUsersTab({
                     </div>
 
                     {isSuspended && (u.suspended_reason || u.suspended_expires_at) && (
-                      <div className="text-[11px] text-danger/90 mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 break-words">
+                      <div className="text-[11px] text-danger/90 mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 min-w-0 [overflow-wrap:anywhere]">
                         {u.suspended_reason && <span>دلیل: {u.suspended_reason}</span>}
                         {u.suspended_expires_at && (
                           <span className="tabular-nums shrink-0">
-                            (تا {new Date(u.suspended_expires_at).toLocaleDateString('fa-IR')})
+                            (تا {formatSafePersianLocaleDate(u.suspended_expires_at)})
                           </span>
                         )}
                       </div>
@@ -464,7 +461,7 @@ export default function AdminUsersTab({
                   </div>
 
                   {/* Role (desktop column) */}
-                  <div className="hidden md:block whitespace-nowrap">
+                  <div className="hidden lg:block whitespace-nowrap">
                     <span className={`text-xs ${ROLE_TEXT_CLASSES[u.role] || 'text-ink-muted'}`}>
                       {ROLE_LABELS_FA[u.role] || u.role}
                     </span>
@@ -489,8 +486,8 @@ export default function AdminUsersTab({
                     )}
                   </div>
 
-                  {/* Dates (compact 2-line on desktop, inline on mobile) */}
-                  <div className="text-[11px] sm:text-xs text-ink-muted tabular-nums flex flex-wrap md:flex-col gap-x-2.5 gap-y-0.5">
+                  {/* Dates (compact 2-line on desktop, inline on mobile/tablet) */}
+                  <div className="text-[11px] sm:text-xs text-ink-muted tabular-nums flex flex-wrap lg:flex-col gap-x-2.5 gap-y-0.5">
                     <span className="whitespace-nowrap">
                       <span className="text-ink-muted/80">عضویت: </span>
                       {joinedLabel}
@@ -502,7 +499,7 @@ export default function AdminUsersTab({
                   </div>
 
                   {/* Actions */}
-                  <div className="flex flex-wrap items-center gap-1.5 md:justify-end pt-1 md:pt-0">
+                  <div className="flex flex-wrap items-center gap-1.5 lg:justify-end pt-1 lg:pt-0">
                     <button
                       type="button"
                       onClick={() => openRoleModal(u)}

@@ -107,7 +107,7 @@ export default function PersonProfileHeader({
 
       {/* Unified Profile Header + Biography */}
       <section className="surface-card rounded-xl p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
           <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="text-xs font-bold text-accent">
@@ -121,12 +121,12 @@ export default function PersonProfileHeader({
               )}
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-ink min-w-0 break-words">
               <bdi>{canonicalPersonName}</bdi>
             </h1>
 
             {displayLatinName && (
-              <p className="text-sm text-ink-muted" dir="ltr">
+              <p className="text-sm text-ink-muted break-words" dir="ltr">
                 <bdi>{displayLatinName}</bdi>
               </p>
             )}
@@ -145,7 +145,7 @@ export default function PersonProfileHeader({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 lg:justify-end">
             {contactStatus?.accepts_contact && !contactStatus.is_self && (
               user?.id ? (
                 <button
@@ -291,7 +291,7 @@ export default function PersonProfileHeader({
           )}
 
           {bioProfile?.bio ? (
-            <p className="text-sm text-ink leading-relaxed max-w-[72ch]">
+            <p className="text-sm text-ink leading-relaxed max-w-[72ch] whitespace-pre-line min-w-0 [overflow-wrap:anywhere]">
               <bdi>{bioProfile.bio}</bdi>
             </p>
           ) : (
@@ -304,7 +304,7 @@ export default function PersonProfileHeader({
           {bioProfile?.awards && (
             <div className="pt-1 text-xs text-ink-muted leading-relaxed flex items-start gap-2 max-w-[72ch]">
               <Award className="w-4 h-4 text-accent shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
-              <span>
+              <span className="min-w-0 [overflow-wrap:anywhere] whitespace-pre-line">
                 <strong className="text-ink font-semibold">جوایز و افتخارات:</strong>{' '}
                 <bdi>{bioProfile.awards}</bdi>
               </span>

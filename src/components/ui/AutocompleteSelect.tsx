@@ -242,16 +242,18 @@ export default function AutocompleteSelect({
               return (
                 <span
                   key={val}
-                  className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-accent-soft text-accent rounded-full text-xs font-medium"
+                  className="inline-flex items-center gap-1 max-w-full min-w-0 px-2.5 py-0.5 bg-accent-soft text-accent rounded-full text-xs font-medium"
                 >
-                  <bdi>{displayLabel}</bdi>
+                  <bdi className="truncate" title={displayLabel}>
+                    {displayLabel}
+                  </bdi>
                   <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       removeChip(val);
                     }}
-                    className="p-0.5 rounded-full text-accent hover:bg-accent/15 inline-flex items-center justify-center cursor-pointer transition-colors"
+                    className="p-0.5 shrink-0 rounded-full text-accent hover:bg-accent/15 inline-flex items-center justify-center cursor-pointer transition-colors"
                     aria-label={`حذف ${displayLabel}`}
                   >
                     <X className="w-3 h-3" strokeWidth={2.25} aria-hidden="true" />

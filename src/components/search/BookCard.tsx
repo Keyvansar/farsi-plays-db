@@ -189,6 +189,7 @@ function BookCard({
                 <button
                   key={p.edition_id}
                   type="button"
+                  title={p.title_fa}
                   aria-label={p.title_fa}
                   aria-expanded={isSelected}
                   onClick={(e) => {
@@ -281,8 +282,16 @@ function BookCard({
                   </span>
                 )}
                 {expandedPlay.tags && expandedPlay.tags.length > 0 && (
-                  <span className="text-ink-muted">
-                    <bdi>{expandedPlay.tags.join(' · ')}</bdi>
+                  <span
+                    className="text-ink-muted min-w-0 break-words"
+                    title={expandedPlay.tags.join(' · ')}
+                  >
+                    <bdi>{expandedPlay.tags.slice(0, 3).join(' · ')}</bdi>
+                    {expandedPlay.tags.length > 3 && (
+                      <span className="ms-1 tabular-nums">
+                        (+{formatPersianNumber(expandedPlay.tags.length - 3)})
+                      </span>
+                    )}
                   </span>
                 )}
               </div>

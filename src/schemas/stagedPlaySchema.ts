@@ -38,11 +38,15 @@ export const productionCrewMemberSchema = z.object({
 
 export const productionItemSchema = z
   .object({
-    director_fa: z.string().trim().min(2, 'نام کارگردان الزامی است'),
+    director_fa: z
+      .string()
+      .trim()
+      .min(2, 'نام کارگردان الزامی است')
+      .max(300, 'نام کارگردان بیش از حد طولانی است'),
     cast_fa: z.string().max(1500, 'فهرست بازیگران بیش از حد طولانی است').optional().default(''),
     crew: z.array(productionCrewMemberSchema).max(50, 'حداکثر ۵۰ عضو عوامل مجاز است').optional().default([]),
-    venue: z.string().optional().default(''),
-    city: z.string().optional().default(''),
+    venue: z.string().max(200, 'نام سالن بیش از حد طولانی است').optional().default(''),
+    city: z.string().max(120, 'نام شهر بیش از حد طولانی است').optional().default(''),
     year_solar: optionalIntString({
       min: 1200,
       max: 1500,
@@ -53,10 +57,11 @@ export const productionItemSchema = z
       max: 2150,
       message: 'سال اجرای میلادی نامعتبر است',
     }),
-    theater_group: z.string().optional().default(''),
-    festival: z.string().optional().default(''),
+    theater_group: z.string().max(200, 'نام گروه تئاتر بیش از حد طولانی است').optional().default(''),
+    festival: z.string().max(200, 'نام جشنواره بیش از حد طولانی است').optional().default(''),
     source_url: z
       .string()
+      .max(2000, 'لینک منبع بیش از حد طولانی است')
       .optional()
       .default('')
       .refine(
@@ -91,15 +96,23 @@ export const productionItemSchema = z
 
 export const stagedPlaySchema = z
   .object({
-    title_fa: z.string().trim().min(2, 'عنوان نمایشنامه باید حداقل ۲ حرف باشد'),
-    playwright_fa: z.string().trim().min(2, 'نام نمایشنامه‌نویس الزامی است'),
-    playwright_latin: z.string().optional().default(''),
+    title_fa: z
+      .string()
+      .trim()
+      .min(2, 'عنوان نمایشنامه باید حداقل ۲ حرف باشد')
+      .max(300, 'عنوان نمایشنامه نمی‌تواند بیش از ۳۰۰ کاراکتر باشد'),
+    playwright_fa: z
+      .string()
+      .trim()
+      .min(2, 'نام نمایشنامه‌نویس الزامی است')
+      .max(500, 'نام نمایشنامه‌نویس نمی‌تواند بیش از ۵۰۰ کاراکتر باشد'),
+    playwright_latin: z.string().max(500, 'نام لاتین نویسنده بیش از حد طولانی است').optional().default(''),
     source_language: z.string().default('fa'),
-    translator_fa: z.string().optional().default(''),
-    translator_latin: z.string().optional().default(''),
-    original_title: z.string().optional().default(''),
-    title_en: z.string().optional().default(''),
-    alternative_titles: z.string().optional().default(''),
+    translator_fa: z.string().max(500, 'نام مترجم نمی‌تواند بیش از ۵۰۰ کاراکتر باشد').optional().default(''),
+    translator_latin: z.string().max(500, 'نام لاتین مترجم بیش از حد طولانی است').optional().default(''),
+    original_title: z.string().max(300, 'عنوان اصلی بیش از حد طولانی است').optional().default(''),
+    title_en: z.string().max(300, 'عنوان انگلیسی بیش از حد طولانی است').optional().default(''),
+    alternative_titles: z.string().max(500, 'عناوین جایگزین بیش از حد طولانی است').optional().default(''),
     original_year: optionalIntString({
       min: -1000,
       max: 2200,
@@ -118,11 +131,20 @@ export const stagedPlaySchema = z
       max: 1440,
       message: 'زمان اجرا باید عدد مثبت (به دقیقه) باشد',
     }),
-    synopsis: z.string().optional().default(''),
-    tags: z.array(z.string()).default([]),
+    synopsis: z.string().max(5000, 'خلاصه داستان نمی‌تواند بیش از ۵۰۰۰ کاراکتر باشد').optional().default(''),
+    tags: z
+      .array(z.string().max(80, 'برچسب بیش از حد طولانی است'))
+      .max(30, 'حداکثر ۳۰ برچسب مجاز است')
+      .default([]),
     productions: z.array(productionItemSchema).min(1, 'ثبت دست‌کم نخستین اجرا الزامی است').max(25),
-    submitter_name: z.string().optional().default(''),
-    submitter_email: z.string().email('ایمیل نامعتبر است').or(z.literal('')).optional().default(''),
+    submitter_name: z.string().max(150, 'نام ثبت‌کننده بیش از حد طولانی است').optional().default(''),
+    submitter_email: z
+      .string()
+      .max(254, 'ایمیل بیش از حد طولانی است')
+      .email('ایمیل نامعتبر است')
+      .or(z.literal(''))
+      .optional()
+      .default(''),
   })
   .refine(
     (data) => {

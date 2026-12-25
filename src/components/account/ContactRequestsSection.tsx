@@ -26,6 +26,7 @@ import {
 import { formatPersianNumber } from '../../utils/bilingual';
 import { invalidateAccountQueries } from '../../utils/cacheInvalidation';
 import { extractErrorMessage } from '../../utils/formErrorUtils';
+import { formatSafePersianLocaleDate } from '../../utils/jalaliDate';
 import type { MyLibraryResponse, PersonContactRequest, PersonProfileClaim } from '../../types';
 
 interface ContactRequestsSectionProps {
@@ -189,7 +190,7 @@ export default function ContactRequestsSection({
           role="tab"
           aria-selected={subTab === 'incoming'}
           onClick={() => setSubTab('incoming')}
-          className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer tabular-nums whitespace-nowrap shrink-0 ${
+          className={`min-h-[38px] min-w-0 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold inline-flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 text-center leading-snug transition-colors cursor-pointer tabular-nums ${
             subTab === 'incoming'
               ? 'bg-surface text-accent shadow-sm'
               : 'text-ink-muted hover:text-ink'
@@ -210,7 +211,7 @@ export default function ContactRequestsSection({
           role="tab"
           aria-selected={subTab === 'outgoing'}
           onClick={() => setSubTab('outgoing')}
-          className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer tabular-nums whitespace-nowrap shrink-0 ${
+          className={`min-h-[38px] min-w-0 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold inline-flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 text-center leading-snug transition-colors cursor-pointer tabular-nums ${
             subTab === 'outgoing'
               ? 'bg-surface text-accent shadow-sm'
               : 'text-ink-muted hover:text-ink'
@@ -316,18 +317,18 @@ export default function ContactRequestsSection({
                           </>
                         )}
                         <span aria-hidden="true">·</span>
-                        <span>{new Date(req.created_at).toLocaleDateString('fa-IR')}</span>
+                        <span>{formatSafePersianLocaleDate(req.created_at)}</span>
                       </p>
                     </div>
                     <ContactStatusLabel status={req.status} />
                   </div>
 
-                  <p className="text-sm text-ink leading-relaxed whitespace-pre-line">
+                  <p className="text-sm text-ink leading-relaxed whitespace-pre-line min-w-0 [overflow-wrap:anywhere]">
                     {req.message}
                   </p>
 
                   {req.requester_contact && (
-                    <p className="text-xs text-ink-muted">
+                    <p className="text-xs text-ink-muted min-w-0 [overflow-wrap:anywhere]">
                       <span className="font-semibold text-ink me-1">راه ارتباطی درخواست‌کننده:</span>
                       <bdi dir="auto">{req.requester_contact}</bdi>
                     </p>
@@ -420,15 +421,15 @@ export default function ContactRequestsSection({
                   )}
 
                   {req.status !== 'pending' && (req.response_message || req.shared_contact) && (
-                    <div className="p-3 rounded-lg bg-subtle border border-border text-xs space-y-1">
+                    <div className="p-3 rounded-lg bg-subtle border border-border text-xs space-y-1 min-w-0">
                       {req.response_message && (
-                        <p className="text-ink leading-relaxed">
+                        <p className="text-ink leading-relaxed whitespace-pre-line min-w-0 [overflow-wrap:anywhere]">
                           <span className="font-semibold text-ink-muted me-1">پاسخ شما:</span>
                           {req.response_message}
                         </p>
                       )}
                       {req.shared_contact && (
-                        <p className="text-ink">
+                        <p className="text-ink min-w-0 [overflow-wrap:anywhere]">
                           <span className="font-semibold text-ink-muted me-1">اطلاعات تماس ارسال‌شده:</span>
                           <bdi dir="auto">{req.shared_contact}</bdi>
                         </p>
@@ -536,7 +537,7 @@ export default function ContactRequestsSection({
                       {[
                         getContactSubjectLabel(req.subject_type),
                         !isBorrow && req.edition_title ? `اثر: ${req.edition_title}` : null,
-                        new Date(req.created_at).toLocaleDateString('fa-IR'),
+                        formatSafePersianLocaleDate(req.created_at),
                       ]
                         .filter(Boolean)
                         .join(' · ')}
@@ -545,20 +546,20 @@ export default function ContactRequestsSection({
                   <ContactStatusLabel status={req.status} />
                 </div>
 
-                <p className="text-xs text-ink-muted leading-relaxed whitespace-pre-line">
+                <p className="text-xs text-ink-muted leading-relaxed whitespace-pre-line min-w-0 [overflow-wrap:anywhere]">
                   {req.message}
                 </p>
 
                 {req.status === 'responded' && (req.response_message || req.shared_contact) && (
-                  <div className="p-3.5 rounded-xl bg-accent-soft/45 border border-accent/25 text-xs space-y-1.5">
+                  <div className="p-3.5 rounded-xl bg-accent-soft/45 border border-accent/25 text-xs space-y-1.5 min-w-0">
                     {req.response_message && (
-                      <p className="text-ink leading-relaxed">
+                      <p className="text-ink leading-relaxed whitespace-pre-line min-w-0 [overflow-wrap:anywhere]">
                         <span className="font-semibold text-accent me-1">پاسخ:</span>
                         {req.response_message}
                       </p>
                     )}
                     {req.shared_contact && (
-                      <p className="text-ink font-medium">
+                      <p className="text-ink font-medium min-w-0 [overflow-wrap:anywhere]">
                         <span className="font-semibold text-accent me-1">راه ارتباطی ارسالی:</span>
                         <bdi dir="auto" className="select-all">
                           {req.shared_contact}
@@ -569,7 +570,7 @@ export default function ContactRequestsSection({
                 )}
 
                 {req.status === 'declined' && req.response_message && (
-                  <div className="p-3 rounded-lg bg-subtle border border-border text-xs text-ink-muted">
+                  <div className="p-3 rounded-lg bg-subtle border border-border text-xs text-ink-muted whitespace-pre-line min-w-0 [overflow-wrap:anywhere]">
                     <span className="font-semibold text-ink me-1">توضیح:</span>
                     {req.response_message}
                   </div>

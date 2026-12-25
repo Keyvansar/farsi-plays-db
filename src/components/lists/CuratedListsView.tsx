@@ -257,12 +257,12 @@ export default function CuratedListsView({ user, canModerate }: CuratedListsView
                     )}
                   </div>
 
-                  <h2 className="text-base sm:text-lg font-bold text-ink transition-colors leading-snug">
+                  <h2 className="text-base sm:text-lg font-bold text-ink transition-colors leading-snug min-w-0 [overflow-wrap:anywhere]">
                     <span className="editorial-title-text">{item.title}</span>
                   </h2>
 
                   {item.subtitle && (
-                    <p className="text-xs sm:text-sm text-ink-muted leading-relaxed line-clamp-2">
+                    <p className="text-xs sm:text-sm text-ink-muted leading-relaxed line-clamp-2 min-w-0 [overflow-wrap:anywhere]">
                       {item.subtitle}
                     </p>
                   )}
@@ -273,11 +273,20 @@ export default function CuratedListsView({ user, canModerate }: CuratedListsView
                     {filterCriteria.slice(0, 3).map((criterion) => (
                       <span
                         key={criterion}
-                        className="inline-flex items-center px-2 py-0.5 rounded-md bg-subtle text-[11px] text-ink-muted"
+                        className="inline-flex items-center px-2 py-0.5 rounded-md bg-subtle text-[11px] text-ink-muted max-w-full truncate"
+                        title={criterion}
                       >
                         {criterion}
                       </span>
                     ))}
+                    {filterCriteria.length > 3 && (
+                      <span
+                        className="inline-flex items-center px-2 py-0.5 rounded-md bg-subtle text-[11px] font-medium text-ink-muted tabular-nums shrink-0"
+                        title={filterCriteria.slice(3).join(' · ')}
+                      >
+                        +{formatPersianNumber(filterCriteria.length - 3)}
+                      </span>
+                    )}
                     {!isDynamic && item.item_count === 0 && (
                       <span className="text-[11px] text-ink-muted">در انتظار افزودن آثار</span>
                     )}

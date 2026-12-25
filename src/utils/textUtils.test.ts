@@ -55,6 +55,16 @@ describe('parseNamesToArray', () => {
   it('handles single name', () => {
     expect(parseNamesToArray('بهرام بیضایی')).toEqual(['بهرام بیضایی']);
   });
+
+  it('preserves hyphenated compound names while splitting on spaced dashes', () => {
+    expect(
+      parseNamesToArray('ژان-پل سارتر، Aleksandra Wiśniewska-Kowalczyk')
+    ).toEqual(['ژان-پل سارتر', 'Aleksandra Wiśniewska-Kowalczyk']);
+    expect(parseNamesToArray('ژان-پل سارتر - آلبر کامو')).toEqual([
+      'ژان-پل سارتر',
+      'آلبر کامو',
+    ]);
+  });
 });
 
 describe('normalizeFarsi', () => {

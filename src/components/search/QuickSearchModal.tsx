@@ -2,11 +2,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
+  AlertCircle,
   BarChart3,
   BookOpen,
   Building2,
   ChevronLeft,
   Loader2,
+  RotateCcw,
   Search,
   Users,
   X,
@@ -60,6 +62,7 @@ interface QuickSearchResults {
   plays: QuickPlayItem[];
   people: QuickPersonItem[];
   publishers: QuickPublisherItem[];
+  allFailed: boolean;
 }
 
 interface RawPlayRow {
@@ -88,7 +91,7 @@ interface RawPublisherRow {
 async function fetchQuickSearch(term: string): Promise<QuickSearchResults> {
   const cleanTerm = normalizeFarsi(term);
   if (!supabase || typeof supabase.rpc !== 'function' || cleanTerm.length < 2) {
-    return { plays: [], people: [], publishers: [] };
+    return { plays: [], people: [], publishers: [], allFailed: false };
   }
 
   const [playsRes, peopleRes, publishersRes] = await Promise.allSettled([
@@ -171,7 +174,16 @@ async function fetchQuickSearch(term: string): Promise<QuickSearchResults> {
         })
       : [];
 
-  return { plays, people, publishers };
+  const playsFailed = playsRes.status === 'rejected' || Boolean(playsRes.value.error);
+  const peopleFailed = peopleRes.status === 'rejected' || Boolean(peopleRes.value.error);
+  const publishersFailed = publishersRes.status === 'rejected' || Boolean(publishersRes.value.error);
+
+  return {
+    plays,
+    people,
+    publishers,
+    allFailed: playsFailed && peopleFailed && publishersFailed,
+  };
 }
 
 const EMPTY_PLAYS: QuickPlayItem[] = [];
@@ -229,7 +241,7 @@ export default function QuickSearchModal({ onClose }: QuickSearchModalProps) {
     };
   }, []);
 
-  const { data, isFetching } = useQuery<QuickSearchResults>({
+  const { data, isFetching, isError, refetch } = useQuery<QuickSearchResults>({
     queryKey: ['quick_search', normalizedQuery],
     queryFn: () => fetchQuickSearch(normalizedQuery),
     enabled: hasQuery && Boolean(supabase),
@@ -372,7 +384,9 @@ export default function QuickSearchModal({ onClose }: QuickSearchModalProps) {
 
   const allResultsItem = flatItems.find((item) => item.kind === 'all_results');
   const allResultsIdx = allResultsItem ? getItemIndex(allResultsItem.id) : -1;
-  const noMatches = hasQuery && !isFetching && plays.length === 0 && people.length === 0 && publishers.length === 0;
+  const searchFailed = hasQuery && !isFetching && (isError || Boolean(data?.allFailed));
+  const noMatches =
+    hasQuery && !isFetching && !searchFailed && plays.length === 0 && people.length === 0 && publishers.length === 0;
 
   return (
     /* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- native <dialog> handles Escape and backdrop clicks */
@@ -504,6 +518,25 @@ export default function QuickSearchModal({ onClose }: QuickSearchModalProps) {
               {renderSection('نمایشنامه‌ها', plays, BookOpen)}
               {renderSection('پدیدآورندگان', people, Users)}
               {renderSection('ناشران', publishers, Building2)}
+
+              {searchFailed && (
+                <div role="alert" className="px-4 py-6 text-center space-y-2.5">
+                  <p className="text-xs font-medium text-danger inline-flex items-center justify-center gap-1.5">
+                    <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <span>خطا در اتصال به سرور جست‌وجو. لطفاً دوباره تلاش کنید.</span>
+                  </p>
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => refetch()}
+                      className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface text-xs font-semibold text-ink hover:border-accent hover:text-accent transition-colors cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
+                      <span>تلاش مجدد</span>
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {noMatches && (
                 <div className="px-4 py-6 text-center text-xs text-ink-muted">

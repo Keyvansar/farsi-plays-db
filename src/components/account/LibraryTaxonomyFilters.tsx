@@ -120,17 +120,21 @@ export default function LibraryTaxonomyFilters({
           {lists.map((list) => {
             const active = activeListId === list.id;
             return (
-              <div key={list.id} className="inline-flex items-center gap-0.5">
+              <div key={list.id} className="inline-flex items-center gap-0.5 max-w-full min-w-0">
                 <button
                   type="button"
+                  title={list.name}
                   onClick={() => onSelectListId(active ? null : list.id)}
-                  className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
+                  className={`min-h-[34px] max-w-full sm:max-w-[240px] min-w-0 px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1 tabular-nums ${
                     active
                       ? 'bg-accent text-accent-fg'
                       : 'bg-subtle text-ink hover:bg-accent-soft hover:text-accent'
                   }`}
                 >
-                  <bdi>{list.name}</bdi> ({formatPersianNumber(list.item_count ?? 0)})
+                  <span className="truncate">
+                    <bdi>{list.name}</bdi>
+                  </span>{' '}
+                  <span className="shrink-0">({formatPersianNumber(list.item_count ?? 0)})</span>
                 </button>
                 {active && (
                   <>
@@ -142,7 +146,7 @@ export default function LibraryTaxonomyFilters({
                       }}
                       title="تغییر نام دسته‌بندی"
                       aria-label={`تغییر نام فهرست ${list.name}`}
-                      className="p-1.5 text-ink-muted hover:text-accent cursor-pointer"
+                      className="p-1.5 text-ink-muted hover:text-accent cursor-pointer shrink-0"
                     >
                       <Pencil className="w-3.5 h-3.5" />
                     </button>
@@ -151,7 +155,7 @@ export default function LibraryTaxonomyFilters({
                       onClick={() => void handleDeleteList(list)}
                       title="حذف دسته‌بندی"
                       aria-label={`حذف فهرست ${list.name}`}
-                      className="p-1.5 text-ink-muted hover:text-danger cursor-pointer"
+                      className="p-1.5 text-ink-muted hover:text-danger cursor-pointer shrink-0"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -214,11 +218,12 @@ export default function LibraryTaxonomyFilters({
             const active = activeTagId === tag.id;
             const colorMeta = getPersonalTagColorMeta(tag.color);
             return (
-              <div key={tag.id} className="inline-flex items-center gap-0.5">
+              <div key={tag.id} className="inline-flex items-center gap-0.5 max-w-full min-w-0">
                 <button
                   type="button"
+                  title={`#${tag.name}`}
                   onClick={() => onSelectTagId(active ? null : tag.id)}
-                  className={`min-h-[32px] px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 tabular-nums ${
+                  className={`min-h-[32px] max-w-full sm:max-w-[240px] min-w-0 px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 tabular-nums ${
                     active
                       ? colorMeta.activeClass
                       : 'bg-surface border-border text-ink hover:border-border-strong'
@@ -228,10 +233,12 @@ export default function LibraryTaxonomyFilters({
                     className={`w-2 h-2 rounded-full shrink-0 ${colorMeta.dotClass}`}
                     aria-hidden="true"
                   />
-                  <span>
+                  <span className="truncate">
                     #<bdi>{tag.name}</bdi>
                   </span>{' '}
-                  <span className="opacity-70">({formatPersianNumber(tag.item_count ?? 0)})</span>
+                  <span className="opacity-70 shrink-0">
+                    ({formatPersianNumber(tag.item_count ?? 0)})
+                  </span>
                 </button>
                 {active && (
                   <>
@@ -244,7 +251,7 @@ export default function LibraryTaxonomyFilters({
                       }}
                       title="ویرایش برچسب"
                       aria-label={`ویرایش برچسب ${tag.name}`}
-                      className="p-1.5 text-ink-muted hover:text-accent cursor-pointer"
+                      className="p-1.5 text-ink-muted hover:text-accent cursor-pointer shrink-0"
                     >
                       <Pencil className="w-3.5 h-3.5" />
                     </button>
@@ -253,7 +260,7 @@ export default function LibraryTaxonomyFilters({
                       onClick={() => void handleDeleteTag(tag)}
                       title="حذف برچسب"
                       aria-label={`حذف برچسب ${tag.name}`}
-                      className="p-1.5 text-ink-muted hover:text-danger cursor-pointer"
+                      className="p-1.5 text-ink-muted hover:text-danger cursor-pointer shrink-0"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>

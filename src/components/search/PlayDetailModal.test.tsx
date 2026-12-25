@@ -183,4 +183,28 @@ describe('PlayDetailModal', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onFlag).toHaveBeenCalledWith(sampleEdition);
   });
+
+  it('clamps long synopses to 6 lines in modal with expand/collapse toggle and hides zero cast/duration', async () => {
+    const longSynopsis = 'این خلاصهٔ بسیار بلند یک نمایشنامهٔ فارسی است.\n'.repeat(12);
+    renderModal({
+      edition: {
+        ...sampleEdition,
+        synopsis: longSynopsis,
+        cast_total: 0,
+        duration_minutes: 0,
+      },
+      canModerate: false,
+      onClose: vi.fn(),
+    });
+
+    expect(screen.queryByText('تعداد بازیگران')).not.toBeInTheDocument();
+    expect(screen.queryByText('مدت اجرا')).not.toBeInTheDocument();
+
+    const expandBtn = screen.getByRole('button', { name: 'نمایش کامل خلاصه' });
+    expect(expandBtn).toHaveAttribute('aria-expanded', 'false');
+
+    await userEvent.click(expandBtn);
+    const collapseBtn = screen.getByRole('button', { name: 'نمایش کمتر' });
+    expect(collapseBtn).toHaveAttribute('aria-expanded', 'true');
+  });
 });

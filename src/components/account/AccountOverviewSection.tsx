@@ -18,6 +18,7 @@ import {
   ROLE_LABELS,
 } from '../../constants/editionConstants';
 import { formatPersianNumber } from '../../utils/bilingual';
+import { formatSafePersianLocaleDate } from '../../utils/jalaliDate';
 import { joinNamesFromArray } from '../../utils/textUtils';
 import type {
   AccountOverviewResponse,
@@ -132,7 +133,7 @@ export default function AccountOverviewSection({
                 {user.created_at && (
                   <>
                     <span aria-hidden="true" className="text-border-strong">·</span>
-                    <span>عضویت از {new Date(user.created_at).toLocaleDateString('fa-IR')}</span>
+                    <span>عضویت از {formatSafePersianLocaleDate(user.created_at)}</span>
                   </>
                 )}
                 {profile?.city && (
@@ -155,7 +156,7 @@ export default function AccountOverviewSection({
             )}
 
             {profile?.bio && (
-              <p className="text-sm text-ink-muted leading-relaxed pt-1 max-w-2xl">
+              <p className="text-sm text-ink-muted leading-relaxed pt-1 max-w-2xl whitespace-pre-line min-w-0 [overflow-wrap:anywhere]">
                 {profile.bio}
               </p>
             )}
@@ -200,7 +201,7 @@ export default function AccountOverviewSection({
             <Library className="w-4 h-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
             <ArrowUpLeft className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-opacity text-accent" strokeWidth={1.75} aria-hidden="true" />
           </div>
-          <p className="text-2xl font-bold text-ink tabular-nums">
+          <p className="text-xl sm:text-2xl font-bold text-ink tabular-nums min-w-0 break-words">
             {formatPersianNumber(libStats.total)}
           </p>
           <p className="text-xs font-semibold text-ink mt-0.5">کتابخانهٔ من</p>
@@ -218,7 +219,7 @@ export default function AccountOverviewSection({
             <Mail className="w-4 h-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
             <ArrowUpLeft className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-opacity text-accent" strokeWidth={1.75} aria-hidden="true" />
           </div>
-          <p className="text-2xl font-bold text-ink tabular-nums">
+          <p className="text-xl sm:text-2xl font-bold text-ink tabular-nums min-w-0 break-words">
             {formatPersianNumber(contactStats.pending_incoming + contactStats.outgoing_total)}
           </p>
           <p className="text-xs font-semibold text-ink mt-0.5">درخواست‌های تماس و امانت</p>
@@ -238,7 +239,7 @@ export default function AccountOverviewSection({
             <BookmarkCheck className="w-4 h-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
             <ArrowUpLeft className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-opacity text-accent" strokeWidth={1.75} aria-hidden="true" />
           </div>
-          <p className="text-2xl font-bold text-ink tabular-nums">
+          <p className="text-xl sm:text-2xl font-bold text-ink tabular-nums min-w-0 break-words">
             {formatPersianNumber(overview?.saved_searches_count || 0)}
           </p>
           <p className="text-xs font-semibold text-ink mt-0.5">جست‌وجوهای ذخیره‌شده</p>
@@ -254,7 +255,7 @@ export default function AccountOverviewSection({
             <FileText className="w-4 h-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
             <ArrowUpLeft className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-opacity text-accent" strokeWidth={1.75} aria-hidden="true" />
           </div>
-          <p className="text-2xl font-bold text-ink tabular-nums">
+          <p className="text-xl sm:text-2xl font-bold text-ink tabular-nums min-w-0 break-words">
             {formatPersianNumber(contribStats.submissions_total + contribStats.direct_edits)}
           </p>
           <p className="text-xs font-semibold text-ink mt-0.5">مشارکت‌ها و ویرایش‌ها</p>

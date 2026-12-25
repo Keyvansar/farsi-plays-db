@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   formatPersianNumber,
   formatPersianYear,
+  formatWrittenYear,
   parseFlexibleDigits,
   mirrorHorizontalInRTL,
 } from './bilingual';
@@ -12,6 +13,11 @@ describe('bilingual utilities', () => {
     expect(formatPersianNumber(23, { grouping: false })).toBe('۲۳');
     expect(formatPersianYear(1396)).toBe('۱۳۹۶');
     expect(formatPersianNumber(null)).toBe('');
+    expect(formatPersianNumber(Number.NaN)).toBe('');
+    expect(formatPersianNumber(Number.POSITIVE_INFINITY)).toBe('');
+    expect(formatPersianNumber(Number.NEGATIVE_INFINITY)).toBe('');
+    expect(formatWrittenYear(Number.NaN)).toBe('');
+    expect(formatWrittenYear(Number.POSITIVE_INFINITY)).toBe('');
   });
 
   it('parses Persian, Arabic-Indic, and Latin digits permissively (Postel Law)', () => {

@@ -173,7 +173,22 @@ const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})/;
 
 export function parseIsoDateParts(iso: string | null | undefined): GregorianDateParts | null {
   if (!iso) return null;
-  const m = ISO_DATE_RE.exec(iso.trim());
+  const trimmed = iso.trim();
+  if (!trimmed) return null;
+
+  // Full ISO timestamp with time/offset (e.g. 2025-12-31T23:30:00-08:00): convert to local date parts
+  if (trimmed.includes('T') || trimmed.includes('t')) {
+    const parsed = new Date(trimmed);
+    if (Number.isNaN(parsed.getTime())) return null;
+    return {
+      gy: parsed.getFullYear(),
+      gm: parsed.getMonth() + 1,
+      gd: parsed.getDate(),
+    };
+  }
+
+  // Date-only ISO string (YYYY-MM-DD): parse literally to avoid timezone shifts on calendar dates
+  const m = ISO_DATE_RE.exec(trimmed);
   if (!m) return null;
   const gy = Number(m[1]);
   const gm = Number(m[2]);
@@ -185,7 +200,13 @@ export function parseIsoDateParts(iso: string | null | undefined): GregorianDate
 export function isoDateToJalali(iso: string | null | undefined): JalaliDateParts | null {
   const parts = parseIsoDateParts(iso);
   if (!parts) return null;
-  return gregorianToJalali(parts.gy, parts.gm, parts.gd);
+  // Borkowski JALALI_BREAKS covers Jalali years [-61, 3177] (~Gregorian 561..3798)
+  if (parts.gy < 561 || parts.gy > 3798) return null;
+  try {
+    return gregorianToJalali(parts.gy, parts.gm, parts.gd);
+  } catch {
+    return null;
+  }
 }
 
 export function getTodayIsoDate(now = new Date()): string {
@@ -245,6 +266,25 @@ export function formatJalaliDateAscii(iso: string | null | undefined): string {
   const j = isoDateToJalali(iso);
   if (!j) return '';
   return `${j.jy}/${pad2(j.jm)}/${pad2(j.jd)}`;
+}
+
+/**
+ * Safe Persian locale date formatter that never outputs "Invalid Date" or throws
+ * on malformed or out-of-range timestamps.
+ */
+export function formatSafePersianLocaleDate(
+  iso: string | null | undefined,
+  fallback = '—'
+): string {
+  if (!iso) return fallback;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return fallback;
+  try {
+    const formatted = d.toLocaleDateString('fa-IR');
+    return formatted && formatted !== 'Invalid Date' ? formatted : fallback;
+  } catch {
+    return formatJalaliDate(iso, 'short') || fallback;
+  }
 }
 
 /**

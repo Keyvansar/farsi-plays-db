@@ -17,8 +17,13 @@ export function formatPersianNumber(
   options: { grouping?: boolean } = {}
 ): string {
   if (value === null || value === undefined || value === '') return '';
-  const num = typeof value === 'number' ? value : Number(parseFlexibleDigits(String(value)));
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) return '';
+    return options.grouping === false ? FA_NUMBER_PLAIN.format(value) : FA_NUMBER_GROUPED.format(value);
+  }
+  const num = Number(parseFlexibleDigits(String(value)));
   if (Number.isNaN(num)) return String(value);
+  if (!Number.isFinite(num)) return '';
   return options.grouping === false ? FA_NUMBER_PLAIN.format(num) : FA_NUMBER_GROUPED.format(num);
 }
 
@@ -37,7 +42,7 @@ export function formatWrittenYear(
   sourceLanguage?: string | null,
   calendar?: 'solar' | 'gregorian' | null
 ): string {
-  if (year === null || year === undefined) return '';
+  if (year === null || year === undefined || !Number.isFinite(year)) return '';
   if (year < 0) {
     return `${formatPersianYear(Math.abs(year))} ق.م.`;
   }

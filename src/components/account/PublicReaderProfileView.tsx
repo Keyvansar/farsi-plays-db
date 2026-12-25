@@ -169,7 +169,7 @@ export default function PublicReaderProfileView() {
             </div>
 
             {data.reader.bio && (
-              <p className="text-xs sm:text-sm text-ink leading-relaxed max-w-[72ch]">
+              <p className="text-xs sm:text-sm text-ink leading-relaxed max-w-[72ch] whitespace-pre-line min-w-0 [overflow-wrap:anywhere]">
                 <bdi>{data.reader.bio}</bdi>
               </p>
             )}

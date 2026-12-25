@@ -82,4 +82,24 @@ describe('unproducedPlaySchema', () => {
     });
     expect(badNote.success).toBe(false);
   });
+
+  it('rejects overly long title_fa and synopsis over 5000 characters', () => {
+    expect(
+      unproducedPlaySchema.safeParse({
+        title_fa: 'ش'.repeat(301),
+        playwright_fa: 'سارا محمدی',
+        source_language: 'fa',
+        synopsis: VALID_SYNOPSIS,
+      }).success
+    ).toBe(false);
+
+    expect(
+      unproducedPlaySchema.safeParse({
+        title_fa: 'خانهٔ رو به دریا',
+        playwright_fa: 'سارا محمدی',
+        source_language: 'fa',
+        synopsis: 'ش'.repeat(5001),
+      }).success
+    ).toBe(false);
+  });
 });

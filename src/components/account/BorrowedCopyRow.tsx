@@ -122,16 +122,16 @@ export default function BorrowedCopyRow({
             )}
           </div>
 
-          <p className="text-xs text-ink-muted flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+          <p className="text-xs text-ink-muted flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
             <UserIcon className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span className="font-semibold text-ink">از:</span>
-            <span className="text-ink font-medium">
+            <span className="text-ink font-medium min-w-0 [overflow-wrap:anywhere]">
               <bdi>{record.lender_name}</bdi>
             </span>
             {record.lender_contact && (
               <>
                 <span aria-hidden="true">·</span>
-                <bdi dir="auto" className="select-all">
+                <bdi dir="auto" className="select-all min-w-0 [overflow-wrap:anywhere]">
                   {record.lender_contact}
                 </bdi>
               </>
@@ -228,7 +228,7 @@ export default function BorrowedCopyRow({
             strokeWidth={1.75}
             aria-hidden="true"
           />
-          <p className="leading-relaxed">
+          <p className="leading-relaxed whitespace-pre-line min-w-0 [overflow-wrap:anywhere]">
             <span className="font-semibold text-ink-muted me-1">یادداشت:</span>
             <bdi>{record.note}</bdi>
           </p>

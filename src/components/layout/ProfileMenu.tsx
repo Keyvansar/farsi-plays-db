@@ -125,7 +125,7 @@ export default function ProfileMenu({
         }`}
       >
         <User className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-        <span className="max-w-[110px] truncate">
+        <span className="max-w-[110px] truncate" title={accountLabel}>
           <bdi>{accountLabel}</bdi>
         </span>
         <ChevronDown

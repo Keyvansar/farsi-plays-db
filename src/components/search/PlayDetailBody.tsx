@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
@@ -86,9 +86,10 @@ function QuietExternalLinks({
                 href={safeHref}
                 target="_blank"
                 rel="noopener noreferrer"
+                title={ref.title || host}
                 className="w-full text-start text-xs font-medium text-accent hover:text-accent-hover inline-flex items-center justify-between gap-2 py-1 transition-colors"
               >
-                <span className="truncate">
+                <span className="truncate min-w-0">
                   {ref.title ? <bdi>{ref.title}</bdi> : <bdi dir="ltr">{host}</bdi>}
                 </span>
                 <ExternalLink className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -114,7 +115,7 @@ function QuietExternalLinks({
             >
               <span className="inline-flex items-center gap-2 min-w-0 text-sm font-medium text-ink group-hover:text-accent">
                 <ExternalLink className="w-3.5 h-3.5 text-ink-muted group-hover:text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                <span className="truncate">
+                <span className="truncate min-w-0" title={ref.title || host}>
                   {ref.title ? <bdi>{ref.title}</bdi> : <bdi dir="ltr">{host}</bdi>}
                 </span>
               </span>
@@ -396,6 +397,9 @@ export default function PlayDetailBody({
     });
   }
 
+  const [expandedSynopsisEditionId, setExpandedSynopsisEditionId] = useState<string | null>(null);
+  const synopsisExpanded = expandedSynopsisEditionId === edition.id;
+
   // Modal hero byline + key facts strip (page variant displays these in PlayPageView header)
   const primaryYear = edition.publication_year_solar
     ? formatPersianYear(edition.publication_year_solar)
@@ -405,7 +409,7 @@ export default function PlayDetailBody({
 
   const modalFacts: Array<{ label: string; value: string }> = [
     primaryYear ? { label: 'سال ثبت / چاپ', value: primaryYear } : null,
-    edition.cast_total != null
+    edition.cast_total != null && edition.cast_total > 0
       ? {
           label: 'بازیگران',
           value:
@@ -414,7 +418,7 @@ export default function PlayDetailBody({
               : `${formatPersianNumber(edition.cast_total)} نفر`,
         }
       : null,
-    edition.duration_minutes != null
+    edition.duration_minutes != null && edition.duration_minutes > 0
       ? { label: 'مدت تقریبی', value: `${formatPersianNumber(edition.duration_minutes)} دقیقه` }
       : null,
     edition.page_count || edition.book_total_page_count
@@ -441,15 +445,36 @@ export default function PlayDetailBody({
     </dl>
   );
 
+  const isLongSynopsis =
+    Boolean(edition.synopsis) &&
+    ((edition.synopsis?.length ?? 0) > 360 || (edition.synopsis?.split('\n').length ?? 0) > 6);
+  const clampSynopsisInModal = !isPage && isLongSynopsis && !synopsisExpanded;
+
   const synopsisSection =
     edition.synopsis || tags.length > 0 ? (
       <section aria-label="خلاصهٔ نمایشنامه">
         {edition.synopsis && (
           <>
             <Heading className="text-xs font-semibold text-ink-muted mb-2">خلاصهٔ نمایشنامه</Heading>
-            <p className="text-sm sm:text-[15px] text-ink leading-[1.9] max-w-[70ch]">
+            <p
+              className={`text-sm sm:text-[15px] text-ink leading-[1.9] max-w-[70ch] whitespace-pre-line min-w-0 [overflow-wrap:anywhere] ${
+                clampSynopsisInModal ? 'line-clamp-6' : ''
+              }`}
+            >
               <bdi>{edition.synopsis}</bdi>
             </p>
+            {!isPage && isLongSynopsis && (
+              <button
+                type="button"
+                aria-expanded={synopsisExpanded}
+                onClick={() =>
+                  setExpandedSynopsisEditionId((prev) => (prev === edition.id ? null : edition.id))
+                }
+                className="mt-2 inline-flex items-center min-h-[36px] text-xs font-semibold text-accent hover:underline cursor-pointer"
+              >
+                {synopsisExpanded ? 'نمایش کمتر' : 'نمایش کامل خلاصه'}
+              </button>
+            )}
           </>
         )}
         {tags.length > 0 && (
@@ -610,7 +635,7 @@ export default function PlayDetailBody({
             {modalFacts.map((fact) => (
               <div key={fact.label} className="min-w-0">
                 <dt className="text-[11px] text-ink-muted">{fact.label}</dt>
-                <dd className="text-sm font-semibold text-ink tabular-nums mt-0.5 truncate">
+                <dd className="text-sm font-semibold text-ink tabular-nums mt-0.5 break-words">
                   {fact.value}
                 </dd>
               </div>

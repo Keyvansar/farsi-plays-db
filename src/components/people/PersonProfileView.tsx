@@ -3,8 +3,10 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { User } from '@supabase/supabase-js';
 import { Feather, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { getEditionFull } from '../../utils/editionReadActions';
+import Pagination from '../search/Pagination';
 import SearchResults from '../search/SearchResults';
 import DirectorDeskIcon from '../ui/DirectorDeskIcon';
 import DirectedProductionCard from './DirectedProductionCard';
@@ -17,6 +19,8 @@ import { getPersonProfilePath } from '../../constants/editionConstants';
 import { formatPersianNumber } from '../../utils/bilingual';
 import { matchesFarsiSearch } from '../../utils/textUtils';
 import type { Book, Edition, SortOption, Work } from '../../types';
+
+const PAGE_SIZE = 50;
 
 export interface PersonProfileViewProps {
   /**
@@ -45,6 +49,10 @@ export default function PersonProfileView({
   const [filterPublisher, setFilterPublisher] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
   const [filterMonologue, setFilterMonologue] = useState(false);
+  const [editionsPage, setEditionsPage] = useState(1);
+  const [directedPage, setDirectedPage] = useState(1);
+
+  const debouncedFilterText = useDebouncedValue(filterText, 200);
 
   const [selectedEdition, setSelectedEdition] = useState<Edition | null>(null);
   const [selectedBook, setSelectedBook] = useState<{ id: string; initialBook: Book | null } | null>(null);
@@ -70,12 +78,22 @@ export default function PersonProfileView({
     setFilterPublisher('');
     setFilterStatus('all');
     setFilterMonologue(false);
+    setEditionsPage(1);
+    setDirectedPage(1);
     setSelectedEdition(null);
     setSelectedBook(null);
     setCompareTarget(null);
     setProfileEditMode(null);
     setShowMergeModal(false);
     setShowLinkWorkModal(false);
+  }
+
+  const filterResetKey = `${profileKey}|${selectedRoleTab}|${debouncedFilterText}|${filterPublisher}|${filterStatus}|${filterMonologue}|${sortBy}`;
+  const [prevFilterResetKey, setPrevFilterResetKey] = useState(filterResetKey);
+  if (prevFilterResetKey !== filterResetKey) {
+    setPrevFilterResetKey(filterResetKey);
+    setEditionsPage(1);
+    setDirectedPage(1);
   }
 
   const profile = usePersonProfileData({
@@ -114,7 +132,7 @@ export default function PersonProfileView({
   };
 
   const filteredEditions = useMemo(() => {
-    const q = filterText.trim();
+    const q = debouncedFilterText.trim();
     return profile.activeEditions.filter((ed) => {
       if (filterPublisher && ed.publisher !== filterPublisher) return false;
       if (filterStatus !== 'all' && ed.publication_status !== filterStatus) return false;
@@ -135,10 +153,10 @@ export default function PersonProfileView({
       }
       return true;
     });
-  }, [profile.activeEditions, filterText, filterPublisher, filterStatus, filterMonologue]);
+  }, [profile.activeEditions, debouncedFilterText, filterPublisher, filterStatus, filterMonologue]);
 
   const filteredDirectedProductions = useMemo(() => {
-    const q = filterText.trim();
+    const q = debouncedFilterText.trim();
     if (!q) return profile.directedProductions;
     return profile.directedProductions.filter((prod) => {
       const hay = [
@@ -156,7 +174,32 @@ export default function PersonProfileView({
         .join(' ');
       return matchesFarsiSearch(hay, q);
     });
-  }, [profile.directedProductions, filterText]);
+  }, [profile.directedProductions, debouncedFilterText]);
+
+  const editionsTotalPages = Math.max(1, Math.ceil(filteredEditions.length / PAGE_SIZE));
+  const safeEditionsPage = Math.min(editionsPage, editionsTotalPages);
+  const paginatedEditions = useMemo(
+    () =>
+      filteredEditions.slice(
+        (safeEditionsPage - 1) * PAGE_SIZE,
+        safeEditionsPage * PAGE_SIZE
+      ),
+    [filteredEditions, safeEditionsPage]
+  );
+
+  const directedTotalPages = Math.max(
+    1,
+    Math.ceil(filteredDirectedProductions.length / PAGE_SIZE)
+  );
+  const safeDirectedPage = Math.min(directedPage, directedTotalPages);
+  const paginatedDirectedProductions = useMemo(
+    () =>
+      filteredDirectedProductions.slice(
+        (safeDirectedPage - 1) * PAGE_SIZE,
+        safeDirectedPage * PAGE_SIZE
+      ),
+    [filteredDirectedProductions, safeDirectedPage]
+  );
 
   const handleOpenPlayById = async (editionId: string) => {
     try {
@@ -290,7 +333,7 @@ export default function PersonProfileView({
             </h2>
           )}
           <SearchResults
-            results={filteredEditions}
+            results={paginatedEditions}
             loading={profile.isLoading}
             hasActiveFilters={hasActiveFilters}
             onResetFilters={resetLocalFilters}
@@ -302,6 +345,16 @@ export default function PersonProfileView({
             libraryEntryMap={user?.id ? profile.libraryEntryMap : undefined}
             onOpenLibrary={user?.id ? (ed) => setLibraryTarget(ed) : undefined}
           />
+          {editionsTotalPages > 1 && (
+            <Pagination
+              page={safeEditionsPage}
+              totalPages={editionsTotalPages}
+              onPageChange={(nextPage) => {
+                setEditionsPage(nextPage);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            />
+          )}
         </section>
       )}
 
@@ -328,15 +381,27 @@ export default function PersonProfileView({
               اجرایی مطابق با عبارت جست‌وجو یافت نشد.
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {filteredDirectedProductions.map((prod) => (
-                <DirectedProductionCard
-                  key={prod.id}
-                  production={prod}
-                  onOpenPlay={handleOpenPlayById}
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {paginatedDirectedProductions.map((prod) => (
+                  <DirectedProductionCard
+                    key={prod.id}
+                    production={prod}
+                    onOpenPlay={handleOpenPlayById}
+                  />
+                ))}
+              </div>
+              {directedTotalPages > 1 && (
+                <Pagination
+                  page={safeDirectedPage}
+                  totalPages={directedTotalPages}
+                  onPageChange={(nextPage) => {
+                    setDirectedPage(nextPage);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
                 />
-              ))}
-            </div>
+              )}
+            </>
           )}
         </section>
       )}

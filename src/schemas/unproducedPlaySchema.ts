@@ -36,15 +36,23 @@ const optionalIntString = ({
 
 export const unproducedPlaySchema = z
   .object({
-    title_fa: z.string().trim().min(2, 'عنوان نمایشنامه باید حداقل ۲ حرف باشد'),
-    playwright_fa: z.string().trim().min(2, 'نام نمایشنامه‌نویس الزامی است'),
-    playwright_latin: z.string().optional().default(''),
+    title_fa: z
+      .string()
+      .trim()
+      .min(2, 'عنوان نمایشنامه باید حداقل ۲ حرف باشد')
+      .max(300, 'عنوان نمایشنامه نمی‌تواند بیش از ۳۰۰ کاراکتر باشد'),
+    playwright_fa: z
+      .string()
+      .trim()
+      .min(2, 'نام نمایشنامه‌نویس الزامی است')
+      .max(500, 'نام نمایشنامه‌نویس نمی‌تواند بیش از ۵۰۰ کاراکتر باشد'),
+    playwright_latin: z.string().max(500, 'نام لاتین نویسنده بیش از حد طولانی است').optional().default(''),
     source_language: z.string().default('fa'),
-    translator_fa: z.string().optional().default(''),
-    translator_latin: z.string().optional().default(''),
-    original_title: z.string().optional().default(''),
-    title_en: z.string().optional().default(''),
-    alternative_titles: z.string().optional().default(''),
+    translator_fa: z.string().max(500, 'نام مترجم نمی‌تواند بیش از ۵۰۰ کاراکتر باشد').optional().default(''),
+    translator_latin: z.string().max(500, 'نام لاتین مترجم بیش از حد طولانی است').optional().default(''),
+    original_title: z.string().max(300, 'عنوان اصلی بیش از حد طولانی است').optional().default(''),
+    title_en: z.string().max(300, 'عنوان انگلیسی بیش از حد طولانی است').optional().default(''),
+    alternative_titles: z.string().max(500, 'عناوین جایگزین بیش از حد طولانی است').optional().default(''),
     original_year: optionalIntString({
       min: -1000,
       max: 2200,
@@ -63,7 +71,7 @@ export const unproducedPlaySchema = z
       max: 1440,
       message: 'زمان اجرا باید عدد مثبت (به دقیقه) باشد',
     }),
-    cast_age_groups: z.array(z.string()).default([]),
+    cast_age_groups: z.array(z.string().max(40)).max(10).default([]),
     synopsis: z
       .string()
       .trim()
@@ -83,10 +91,14 @@ export const unproducedPlaySchema = z
       .optional()
       .default(''),
     allow_contact_requests: z.boolean().default(true),
-    tags: z.array(z.string()).default([]),
-    submitter_name: z.string().optional().default(''),
+    tags: z
+      .array(z.string().max(80, 'برچسب بیش از حد طولانی است'))
+      .max(30, 'حداکثر ۳۰ برچسب مجاز است')
+      .default([]),
+    submitter_name: z.string().max(150, 'نام ثبت‌کننده بیش از حد طولانی است').optional().default(''),
     submitter_email: z
       .string()
+      .max(254, 'ایمیل بیش از حد طولانی است')
       .optional()
       .default('')
       .refine((val) => !val || val.trim() === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val.trim()), {

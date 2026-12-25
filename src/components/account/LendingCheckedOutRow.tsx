@@ -173,7 +173,7 @@ export default function LendingCheckedOutRow({
             strokeWidth={1.75}
             aria-hidden="true"
           />
-          <p className="leading-relaxed">
+          <p className="leading-relaxed whitespace-pre-line min-w-0 [overflow-wrap:anywhere]">
             <span className="font-semibold text-ink-muted me-1">یادداشت امانت:</span>
             <bdi>{entry.lending_note}</bdi>
           </p>

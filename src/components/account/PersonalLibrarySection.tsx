@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Library, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useMyLibrary } from '../../hooks/useUserAccount';
+import Pagination from '../search/Pagination';
 import {
   isAccountMigrationMissingError,
   upsertBookLibraryEntry,
@@ -35,6 +37,8 @@ import type {
 } from '../../types';
 
 export type LibraryViewTab = 'list' | 'lending' | 'stats';
+
+const PAGE_SIZE = 50;
 
 interface PersonalLibrarySectionProps {
   userId: string;
@@ -98,7 +102,9 @@ export default function PersonalLibrarySection({
   const [activeListId, setActiveListId] = useState<string | null>(null);
   const [activeTagId, setActiveTagId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const debouncedSearchTerm = useDebouncedValue(searchTerm, 200);
   const [sortMode, setSortMode] = useState<LibrarySortMode>('updated');
+  const [page, setPage] = useState(1);
   const [editTarget, setEditTarget] = useState<UserLibraryEntry | null>(null);
   const [editBookTarget, setEditBookTarget] = useState<UserBookLibraryEntry | null>(null);
   const [updatingKey, setUpdatingKey] = useState<string | null>(null);
@@ -106,6 +112,13 @@ export default function PersonalLibrarySection({
 
   const [showNewListForm, setShowNewListForm] = useState(false);
   const [showNewTagForm, setShowNewTagForm] = useState(false);
+
+  const filterResetKey = `${itemType}|${shelf}|${activeListId ?? ''}|${activeTagId ?? ''}|${debouncedSearchTerm}|${sortMode}`;
+  const [prevFilterResetKey, setPrevFilterResetKey] = useState(filterResetKey);
+  if (prevFilterResetKey !== filterResetKey) {
+    setPrevFilterResetKey(filterResetKey);
+    setPage(1);
+  }
 
   const entries = useMemo(() => data?.entries || [], [data]);
   const bookEntries = useMemo(() => data?.book_entries || [], [data]);
@@ -172,7 +185,7 @@ export default function PersonalLibrarySection({
   );
 
   const filteredItems = useMemo(() => {
-    const q = normalizeFarsi(searchTerm).toLowerCase();
+    const q = normalizeFarsi(debouncedSearchTerm).toLowerCase();
     const matched = unifiedItems.filter((item) => {
       const entry = item.entry;
       const entryTagIds = entry.tag_ids || [];
@@ -228,7 +241,23 @@ export default function PersonalLibrarySection({
       });
     }
     return matched;
-  }, [unifiedItems, shelf, activeListId, activeTagId, searchTerm, sortMode, listNameById, tagById]);
+  }, [
+    unifiedItems,
+    shelf,
+    activeListId,
+    activeTagId,
+    debouncedSearchTerm,
+    sortMode,
+    listNameById,
+    tagById,
+  ]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginatedItems = useMemo(
+    () => filteredItems.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [filteredItems, safePage]
+  );
 
   const handleQuickPlayStatusChange = async (
     entry: UserLibraryEntry,
@@ -535,33 +564,45 @@ export default function PersonalLibrarySection({
               </button>
             </div>
           ) : (
-            <ul className="divide-y divide-border">
-              {filteredItems.map((item) => {
-                const rowKey =
-                  item.kind === 'play'
-                    ? `play:${item.entry.edition_id}`
-                    : `book:${item.entry.book_id}`;
-                return (
-                  <LibraryItemRow
-                    key={rowKey}
-                    item={item}
-                    isBusy={updatingKey === rowKey}
-                    activeListId={activeListId}
-                    activeTagId={activeTagId}
-                    listNameById={listNameById}
-                    tagById={tagById}
-                    onSelectListId={setActiveListId}
-                    onSelectTagId={setActiveTagId}
-                    onQuickPlayStatusChange={(e, s) => void handleQuickPlayStatusChange(e, s)}
-                    onQuickBookStatusChange={(e, s) => void handleQuickBookStatusChange(e, s)}
-                    onTogglePlayOwned={(e) => void handleTogglePlayOwned(e)}
-                    onToggleBookOwned={(e) => void handleToggleBookOwned(e)}
-                    onEditPlay={setEditTarget}
-                    onEditBook={setEditBookTarget}
-                  />
-                );
-              })}
-            </ul>
+            <>
+              <ul className="divide-y divide-border">
+                {paginatedItems.map((item) => {
+                  const rowKey =
+                    item.kind === 'play'
+                      ? `play:${item.entry.edition_id}`
+                      : `book:${item.entry.book_id}`;
+                  return (
+                    <LibraryItemRow
+                      key={rowKey}
+                      item={item}
+                      isBusy={updatingKey === rowKey}
+                      activeListId={activeListId}
+                      activeTagId={activeTagId}
+                      listNameById={listNameById}
+                      tagById={tagById}
+                      onSelectListId={setActiveListId}
+                      onSelectTagId={setActiveTagId}
+                      onQuickPlayStatusChange={(e, s) => void handleQuickPlayStatusChange(e, s)}
+                      onQuickBookStatusChange={(e, s) => void handleQuickBookStatusChange(e, s)}
+                      onTogglePlayOwned={(e) => void handleTogglePlayOwned(e)}
+                      onToggleBookOwned={(e) => void handleToggleBookOwned(e)}
+                      onEditPlay={setEditTarget}
+                      onEditBook={setEditBookTarget}
+                    />
+                  );
+                })}
+              </ul>
+              {totalPages > 1 && (
+                <Pagination
+                  page={safePage}
+                  totalPages={totalPages}
+                  onPageChange={(nextPage) => {
+                    setPage(nextPage);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                />
+              )}
+            </>
           )}
         </div>
       )}

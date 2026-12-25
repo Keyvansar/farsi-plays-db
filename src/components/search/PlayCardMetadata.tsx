@@ -109,11 +109,12 @@ export default function PlayCardMetadata({ edition }: PlayCardMetadataProps) {
     (edition.is_in_collection || edition.book_is_collection) &&
     (edition.book_title_fa || edition.collection_title)
   ) {
+    const collectionName = edition.book_title_fa || edition.collection_title || '';
     metaItems.push({
       key: 'coll',
       node: (
-        <span className="truncate max-w-[220px]">
-          در کتاب «<bdi>{edition.book_title_fa || edition.collection_title}</bdi>»
+        <span className="truncate max-w-[220px]" title={`در کتاب «${collectionName}»`}>
+          در کتاب «<bdi>{collectionName}</bdi>»
         </span>
       ),
     });

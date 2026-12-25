@@ -3,6 +3,7 @@ import {
   calculateReadingDays,
   formatJalaliDate,
   formatJalaliDateAscii,
+  formatSafePersianLocaleDate,
   gregorianToJalali,
   isFinishBeforeStart,
   isJalaliLeapYear,
@@ -60,5 +61,23 @@ describe('jalaliDate utilities', () => {
     expect(calculateReadingDays('2026-12-15', '2026-12-10')).toBeNull();
     expect(isFinishBeforeStart('2026-12-15', '2026-12-10')).toBe(true);
     expect(isFinishBeforeStart('2026-12-10', '2026-12-15')).toBe(false);
+  });
+
+  it('returns null/empty instead of throwing on out-of-range or malformed dates', () => {
+    expect(isoDateToJalali('9999-12-31')).toBeNull();
+    expect(isoDateToJalali('0001-01-01')).toBeNull();
+    expect(isoDateToJalali('not-a-date')).toBeNull();
+    expect(formatJalaliDate('9999-12-31', 'long')).toBe('');
+    expect(formatJalaliDate('not-a-date', 'short')).toBe('');
+  });
+
+  it('safely formats ISO dates with formatSafePersianLocaleDate without outputting Invalid Date', () => {
+    expect(formatSafePersianLocaleDate(null)).toBe('—');
+    expect(formatSafePersianLocaleDate('')).toBe('—');
+    expect(formatSafePersianLocaleDate('not-a-date')).toBe('—');
+    expect(formatSafePersianLocaleDate('not-a-date', 'نامشخص')).toBe('نامشخص');
+    const valid = formatSafePersianLocaleDate('2026-03-21T12:00:00Z');
+    expect(valid).not.toBe('—');
+    expect(valid).not.toContain('Invalid');
   });
 });

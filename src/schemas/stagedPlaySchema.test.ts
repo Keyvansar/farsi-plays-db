@@ -118,4 +118,16 @@ describe('stagedPlaySchema & productionItemSchema', () => {
       { role: 'آهنگساز', name: 'انکیدو دارش' },
     ]);
   });
+
+  it('rejects overly long title_fa, synopsis, and director_fa', () => {
+    expect(
+      stagedPlaySchema.safeParse({ ...validStagedPlay, title_fa: 'ت'.repeat(301) }).success
+    ).toBe(false);
+    expect(
+      stagedPlaySchema.safeParse({ ...validStagedPlay, synopsis: 'خ'.repeat(5001) }).success
+    ).toBe(false);
+    expect(
+      productionItemSchema.safeParse({ ...validProduction, director_fa: 'ک'.repeat(301) }).success
+    ).toBe(false);
+  });
 });

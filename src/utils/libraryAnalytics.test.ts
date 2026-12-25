@@ -165,4 +165,14 @@ describe('computeLibraryAnalytics & CSV export', () => {
     // Formula injection neutralized with leading apostrophe
     expect(csv).toContain("'=SUM(A1:A2)");
   });
+
+  it('guards against division by zero when a reading goal has target_plays = 0', () => {
+    const zeroGoal: UserReadingGoal = {
+      solar_year: 1405,
+      target_plays: 0,
+      target_pages: null,
+    };
+    const report = computeLibraryAnalytics(sampleEntries, [zeroGoal], 1405, fixedNow);
+    expect(report.goalProgress).toBeNull();
+  });
 });

@@ -344,9 +344,10 @@ export const canonicalizePublisher = (str: string | null | undefined): string =>
  */
 export const parseNamesToArray = (str: string | null | undefined): string[] => {
   if (!str) return [];
-  // Split by Persian comma (،), English comma (,), or hyphen (-)
+  // Split by Persian/English comma, semicolon, newline, or spaced hyphen (" - "),
+  // preserving in-word hyphens such as ژان-پل سارتر or Wiśniewska-Kowalczyk.
   return str
-    .split(/[،,-]/)
+    .split(/[،,;\n]|\s+-\s+/)
     .map((name) => normalizeFarsi(name))
     .filter((name) => name.length > 0);
 };
