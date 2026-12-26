@@ -3,9 +3,9 @@
 > Auto-generated from `supabase/migrations/*.sql` by `node scripts/generate-canonical-rpc-index.mjs`.
 > Use this index to locate the **latest active definition** of any RPC or trigger function without grepping across all migrations.
 
-- **Total migrations scanned:** 83
-- **Active `public.*` functions:** 135
-- **SECURITY DEFINER functions:** 111
+- **Total migrations scanned:** 84
+- **Active `public.*` functions:** 136
+- **SECURITY DEFINER functions:** 112
 
 ## Most Frequently Redefined Functions (High-Churn Reference)
 
@@ -64,6 +64,7 @@
 | `public.block_suspended_writes` | 1 | `20261224010000_suspension_enforcement_and_privacy_hardening.sql` | `supabase/migrations/20261224010000_suspension_enforcement_and_privacy_hardening.sql` | SECURITY DEFINER |
 | `public.canonicalize_publisher_name` | 2 | `20261209020000_canonicalize_publishers.sql` | `supabase/migrations/20261214020000_seed_publishers_and_import_bidgol_mahi_elmi.sql` | SECURITY DEFINER |
 | `public.check_contact_notify_throttle` | 1 | `20261217050000_privilege_and_relay_hardening.sql` | `supabase/migrations/20261217050000_privilege_and_relay_hardening.sql` | SECURITY DEFINER |
+| `public.check_guest_intake_throttle` | 1 | `20261226010000_guest_intake_per_ip_rate_limiting.sql` | `supabase/migrations/20261226010000_guest_intake_per_ip_rate_limiting.sql` | SECURITY DEFINER |
 | `public.create_collection_book` | 3 | `20261211030000_book_editing_collections_and_play_extraction.sql` | `supabase/migrations/20261212010000_pillar2_bugs_and_transactional_rpcs.sql` | SECURITY DEFINER |
 | `public.create_edition_direct` | 3 | `20261212010000_pillar2_bugs_and_transactional_rpcs.sql` | `supabase/migrations/20261215040000_relay_translation_language.sql` | SECURITY DEFINER |
 | `public.create_personal_tag` | 1 | `20261216050000_personal_library_books_categories_and_tags.sql` | `supabase/migrations/20261216050000_personal_library_books_categories_and_tags.sql` | SECURITY DEFINER |

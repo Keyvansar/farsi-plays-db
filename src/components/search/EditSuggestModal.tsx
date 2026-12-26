@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { supabase } from '../../lib/supabase';
+import { submitPendingSubmission } from '../../utils/submissionIntake';
 import Modal from '../ui/Modal';
 import { parseFlexibleDigits } from '../../utils/bilingual';
 import {
@@ -237,7 +238,7 @@ export default function EditSuggestModal({
             toast.success('گزارش شما ثبت شد و در کارتابل ویراستاران قرار گرفت.');
           }
         } else {
-          const { error } = await supabase.from('pending_submissions').insert({
+          await submitPendingSubmission(supabase, {
             action_type: 'flag',
             edition_id: edition.id,
             field_name: 'flag',
@@ -248,7 +249,6 @@ export default function EditSuggestModal({
               description: cleanDescription,
             },
           });
-          if (error) throw error;
           invalidateModerationQueries(queryClient);
           toast.success('گزارش شما برای بررسی ثبت شد. سپاس!');
         }
@@ -264,14 +264,13 @@ export default function EditSuggestModal({
         if (selectedField === 'original_year' && submittedYearCalendar) {
           payload.original_year_calendar = submittedYearCalendar;
         }
-        const { error } = await supabase.from('pending_submissions').insert({
+        await submitPendingSubmission(supabase, {
           action_type: 'edit_suggestion',
           edition_id: edition.id,
           field_name: selectedField,
           submitted_by: user?.id || null,
           payload,
         });
-        if (error) throw error;
         invalidateModerationQueries(queryClient);
         toast.success('پیشنهاد شما برای بررسی ثبت شد. سپاس!');
       }

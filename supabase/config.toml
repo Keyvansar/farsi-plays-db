@@ -391,6 +391,14 @@ deno_version = 2
 [functions.get-script-sample-url]
 verify_jwt = false
 
+# Anonymous guest submissions and error reports are routed through this Edge
+# Function so each visitor IP gets an isolated rate-limit bucket instead of
+# hitting PostgREST directly. Direct `anon` inserts on pending_submissions are
+# revoked; this function enforces per-IP throttling, global ceiling, kill switch,
+# duplicate suppression, and payload validation server-side.
+[functions.submit-guest-intake]
+verify_jwt = false
+
 [analytics]
 enabled = true
 port = 54327

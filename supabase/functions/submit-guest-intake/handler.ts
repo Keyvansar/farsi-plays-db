@@ -1,0 +1,445 @@
+// Pure, runtime-agnostic request handler for submit-guest-intake Edge Function.
+// Routes anonymous guest submissions and error reports through a per-IP
+// rate-limited server endpoint so a single abusive visitor cannot exhaust a
+// shared global bucket for legitimate guests.
+// Tested natively under Deno in CI and under Vitest locally.
+
+import { defaultGetEnv, getCorsHeaders, jsonResponse, UUID_RE, type EnvGetter } from '../_shared/http.ts';
+
+export const ALLOWED_GUEST_ACTION_TYPES = [
+  'new_submission',
+  'edit_suggestion',
+  'delete_suggestion',
+  'flag',
+] as const;
+
+export type GuestActionType = (typeof ALLOWED_GUEST_ACTION_TYPES)[number];
+
+export const MAX_GUEST_PAYLOAD_BYTES = 65_536;
+export const DUPLICATE_WINDOW_SECONDS = 60;
+
+export const GUEST_RATE_LIMITS = {
+  submission: {
+    perIp: { maxHits: 25, windowSeconds: 600 },
+    unknownIp: { maxHits: 10, windowSeconds: 600 },
+    global: { maxHits: 200, windowSeconds: 300 },
+  },
+  flag: {
+    perIp: { maxHits: 10, windowSeconds: 600 },
+    unknownIp: { maxHits: 5, windowSeconds: 600 },
+    global: { maxHits: 100, windowSeconds: 300 },
+  },
+} as const;
+
+export interface GuestIntakeAdminClient {
+  isGuestSubmissionsEnabled: () => Promise<{
+    enabled: boolean;
+    error: { message?: string } | null;
+  }>;
+  checkThrottle: (params: {
+    bucketKey: string;
+    maxHits: number;
+    windowSeconds: number;
+  }) => Promise<{ allowed: boolean | null; error: { message?: string } | null }>;
+  hasRecentDuplicate: (params: {
+    actionType: GuestActionType;
+    editionId: string | null;
+    fieldName: string | null;
+    payload: Record<string, unknown>;
+    windowSeconds: number;
+  }) => Promise<{ duplicate: boolean; error: { message?: string } | null }>;
+  insertGuestSubmission: (params: {
+    actionType: GuestActionType;
+    editionId: string | null;
+    fieldName: string | null;
+    payload: Record<string, unknown>;
+  }) => Promise<{ error: { message?: string } | null }>;
+}
+
+export interface SubmitGuestIntakeDeps {
+  getEnv?: EnvGetter;
+  createAdminClient: (supabaseUrl: string, serviceRoleKey: string) => GuestIntakeAdminClient;
+  hashIp?: (ip: string, salt: string) => Promise<string>;
+  logError?: (message: string, detail?: unknown) => void;
+}
+
+const IPV4_RE = /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)$/;
+const IPV6_RE = /^[0-9a-f:]{2,45}$/i;
+
+function normalizeIpCandidate(raw: string): string | null {
+  let candidate = raw.trim();
+  if (!candidate) return null;
+
+  // Strip surrounding brackets on IPv6 literals like "[2001:db8::1]:443"
+  if (candidate.startsWith('[')) {
+    const endBracket = candidate.indexOf(']');
+    if (endBracket > 1) {
+      candidate = candidate.slice(1, endBracket);
+    }
+  } else if (candidate.includes('.') && candidate.includes(':')) {
+    // Strip IPv4:port or unwrap IPv6-mapped IPv4 (::ffff:1.2.3.4)
+    if (candidate.toLowerCase().startsWith('::ffff:')) {
+      candidate = candidate.slice(7);
+    } else {
+      const lastColon = candidate.lastIndexOf(':');
+      candidate = candidate.slice(0, lastColon);
+    }
+  }
+
+  candidate = candidate.trim().toLowerCase();
+  if (IPV4_RE.test(candidate)) return candidate;
+  if (candidate.includes(':') && IPV6_RE.test(candidate)) return candidate;
+  return null;
+}
+
+/**
+ * Extracts the best available client IP address from reverse-proxy headers.
+ * Prefers Cloudflare/Supabase Edge's `cf-connecting-ip`, then `x-real-ip`,
+ * then the leftmost valid IP in `x-forwarded-for`.
+ */
+export function extractClientIp(req: Request): string | null {
+  const directHeaders = ['cf-connecting-ip', 'x-real-ip'];
+  for (const name of directHeaders) {
+    const val = req.headers.get(name);
+    if (val) {
+      const normalized = normalizeIpCandidate(val);
+      if (normalized) return normalized;
+    }
+  }
+
+  const forwarded = req.headers.get('x-forwarded-for');
+  if (forwarded) {
+    for (const part of forwarded.split(',')) {
+      const normalized = normalizeIpCandidate(part);
+      if (normalized) return normalized;
+    }
+  }
+
+  return null;
+}
+
+export async function defaultHashClientIp(ip: string, salt: string): Promise<string> {
+  const bytes = new TextEncoder().encode(`${salt}:${ip}`);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isAllowedActionType(value: unknown): value is GuestActionType {
+  return (
+    typeof value === 'string' &&
+    (ALLOWED_GUEST_ACTION_TYPES as readonly string[]).includes(value)
+  );
+}
+
+export function createSubmitGuestIntakeHandler(deps: SubmitGuestIntakeDeps) {
+  const getEnv = deps.getEnv ?? defaultGetEnv;
+  const hashIp = deps.hashIp ?? defaultHashClientIp;
+  const logError = deps.logError ?? ((msg, detail) => {
+    if (detail !== undefined) {
+      console.error(msg, detail);
+    } else {
+      console.error(msg);
+    }
+  });
+
+  return async (req: Request): Promise<Response> => {
+    const corsHeaders = getCorsHeaders(req, getEnv);
+
+    if (req.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: corsHeaders });
+    }
+
+    if (req.method !== 'POST') {
+      return jsonResponse({ ok: false, error: 'Method not allowed' }, 405, corsHeaders);
+    }
+
+    const supabaseUrl = getEnv('SUPABASE_URL') || '';
+    const serviceRoleKey = getEnv('SUPABASE_SERVICE_ROLE_KEY') || '';
+    if (!supabaseUrl || !serviceRoleKey) {
+      return jsonResponse(
+        { ok: false, error: 'Server environment misconfigured' },
+        500,
+        corsHeaders,
+      );
+    }
+
+    let rawBody: unknown;
+    try {
+      rawBody = await req.json();
+    } catch {
+      return jsonResponse({ ok: false, error: 'بدنهٔ درخواست نامعتبر است.' }, 400, corsHeaders);
+    }
+
+    if (!isPlainObject(rawBody)) {
+      return jsonResponse({ ok: false, error: 'بدنهٔ درخواست نامعتبر است.' }, 400, corsHeaders);
+    }
+
+    const actionType = rawBody.action_type;
+    if (!isAllowedActionType(actionType)) {
+      return jsonResponse(
+        { ok: false, error: 'نوع درخواست مهمان معتبر نیست.' },
+        400,
+        corsHeaders,
+      );
+    }
+
+    let editionId: string | null = null;
+    if (rawBody.edition_id !== undefined && rawBody.edition_id !== null && rawBody.edition_id !== '') {
+      if (typeof rawBody.edition_id !== 'string' || !UUID_RE.test(rawBody.edition_id.trim())) {
+        return jsonResponse(
+          { ok: false, error: 'شناسهٔ اثر نامعتبر است.' },
+          400,
+          corsHeaders,
+        );
+      }
+      editionId = rawBody.edition_id.trim();
+    }
+
+    let fieldName: string | null = null;
+    if (rawBody.field_name !== undefined && rawBody.field_name !== null && rawBody.field_name !== '') {
+      if (typeof rawBody.field_name !== 'string') {
+        return jsonResponse(
+          { ok: false, error: 'نام فیلد نامعتبر است.' },
+          400,
+          corsHeaders,
+        );
+      }
+      const trimmedField = rawBody.field_name.trim();
+      if (trimmedField.length > 120) {
+        return jsonResponse(
+          { ok: false, error: 'نام فیلد بیش از حد مجاز طولانی است.' },
+          400,
+          corsHeaders,
+        );
+      }
+      fieldName = trimmedField || null;
+    }
+
+    if (!isPlainObject(rawBody.payload)) {
+      return jsonResponse(
+        { ok: false, error: 'اطلاعات ارسالی نامعتبر است.' },
+        400,
+        corsHeaders,
+      );
+    }
+    const payload = rawBody.payload;
+
+    const payloadBytes = new TextEncoder().encode(JSON.stringify(payload)).byteLength;
+    if (payloadBytes > MAX_GUEST_PAYLOAD_BYTES) {
+      return jsonResponse(
+        { ok: false, error: 'حجم اطلاعات ارسالی بیش از حد مجاز (۶۴ کیلوبایت) است.' },
+        413,
+        corsHeaders,
+      );
+    }
+
+    const adminClient = deps.createAdminClient(supabaseUrl, serviceRoleKey);
+
+    // 1. Respect admin kill switch for guest submissions — FAIL CLOSED on read error
+    const { enabled, error: settingErr } = await adminClient.isGuestSubmissionsEnabled();
+    if (settingErr || typeof enabled !== 'boolean') {
+      logError(
+        JSON.stringify({
+          event: 'guest_intake_setting_unavailable',
+          action_type: actionType,
+          error: settingErr?.message || 'unexpected_non_boolean_response',
+        }),
+      );
+      return jsonResponse(
+        {
+          ok: false,
+          reason: 'service_unavailable',
+          error: 'سرویس ثبت درخواست مهمان موقتاً در دسترس نیست. لطفاً لحظاتی دیگر تلاش کنید.',
+        },
+        503,
+        { ...corsHeaders, 'Retry-After': '60' },
+      );
+    }
+
+    if (!enabled) {
+      return jsonResponse(
+        {
+          ok: false,
+          reason: 'guest_submissions_disabled',
+          error: 'ثبت اثر توسط مهمان موقتاً غیرفعال است. لطفاً وارد حساب کاربری خود شوید.',
+        },
+        403,
+        corsHeaders,
+      );
+    }
+
+    // 2. Per-IP hashed rate limit (isolates each visitor IP so one abuser cannot
+    //    exhaust the quota for other guests) — FAIL CLOSED on DB error
+    const scope = actionType === 'flag' ? 'flag' : 'submission';
+    const limits = GUEST_RATE_LIMITS[scope];
+    const clientIp = extractClientIp(req);
+    const salt = (getEnv('GUEST_RATE_LIMIT_SALT') || '').trim() || serviceRoleKey;
+
+    let perIpBucketKey: string;
+    let perIpRule: { maxHits: number; windowSeconds: number };
+    if (clientIp) {
+      const ipDigest = await hashIp(clientIp, salt);
+      perIpBucketKey = `guest_ip:${scope}:${ipDigest}`;
+      perIpRule = limits.perIp;
+    } else {
+      perIpBucketKey = `guest_ip:${scope}:unknown`;
+      perIpRule = limits.unknownIp;
+    }
+
+    const { allowed: ipAllowed, error: ipThrottleErr } = await adminClient.checkThrottle({
+      bucketKey: perIpBucketKey,
+      maxHits: perIpRule.maxHits,
+      windowSeconds: perIpRule.windowSeconds,
+    });
+
+    if (ipThrottleErr || typeof ipAllowed !== 'boolean') {
+      logError(
+        JSON.stringify({
+          event: 'guest_intake_ip_throttle_unavailable',
+          scope,
+          error: ipThrottleErr?.message || 'unexpected_non_boolean_response',
+        }),
+      );
+      return jsonResponse(
+        {
+          ok: false,
+          reason: 'throttle_unavailable',
+          error: 'سرویس ثبت درخواست مهمان موقتاً در دسترس نیست. لطفاً لحظاتی دیگر تلاش کنید.',
+        },
+        503,
+        { ...corsHeaders, 'Retry-After': '60' },
+      );
+    }
+
+    if (!ipAllowed) {
+      return jsonResponse(
+        {
+          ok: false,
+          reason: 'ip_rate_limited',
+          error:
+            scope === 'flag'
+              ? 'تعداد گزارش‌های شما از حد مجاز گذشته است. لطفاً چند دقیقه صبر کنید یا وارد حساب کاربری خود شوید.'
+              : 'تعداد درخواست‌های شما از حد مجاز گذشته است. لطفاً چند دقیقه صبر کنید یا وارد حساب کاربری خود شوید.',
+        },
+        429,
+        { ...corsHeaders, 'Retry-After': String(perIpRule.windowSeconds) },
+      );
+    }
+
+    // 3. Emergency high global ceiling against distributed botnets — FAIL CLOSED
+    const { allowed: globalAllowed, error: globalThrottleErr } = await adminClient.checkThrottle({
+      bucketKey: `guest_global:${scope}`,
+      maxHits: limits.global.maxHits,
+      windowSeconds: limits.global.windowSeconds,
+    });
+
+    if (globalThrottleErr || typeof globalAllowed !== 'boolean') {
+      logError(
+        JSON.stringify({
+          event: 'guest_intake_global_throttle_unavailable',
+          scope,
+          error: globalThrottleErr?.message || 'unexpected_non_boolean_response',
+        }),
+      );
+      return jsonResponse(
+        {
+          ok: false,
+          reason: 'throttle_unavailable',
+          error: 'سرویس ثبت درخواست مهمان موقتاً در دسترس نیست. لطفاً لحظاتی دیگر تلاش کنید.',
+        },
+        503,
+        { ...corsHeaders, 'Retry-After': '60' },
+      );
+    }
+
+    if (!globalAllowed) {
+      return jsonResponse(
+        {
+          ok: false,
+          reason: 'global_rate_limited',
+          error:
+            scope === 'flag'
+              ? 'تعداد گزارش‌های مهمان در حال حاضر بسیار زیاد است. لطفاً لحظاتی دیگر تلاش کنید یا وارد حساب کاربری خود شوید.'
+              : 'تعداد درخواست‌های مهمان در حال حاضر بسیار زیاد است. لطفاً لحظاتی دیگر تلاش کنید یا وارد حساب کاربری خود شوید.',
+        },
+        429,
+        { ...corsHeaders, 'Retry-After': String(limits.global.windowSeconds) },
+      );
+    }
+
+    // 4. Duplicate suppression within 60 seconds
+    const { duplicate, error: dupErr } = await adminClient.hasRecentDuplicate({
+      actionType,
+      editionId,
+      fieldName,
+      payload,
+      windowSeconds: DUPLICATE_WINDOW_SECONDS,
+    });
+
+    if (dupErr) {
+      logError(
+        JSON.stringify({
+          event: 'guest_intake_duplicate_check_failed',
+          action_type: actionType,
+          error: dupErr.message || 'duplicate_check_error',
+        }),
+      );
+      return jsonResponse(
+        {
+          ok: false,
+          reason: 'service_unavailable',
+          error: 'سرویس ثبت درخواست مهمان موقتاً در دسترس نیست. لطفاً لحظاتی دیگر تلاش کنید.',
+        },
+        503,
+        { ...corsHeaders, 'Retry-After': '60' },
+      );
+    }
+
+    if (duplicate) {
+      return jsonResponse(
+        {
+          ok: false,
+          reason: 'duplicate_submission',
+          error: 'درخواست تکراری شناسایی شد. لطفاً پیش از ارسال مجدد کمی صبر کنید.',
+        },
+        409,
+        corsHeaders,
+      );
+    }
+
+    // 5. Persist pending submission as anonymous guest (`submitted_by: null`, `status: 'pending'`)
+    const { error: insertErr } = await adminClient.insertGuestSubmission({
+      actionType,
+      editionId,
+      fieldName,
+      payload,
+    });
+
+    if (insertErr) {
+      logError(
+        JSON.stringify({
+          event: 'guest_intake_insert_failed',
+          action_type: actionType,
+          error: insertErr.message || 'insert_failed',
+        }),
+      );
+      return jsonResponse(
+        {
+          ok: false,
+          reason: 'insert_failed',
+          error: 'خطا در ثبت درخواست. لطفاً لحظاتی دیگر دوباره تلاش کنید.',
+        },
+        500,
+        corsHeaders,
+      );
+    }
+
+    return jsonResponse({ ok: true }, 200, corsHeaders);
+  };
+}

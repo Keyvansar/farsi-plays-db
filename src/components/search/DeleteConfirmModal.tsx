@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../../lib/supabase';
+import { submitPendingSubmission } from '../../utils/submissionIntake';
 import { invalidateModerationQueries } from '../../utils/cacheInvalidation';
 import { extractErrorMessage } from '../../utils/formErrorUtils';
 import Modal from '../ui/Modal';
@@ -58,7 +59,7 @@ export default function DeleteConfirmModal({
     setSubmitting(true);
 
     try {
-      const { error } = await supabase.from('pending_submissions').insert({
+      await submitPendingSubmission(supabase, {
         action_type: 'delete_suggestion',
         edition_id: edition.id,
         field_name: 'delete',
@@ -69,8 +70,6 @@ export default function DeleteConfirmModal({
           other_reason: otherReason.trim() || null,
         },
       });
-
-      if (error) throw error;
 
       invalidateModerationQueries(queryClient);
       toast.success('پیشنهاد حذف برای بررسی ثبت شد.');
