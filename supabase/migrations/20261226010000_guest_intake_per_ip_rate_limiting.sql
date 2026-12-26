@@ -24,7 +24,7 @@ CREATE POLICY "Anyone submit" ON public.pending_submissions
   FOR INSERT
   TO authenticated
   WITH CHECK (
-    status = 'pending'::text
+    status = 'pending'::public.submission_status_enum
     AND reviewed_by IS NULL
     AND reviewed_at IS NULL
     AND submitted_by = auth.uid()
