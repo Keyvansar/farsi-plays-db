@@ -3,6 +3,7 @@ import {
   buildConcordSearchUrl,
   buildDpsSearchUrl,
   buildPhaseCSql,
+  canReusePhaseCCacheEntry,
   extractConcordAlgoliaConfig,
   extractConcordAlgoliaHit,
   extractConcordSearchResults,
@@ -216,9 +217,18 @@ describe('phaseCEnricher', () => {
   });
 
   it('builds safe, idempotent, fill-empty-only Phase C SQL', () => {
-    const { sql, statementCount, castUpdates, durationUpdates, externalRefsInserts } = buildPhaseCSql([
+    const {
+      sql,
+      statementCount,
+      castUpdates,
+      durationUpdates,
+      externalRefsInserts,
+      skippedUnverifiedCount,
+      manualApprovedCount,
+    } = buildPhaseCSql([
       {
         approved: true,
+        verification: 'author_verified',
         work_id: '11111111-1111-4111-8111-111111111111',
         edition_ids: ['22222222-2222-4222-8222-222222222222'],
         title_en: 'Death of a Salesman',
@@ -238,6 +248,7 @@ describe('phaseCEnricher', () => {
       {
         // Total-only cast record
         approved: true,
+        verification: 'author_text_verified',
         work_id: '33333333-3333-4333-8333-333333333333',
         edition_ids: ['44444444-4444-4444-8444-444444444444'],
         title_en: 'Waiting for Godot',
@@ -251,6 +262,7 @@ describe('phaseCEnricher', () => {
       {
         // Unapproved record must be skipped
         approved: false,
+        verification: 'author_verified',
         work_id: '55555555-5555-4555-8555-555555555555',
         edition_ids: ['66666666-6666-4666-8666-666666666666'],
         cast_total: 4,
@@ -259,6 +271,7 @@ describe('phaseCEnricher', () => {
       {
         // Inconsistent breakdown sum must be skipped completely (no cast update emitted)
         approved: true,
+        verification: 'author_verified',
         work_id: '77777777-7777-4777-8777-777777777777',
         edition_ids: ['88888888-8888-4888-8888-888888888888'],
         cast_men: 2,
@@ -273,6 +286,8 @@ describe('phaseCEnricher', () => {
     expect(durationUpdates).toBe(1);
     expect(externalRefsInserts).toBe(1);
     expect(statementCount).toBe(4);
+    expect(skippedUnverifiedCount).toBe(0);
+    expect(manualApprovedCount).toBe(0);
     expect(sql).toContain('BEGIN;');
     expect(sql).toContain(
       "SET cast_men = 8, cast_women = 5, cast_nonspecific = 0, cast_total = 13 WHERE id = '22222222-2222-4222-8222-222222222222' AND work_id = '11111111-1111-4111-8111-111111111111' AND cast_total IS NULL AND cast_men IS NULL AND cast_women IS NULL AND cast_nonspecific IS NULL;"
@@ -291,6 +306,116 @@ describe('phaseCEnricher', () => {
     expect(sql).not.toContain('88888888-8888-4888-8888-888888888888');
     expect(sql).not.toContain('66666666-6666-4666-8666-666666666666');
     expect(sql).toContain('COMMIT;');
+  });
+
+  it('requires author verification or complete manual_review audit metadata in buildPhaseCSql', () => {
+    const res = buildPhaseCSql([
+      {
+        // Manually flipped approved: true on title_only with NO manual_review -> MUST be rejected
+        approved: true,
+        verification: 'title_only',
+        work_id: '11111111-1111-4111-8111-111111111111',
+        edition_ids: ['22222222-2222-4222-8222-222222222222'],
+        cast_total: 6,
+      },
+      {
+        // Incomplete manual_review (reason too short) -> MUST be rejected
+        approved: true,
+        verification: 'title_only',
+        manual_review: { reviewer: 'Keyvan', reviewed_at: '2026-12-26', reason: 'ok' },
+        work_id: '33333333-3333-4333-8333-333333333333',
+        edition_ids: ['44444444-4444-4444-8444-444444444444'],
+        cast_total: 4,
+      },
+      {
+        // Valid auditable manual_review -> MUST emit SQL with sanitized comment
+        approved: true,
+        verification: 'title_only',
+        needs_review: true,
+        manual_review: {
+          reviewer: 'Keyvan',
+          reviewed_at: '2026-12-26',
+          reason: 'Matched Concord catalog page against Persian colophon',
+        },
+        work_id: '55555555-5555-4555-8555-555555555555',
+        edition_ids: ['66666666-6666-4666-8666-666666666666'],
+        cast_total: 7,
+        duration_minutes: 105,
+      },
+    ]);
+
+    expect(res.skippedUnverifiedCount).toBe(2);
+    expect(res.manualApprovedCount).toBe(1);
+    expect(res.castUpdates).toBe(1);
+    expect(res.durationUpdates).toBe(1);
+    expect(res.statementCount).toBe(2);
+    expect(res.sql).not.toContain('11111111-1111-4111-8111-111111111111');
+    expect(res.sql).not.toContain('33333333-3333-4333-8333-333333333333');
+    expect(res.sql).toContain(
+      '-- MANUAL REVIEW: work_id=55555555-5555-4555-8555-555555555555 reviewer=Keyvan reviewed_at=2026-12-26 reason=Matched Concord catalog page against Persian colophon'
+    );
+  });
+
+  it('bypasses Phase C cache for --retry-from, cached needs_review entries, and updated work title/author metadata', () => {
+    const baseWork = {
+      id: '11111111-1111-4111-8111-111111111111',
+      title_en: 'Antigone',
+      playwright_latin: ['Jean Anouilh'],
+    };
+
+    const cachedApproved = {
+      approved: true,
+      needs_review: false,
+      verification: 'author_verified',
+      title_en: 'Antigone',
+      playwright_latin: ['Jean Anouilh'],
+      errors: [],
+    };
+
+    const cachedNeedsReview = {
+      approved: false,
+      needs_review: true,
+      verification: 'title_only',
+      title_en: 'Antigone',
+      playwright_latin: [],
+      errors: [],
+    };
+
+    // Valid cached approved entry with unchanged metadata is reusable
+    expect(canReusePhaseCCacheEntry(cachedApproved, baseWork)).toBe(true);
+
+    // Retry bypass (--retry-from) MUST always bypass the cache
+    expect(canReusePhaseCCacheEntry(cachedApproved, baseWork, { forceBypass: true })).toBe(false);
+
+    // Cached needs_review result MUST NOT be reused (even with no fetch errors or unchanged empty authors)
+    expect(
+      canReusePhaseCCacheEntry(cachedNeedsReview, {
+        ...baseWork,
+        playwright_latin: [],
+      })
+    ).toBe(false);
+    expect(canReusePhaseCCacheEntry(cachedNeedsReview, baseWork)).toBe(false);
+
+    // Corrected author name in DB MUST invalidate stale cache entry
+    expect(
+      canReusePhaseCCacheEntry(cachedApproved, {
+        ...baseWork,
+        playwright_latin: ['Sophocles'],
+      })
+    ).toBe(false);
+
+    // Corrected title in DB MUST invalidate stale cache entry
+    expect(
+      canReusePhaseCCacheEntry(cachedApproved, {
+        ...baseWork,
+        title_en: 'Antigone (Anouilh)',
+      })
+    ).toBe(false);
+
+    // Cached entry with fetch errors is never reused
+    expect(
+      canReusePhaseCCacheEntry({ ...cachedApproved, errors: ['Algolia HTTP 503'] }, baseWork)
+    ).toBe(false);
   });
 
   it('extracts Concord Algolia config and parses structured CastSize + durations safely', () => {

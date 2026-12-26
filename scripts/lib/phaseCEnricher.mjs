@@ -716,22 +716,113 @@ function sqlLiteral(value) {
   return `'${String(value).replace(/'/g, "''")}'`;
 }
 
+const AUTHOR_VERIFIED_STATES = new Set(['author_verified', 'author_text_verified']);
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
+
+function sanitizeSqlComment(value, maxLen = 160) {
+  return String(value ?? '')
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
+function normalizeWorkAuthorsList(authors) {
+  const arr = Array.isArray(authors) ? authors : authors ? [authors] : [];
+  return arr
+    .map((a) => normalizeLatinKey(a))
+    .filter(Boolean)
+    .sort();
+}
+
+/**
+ * Determines whether a cached Phase C entry is still valid to reuse for `work`:
+ *   - Never reuses when `noCache` or `forceBypass` (e.g. `--retry-from`) is true.
+ *   - Never reuses records with fetch errors or `needs_review: true` (so retries
+ *     and updated catalog metadata always trigger a fresh lookup).
+ *   - Invalidates the cache if the work's Latin/English title or playwright list
+ *     in the database changed since the cache entry was created.
+ */
+export function canReusePhaseCCacheEntry(cachedRec, work, { noCache = false, forceBypass = false } = {}) {
+  if (noCache || forceBypass) return false;
+  if (!cachedRec || typeof cachedRec !== 'object') return false;
+  if (Array.isArray(cachedRec.errors) && cachedRec.errors.length > 0) return false;
+  if (cachedRec.needs_review === true) return false;
+
+  const currentTitle = normalizeLatinKey(work?.title_en || work?.original_title || '');
+  const cachedTitle = normalizeLatinKey(cachedRec.title_en || '');
+  if (currentTitle !== cachedTitle) return false;
+
+  const currentAuthors = normalizeWorkAuthorsList(work?.playwright_latin);
+  const cachedAuthors = normalizeWorkAuthorsList(cachedRec.playwright_latin);
+  if (currentAuthors.length !== cachedAuthors.length) return false;
+  for (let i = 0; i < currentAuthors.length; i += 1) {
+    if (currentAuthors[i] !== cachedAuthors[i]) return false;
+  }
+
+  return true;
+}
+
+/**
+ * Validates explicit manual-review audit metadata required when approving a record
+ * that was NOT automatically author-verified.
+ */
+export function validateManualReview(review) {
+  if (!review || typeof review !== 'object' || Array.isArray(review)) return null;
+  const reviewer = sanitizeSqlComment(review.reviewer, 80);
+  const reviewed_at = sanitizeSqlComment(review.reviewed_at, 40);
+  const reason = sanitizeSqlComment(review.reason, 200);
+  if (reviewer.length < 2) return null;
+  if (!ISO_DATE_RE.test(reviewed_at)) return null;
+  if (reason.length < 5) return null;
+  return { reviewer, reviewed_at, reason };
+}
+
+/**
+ * Determines whether a Phase C enrichment record may emit SQL:
+ *   - Must have approved === true and a valid UUID work_id.
+ *   - Must EITHER be automatically author-verified (without needs_review)
+ *     OR include complete, auditable manual_review metadata { reviewer, reviewed_at, reason }.
+ */
+export function evaluatePhaseCApproval(rec) {
+  if (!rec || rec.approved !== true || !UUID_REGEX.test(rec.work_id)) {
+    return { eligible: false, mode: null, review: null };
+  }
+  const manualReview = validateManualReview(rec.manual_review);
+  if (manualReview) {
+    return { eligible: true, mode: 'manual_review', review: manualReview };
+  }
+  if (AUTHOR_VERIFIED_STATES.has(rec.verification) && rec.needs_review !== true) {
+    return { eligible: true, mode: 'auto_verified', review: null };
+  }
+  return { eligible: false, mode: 'unverified', review: null };
+}
+
 /**
  * Generates idempotent, transactional, fill-empty-only SQL for Phase C enrichment records.
  * Safety invariants:
+ *   - Only records that are automatically author-verified OR carry valid auditable
+ *     `manual_review` metadata (`reviewer`, `reviewed_at`, `reason`) emit SQL.
  *   - Cast fields (cast_men, cast_women, cast_nonspecific, cast_total) are updated only when
  *     ALL FOUR columns are currently NULL so sums can never become inconsistent.
  *   - duration_minutes is updated only when currently NULL and within 10..480.
- *   - external_references inserts check EXISTS on farsi_editions and NOT EXISTS on (farsi_edition_id, url).
+ *   - external_references inserts check EXISTS on farsi_editions (with work_id ownership)
+ *     and NOT EXISTS on (farsi_edition_id, url).
  */
 export function buildPhaseCSql(records) {
   const statements = [];
   let castUpdates = 0;
   let durationUpdates = 0;
   let externalRefsInserts = 0;
+  let skippedUnverifiedCount = 0;
+  let manualApprovedCount = 0;
 
   for (const rec of records) {
-    if (!rec || rec.approved !== true || !UUID_REGEX.test(rec.work_id)) continue;
+    const decision = evaluatePhaseCApproval(rec);
+    if (!decision.eligible) {
+      if (decision.mode === 'unverified') skippedUnverifiedCount += 1;
+      continue;
+    }
 
     const editionIds = Array.isArray(rec.edition_ids)
       ? rec.edition_ids.filter((id) => UUID_REGEX.test(id))
@@ -753,21 +844,23 @@ export function buildPhaseCSql(records) {
     const hasTotalOnly = !hasBreakdown && !hasAnyBreakdownField && isValidCastTotal(rec.cast_total);
     const hasDuration = isValidDuration(rec.duration_minutes);
 
+    const recordStatements = [];
+
     for (const editionId of editionIds) {
       if (hasBreakdown) {
-        statements.push(
+        recordStatements.push(
           `UPDATE public.farsi_editions SET cast_men = ${rec.cast_men}, cast_women = ${rec.cast_women}, cast_nonspecific = ${rec.cast_nonspecific}, cast_total = ${rec.cast_total} WHERE id = ${sqlLiteral(editionId)} AND work_id = ${sqlLiteral(rec.work_id)} AND cast_total IS NULL AND cast_men IS NULL AND cast_women IS NULL AND cast_nonspecific IS NULL;`
         );
         castUpdates += 1;
       } else if (hasTotalOnly) {
-        statements.push(
+        recordStatements.push(
           `UPDATE public.farsi_editions SET cast_total = ${rec.cast_total} WHERE id = ${sqlLiteral(editionId)} AND work_id = ${sqlLiteral(rec.work_id)} AND cast_total IS NULL AND cast_men IS NULL AND cast_women IS NULL AND cast_nonspecific IS NULL;`
         );
         castUpdates += 1;
       }
 
       if (hasDuration) {
-        statements.push(
+        recordStatements.push(
           `UPDATE public.farsi_editions SET duration_minutes = COALESCE(duration_minutes, ${rec.duration_minutes}) WHERE id = ${sqlLiteral(editionId)} AND work_id = ${sqlLiteral(rec.work_id)} AND duration_minutes IS NULL;`
         );
         durationUpdates += 1;
@@ -780,10 +873,20 @@ export function buildPhaseCSql(records) {
       if (!ref || !ref.url || !HTTP_URL_REGEX.test(ref.url)) continue;
       const refType = ref.ref_type || 'article';
       const title = ref.title || rec.title_en || rec.title_fa || 'Theatrical Reference';
-      statements.push(
+      recordStatements.push(
         `INSERT INTO public.external_references (farsi_edition_id, ref_type, title, url) SELECT ${sqlLiteral(targetEditionId)}, ${sqlLiteral(refType)}, ${sqlLiteral(title)}, ${sqlLiteral(ref.url)} WHERE EXISTS (SELECT 1 FROM public.farsi_editions WHERE id = ${sqlLiteral(targetEditionId)} AND work_id = ${sqlLiteral(rec.work_id)}) AND NOT EXISTS (SELECT 1 FROM public.external_references WHERE farsi_edition_id = ${sqlLiteral(targetEditionId)} AND url = ${sqlLiteral(ref.url)});`
       );
       externalRefsInserts += 1;
+    }
+
+    if (recordStatements.length > 0) {
+      if (decision.mode === 'manual_review' && decision.review) {
+        manualApprovedCount += 1;
+        statements.push(
+          `-- MANUAL REVIEW: work_id=${rec.work_id} reviewer=${decision.review.reviewer} reviewed_at=${decision.review.reviewed_at} reason=${decision.review.reason}`
+        );
+      }
+      statements.push(...recordStatements);
     }
   }
 
@@ -797,9 +900,11 @@ export function buildPhaseCSql(records) {
 
   return {
     sql,
-    statementCount: statements.length,
+    statementCount: castUpdates + durationUpdates + externalRefsInserts,
     castUpdates,
     durationUpdates,
     externalRefsInserts,
+    skippedUnverifiedCount,
+    manualApprovedCount,
   };
 }

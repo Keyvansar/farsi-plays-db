@@ -21,6 +21,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   buildPhaseCSql,
+  canReusePhaseCCacheEntry,
   CONCORD_BASE_URL,
   extractConcordAlgoliaConfig,
   extractConcordAlgoliaHit,
@@ -401,6 +402,7 @@ async function enrichWork(work, cfg, opts) {
     approved,
     needs_review,
     verification: best?.verification || null,
+    manual_review: null,
     work_id: work.id,
     edition_ids: work.editions.map((e) => e.id),
     title_fa: work.editions[0]?.title_fa || null,
@@ -423,6 +425,7 @@ async function enrichWork(work, cfg, opts) {
 
 function summarize(items) {
   let approved = 0;
+  let needsReview = 0;
   let withCast = 0;
   let withDuration = 0;
   let refsOnly = 0;
@@ -432,7 +435,8 @@ function summarize(items) {
   for (const item of items) {
     if (Array.isArray(item.errors) && item.errors.length > 0) fetchErrors += 1;
     if (!item.approved) {
-      notFound += 1;
+      if (item.needs_review) needsReview += 1;
+      else notFound += 1;
       continue;
     }
     approved += 1;
@@ -443,6 +447,7 @@ function summarize(items) {
 
   return {
     approved,
+    needs_review: needsReview,
     with_cast: withCast,
     with_duration: withDuration,
     refs_only: refsOnly,
@@ -462,7 +467,7 @@ async function main() {
     fs.mkdirSync(path.dirname(args.sql), { recursive: true });
     fs.writeFileSync(args.sql, result.sql, 'utf8');
     console.log(
-      `Generated ${args.sql}: ${result.statementCount} statements (${result.castUpdates} cast updates, ${result.durationUpdates} duration updates, ${result.externalRefsInserts} refs)`
+      `Generated ${args.sql}: ${result.statementCount} statements (${result.castUpdates} cast updates, ${result.durationUpdates} duration updates, ${result.externalRefsInserts} refs, ${result.manualApprovedCount} manual-review, ${result.skippedUnverifiedCount} skipped-unverified)`
     );
     return;
   }
@@ -503,8 +508,9 @@ async function main() {
   for (let i = 0; i < targets.length; i++) {
     const work = targets[i];
     const cacheKey = `${cacheKeyPrefix}${work.id}`;
+    const forceBypass = Boolean(retryIds && retryIds.has(work.id));
     let rec;
-    if (!args.noCache && cache[cacheKey] && (!Array.isArray(cache[cacheKey].errors) || cache[cacheKey].errors.length === 0)) {
+    if (canReusePhaseCCacheEntry(cache[cacheKey], work, { noCache: args.noCache, forceBypass })) {
       rec = { ...cache[cacheKey], edition_ids: work.editions.map((e) => e.id) };
       cacheHits += 1;
     } else {
@@ -513,7 +519,7 @@ async function main() {
         retries: args.retries,
         debug,
       });
-      if (!args.noCache && rec.errors.length === 0) {
+      if (!args.noCache && rec.errors.length === 0 && !rec.needs_review) {
         cache[cacheKey] = rec;
       }
       await sleep(args.delay);
@@ -524,7 +530,7 @@ async function main() {
     if ((i + 1) % 25 === 0 || i + 1 === targets.length) {
       const s = summarize(items);
       console.log(
-        `Progress: ${i + 1}/${targets.length} | approved=${s.approved} | cast=${s.with_cast} | duration=${s.with_duration} | cache_hits=${cacheHits} | errors=${s.fetch_errors}`
+        `Progress: ${i + 1}/${targets.length} | approved=${s.approved} | needs_review=${s.needs_review} | cast=${s.with_cast} | duration=${s.with_duration} | cache_hits=${cacheHits} | errors=${s.fetch_errors}`
       );
       saveCache(args.cache, cache, args.noCache);
     }
@@ -559,7 +565,7 @@ async function main() {
   console.log(`Saved report to ${args.out}`);
   console.log('Summary:', JSON.stringify(summary, null, 2));
   console.log(
-    `SQL: ${args.sql} (${sqlRes.statementCount} statements: ${sqlRes.castUpdates} cast updates, ${sqlRes.durationUpdates} duration updates, ${sqlRes.externalRefsInserts} refs)`
+    `SQL: ${args.sql} (${sqlRes.statementCount} statements: ${sqlRes.castUpdates} cast updates, ${sqlRes.durationUpdates} duration updates, ${sqlRes.externalRefsInserts} refs, ${sqlRes.manualApprovedCount} manual-review, ${sqlRes.skippedUnverifiedCount} skipped-unverified)`
   );
 }
 
