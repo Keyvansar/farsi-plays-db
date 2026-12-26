@@ -2,6 +2,7 @@ import { normalizeFarsi } from '../../utils/textUtils';
 import { isAccountMigrationMissingError, requireSupabase } from './accountActionHelpers';
 import type {
   EditionHolder,
+  EditionHoldersResponse,
   LendingStatus,
   MyLibraryResponse,
   PersonalTagColor,
@@ -361,24 +362,41 @@ export async function deleteReadingList(listId: string): Promise<void> {
 export async function updateEditionLendingStatus(input: {
   editionId: string;
   lendingStatus: LendingStatus;
-  lendingNote?: string | null;
-}): Promise<{ edition_id: string; lending_status: LendingStatus; lending_note: string | null }> {
+  lendingTerms?: string | null;
+  borrowerNote?: string | null;
+  updateLendingTerms?: boolean;
+  updateBorrowerNote?: boolean;
+}): Promise<{
+  edition_id: string;
+  lending_status: LendingStatus;
+  lending_terms: string | null;
+  borrower_note: string | null;
+}> {
   const client = requireSupabase();
-  const cleanNote =
-    input.lendingStatus === 'private'
+  const updateTerms = Boolean(input.updateLendingTerms ?? input.lendingTerms !== undefined);
+  const updateBorrower = Boolean(input.updateBorrowerNote ?? input.borrowerNote !== undefined);
+  const cleanTerms =
+    input.lendingStatus === 'private' || !updateTerms
       ? null
-      : normalizeFarsi(input.lendingNote || '') || null;
+      : normalizeFarsi(input.lendingTerms || '') || null;
+  const cleanBorrowerNote =
+    input.lendingStatus !== 'lent' || !updateBorrower
+      ? null
+      : normalizeFarsi(input.borrowerNote || '') || null;
 
   const { data, error } = await client.rpc('set_edition_lending_status', {
     p_edition_id: input.editionId,
     p_lending_status: input.lendingStatus,
-    p_lending_note: cleanNote,
+    p_lending_terms: cleanTerms,
+    p_borrower_note: cleanBorrowerNote,
+    p_update_lending_terms: updateTerms,
+    p_update_borrower_note: updateBorrower,
   });
 
   if (error) {
     if (isAccountMigrationMissingError(error)) {
       throw new Error(
-        'تنظیم وضعیت امانت نیازمند اعمال آخرین مایگریشن پایگاه داده (20261221010000) است.'
+        'تنظیم وضعیت امانت نیازمند اعمال آخرین مایگریشن پایگاه داده (20261226020000) است.'
       );
     }
     throw error;
@@ -388,7 +406,8 @@ export async function updateEditionLendingStatus(input: {
     success?: boolean;
     edition_id?: string;
     lending_status?: LendingStatus;
-    lending_note?: string | null;
+    lending_terms?: string | null;
+    borrower_note?: string | null;
     error?: string;
   } | null;
 
@@ -399,12 +418,19 @@ export async function updateEditionLendingStatus(input: {
   return {
     edition_id: res.edition_id || input.editionId,
     lending_status: res.lending_status || input.lendingStatus,
-    lending_note: res.lending_note ?? null,
+    lending_terms: res.lending_terms ?? null,
+    borrower_note: res.borrower_note ?? null,
   };
 }
 
-export async function fetchEditionHolders(editionId: string): Promise<EditionHolder[]> {
-  if (!editionId) return [];
+export async function fetchEditionHolders(editionId: string): Promise<EditionHoldersResponse> {
+  const empty: EditionHoldersResponse = {
+    requires_auth: false,
+    available_count: 0,
+    lent_count: 0,
+    holders: [],
+  };
+  if (!editionId) return empty;
   const client = requireSupabase();
   const { data, error } = await client.rpc('get_edition_holders', {
     p_edition_id: editionId,
@@ -412,14 +438,36 @@ export async function fetchEditionHolders(editionId: string): Promise<EditionHol
 
   if (error) {
     if (isAccountMigrationMissingError(error)) {
-      return [];
+      return empty;
     }
     throw error;
   }
 
-  const res = data as { success?: boolean; holders?: EditionHolder[] } | null;
-  if (!res?.success || !Array.isArray(res.holders)) {
-    return [];
+  const res = data as {
+    success?: boolean;
+    requires_auth?: boolean;
+    available_count?: number;
+    lent_count?: number;
+    holders?: EditionHolder[];
+  } | null;
+  if (!res?.success) {
+    return empty;
   }
-  return res.holders;
+
+  const holders = Array.isArray(res.holders) ? res.holders : [];
+  const availableCount =
+    typeof res.available_count === 'number'
+      ? res.available_count
+      : holders.filter((h) => h.lending_status === 'available').length;
+  const lentCount =
+    typeof res.lent_count === 'number'
+      ? res.lent_count
+      : holders.filter((h) => h.lending_status === 'lent').length;
+
+  return {
+    requires_auth: Boolean(res.requires_auth),
+    available_count: availableCount,
+    lent_count: lentCount,
+    holders,
+  };
 }

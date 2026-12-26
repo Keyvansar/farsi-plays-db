@@ -45,7 +45,7 @@ export default function PlayCardHeader({ edition, work, onClick }: PlayCardHeade
               onClick={() => onClick(edition)}
               onMouseEnter={preloadPlayDetailModal}
               onFocus={preloadPlayDetailModal}
-              className="text-start cursor-pointer after:content-[''] after:absolute after:inset-0 focus-visible:outline-none"
+              className="inline-block min-h-[32px] text-start cursor-pointer after:content-[''] after:absolute after:inset-0 focus-visible:outline-none"
             >
               <span className="editorial-title-text">
                 <bdi>{edition.title_fa}</bdi>

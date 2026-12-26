@@ -189,7 +189,7 @@ export default function AdminOperationsTab({
             <p className="text-xs font-semibold text-ink shrink-0">
               اعلان‌های ناموفق یا متوقف‌شده ({formatPersianNumber(failed_notifications.length)})
             </p>
-            <span className="text-[11px] text-ink-muted leading-5">
+            <span className="text-xs text-ink-muted leading-5">
               متن پیام‌های خصوصی کاربران برای حفظ حریم خصوصی نمایش داده نمی‌شود
             </span>
           </div>
@@ -219,11 +219,11 @@ export default function AdminOperationsTab({
                       </span>
                     </div>
                     {item.last_error && (
-                      <p dir="ltr" className="text-[11px] font-mono text-danger/90 break-all">
+                      <p dir="ltr" className="text-xs font-mono text-danger/90 break-all">
                         {item.last_error}
                       </p>
                     )}
-                    <p className="text-[11px] text-ink-muted tabular-nums">
+                    <p className="text-xs text-ink-muted tabular-nums">
                       آخرین به‌روزرسانی: {new Date(item.updated_at).toLocaleString('fa-IR')}
                     </p>
                   </div>

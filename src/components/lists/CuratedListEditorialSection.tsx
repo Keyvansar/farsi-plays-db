@@ -180,7 +180,7 @@ export default function CuratedListEditorialSection({
                         <p className="text-xs sm:text-sm font-semibold text-ink truncate">
                           {ed.title_fa}
                         </p>
-                        <p className="text-[11px] text-ink-muted truncate">
+                        <p className="text-xs text-ink-muted truncate">
                           {[playwrightLabel, ed.publisher].filter(Boolean).join(' · ') || '—'}
                         </p>
                       </div>
@@ -245,7 +245,7 @@ export default function CuratedListEditorialSection({
                         setEditingNoteId(item.id);
                         setNoteDraft(item.curator_note || '');
                       }}
-                      className="px-2.5 py-1 rounded-lg border border-border bg-surface text-[11px] font-medium text-ink-muted hover:text-ink cursor-pointer"
+                      className="px-2.5 py-1 rounded-lg border border-border bg-surface text-xs font-medium text-ink-muted hover:text-ink cursor-pointer"
                     >
                       {item.curator_note ? 'ویرایش یادداشت' : 'افزودن یادداشت'}
                     </button>

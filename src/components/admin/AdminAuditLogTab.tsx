@@ -303,7 +303,7 @@ export default function AdminAuditLogTab({
                 {isExpanded && (
                   <pre
                     dir="ltr"
-                    className="mt-2 p-3 rounded-lg bg-subtle text-[11px] text-ink-muted whitespace-pre-wrap break-all leading-relaxed"
+                    className="mt-2 p-3 rounded-lg bg-subtle text-xs text-ink-muted whitespace-pre-wrap break-all leading-relaxed"
                   >
                     {JSON.stringify(
                       {

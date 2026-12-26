@@ -94,7 +94,7 @@ export default function JalaliDateInput({
             type="button"
             disabled={disabled}
             onClick={() => onChange(getTodayIsoDate())}
-            className="text-[11px] font-semibold text-accent hover:underline cursor-pointer disabled:opacity-50 px-1 py-0.5"
+            className="text-xs font-semibold text-accent hover:underline cursor-pointer disabled:opacity-50 px-1 py-0.5"
           >
             امروز
           </button>
@@ -104,7 +104,7 @@ export default function JalaliDateInput({
               disabled={disabled}
               onClick={() => onChange(null)}
               aria-label={`پاک کردن ${label}`}
-              className="inline-flex items-center gap-0.5 text-[11px] font-medium text-ink-muted hover:text-danger cursor-pointer disabled:opacity-50 px-1 py-0.5"
+              className="inline-flex items-center gap-0.5 text-xs font-medium text-ink-muted hover:text-danger cursor-pointer disabled:opacity-50 px-1 py-0.5"
             >
               <X className="w-3 h-3" strokeWidth={2} aria-hidden="true" />
               <span>پاک</span>

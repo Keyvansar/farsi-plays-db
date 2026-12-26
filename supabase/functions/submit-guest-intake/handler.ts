@@ -15,7 +15,7 @@ export const ALLOWED_GUEST_ACTION_TYPES = [
 
 export type GuestActionType = (typeof ALLOWED_GUEST_ACTION_TYPES)[number];
 
-export const MAX_GUEST_PAYLOAD_BYTES = 65_536;
+export const MAX_GUEST_PAYLOAD_BYTES = 32_768;
 export const DUPLICATE_WINDOW_SECONDS = 60;
 
 export const GUEST_RATE_LIMITS = {

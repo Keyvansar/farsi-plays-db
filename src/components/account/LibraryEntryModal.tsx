@@ -65,7 +65,7 @@ export default function LibraryEntryModal({
       removedSuccessMessage="اثر از کتابخانهٔ شخصی شما حذف شد."
       saveErrorFallback="خطا در ذخیرهٔ اطلاعات کتابخانه"
       removeErrorFallback="خطا در حذف از کتابخانه"
-      onPersist={async ({ lendingStatus, lendingNote, ...entryPayload }) => {
+      onPersist={async ({ lendingStatus, lendingTerms, borrowerNote, ...entryPayload }) => {
         const res = await upsertLibraryEntry({
           editionId,
           ...entryPayload,
@@ -73,19 +73,26 @@ export default function LibraryEntryModal({
         });
 
         const prevStatus = initialEntry?.lending_status ?? 'private';
-        const prevNote = initialEntry?.lending_note ?? null;
-        const nextNote = lendingStatus === 'private' ? null : lendingNote;
+        const prevTerms = initialEntry?.lending_terms ?? null;
+        const prevBorrowerNote = initialEntry?.borrower_note ?? null;
+        const nextTerms = lendingStatus === 'private' ? null : lendingTerms;
+        const nextBorrowerNote = lendingStatus === 'lent' ? borrowerNote : null;
+        const termsChanged = nextTerms !== prevTerms;
+        const borrowerNoteChanged = nextBorrowerNote !== prevBorrowerNote;
         const lendingChanged =
           !res.removed &&
           entryPayload.isOwned &&
-          (lendingStatus !== prevStatus || nextNote !== prevNote);
+          (lendingStatus !== prevStatus || termsChanged || borrowerNoteChanged);
 
         if (lendingChanged) {
           try {
             await updateEditionLendingStatus({
               editionId,
               lendingStatus,
-              lendingNote: nextNote,
+              lendingTerms: nextTerms,
+              borrowerNote: nextBorrowerNote,
+              updateLendingTerms: lendingStatus === 'available' || termsChanged,
+              updateBorrowerNote: lendingStatus === 'lent' || borrowerNoteChanged,
             });
           } catch (err) {
             // Library row was already persisted above — refresh UI state before surfacing the partial error.

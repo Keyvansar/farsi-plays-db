@@ -31,10 +31,10 @@ export function SearchBarForm({
         e.preventDefault();
         onSubmit();
       }}
-      className="surface-card p-2.5 sm:p-4 rounded-xl flex flex-row items-center gap-2 sm:gap-3 mb-3 sm:mb-5"
+      className="surface-card p-2 sm:p-4 rounded-xl flex flex-row items-center gap-1.5 sm:gap-3 mb-2 sm:mb-5"
     >
       {!isProductionsView && (
-        <div className="w-[106px] sm:w-36 shrink-0">
+        <div className="w-[114px] sm:w-36 shrink-0">
           <label htmlFor="search-scope" className="sr-only">
             محدودهٔ جست‌وجو
           </label>
@@ -42,7 +42,7 @@ export function SearchBarForm({
             id="search-scope"
             value={searchScope}
             onChange={(e) => onSearchScopeChange(e.target.value as SearchScope)}
-            className="w-full min-h-[44px] ps-2.5 sm:ps-3 py-2 border border-border-strong rounded-xl text-xs sm:text-sm bg-surface text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+            className="w-full min-h-[40px] sm:min-h-[44px] ps-2.5 sm:ps-3 py-1.5 sm:py-2 border border-border-strong rounded-xl text-xs sm:text-sm bg-surface text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           >
             <option value="all">همه فیلدها</option>
             <option value="title">عنوان</option>
@@ -150,14 +150,14 @@ export function MobileFiltersAccordion({
   viewMode,
 }: MobileFiltersAccordionProps) {
   return (
-    <div className="lg:hidden mb-3">
+    <div className="lg:hidden mb-2">
       <div className="surface-card rounded-xl overflow-hidden">
         <button
           type="button"
           aria-expanded={open}
           aria-controls="mobile-filters-panel"
           onClick={onToggle}
-          className="w-full min-h-[42px] px-3.5 py-2 cursor-pointer font-semibold text-sm text-ink flex items-center justify-between hover:bg-subtle/60 transition-colors duration-150"
+          className="w-full min-h-[40px] px-3 py-1.5 cursor-pointer font-semibold text-sm text-ink flex items-center justify-between hover:bg-subtle/60 transition-colors duration-150"
         >
           <span className="inline-flex items-center gap-2">
             <SlidersHorizontal className="w-4 h-4 text-accent" strokeWidth={1.75} aria-hidden="true" />

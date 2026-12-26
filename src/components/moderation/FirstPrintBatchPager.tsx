@@ -65,7 +65,7 @@ export default function FirstPrintBatchPager({
         </button>
 
         {!compact && totalPages > 2 && (
-          <label className="inline-flex items-center gap-1 text-[11px] text-ink-muted px-1">
+          <label className="inline-flex items-center gap-1 text-xs text-ink-muted px-1">
             <span>برو به</span>
             <input
               type="text"

@@ -319,7 +319,7 @@ export default class ErrorBoundary extends React.Component<
               </summary>
               <div
                 dir="ltr"
-                className="mt-2 p-3 rounded-lg bg-subtle border border-border text-left text-[11px] font-mono text-ink-muted space-y-1.5 max-h-48 overflow-auto"
+                className="mt-2 p-3 rounded-lg bg-subtle border border-border text-left text-xs font-mono text-ink-muted space-y-1.5 max-h-48 overflow-auto"
               >
                 <div className="text-ink font-semibold break-words">
                   {error?.name || 'Error'}: {error?.message || 'Unknown error'}

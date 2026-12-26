@@ -248,7 +248,7 @@ export default function OwnerUnproducedPlayEditModal({
                 <p className="text-xs font-semibold text-ink truncate" dir="auto">
                   فایل جدید: {newSampleFile.name}
                 </p>
-                <p className="text-[11px] text-ink-muted tabular-nums">
+                <p className="text-xs text-ink-muted tabular-nums">
                   {formatFileSizeKb(newSampleFile.size)}
                 </p>
               </div>

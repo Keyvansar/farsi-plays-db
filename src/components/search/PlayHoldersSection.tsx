@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useState } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Clock, Handshake, MapPin, ShieldCheck } from 'lucide-react';
+import { Clock, Handshake, Lock, MapPin, ShieldCheck } from 'lucide-react';
 import { useEditionHolders, useMyContactRequests } from '../../hooks/useUserAccount';
 import { getLendingStatusLabel } from '../../constants/editionConstants';
 import { formatPersianNumber } from '../../utils/bilingual';
@@ -23,17 +23,75 @@ export default function PlayHoldersSection({
   const inRouter = useInRouterContext();
   const queryClient = useQueryClient();
   const [selectedHolder, setSelectedHolder] = useState<EditionHolder | null>(null);
-  const { data: holders = [] } = useEditionHolders(edition.id, user?.id ?? null, Boolean(edition.id));
+  const { data: holdersData } = useEditionHolders(
+    edition.id,
+    user?.id ?? null,
+    Boolean(edition.id)
+  );
+
+  const holders = holdersData?.holders ?? [];
+  const availableCount = holdersData?.available_count ?? 0;
+  const lentCount = holdersData?.lent_count ?? 0;
+  const totalCount = availableCount + lentCount;
+  const isGuestView = Boolean(holdersData?.requires_auth || !user?.id);
+
   const { data: contactRequests } = useMyContactRequests(
     user?.id ?? null,
     Boolean(user?.id && holders.some((h) => !h.is_self && h.lending_status === 'available'))
   );
 
-  if (holders.length === 0) {
+  if (totalCount === 0 && holders.length === 0) {
     return null;
   }
 
-  const availableCount = holders.filter((h) => h.lending_status === 'available').length;
+  // Signed-out visitors see aggregate availability counts + sign-in CTA only (zero member PII)
+  if (isGuestView) {
+    return (
+      <section
+        className="pt-4 border-t border-border space-y-3"
+        aria-labelledby="play-holders-heading"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3
+            id="play-holders-heading"
+            className="text-sm font-bold text-ink flex items-center gap-2"
+          >
+            <Handshake className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>
+              {availableCount > 0 ? 'نسخه‌های در دسترس برای امانت' : 'نسخه‌های ثبت‌شده برای امانت'}
+            </span>
+          </h3>
+        </div>
+
+        <div className="rounded-xl border border-border bg-subtle/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <p className="text-sm font-semibold text-ink tabular-nums">
+              {formatPersianNumber(totalCount)} نسخه از این نمایشنامه برای امانت ثبت شده
+              {availableCount > 0
+                ? ` (${formatPersianNumber(availableCount)} نسخه موجود)`
+                : ' (همگی فعلاً در دست امانت)'}
+            </p>
+            <p className="text-xs text-ink-muted leading-relaxed flex items-center gap-1.5">
+              <Lock className="w-3.5 h-3.5 shrink-0 text-ink-muted" strokeWidth={1.75} aria-hidden="true" />
+              <span>
+                برای حفظ حریم خصوصی اعضا، نام نمایشی، شهر و شرایط امانت دارندگان فقط به کاربران واردشده نمایش داده می‌شود.
+              </span>
+            </p>
+          </div>
+
+          {inRouter && (
+            <Link
+              to="/login"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-[38px] px-4 py-2 rounded-lg bg-accent text-accent-fg hover:bg-accent-hover text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+            >
+              <span>ورود برای مشاهدهٔ دارندگان</span>
+            </Link>
+          )}
+        </div>
+      </section>
+    );
+  }
+
   const isEmailConfirmed = Boolean(user?.id && user?.email_confirmed_at);
   const hasPendingBorrowForEdition = Boolean(
     contactRequests?.outgoing?.some(
@@ -100,9 +158,9 @@ export default function PlayHoldersSection({
                   )}
                 </div>
 
-                {holder.lending_note && (
+                {isAvailable && holder.lending_terms && (
                   <p className="text-xs text-ink-muted leading-relaxed">
-                    <bdi>{holder.lending_note}</bdi>
+                    <bdi>{holder.lending_terms}</bdi>
                   </p>
                 )}
               </div>
@@ -180,7 +238,7 @@ export default function PlayHoldersSection({
         })}
       </ul>
 
-      <p className="text-[11px] text-ink-muted flex items-center gap-1.5">
+      <p className="text-xs text-ink-muted flex items-center gap-1.5">
         <ShieldCheck className="w-3.5 h-3.5 text-success shrink-0" strokeWidth={1.75} aria-hidden="true" />
         <span>فقط اعضایی که گزینهٔ اشتراک‌گذاری را فعال کرده‌اند اینجا دیده می‌شوند؛ ایمیل و شمارهٔ تماس هرگز نمایش داده نمی‌شود.</span>
       </p>

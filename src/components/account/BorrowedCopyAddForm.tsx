@@ -143,7 +143,7 @@ export default function BorrowedCopyAddForm({
               className="w-full min-h-[40px] px-2.5 py-1.5 rounded-lg border border-border-strong bg-surface text-xs text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
             />
             {borrowedAtDraft && (
-              <p className="text-[11px] text-ink-muted mt-1 tabular-nums">
+              <p className="text-xs text-ink-muted mt-1 tabular-nums">
                 {formatJalaliDate(borrowedAtDraft, 'long')}
               </p>
             )}
@@ -165,7 +165,7 @@ export default function BorrowedCopyAddForm({
               className="w-full min-h-[40px] px-2.5 py-1.5 rounded-lg border border-border-strong bg-surface text-xs text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
             />
             {dueDateDraft && (
-              <p className="text-[11px] text-ink-muted mt-1 tabular-nums">
+              <p className="text-xs text-ink-muted mt-1 tabular-nums">
                 {formatJalaliDate(dueDateDraft, 'long')}
               </p>
             )}

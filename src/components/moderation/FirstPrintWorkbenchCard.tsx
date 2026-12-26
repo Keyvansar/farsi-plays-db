@@ -190,7 +190,7 @@ export default function FirstPrintWorkbenchCard({
                   {' · '}
                   <bdi
                     dir="ltr"
-                    className={`font-mono text-[11px] ${isbnWarning ? 'text-warning font-semibold' : ''}`}
+                    className={`font-mono text-xs ${isbnWarning ? 'text-warning font-semibold' : ''}`}
                   >
                     {item.isbn}
                   </bdi>
@@ -335,7 +335,7 @@ export default function FirstPrintWorkbenchCard({
 
         {/* Inline Rejection Reason Selector (quiet, unboxed links when rejected) */}
         {item.decision === 'rejected' && (
-          <div className="pt-2 border-t border-border/60 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px]">
+          <div className="pt-2 border-t border-border/60 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
             <span className="text-ink-muted">دلیل رد (اختیاری):</span>
             {REJECTION_REASONS.map((reason) => {
               const selected = item.rejectionReason === reason;

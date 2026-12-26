@@ -139,7 +139,7 @@ export default function DetailsGuideStage({
           <div className="collapsible-panel" data-open={cardExpanded ? 'true' : 'false'}>
             <div className="collapsible-panel-inner">
               <div className="collapsible-panel-body border-t border-border bg-subtle/50 dark:bg-canvas/60 p-3.5 space-y-2">
-                <div className="text-[11px] font-semibold text-ink-muted">
+                <div className="text-xs font-semibold text-ink-muted">
                   نسخه‌ها و چاپ‌های واقعی پیوندخورده به این اثر
                 </div>
                 {editionsList.length > 0 ? (
@@ -226,7 +226,7 @@ export default function DetailsGuideStage({
               <BookOpen className="w-4 h-4" strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <div className="text-[11px] text-ink-muted">کتاب مجموعه نمایشنامه (آنتولوژی)</div>
+              <div className="text-xs text-ink-muted">کتاب مجموعه نمایشنامه (آنتولوژی)</div>
               <h3 className="text-sm font-extrabold text-ink mt-0.5">
                 <Link to={`/book/${anthology.id}`} className="hover:text-accent transition-colors">
                   {anthology.title_fa}
@@ -240,7 +240,7 @@ export default function DetailsGuideStage({
 
           {bookPlays.length > 0 && (
             <div className="pt-2.5 border-t border-border/70 space-y-1.5">
-              <div className="text-[11px] font-semibold text-ink-muted">
+              <div className="text-xs font-semibold text-ink-muted">
                 آثار مندرج در این جلد ({formatPersianNumber(anthology.play_count || bookPlays.length)} نمایشنامه):
               </div>
               {bookPlays.map((item, idx) => {
@@ -271,7 +271,7 @@ export default function DetailsGuideStage({
           )}
 
           <div className="pt-2 border-t border-border/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <p className="text-[11px] text-ink-muted leading-6">{citationText}</p>
+            <p className="text-xs text-ink-muted leading-6">{citationText}</p>
             <button
               type="button"
               onClick={() => {

@@ -235,25 +235,25 @@ export default function TaxonomyModerationTab() {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-border rounded-xl border border-border overflow-hidden">
         <div className="bg-surface p-3.5">
           <div className="text-xs text-ink-muted">کل برچسب‌ها</div>
-          <div className="mt-1 text-xl font-bold text-ink tabular-nums">
+          <div className="mt-1 text-xl font-bold text-ink">
             {formatPersianNumber(summary.total)}
           </div>
         </div>
         <div className="bg-surface p-3.5">
           <div className="text-xs text-ink-muted">استاندارد و تأییدشده</div>
-          <div className="mt-1 text-xl font-bold text-success tabular-nums">
+          <div className="mt-1 text-xl font-bold text-success">
             {formatPersianNumber(summary.approved)}
           </div>
         </div>
         <div className="bg-surface p-3.5">
           <div className="text-xs text-ink-muted">در انتظار تأیید</div>
-          <div className="mt-1 text-xl font-bold text-warning tabular-nums">
+          <div className="mt-1 text-xl font-bold text-warning">
             {formatPersianNumber(summary.pending)}
           </div>
         </div>
         <div className="bg-surface p-3.5">
           <div className="text-xs text-ink-muted">نیازمند دسته‌بندی</div>
-          <div className="mt-1 text-xl font-bold text-accent tabular-nums">
+          <div className="mt-1 text-xl font-bold text-accent">
             {formatPersianNumber(summary.uncategorized)}
           </div>
         </div>

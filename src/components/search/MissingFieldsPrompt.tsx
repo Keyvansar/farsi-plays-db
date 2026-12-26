@@ -49,7 +49,7 @@ export default function MissingFieldsPrompt({
         >
           <FilePlus2 className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
           <span>تکمیل اطلاعات</span>
-          <span className="text-[11px] font-medium text-ink-muted tabular-nums">
+          <span className="text-xs font-medium text-ink-muted tabular-nums">
             ({formatPersianNumber(missingFields.length)} مورد خالی)
           </span>
           <ChevronDown
@@ -97,7 +97,7 @@ export default function MissingFieldsPrompt({
 
           {!onOpenDirectEdit && onCorrectExisting && (
             <div className="pt-2.5 border-t border-border/70 flex items-center justify-between gap-2 flex-wrap">
-              <span className="text-[11px] text-ink-muted">
+              <span className="text-xs text-ink-muted">
                 موردی در اطلاعات ثبت‌شده نادرست است؟
               </span>
               <button

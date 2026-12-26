@@ -130,7 +130,7 @@ export default function SearchResults({
                   >
                     <bdi>{item.suggestion}</bdi>
                     {catLabel && (
-                      <span className="text-[11px] font-medium text-ink-muted px-1.5 py-0.5 rounded-md bg-subtle">
+                      <span className="text-xs font-medium text-ink-muted px-1.5 py-0.5 rounded-md bg-subtle">
                         {catLabel}
                       </span>
                     )}

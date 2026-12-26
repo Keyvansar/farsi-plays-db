@@ -107,10 +107,10 @@ export function LibraryKpiStrip({
           <span className="text-xs font-medium text-ink-muted">نمایشنامه‌های خوانده‌شده</span>
           <CheckCircle2 className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
         </div>
-        <p className="text-xl sm:text-2xl font-extrabold text-ink tabular-nums min-w-0 break-words">
+        <p className="text-xl sm:text-2xl font-extrabold text-ink min-w-0 break-words">
           {formatPersianNumber(totals.playsRead)}
         </p>
-        <p className="text-[11px] text-ink-muted tabular-nums">
+        <p className="text-xs text-ink-muted tabular-nums">
           {totals.currentlyReading > 0
             ? `در حال خواندن: ${formatPersianNumber(totals.currentlyReading)} متن`
             : scopeLabel}
@@ -122,10 +122,10 @@ export function LibraryKpiStrip({
           <span className="text-xs font-medium text-ink-muted">صفحات خوانده‌شده</span>
           <BookOpen className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
         </div>
-        <p className="text-xl sm:text-2xl font-extrabold text-ink tabular-nums min-w-0 break-words">
+        <p className="text-xl sm:text-2xl font-extrabold text-ink min-w-0 break-words">
           {formatPersianNumber(totals.pagesRead)}
         </p>
-        <p className="text-[11px] text-ink-muted tabular-nums">
+        <p className="text-xs text-ink-muted tabular-nums">
           {totals.avgPagesPerPlay !== null
             ? `میانگین ${formatPersianNumber(totals.avgPagesPerPlay)} صفحه در هر متن`
             : 'بر اساس نسخه‌های دارای تعداد صفحه'}
@@ -137,7 +137,7 @@ export function LibraryKpiStrip({
           <span className="text-xs font-medium text-ink-muted">میانگین مطالعهٔ ماهانه</span>
           <TrendingUp className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
         </div>
-        <p className="text-xl sm:text-2xl font-extrabold text-ink tabular-nums min-w-0 break-words">
+        <p className="text-xl sm:text-2xl font-extrabold text-ink min-w-0 break-words">
           {totals.playsPerMonthAvg !== null ? formatPersianNumber(totals.playsPerMonthAvg) : '۰'}
         </p>
         <p
@@ -146,7 +146,7 @@ export function LibraryKpiStrip({
               ? `پرمطالعه‌ترین ماه: ${totals.busiestMonth.label} (${formatPersianNumber(totals.busiestMonth.plays)})`
               : undefined
           }
-          className="text-[11px] text-ink-muted tabular-nums truncate"
+          className="text-xs text-ink-muted tabular-nums truncate"
         >
           {totals.busiestMonth
             ? `پرمطالعه‌ترین ماه: ${totals.busiestMonth.label} (${formatPersianNumber(totals.busiestMonth.plays)})`
@@ -161,10 +161,10 @@ export function LibraryKpiStrip({
           <span className="text-xs font-medium text-ink-muted">تنوع مطالعاتی</span>
           <Feather className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
         </div>
-        <p className="text-xl sm:text-2xl font-extrabold text-ink tabular-nums min-w-0 break-words">
+        <p className="text-xl sm:text-2xl font-extrabold text-ink min-w-0 break-words">
           {formatPersianNumber(totals.uniquePlaywrights)}
         </p>
-        <p className="text-[11px] text-ink-muted tabular-nums">
+        <p className="text-xs text-ink-muted tabular-nums">
           نویسندهٔ یکتا · {formatPersianNumber(totals.uniqueLanguages)} زبان
         </p>
       </div>
@@ -227,7 +227,7 @@ export function LibraryActivityCharts({
               </span>
             </h3>
             {typeof selectedYear === 'number' && (
-              <p className="text-[11px] text-ink-muted mt-0.5 print:hidden">
+              <p className="text-xs text-ink-muted mt-0.5 print:hidden">
                 برای مشاهدهٔ فهرست متون هر ماه در دفترچهٔ زمانی، روی ستون آن کلیک کنید.
               </p>
             )}
@@ -236,7 +236,7 @@ export function LibraryActivityCharts({
           <div
             role="group"
             aria-label="واحد نمودار"
-            className="inline-flex items-center rounded-lg bg-subtle p-0.5 text-[11px] font-semibold print:hidden"
+            className="inline-flex items-center rounded-lg bg-subtle p-0.5 text-xs font-semibold print:hidden"
           >
             <button
               type="button"
@@ -284,7 +284,7 @@ export function LibraryActivityCharts({
                   clickable ? 'cursor-pointer hover:bg-subtle/70' : 'cursor-default'
                 } ${isHighlighted ? 'bg-accent-soft/60' : ''}`}
               >
-                <span className="text-[11px] font-bold text-ink tabular-nums min-h-[16px]">
+                <span className="text-xs font-bold text-ink tabular-nums min-h-[16px]">
                   {val > 0 ? formatPersianNumber(val) : ''}
                 </span>
                 <div className="w-full max-w-[26px] h-28 rounded-t-md bg-subtle/80 flex items-end overflow-hidden">
@@ -295,7 +295,7 @@ export function LibraryActivityCharts({
                     style={{ height: `${heightPct}%` }}
                   />
                 </div>
-                <span className="text-[11px] font-medium text-ink-muted truncate max-w-full">
+                <span className="text-xs font-medium text-ink-muted truncate max-w-full">
                   {pt.label}
                 </span>
               </button>

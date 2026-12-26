@@ -253,7 +253,7 @@ export default function AutocompleteSelect({
                       e.stopPropagation();
                       removeChip(val);
                     }}
-                    className="p-0.5 shrink-0 rounded-full text-accent hover:bg-accent/15 inline-flex items-center justify-center cursor-pointer transition-colors"
+                    className="w-6 h-6 shrink-0 rounded-full text-accent hover:bg-accent/15 inline-flex items-center justify-center cursor-pointer transition-colors"
                     aria-label={`حذف ${displayLabel}`}
                   >
                     <X className="w-3 h-3" strokeWidth={2.25} aria-hidden="true" />
@@ -283,7 +283,7 @@ export default function AutocompleteSelect({
               onFocus={handleFocus}
               onKeyDown={handleKeyDown}
               placeholder={selectedValues.length === 0 ? placeholder : ''}
-              className="flex-1 min-w-[80px] outline-none focus:outline-none focus-visible:outline-none bg-transparent text-sm text-ink text-start placeholder:text-ink-muted py-1"
+              className="flex-1 min-w-[80px] min-h-[32px] outline-none focus:outline-none focus-visible:outline-none bg-transparent text-sm text-ink text-start placeholder:text-ink-muted py-1"
               aria-label={label}
               autoComplete="off"
             />

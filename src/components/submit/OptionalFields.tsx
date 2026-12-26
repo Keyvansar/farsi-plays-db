@@ -23,7 +23,7 @@ function SectionHeading({ number, title }: { number: string; title: string }) {
     <div className="flex items-center gap-2 text-accent font-bold text-xs">
       <span
         aria-hidden="true"
-        className="w-5 h-5 rounded-full bg-accent-soft text-accent inline-flex items-center justify-center text-[11px] font-bold shrink-0"
+        className="w-5 h-5 rounded-full bg-accent-soft text-accent inline-flex items-center justify-center text-xs font-bold shrink-0"
       >
         {number}
       </span>

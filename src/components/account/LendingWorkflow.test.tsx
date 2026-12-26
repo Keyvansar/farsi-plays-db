@@ -35,7 +35,8 @@ const OWNED_ENTRY: UserLibraryEntry = {
   reading_status: 'read',
   is_owned: true,
   lending_status: 'private',
-  lending_note: null,
+  lending_terms: null,
+  borrower_note: null,
   personal_note: null,
   created_at: '2026-12-01T00:00:00Z',
   updated_at: '2026-12-01T00:00:00Z',
@@ -76,7 +77,8 @@ describe('Lending UI workflow', () => {
     mockUpdateEditionLendingStatus.mockResolvedValue({
       edition_id: 'ed-1',
       lending_status: 'available',
-      lending_note: 'فقط تهران',
+      lending_terms: 'فقط تهران',
+      borrower_note: null,
     });
 
     const onClose = vi.fn();
@@ -101,11 +103,12 @@ describe('Lending UI workflow', () => {
       'aria-checked',
       'true'
     );
+    expect(screen.getByLabelText(/یادداشت خصوصی امانت‌گیرنده/)).toBeInTheDocument();
     fireEvent.click(availableRadio);
     expect(
-      screen.getByText(/نام نمایشی، شهر و یادداشت امانت شما در صفحهٔ نمایشنامه نمایش داده می‌شود/)
+      screen.getByText(/نام نمایشی و شهر شما فقط به اعضای واردشده نمایش داده می‌شود/)
     ).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText(/یادداشت شرایط امانت/), {
+    fireEvent.change(screen.getByLabelText(/شرایط امانت/), {
       target: { value: 'فقط تهران' },
     });
     expect(screen.getByText('۹ / ۳۰۰')).toBeInTheDocument();
@@ -117,13 +120,16 @@ describe('Lending UI workflow', () => {
       expect(mockUpdateEditionLendingStatus).toHaveBeenCalledWith({
         editionId: 'ed-1',
         lendingStatus: 'available',
-        lendingNote: 'فقط تهران',
+        lendingTerms: 'فقط تهران',
+        borrowerNote: null,
+        updateLendingTerms: true,
+        updateBorrowerNote: false,
       });
       expect(onClose).toHaveBeenCalled();
     });
   });
 
-  it('preserves lending status and note when ownership is unchecked and rechecked', () => {
+  it('preserves lending status and terms when ownership is unchecked and rechecked', () => {
     renderWithQuery(
       <LibraryEntryModal
         userId="u-1"
@@ -136,7 +142,7 @@ describe('Lending UI workflow', () => {
     );
 
     fireEvent.click(screen.getByRole('radio', { name: 'موجود برای امانت' }));
-    fireEvent.change(screen.getByLabelText(/یادداشت شرایط امانت/), {
+    fireEvent.change(screen.getByLabelText(/شرایط امانت/), {
       target: { value: 'تحویل در انقلاب' },
     });
 
@@ -149,7 +155,7 @@ describe('Lending UI workflow', () => {
       'aria-checked',
       'true'
     );
-    expect(screen.getByLabelText(/یادداشت شرایط امانت/)).toHaveValue('تحویل در انقلاب');
+    expect(screen.getByLabelText(/شرایط امانت/)).toHaveValue('تحویل در انقلاب');
   });
 
   it('surfaces an explicit partial-save error when lending status update fails', async () => {
@@ -226,7 +232,8 @@ describe('Lending UI workflow', () => {
     mockUpdateEditionLendingStatus.mockResolvedValue({
       edition_id: 'ed-77',
       lending_status: 'lent',
-      lending_note: null,
+      lending_terms: null,
+      borrower_note: null,
     });
 
     renderWithQuery(<ContactRequestsSection userId="u-1" />);

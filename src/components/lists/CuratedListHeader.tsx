@@ -78,7 +78,7 @@ export default function CuratedListHeader({
               )}
             </span>
             {!list.is_published && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-warning-soft text-warning text-[11px]">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-warning-soft text-warning text-xs">
                 <EyeOff className="w-3 h-3" aria-hidden="true" />
                 <span>پیش‌نویس</span>
               </span>

@@ -289,7 +289,7 @@ export default function StatsView() {
                   </div>
                   <p
                     title={formattedValue}
-                    className="text-xl sm:text-2xl font-extrabold text-ink tabular-nums min-w-0 break-words"
+                    className="text-xl sm:text-2xl font-extrabold text-ink min-w-0 break-words"
                   >
                     {formattedValue}
                   </p>

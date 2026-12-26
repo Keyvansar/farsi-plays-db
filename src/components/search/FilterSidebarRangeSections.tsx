@@ -56,7 +56,7 @@ export function FilterCastSizeSection({
                 ...(!prev.monologueOnly ? { castMin: '', castMax: '' } : {}),
               }))
             }
-            className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
+            className={`min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
               filters.monologueOnly
                 ? 'bg-accent text-accent-fg border-accent'
                 : 'bg-surface text-ink-muted border-border hover:border-border-strong hover:text-ink'
@@ -86,7 +86,7 @@ export function FilterCastSizeSection({
                     castMax: isActive ? '' : preset.max,
                   }))
                 }
-                className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
+                className={`min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
                   isActive
                     ? 'bg-accent text-accent-fg border-accent'
                     : 'bg-surface text-ink-muted border-border hover:border-border-strong hover:text-ink'
@@ -268,7 +268,7 @@ export function FilterDurationAndPagesSection({
                           : { ...prev, durationMin: preset.min, durationMax: preset.max }
                       )
                     }
-                    className={`px-2 py-1 rounded-md text-xs font-medium border transition-colors duration-150 cursor-pointer ${
+                    className={`min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors duration-150 cursor-pointer ${
                       active
                         ? 'bg-accent text-accent-fg border-accent'
                         : 'bg-subtle text-ink-muted border-border hover:text-ink'
@@ -329,7 +329,7 @@ export function FilterDurationAndPagesSection({
                     type="button"
                     onClick={() => toggleAgeGroup(opt.value)}
                     aria-pressed={active}
-                    className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-150 cursor-pointer ${
+                    className={`min-h-[36px] px-3 py-1.5 rounded-full text-xs font-medium border transition-colors duration-150 cursor-pointer ${
                       active
                         ? 'bg-accent text-accent-fg border-accent'
                         : 'bg-surface text-ink-muted border-border hover:border-border-strong hover:text-ink'
@@ -406,7 +406,7 @@ export function FilterYearRangesSection({
                             : prev.writtenYearMax,
                       }))
                     }
-                    className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors duration-150 cursor-pointer ${
+                    className={`min-h-[36px] px-2.5 py-1 rounded-md text-xs font-semibold transition-colors duration-150 cursor-pointer ${
                       active
                         ? 'bg-surface text-accent shadow-xs'
                         : 'text-ink-muted hover:text-ink'
@@ -441,7 +441,7 @@ export function FilterYearRangesSection({
               className={NUM_INPUT_CLASS}
             />
           </div>
-          <p className="text-[11px] text-ink-muted leading-relaxed">
+          <p className="text-xs text-ink-muted leading-relaxed">
             آثار شمسی و میلادی روی خط زمانی واحد مقایسه می‌شوند.
           </p>
         </fieldset>

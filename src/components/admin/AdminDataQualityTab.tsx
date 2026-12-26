@@ -188,7 +188,7 @@ export default function AdminDataQualityTab({
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-border border border-border rounded-xl overflow-hidden">
         <div className="bg-surface p-4 space-y-1">
           <p className="text-xs text-ink-muted">آثار / نمایشنامه‌ها</p>
-          <p className="text-xl font-bold text-ink tabular-nums">
+          <p className="text-xl font-bold text-ink">
             {formatPersianNumber(data.totals.works)}
           </p>
           <p className="text-xs text-ink-muted tabular-nums">
@@ -197,7 +197,7 @@ export default function AdminDataQualityTab({
         </div>
         <div className="bg-surface p-4 space-y-1">
           <p className="text-xs text-ink-muted">کتاب‌ها و مجموعه‌ها</p>
-          <p className="text-xl font-bold text-ink tabular-nums">
+          <p className="text-xl font-bold text-ink">
             {formatPersianNumber(data.totals.books)}
           </p>
           <p className="text-xs text-ink-muted tabular-nums">
@@ -206,7 +206,7 @@ export default function AdminDataQualityTab({
         </div>
         <div className="bg-surface p-4 space-y-1">
           <p className="text-xs text-ink-muted">اعضای ثبت‌نام‌شده</p>
-          <p className="text-xl font-bold text-ink tabular-nums">
+          <p className="text-xl font-bold text-ink">
             {formatPersianNumber(data.totals.users)}
           </p>
           <p className="text-xs text-ink-muted tabular-nums">
@@ -215,7 +215,7 @@ export default function AdminDataQualityTab({
         </div>
         <div className="bg-surface p-4 space-y-1">
           <p className="text-xs text-ink-muted">صف بررسی فعلی</p>
-          <p className={`text-xl font-bold tabular-nums ${data.queue.pending_submissions > 0 ? 'text-accent' : 'text-ink'}`}>
+          <p className={`text-xl font-bold ${data.queue.pending_submissions > 0 ? 'text-accent' : 'text-ink'}`}>
             {formatPersianNumber(data.queue.pending_submissions)}
           </p>
           <p className="text-xs text-ink-muted tabular-nums">

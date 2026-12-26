@@ -209,7 +209,7 @@ export default function AccountView({ user, onThemeApplied }: AccountViewProps) 
               <Icon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
               <span>{item.label}</span>
               {typeof item.count === 'number' && item.count > 0 && (
-                <span className="text-[11px] opacity-80">({formatPersianNumber(item.count)})</span>
+                <span className="text-xs opacity-80">({formatPersianNumber(item.count)})</span>
               )}
             </button>
           );

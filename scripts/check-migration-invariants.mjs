@@ -885,10 +885,29 @@ const RPC_INVARIANTS = [
     fn: 'record_edition_interaction',
     rules: [
       { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'authenticated caller required', pattern: /v_user_id\s*:=\s*auth\.uid\(\)[\s\S]*?IF\s+v_user_id\s+IS\s+NULL\s+THEN\s+RETURN\s+false/i },
+      { label: 'user suspension guard', pattern: /is_user_suspended\(v_user_id\)/i },
       { label: 'public edition visibility guard', pattern: /is_edition_publicly_visible/i },
       { label: 'advisory-lock rate limiting', pattern: /pg_advisory_xact_lock\(/i },
       { label: 'authenticated higher weighting', pattern: /is_email_confirmed\(\)/i },
       { label: 'aggregate popularity counter upsert', pattern: /edition_popularity_metrics[\s\S]*?view_count\s*\+\s*v_weight/i },
+    ],
+  },
+  {
+    fn: 'get_edition_holders',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'guest count-only branch (no PII for anon)', pattern: /IF\s+v_viewer_id\s+IS\s+NULL\s+THEN[\s\S]*?'requires_auth',\s*true[\s\S]*?'holders',\s*'(\[\])'::json/i },
+      { label: 'lending_terms exposed only on available copies', pattern: /WHEN\s+le\.lending_status\s*=\s*'available'\s+THEN\s+NULLIF\(btrim\(le\.lending_terms\)/i },
+    ],
+  },
+  {
+    fn: 'set_edition_lending_status',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'user suspension guard', pattern: /is_user_suspended\(v_user_id\)/i },
+      { label: 'FOR UPDATE row lock', pattern: /\bFOR\s+UPDATE\b/i },
+      { label: 'private borrower_note cleared on return', pattern: /IF\s+v_status\s*=\s*'available'\s+THEN[\s\S]*?v_borrower_note\s*:=\s*NULL/i },
     ],
   },
   {

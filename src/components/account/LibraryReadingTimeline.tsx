@@ -102,7 +102,7 @@ export default function LibraryReadingTimeline({
                             <p className="text-xs text-ink-muted tabular-nums">{meta.join(' · ')}</p>
                           )}
                           {dateTextParts.length > 0 && (
-                            <p className="text-[11px] text-accent font-medium tabular-nums">
+                            <p className="text-xs text-accent font-medium tabular-nums">
                               {dateTextParts.join(' · ')}
                             </p>
                           )}
@@ -112,7 +112,7 @@ export default function LibraryReadingTimeline({
                           <button
                             type="button"
                             onClick={() => onEditEntry(ownerEntry)}
-                            className="self-start sm:self-center min-h-[34px] px-2.5 py-1 rounded-lg border border-border bg-surface hover:border-accent hover:text-accent text-[11px] font-semibold text-ink-muted inline-flex items-center gap-1 cursor-pointer shrink-0 print:hidden"
+                            className="self-start sm:self-center min-h-[34px] px-2.5 py-1 rounded-lg border border-border bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink-muted inline-flex items-center gap-1 cursor-pointer shrink-0 print:hidden"
                           >
                             <Pencil className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />
                             <span>ویرایش تاریخ</span>
@@ -162,7 +162,7 @@ export default function LibraryReadingTimeline({
                         <button
                           type="button"
                           onClick={() => onEditEntry(ownerEntry)}
-                          className="min-h-[34px] px-2.5 py-1 rounded-lg border border-border bg-surface hover:border-accent hover:text-accent text-[11px] font-semibold text-accent inline-flex items-center gap-1 cursor-pointer shrink-0 print:hidden"
+                          className="min-h-[34px] px-2.5 py-1 rounded-lg border border-border bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-accent inline-flex items-center gap-1 cursor-pointer shrink-0 print:hidden"
                         >
                           <Calendar className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />
                           <span>ثبت تاریخ</span>

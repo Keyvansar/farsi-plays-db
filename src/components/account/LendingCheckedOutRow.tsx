@@ -44,12 +44,12 @@ export default function LendingCheckedOutRow({
   onEditEntry,
 }: LendingCheckedOutRowProps) {
   const { entry, matchedRequest, checkedOutAt, daysOut, isLongLoan } = item;
-  const [noteDraft, setNoteDraft] = useState(entry.lending_note || '');
+  const [noteDraft, setNoteDraft] = useState(entry.borrower_note || '');
   const bibLine = formatBibliographicLine(entry);
   const isoDay = checkedOutAt ? checkedOutAt.slice(0, 10) : '';
 
   const handleOpenNoteEditor = () => {
-    setNoteDraft(entry.lending_note || '');
+    setNoteDraft(entry.borrower_note || '');
     onStartEditNote();
   };
 
@@ -141,7 +141,7 @@ export default function LendingCheckedOutRow({
             className="min-h-[40px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
           >
             <StickyNote className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            <span>{entry.lending_note ? 'ویرایش یادداشت' : 'افزودن یادداشت'}</span>
+            <span>{entry.borrower_note ? 'ویرایش یادداشت' : 'افزودن یادداشت'}</span>
           </button>
 
           <button
@@ -166,16 +166,16 @@ export default function LendingCheckedOutRow({
         </div>
       </div>
 
-      {!isEditingNote && entry.lending_note && (
+      {!isEditingNote && entry.borrower_note && (
         <div className="flex items-start gap-2 p-2.5 rounded-lg bg-subtle/60 border border-border text-xs text-ink">
-          <StickyNote
+          <Lock
             className="w-3.5 h-3.5 text-warning shrink-0 mt-0.5"
             strokeWidth={1.75}
             aria-hidden="true"
           />
           <p className="leading-relaxed whitespace-pre-line min-w-0 [overflow-wrap:anywhere]">
-            <span className="font-semibold text-ink-muted me-1">یادداشت امانت:</span>
-            <bdi>{entry.lending_note}</bdi>
+            <span className="font-semibold text-ink-muted me-1">یادداشت خصوصی امانت‌گیرنده:</span>
+            <bdi>{entry.borrower_note}</bdi>
           </p>
         </div>
       )}
@@ -190,9 +190,10 @@ export default function LendingCheckedOutRow({
         >
           <label
             htmlFor={`lending-note-input-${entry.edition_id}`}
-            className="block text-xs font-semibold text-ink"
+            className="flex items-center gap-1.5 text-xs font-semibold text-ink"
           >
-            یادداشت امانت (مثلاً نام امانت‌گیرنده، گروه یا تاریخ توافقی بازگشت)
+            <Lock className="w-3.5 h-3.5 text-warning shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>یادداشت خصوصی امانت‌گیرنده (فقط برای شما؛ با ثبت بازگشت پاک می‌شود)</span>
           </label>
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
             <input

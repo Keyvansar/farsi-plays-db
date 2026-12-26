@@ -343,7 +343,7 @@ export default function CuratedListEditorModal({
 
             {/* Paste catalog URL shortcut */}
             <div className="space-y-1">
-              <label htmlFor="curated-list-catalog-url" className="text-[11px] font-medium text-ink-muted block">
+              <label htmlFor="curated-list-catalog-url" className="text-xs font-medium text-ink-muted block">
                 استخراج سریع از نشانی صفحهٔ «آثار» (اختیاری)
               </label>
               <div className="flex gap-2">
@@ -369,7 +369,7 @@ export default function CuratedListEditorModal({
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-ink-muted">نوع اثر</span>
+                <span className="text-xs font-medium text-ink-muted">نوع اثر</span>
                 <select
                   value={filterParams.src || 'all'}
                   onChange={(e) =>
@@ -384,7 +384,7 @@ export default function CuratedListEditorModal({
               </label>
 
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-ink-muted">زبان مبدأ</span>
+                <span className="text-xs font-medium text-ink-muted">زبان مبدأ</span>
                 <select
                   value={filterParams.lang || 'all'}
                   onChange={(e) => updateFilter('lang', e.target.value)}
@@ -400,7 +400,7 @@ export default function CuratedListEditorModal({
               </label>
 
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-ink-muted">مرتب‌سازی پیش‌فرض</span>
+                <span className="text-xs font-medium text-ink-muted">مرتب‌سازی پیش‌فرض</span>
                 <select
                   value={filterParams.sort || 'newest'}
                   onChange={(e) => updateFilter('sort', e.target.value as SortOption)}
@@ -417,7 +417,7 @@ export default function CuratedListEditorModal({
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-ink-muted">سال نگارش از</span>
+                <span className="text-xs font-medium text-ink-muted">سال نگارش از</span>
                 <input
                   type="text"
                   dir="ltr"
@@ -428,7 +428,7 @@ export default function CuratedListEditorModal({
                 />
               </label>
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-ink-muted">سال نگارش تا</span>
+                <span className="text-xs font-medium text-ink-muted">سال نگارش تا</span>
                 <input
                   type="text"
                   dir="ltr"
@@ -439,7 +439,7 @@ export default function CuratedListEditorModal({
                 />
               </label>
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-ink-muted">تقویم نگارش</span>
+                <span className="text-xs font-medium text-ink-muted">تقویم نگارش</span>
                 <select
                   value={filterParams.wycal || 'gregorian'}
                   onChange={(e) =>
@@ -452,7 +452,7 @@ export default function CuratedListEditorModal({
                 </select>
               </label>
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-ink-muted">وضعیت انتشار</span>
+                <span className="text-xs font-medium text-ink-muted">وضعیت انتشار</span>
                 <select
                   value={filterParams.status || 'all'}
                   onChange={(e) => updateFilter('status', e.target.value)}
@@ -470,7 +470,7 @@ export default function CuratedListEditorModal({
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-ink-muted">بازیگر از</span>
+                <span className="text-xs font-medium text-ink-muted">بازیگر از</span>
                 <input
                   type="text"
                   dir="ltr"
@@ -481,7 +481,7 @@ export default function CuratedListEditorModal({
                 />
               </label>
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-ink-muted">بازیگر تا</span>
+                <span className="text-xs font-medium text-ink-muted">بازیگر تا</span>
                 <input
                   type="text"
                   dir="ltr"
@@ -492,7 +492,7 @@ export default function CuratedListEditorModal({
                 />
               </label>
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-ink-muted">حداکثر مدت (دقیقه)</span>
+                <span className="text-xs font-medium text-ink-muted">حداکثر مدت (دقیقه)</span>
                 <input
                   type="text"
                   dir="ltr"
@@ -503,7 +503,7 @@ export default function CuratedListEditorModal({
                 />
               </label>
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-ink-muted">برچسب‌ها (با |)</span>
+                <span className="text-xs font-medium text-ink-muted">برچسب‌ها (با |)</span>
                 <input
                   type="text"
                   value={filterParams.tags || ''}
@@ -558,7 +558,7 @@ export default function CuratedListEditorModal({
                 {filterSummary.map((item) => (
                   <span
                     key={item}
-                    className="inline-flex items-center px-2 py-0.5 rounded-md bg-surface border border-border text-[11px] font-medium text-ink-muted"
+                    className="inline-flex items-center px-2 py-0.5 rounded-md bg-surface border border-border text-xs font-medium text-ink-muted"
                   >
                     {item}
                   </span>

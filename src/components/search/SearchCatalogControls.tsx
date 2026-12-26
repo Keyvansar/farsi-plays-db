@@ -86,11 +86,11 @@ export function SearchCatalogControls({
   return (
     <>
       {/* Row 1: View Mode Tabs + Result Count & Contextual Search Actions */}
-      <div className="pb-2.5 sm:pb-3 border-b border-border flex items-center justify-between gap-2.5 sm:gap-3 flex-wrap">
+      <div className="pb-2 sm:pb-3 border-b border-border flex items-center justify-between gap-1.5 sm:gap-3 flex-wrap">
         <div
           role="tablist"
           aria-label="نحوهٔ نمایش نتایج"
-          className="w-full sm:w-auto grid grid-cols-3 sm:inline-flex bg-surface border border-border p-1 rounded-xl gap-1"
+          className="w-full sm:w-auto grid grid-cols-3 sm:inline-flex bg-surface border border-border p-0.5 sm:p-1 rounded-xl gap-1"
         >
           {VIEW_MODES.map(({ id, label, Icon }, idx) => {
             const active = viewMode === id;
@@ -108,7 +108,7 @@ export function SearchCatalogControls({
                 tabIndex={active ? 0 : -1}
                 onClick={() => onChangeViewMode(id)}
                 onKeyDown={(e) => handleViewTabKeyDown(e, idx)}
-                className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-2.5 sm:px-3 py-1 rounded-lg text-xs font-semibold transition-colors duration-150 cursor-pointer ${
+                className={`inline-flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-[36px] px-2 sm:px-3 py-1 rounded-lg text-xs font-semibold transition-colors duration-150 cursor-pointer ${
                   active
                     ? 'bg-accent text-accent-fg'
                     : 'text-ink-muted hover:text-ink hover:bg-subtle'
@@ -157,7 +157,7 @@ export function SearchCatalogControls({
       </div>
 
       {/* Row 2: Grouping Toggle (start) + Sort Control (end) */}
-      <div className="pt-2.5 sm:pt-3 mb-3 sm:mb-4 flex items-center justify-between gap-2 sm:gap-3 flex-wrap">
+      <div className="pt-2 sm:pt-3 mb-2.5 sm:mb-4 flex items-center justify-between gap-2 sm:gap-3 flex-wrap">
         {viewMode === 'editions' ? (
           <button
             type="button"
@@ -170,7 +170,7 @@ export function SearchCatalogControls({
                 ? 'در حالت روشن، ترجمه‌ها و چاپ‌های هر نمایشنامه در یک کارت ادغام می‌شوند؛ برای دیدن جداگانهٔ همهٔ نسخه‌ها خاموش کنید'
                 : 'همهٔ ترجمه‌ها و چاپ‌ها جداگانه نمایش داده می‌شوند؛ برای تجمیع نسخه‌های هر نمایشنامه روشن کنید'
             }
-            className={`inline-flex items-center gap-1.5 sm:gap-2 min-h-[40px] sm:min-h-[36px] ps-2.5 sm:ps-3 pe-2 sm:pe-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 sm:gap-2 min-h-[38px] sm:min-h-[36px] ps-2.5 sm:ps-3 pe-2 sm:pe-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
               groupByWork
                 ? 'bg-accent-soft border-accent/35 text-accent'
                 : 'bg-surface border-border text-ink-muted hover:text-ink hover:border-border-strong'

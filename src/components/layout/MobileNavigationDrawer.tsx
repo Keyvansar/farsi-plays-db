@@ -61,7 +61,7 @@ export default function MobileNavigationDrawer({
         >
           {/* Explore group */}
           <div className="space-y-1">
-            <p className="px-2.5 text-[11px] font-bold text-ink-muted">کاوش</p>
+            <p className="px-2.5 text-xs font-bold text-ink-muted">کاوش</p>
 
             <Link
               to="/works"
@@ -130,7 +130,7 @@ export default function MobileNavigationDrawer({
           {/* Personal group */}
           {user && (
             <div className="space-y-1 pt-2.5 border-t border-border">
-              <p className="px-2.5 text-[11px] font-bold text-ink-muted">شخصی</p>
+              <p className="px-2.5 text-xs font-bold text-ink-muted">شخصی</p>
               <Link
                 to="/library"
                 onClick={onClose}
@@ -156,7 +156,7 @@ export default function MobileNavigationDrawer({
           {/* Moderation & Admin group */}
           {user && (canModerate || isAdmin) && (
             <div className="space-y-1 pt-2.5 border-t border-border">
-              <p className="px-2.5 text-[11px] font-bold text-ink-muted">
+              <p className="px-2.5 text-xs font-bold text-ink-muted">
                 {isAdmin ? 'مدیریت و نظارت' : 'نظارت'}
               </p>
               {canModerate && (
@@ -195,7 +195,7 @@ export default function MobileNavigationDrawer({
 
           {/* Contribution & Info group */}
           <div className="space-y-1 pt-2.5 border-t border-border">
-            <p className="px-2.5 text-[11px] font-bold text-ink-muted">مشارکت و اطلاعات</p>
+            <p className="px-2.5 text-xs font-bold text-ink-muted">مشارکت و اطلاعات</p>
             <Link
               to="/submit"
               onClick={onClose}

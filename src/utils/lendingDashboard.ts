@@ -171,7 +171,8 @@ export function filterAndSortCheckedOut(
           ...(entry.playwright_fa || []),
           ...(entry.translator_fa || []),
           entry.publisher || '',
-          entry.lending_note || '',
+          entry.borrower_note || '',
+          entry.lending_terms || '',
           entry.personal_note || '',
           matchedRequest?.requester_name || '',
           matchedRequest?.requester_group || '',
@@ -206,7 +207,8 @@ export function filterOwnedInventory(
       ...(entry.playwright_fa || []),
       ...(entry.translator_fa || []),
       entry.publisher || '',
-      entry.lending_note || '',
+      entry.borrower_note || '',
+      entry.lending_terms || '',
       entry.personal_note || '',
     ].join(' ');
     return matchesFarsiSearch(hay, q);

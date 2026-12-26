@@ -78,7 +78,7 @@ export default function CuratedListsView({ user, canModerate }: CuratedListsView
   return (
     <main className="max-w-5xl mx-auto space-y-6 pb-10" dir="rtl">
       {/* Header */}
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-border">
+      <header className="surface-card rounded-xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-1.5 min-w-0">
           <div className="inline-flex items-center gap-2 text-xs font-semibold text-accent">
             <CuratedListsIcon className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -112,7 +112,7 @@ export default function CuratedListsView({ user, canModerate }: CuratedListsView
           className="p-3.5 rounded-xl border border-warning/30 bg-warning-soft text-xs text-ink leading-relaxed"
         >
           در حال نمایش فهرست‌های پیش‌فرض پویا. برای فعال‌سازی ساخت و ویرایش فهرست‌های ویراستاری‌شده، مایگریشن{' '}
-          <code className="font-mono text-[11px]" dir="ltr">
+          <code className="font-mono text-xs" dir="ltr">
             20261218020000_curated_lists.sql
           </code>{' '}
           را روی پایگاه داده اجرا کنید.
@@ -133,7 +133,7 @@ export default function CuratedListsView({ user, canModerate }: CuratedListsView
         >
           <span>همه</span>
           <span
-            className={`text-[11px] tabular-nums ${
+            className={`text-xs tabular-nums ${
               selectedCategory === 'all' ? 'text-accent-fg/85' : 'text-ink-muted'
             }`}
           >
@@ -159,7 +159,7 @@ export default function CuratedListsView({ user, canModerate }: CuratedListsView
             >
               <span>{cat.label}</span>
               <span
-                className={`text-[11px] tabular-nums ${
+                className={`text-xs tabular-nums ${
                   active ? 'text-accent-fg/85' : 'text-ink-muted'
                 }`}
               >
@@ -222,7 +222,7 @@ export default function CuratedListsView({ user, canModerate }: CuratedListsView
               >
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div className="flex items-center gap-2 text-[11px] font-semibold">
+                    <div className="flex items-center gap-2 text-xs font-semibold">
                       <span className="text-accent">
                         {getCuratedListCategoryLabel(item.category)}
                       </span>
@@ -250,7 +250,7 @@ export default function CuratedListsView({ user, canModerate }: CuratedListsView
                     </div>
 
                     {!item.is_published && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-warning-soft text-warning text-[11px] font-semibold">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-warning-soft text-warning text-xs font-semibold">
                         <EyeOff className="w-3 h-3" aria-hidden="true" />
                         <span>پیش‌نویس</span>
                       </span>
@@ -273,7 +273,7 @@ export default function CuratedListsView({ user, canModerate }: CuratedListsView
                     {filterCriteria.slice(0, 3).map((criterion) => (
                       <span
                         key={criterion}
-                        className="inline-flex items-center px-2 py-0.5 rounded-md bg-subtle text-[11px] text-ink-muted max-w-full truncate"
+                        className="inline-flex items-center px-2 py-0.5 rounded-md bg-subtle text-xs text-ink-muted max-w-full truncate"
                         title={criterion}
                       >
                         {criterion}
@@ -281,14 +281,14 @@ export default function CuratedListsView({ user, canModerate }: CuratedListsView
                     ))}
                     {filterCriteria.length > 3 && (
                       <span
-                        className="inline-flex items-center px-2 py-0.5 rounded-md bg-subtle text-[11px] font-medium text-ink-muted tabular-nums shrink-0"
+                        className="inline-flex items-center px-2 py-0.5 rounded-md bg-subtle text-xs font-medium text-ink-muted tabular-nums shrink-0"
                         title={filterCriteria.slice(3).join(' · ')}
                       >
                         +{formatPersianNumber(filterCriteria.length - 3)}
                       </span>
                     )}
                     {!isDynamic && item.item_count === 0 && (
-                      <span className="text-[11px] text-ink-muted">در انتظار افزودن آثار</span>
+                      <span className="text-xs text-ink-muted">در انتظار افزودن آثار</span>
                     )}
                   </div>
 

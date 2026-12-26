@@ -84,12 +84,12 @@
 | `public.get_curated_list_detail` | 1 | `20261218020000_curated_lists.sql` | `supabase/migrations/20261218020000_curated_lists.sql` | SECURITY DEFINER |
 | `public.get_edition_contact_status` | 1 | `20261216060000_phase3_unproduced_scripts_and_contact_relay.sql` | `supabase/migrations/20261216060000_phase3_unproduced_scripts_and_contact_relay.sql` | SECURITY DEFINER |
 | `public.get_edition_full` | 15 | `20260822194312_remote_schema.sql` | `supabase/migrations/20261216060000_phase3_unproduced_scripts_and_contact_relay.sql` | SECURITY DEFINER |
-| `public.get_edition_holders` | 1 | `20261221010000_lending_and_ownership_tracking.sql` | `supabase/migrations/20261221010000_lending_and_ownership_tracking.sql` | SECURITY DEFINER |
+| `public.get_edition_holders` | 2 | `20261221010000_lending_and_ownership_tracking.sql` | `supabase/migrations/20261226020000_lending_privacy_and_popularity_hardening.sql` | SECURITY DEFINER |
 | `public.get_flagged_editions` | 2 | `20261212030000_sprint3_phase2_productions_and_trust.sql` | `supabase/migrations/20261216060000_phase3_unproduced_scripts_and_contact_relay.sql` | SECURITY DEFINER |
 | `public.get_my_contact_requests` | 1 | `20261216000000_user_account_hub.sql` | `supabase/migrations/20261216000000_user_account_hub.sql` | SECURITY DEFINER |
 | `public.get_my_contributions` | 2 | `20261214040000_phase2_owner_edit_book_suggest_and_contributions.sql` | `supabase/migrations/20261216060000_phase3_unproduced_scripts_and_contact_relay.sql` | SECURITY DEFINER |
 | `public.get_my_edit_history` | 1 | `20261216000000_user_account_hub.sql` | `supabase/migrations/20261216000000_user_account_hub.sql` | SECURITY DEFINER |
-| `public.get_my_library` | 4 | `20261216000000_user_account_hub.sql` | `supabase/migrations/20261221010000_lending_and_ownership_tracking.sql` | SECURITY DEFINER |
+| `public.get_my_library` | 5 | `20261216000000_user_account_hub.sql` | `supabase/migrations/20261226020000_lending_privacy_and_popularity_hardening.sql` | SECURITY DEFINER |
 | `public.get_person_claims_for_moderation` | 1 | `20261216000000_user_account_hub.sql` | `supabase/migrations/20261216000000_user_account_hub.sql` | SECURITY DEFINER |
 | `public.get_person_contact_status` | 2 | `20261216000000_user_account_hub.sql` | `supabase/migrations/20261216010000_unified_person_profiles.sql` | SECURITY DEFINER |
 | `public.get_person_unified_profile` | 3 | `20261216010000_unified_person_profiles.sql` | `supabase/migrations/20261217010000_advanced_person_management_and_linking.sql` | SECURITY DEFINER |
@@ -119,7 +119,7 @@
 | `public.normalize_farsi_text` | 2 | `20260822194312_remote_schema.sql` | `supabase/migrations/20261205140000_work_title_en_and_playwright_latin.sql` | INVOKER |
 | `public.normalize_production_fields` | 2 | `20261212030000_sprint3_phase2_productions_and_trust.sql` | `supabase/migrations/20261213020000_production_cast_and_crew.sql` | INVOKER |
 | `public.normalize_publisher_key` | 2 | `20261209020000_canonicalize_publishers.sql` | `supabase/migrations/20261214020000_seed_publishers_and_import_bidgol_mahi_elmi.sql` | INVOKER |
-| `public.record_edition_interaction` | 2 | `20261216020000_representative_edition_popularity.sql` | `supabase/migrations/20261217040000_phase1_security_infra_hardening.sql` | SECURITY DEFINER |
+| `public.record_edition_interaction` | 3 | `20261216020000_representative_edition_popularity.sql` | `supabase/migrations/20261226020000_lending_privacy_and_popularity_hardening.sql` | SECURITY DEFINER |
 | `public.reject_pending_submission` | 2 | `20260822194312_remote_schema.sql` | `supabase/migrations/20261217030000_security_audit_hardening.sql` | SECURITY DEFINER |
 | `public.rename_or_merge_person` | 1 | `20261217010000_advanced_person_management_and_linking.sql` | `supabase/migrations/20261217010000_advanced_person_management_and_linking.sql` | SECURITY DEFINER |
 | `public.report_edition_flag` | 5 | `20261212030000_sprint3_phase2_productions_and_trust.sql` | `supabase/migrations/20261223020000_admin_controls_and_settings.sql` | SECURITY DEFINER |
@@ -137,7 +137,7 @@
 | `public.search_publishers` | 4 | `20261209020000_canonicalize_publishers.sql` | `supabase/migrations/20261213040000_fix_collections_and_fuzzy_search.sql` | SECURITY DEFINER |
 | `public.search_tags` | 5 | `20260822194312_remote_schema.sql` | `supabase/migrations/20261217020000_taxonomy_standardization.sql` | SECURITY DEFINER |
 | `public.search_translators` | 5 | `20260822194312_remote_schema.sql` | `supabase/migrations/20261213040000_fix_collections_and_fuzzy_search.sql` | SECURITY DEFINER |
-| `public.set_edition_lending_status` | 1 | `20261221010000_lending_and_ownership_tracking.sql` | `supabase/migrations/20261221010000_lending_and_ownership_tracking.sql` | SECURITY DEFINER |
+| `public.set_edition_lending_status` | 2 | `20261221010000_lending_and_ownership_tracking.sql` | `supabase/migrations/20261226020000_lending_privacy_and_popularity_hardening.sql` | SECURITY DEFINER |
 | `public.submit_borrow_request` | 2 | `20261221010000_lending_and_ownership_tracking.sql` | `supabase/migrations/20261224010000_suspension_enforcement_and_privacy_hardening.sql` | SECURITY DEFINER |
 | `public.submit_person_claim` | 3 | `20261216000000_user_account_hub.sql` | `supabase/migrations/20261224010000_suspension_enforcement_and_privacy_hardening.sql` | SECURITY DEFINER |
 | `public.submit_person_contact_request` | 5 | `20261216000000_user_account_hub.sql` | `supabase/migrations/20261223020000_admin_controls_and_settings.sql` | SECURITY DEFINER |

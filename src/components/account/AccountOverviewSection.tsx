@@ -201,7 +201,7 @@ export default function AccountOverviewSection({
             <Library className="w-4 h-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
             <ArrowUpLeft className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-opacity text-accent" strokeWidth={1.75} aria-hidden="true" />
           </div>
-          <p className="text-xl sm:text-2xl font-bold text-ink tabular-nums min-w-0 break-words">
+          <p className="text-xl sm:text-2xl font-bold text-ink min-w-0 break-words">
             {formatPersianNumber(libStats.total)}
           </p>
           <p className="text-xs font-semibold text-ink mt-0.5">کتابخانهٔ من</p>
@@ -219,7 +219,7 @@ export default function AccountOverviewSection({
             <Mail className="w-4 h-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
             <ArrowUpLeft className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-opacity text-accent" strokeWidth={1.75} aria-hidden="true" />
           </div>
-          <p className="text-xl sm:text-2xl font-bold text-ink tabular-nums min-w-0 break-words">
+          <p className="text-xl sm:text-2xl font-bold text-ink min-w-0 break-words">
             {formatPersianNumber(contactStats.pending_incoming + contactStats.outgoing_total)}
           </p>
           <p className="text-xs font-semibold text-ink mt-0.5">درخواست‌های تماس و امانت</p>
@@ -239,7 +239,7 @@ export default function AccountOverviewSection({
             <BookmarkCheck className="w-4 h-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
             <ArrowUpLeft className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-opacity text-accent" strokeWidth={1.75} aria-hidden="true" />
           </div>
-          <p className="text-xl sm:text-2xl font-bold text-ink tabular-nums min-w-0 break-words">
+          <p className="text-xl sm:text-2xl font-bold text-ink min-w-0 break-words">
             {formatPersianNumber(overview?.saved_searches_count || 0)}
           </p>
           <p className="text-xs font-semibold text-ink mt-0.5">جست‌وجوهای ذخیره‌شده</p>
@@ -255,7 +255,7 @@ export default function AccountOverviewSection({
             <FileText className="w-4 h-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
             <ArrowUpLeft className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-opacity text-accent" strokeWidth={1.75} aria-hidden="true" />
           </div>
-          <p className="text-xl sm:text-2xl font-bold text-ink tabular-nums min-w-0 break-words">
+          <p className="text-xl sm:text-2xl font-bold text-ink min-w-0 break-words">
             {formatPersianNumber(contribStats.submissions_total + contribStats.direct_edits)}
           </p>
           <p className="text-xs font-semibold text-ink mt-0.5">مشارکت‌ها و ویرایش‌ها</p>

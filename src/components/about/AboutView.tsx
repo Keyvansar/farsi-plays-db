@@ -150,28 +150,30 @@ export default function AboutView() {
   };
 
   return (
-    <main dir="rtl" className="max-w-2xl mx-auto py-4 sm:py-8 space-y-10">
-      <div>
+    <main dir="rtl" className="max-w-2xl mx-auto py-4 sm:py-8 space-y-8">
+      <div className="space-y-4">
         <Link
           to="/"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted hover:text-accent transition-colors"
+          className="inline-flex items-center gap-1.5 min-h-[36px] text-xs font-medium text-ink-muted hover:text-accent transition-colors"
         >
           <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
           <span>بازگشت به صفحهٔ نخست</span>
         </Link>
 
-        <h1 className="mt-4 text-2xl sm:text-3xl font-extrabold text-ink tracking-tight text-balance">
-          دربارهٔ بانک اطلاعات نمایشنامه‌های فارسی
-        </h1>
-        <p className="mt-3 text-sm sm:text-base text-ink-muted leading-8">
-          بانک اطلاعات نمایشنامه‌های فارسی یک آرشیو مستقل، متن‌باز و قابل جست‌وجو برای مستندسازی
-          کتاب‌شناختی و اجرایی متون نمایشی تألیفی و ترجمه‌شده به زبان فارسی است. هدف این پایگاه
-          فراهم آوردن مرجعی دقیق، پایدار و بدون شلوغی برای پژوهشگران، دانشجویان، دراماتورژها،
-          کارگردانان، کتابداران و علاقه‌مندان ادبیات نمایشی است.
-        </p>
+        <header className="surface-card rounded-xl p-5 sm:p-6 space-y-3">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-ink tracking-tight text-balance">
+            دربارهٔ بانک اطلاعات نمایشنامه‌های فارسی
+          </h1>
+          <p className="text-sm sm:text-base text-ink-muted leading-8">
+            بانک اطلاعات نمایشنامه‌های فارسی یک آرشیو مستقل، متن‌باز و قابل جست‌وجو برای مستندسازی
+            کتاب‌شناختی و اجرایی متون نمایشی تألیفی و ترجمه‌شده به زبان فارسی است. هدف این پایگاه
+            فراهم آوردن مرجعی دقیق، پایدار و بدون شلوغی برای پژوهشگران، دانشجویان، دراماتورژها،
+            کارگردانان، کتابداران و علاقه‌مندان ادبیات نمایشی است.
+          </p>
+        </header>
       </div>
 
-      <section className="pt-8 border-t border-border space-y-5">
+      <section className="space-y-5">
         <h2 className="text-lg font-bold text-ink">ساختار فهرست و سه فاز آرشیو</h2>
         <div className="space-y-3 text-sm text-ink-muted leading-7">
           <p>
