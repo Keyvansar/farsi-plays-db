@@ -1413,15 +1413,14 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
       assert.equal(dupPopRes, false, 'Repeated interaction from same user within 6h must return false');
 
       // Suspended user cannot increment popularity
-      await adminClient.from('user_suspensions').upsert(
-        {
-          user_id: suspendedViewer.userId,
-          suspended_by: admin.userId,
-          reason: 'تست محدودیت بازدید',
-          is_active: true,
-        },
-        { onConflict: 'user_id' },
-      );
+      const { data: suspSetRes, error: suspSetErr } = await admin.client.rpc('admin_set_user_suspension', {
+        p_target_user_id: suspendedViewer.userId,
+        p_suspend: true,
+        p_reason: 'تست محدودیت بازدید',
+        p_expires_at: null,
+      });
+      assert.equal(suspSetErr, null, `Suspending test viewer failed: ${suspSetErr?.message}`);
+      assert.equal(suspSetRes?.success, true, 'admin_set_user_suspension must return success: true');
       const { data: suspPopRes, error: suspPopErr } = await suspendedViewer.client.rpc('record_edition_interaction', {
         p_edition_id: verifiedEdition.id,
       });
@@ -1508,6 +1507,7 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
           work_id: workA.id,
           book_id: bookVerified.id,
           title_fa: `چاپ نخست ${marker}`,
+          translator_fa: [`مترجم ${marker}`],
           publisher: `نشر ${marker}`,
           publication_status: 'published',
           publication_year_solar: 1395,
@@ -1527,6 +1527,7 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
         .insert({
           work_id: workA.id,
           title_fa: `چاپ دوم ${marker}`,
+          translator_fa: [`مترجم ${marker}`],
           publisher: `نشر ${marker}`,
           publication_status: 'published',
           publication_year_solar: 1401,
@@ -1537,9 +1538,10 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
           is_auto_hidden: false,
           submitted_by: owner.userId,
         })
-        .select('id')
+        .select('id, book_id')
         .single();
       assert.equal(edA2Err, null, `Failed seeding edA2: ${edA2Err?.message}`);
+      if (edA2.book_id) createdBookIds.push(edA2.book_id);
 
       const { data: edAUnverified, error: edAUnvErr } = await adminClient
         .from('farsi_editions')
@@ -1547,6 +1549,7 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
           work_id: workA.id,
           book_id: bookUnverified.id,
           title_fa: `چاپ تاییدنشده ${marker}`,
+          translator_fa: [`مترجم ${marker}`],
           publisher: `نشر ${marker}`,
           publication_status: 'published',
           publication_year_solar: 1400,
@@ -1740,6 +1743,7 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
       assert.equal(Number(legacyEdRows[0].matched_edition_count), 2);
 
       // 17b. search_books_json + legacy search_books wrapper: visibility & nested plays array
+      const expectedVerifiedBookIds = [bookVerified.id, ...(edA2.book_id ? [edA2.book_id] : [])].sort();
       const { data: guestBookRows, error: guestBookErr } = await guest.rpc('search_books_json', {
         p_filters: {
           search_term: marker,
@@ -1748,12 +1752,14 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
       });
       assert.equal(guestBookErr, null, `Guest search_books_json failed: ${guestBookErr?.message}`);
       assert.deepEqual(
-        (guestBookRows || []).map((b) => b.book_id),
-        [bookVerified.id],
+        (guestBookRows || []).map((b) => b.book_id).sort(),
+        expectedVerifiedBookIds,
         'Guest search_books_json must force verified_only=true and hide unverified books',
       );
-      assert.equal(Number(guestBookRows[0].play_count), 1);
-      assert.equal(guestBookRows[0].plays?.[0]?.edition_id, edA1.id);
+      const guestCollectionRow = (guestBookRows || []).find((b) => b.book_id === bookVerified.id);
+      assert.ok(guestCollectionRow, 'Verified collection book must be present in guest search_books_json');
+      assert.equal(Number(guestCollectionRow.play_count), 1);
+      assert.equal(guestCollectionRow.plays?.[0]?.edition_id, edA1.id);
 
       const { data: modBookRows, error: modBookErr } = await moderator.client.rpc('search_books_json', {
         p_filters: {
@@ -1764,7 +1770,7 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
       assert.equal(modBookErr, null, `Moderator search_books_json failed: ${modBookErr?.message}`);
       assert.deepEqual(
         (modBookRows || []).map((b) => b.book_id).sort(),
-        [bookVerified.id, bookUnverified.id].sort(),
+        [...expectedVerifiedBookIds, bookUnverified.id].sort(),
         'Moderator search_books_json with verified_only=false must include unverified books',
       );
 
