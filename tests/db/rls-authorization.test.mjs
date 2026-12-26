@@ -1747,6 +1747,7 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
       const { data: guestBookRows, error: guestBookErr } = await guest.rpc('search_books_json', {
         p_filters: {
           search_term: marker,
+          source_language: 'fr',
           verified_only: false,
         },
       });
@@ -1764,6 +1765,7 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
       const { data: modBookRows, error: modBookErr } = await moderator.client.rpc('search_books_json', {
         p_filters: {
           search_term: marker,
+          source_language: 'fr',
           verified_only: false,
         },
       });
