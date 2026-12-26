@@ -211,6 +211,7 @@ async function enrichWork(work) {
     approved,
     needs_review,
     verification,
+    manual_review: null,
     work_id: work.id,
     edition_ids: work.editions.map((e) => e.id),
     title_fa: work.editions[0]?.title_fa || null,
@@ -239,7 +240,7 @@ async function main() {
     fs.mkdirSync(path.dirname(args.sql), { recursive: true });
     fs.writeFileSync(args.sql, result.sql, 'utf8');
     console.log(
-      `Generated ${args.sql}: ${result.statementCount} statements (${result.worksUpdates} works, ${result.editionsUpdates} editions, ${result.externalRefsInserts} refs)`
+      `Generated ${args.sql}: ${result.statementCount} statements (${result.worksUpdates} works, ${result.editionsUpdates} editions, ${result.externalRefsInserts} refs, ${result.manualApprovedCount} manual-review, ${result.skippedUnverifiedCount} skipped-unverified)`
     );
     return;
   }
@@ -293,7 +294,7 @@ async function main() {
 
   console.log(`Done. JSON: ${args.out}`);
   console.log(
-    `SQL: ${args.sql} (${sqlRes.statementCount} statements: ${sqlRes.worksUpdates} works, ${sqlRes.editionsUpdates} editions, ${sqlRes.externalRefsInserts} refs)`
+    `SQL: ${args.sql} (${sqlRes.statementCount} statements: ${sqlRes.worksUpdates} works, ${sqlRes.editionsUpdates} editions, ${sqlRes.externalRefsInserts} refs, ${sqlRes.manualApprovedCount} manual-review, ${sqlRes.skippedUnverifiedCount} skipped-unverified)`
   );
 }
 

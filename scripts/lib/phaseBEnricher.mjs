@@ -250,6 +250,52 @@ function sqlLiteral(value) {
   return `'${String(value).replace(/'/g, "''")}'`;
 }
 
+const AUTHOR_VERIFIED_STATES = new Set(['author_verified', 'author_text_verified']);
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
+
+function sanitizeSqlComment(value, maxLen = 160) {
+  return String(value ?? '')
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
+/**
+ * Validates explicit manual-review audit metadata required when approving a record
+ * that was NOT automatically author-verified.
+ */
+export function validateManualReview(review) {
+  if (!review || typeof review !== 'object' || Array.isArray(review)) return null;
+  const reviewer = sanitizeSqlComment(review.reviewer, 80);
+  const reviewed_at = sanitizeSqlComment(review.reviewed_at, 40);
+  const reason = sanitizeSqlComment(review.reason, 200);
+  if (reviewer.length < 2) return null;
+  if (!ISO_DATE_RE.test(reviewed_at)) return null;
+  if (reason.length < 5) return null;
+  return { reviewer, reviewed_at, reason };
+}
+
+/**
+ * Determines whether a Phase B enrichment record may emit SQL:
+ *   - Must have approved === true and a valid UUID work_id.
+ *   - Must EITHER be automatically author-verified (without needs_review)
+ *     OR include complete, auditable manual_review metadata { reviewer, reviewed_at, reason }.
+ */
+export function evaluatePhaseBApproval(rec) {
+  if (!rec || rec.approved !== true || !UUID_REGEX.test(rec.work_id)) {
+    return { eligible: false, mode: null, review: null };
+  }
+  const manualReview = validateManualReview(rec.manual_review);
+  if (manualReview) {
+    return { eligible: true, mode: 'manual_review', review: manualReview };
+  }
+  if (AUTHOR_VERIFIED_STATES.has(rec.verification) && rec.needs_review !== true) {
+    return { eligible: true, mode: 'auto_verified', review: null };
+  }
+  return { eligible: false, mode: 'unverified', review: null };
+}
+
 /**
  * Generates idempotent, transactional, fill-empty-only SQL for Phase B enrichment records.
  */
@@ -258,9 +304,17 @@ export function buildPhaseBSql(records) {
   let worksUpdates = 0;
   let editionsUpdates = 0;
   let externalRefsInserts = 0;
+  let skippedUnverifiedCount = 0;
+  let manualApprovedCount = 0;
 
   for (const rec of records) {
-    if (!rec || rec.approved !== true || !UUID_REGEX.test(rec.work_id)) continue;
+    const decision = evaluatePhaseBApproval(rec);
+    if (!decision.eligible) {
+      if (decision.mode === 'unverified') skippedUnverifiedCount += 1;
+      continue;
+    }
+
+    const recordStatements = [];
 
     // 1. works: fill written_year only if NULL and within DB CHECK constraint (-1000..2200, <> 0)
     if (
@@ -270,7 +324,7 @@ export function buildPhaseBSql(records) {
       rec.written_year <= 2200
     ) {
       const calendar = rec.written_year_calendar === 'solar' ? 'solar' : 'gregorian';
-      statements.push(
+      recordStatements.push(
         `UPDATE public.works SET written_year = COALESCE(written_year, ${rec.written_year}), written_year_calendar = CASE WHEN written_year IS NULL AND NULLIF(BTRIM(written_year_calendar), '') IS NULL THEN ${sqlLiteral(calendar)} ELSE written_year_calendar END WHERE id = ${sqlLiteral(rec.work_id)} AND written_year IS NULL;`
       );
       worksUpdates += 1;
@@ -298,7 +352,7 @@ export function buildPhaseBSql(records) {
 
     if (editionSet.length > 0 && editionIds.length > 0) {
       for (const editionId of editionIds) {
-        statements.push(
+        recordStatements.push(
           `UPDATE public.farsi_editions SET ${editionSet.join(', ')} WHERE id = ${sqlLiteral(editionId)} AND work_id = ${sqlLiteral(rec.work_id)} AND (${editionWhere.join(' OR ')});`
         );
         editionsUpdates += 1;
@@ -313,10 +367,20 @@ export function buildPhaseBSql(records) {
       const targetEditionId = editionIds[0];
       const refType = ref.ref_type || 'article';
       const title = ref.title || rec.title_en || rec.title_fa || 'Reference';
-      statements.push(
+      recordStatements.push(
         `INSERT INTO public.external_references (farsi_edition_id, ref_type, title, url) SELECT ${sqlLiteral(targetEditionId)}, ${sqlLiteral(refType)}, ${sqlLiteral(title)}, ${sqlLiteral(ref.url)} WHERE EXISTS (SELECT 1 FROM public.farsi_editions WHERE id = ${sqlLiteral(targetEditionId)} AND work_id = ${sqlLiteral(rec.work_id)}) AND NOT EXISTS (SELECT 1 FROM public.external_references WHERE farsi_edition_id = ${sqlLiteral(targetEditionId)} AND url = ${sqlLiteral(ref.url)});`
       );
       externalRefsInserts += 1;
+    }
+
+    if (recordStatements.length > 0) {
+      if (decision.mode === 'manual_review' && decision.review) {
+        manualApprovedCount += 1;
+        statements.push(
+          `-- MANUAL REVIEW: work_id=${rec.work_id} reviewer=${decision.review.reviewer} reviewed_at=${decision.review.reviewed_at} reason=${decision.review.reason}`
+        );
+      }
+      statements.push(...recordStatements);
     }
   }
 
@@ -330,9 +394,11 @@ export function buildPhaseBSql(records) {
 
   return {
     sql,
-    statementCount: statements.length,
+    statementCount: worksUpdates + editionsUpdates + externalRefsInserts,
     worksUpdates,
     editionsUpdates,
     externalRefsInserts,
+    skippedUnverifiedCount,
+    manualApprovedCount,
   };
 }

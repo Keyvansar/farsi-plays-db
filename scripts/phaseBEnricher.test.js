@@ -123,9 +123,18 @@ describe('phaseBEnricher', () => {
   });
 
   it('builds idempotent fill-empty-only SQL with year bounds, calendar support, and EXISTS guard', () => {
-    const { sql, statementCount, worksUpdates, editionsUpdates, externalRefsInserts } = buildPhaseBSql([
+    const {
+      sql,
+      statementCount,
+      worksUpdates,
+      editionsUpdates,
+      externalRefsInserts,
+      skippedUnverifiedCount,
+      manualApprovedCount,
+    } = buildPhaseBSql([
       {
         approved: true,
+        verification: 'author_verified',
         work_id: '11111111-1111-4111-8111-111111111111',
         edition_ids: ['22222222-2222-4222-8222-222222222222'],
         title_en: 'Waiting for Godot',
@@ -144,6 +153,7 @@ describe('phaseBEnricher', () => {
       },
       {
         approved: true,
+        verification: 'author_verified',
         work_id: '55555555-5555-4555-8555-555555555555',
         edition_ids: ['66666666-6666-4666-8666-666666666666'],
         written_year: 1380,
@@ -151,12 +161,14 @@ describe('phaseBEnricher', () => {
       },
       {
         approved: true,
+        verification: 'author_verified',
         work_id: '77777777-7777-4777-8777-777777777777',
         edition_ids: ['88888888-8888-4888-8888-888888888888'],
         written_year: -1500, // out of DB CHECK range (-1000..2200)
       },
       {
         approved: false,
+        verification: 'author_verified',
         work_id: '33333333-3333-4333-8333-333333333333',
         edition_ids: ['44444444-4444-4444-8444-444444444444'],
         written_year: 1999,
@@ -167,6 +179,8 @@ describe('phaseBEnricher', () => {
     expect(editionsUpdates).toBe(1);
     expect(externalRefsInserts).toBe(1);
     expect(statementCount).toBe(4);
+    expect(skippedUnverifiedCount).toBe(0);
+    expect(manualApprovedCount).toBe(0);
     expect(sql).toContain('BEGIN;');
     expect(sql).toContain("'solar'");
     expect(sql).not.toContain('-1500');
@@ -181,5 +195,52 @@ describe('phaseBEnricher', () => {
     );
     expect(sql).toContain('AND NOT EXISTS');
     expect(sql).toContain('COMMIT;');
+  });
+
+  it('rejects unverified approved records unless auditable manual_review metadata is provided', () => {
+    const res = buildPhaseBSql([
+      {
+        // Flipped approved: true on title_only without manual_review -> MUST be skipped
+        approved: true,
+        verification: 'title_only',
+        work_id: '11111111-1111-4111-8111-111111111111',
+        edition_ids: ['22222222-2222-4222-8222-222222222222'],
+        written_year: 1960,
+      },
+      {
+        // Incomplete manual_review (bad date) -> MUST be skipped
+        approved: true,
+        verification: 'title_only',
+        manual_review: { reviewer: 'Keyvan', reviewed_at: 'yesterday', reason: 'Verified against print edition' },
+        work_id: '33333333-3333-4333-8333-333333333333',
+        edition_ids: ['44444444-4444-4444-8444-444444444444'],
+        written_year: 1961,
+      },
+      {
+        // Valid auditable manual_review -> MUST emit SQL with sanitized comment
+        approved: true,
+        verification: 'title_only',
+        needs_review: true,
+        manual_review: {
+          reviewer: 'Keyvan\nDROP TABLE works;',
+          reviewed_at: '2026-12-26',
+          reason: 'Confirmed playwright against printed bibliography',
+        },
+        work_id: '55555555-5555-4555-8555-555555555555',
+        edition_ids: ['66666666-6666-4666-8666-666666666666'],
+        written_year: 1962,
+      },
+    ]);
+
+    expect(res.skippedUnverifiedCount).toBe(2);
+    expect(res.manualApprovedCount).toBe(1);
+    expect(res.worksUpdates).toBe(1);
+    expect(res.statementCount).toBe(1);
+    expect(res.sql).not.toContain('11111111-1111-4111-8111-111111111111');
+    expect(res.sql).not.toContain('33333333-3333-4333-8333-333333333333');
+    expect(res.sql).toContain(
+      '-- MANUAL REVIEW: work_id=55555555-5555-4555-8555-555555555555 reviewer=Keyvan DROP TABLE works; reviewed_at=2026-12-26 reason=Confirmed playwright against printed bibliography'
+    );
+    expect(res.sql).toContain('COALESCE(written_year, 1962)');
   });
 });
