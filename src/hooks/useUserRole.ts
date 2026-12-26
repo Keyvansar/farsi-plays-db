@@ -7,12 +7,22 @@ const USER_ROLE_QUERY_KEY = (userId?: string | null) => ['user_role', userId] as
 const VALID_ROLES: readonly UserRole[] = ['guest', 'contributor', 'moderator', 'admin'];
 const ROLE_CLOCK_SKEW_RETRY_DELAYS_MS = [1200, 2200];
 
-function isJwtFutureSkewError(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false;
+function getErrorCodeAndMessage(error: unknown): { code: string; message: string } {
+  if (!error || typeof error !== 'object') return { code: '', message: '' };
   const record = error as { code?: unknown; message?: unknown };
   const code = typeof record.code === 'string' ? record.code : '';
   const message = typeof record.message === 'string' ? record.message.toLowerCase() : '';
+  return { code, message };
+}
+
+function isJwtFutureSkewError(error: unknown): boolean {
+  const { code, message } = getErrorCodeAndMessage(error);
   return code === 'PGRST303' && message.includes('future');
+}
+
+function isJwtExpiredError(error: unknown): boolean {
+  const { code, message } = getErrorCodeAndMessage(error);
+  return code === 'PGRST303' && message.includes('expired');
 }
 
 function sleep(ms: number): Promise<void> {
@@ -22,11 +32,32 @@ function sleep(ms: number): Promise<void> {
 async function fetchUserRoleFromRpc(userId?: string | null): Promise<UserRole> {
   if (!userId || !supabase) return 'guest';
 
+  let hasAttemptedRefresh = false;
+
   for (let attempt = 0; attempt <= ROLE_CLOCK_SKEW_RETRY_DELAYS_MS.length; attempt += 1) {
     const { data, error } = await supabase.rpc('get_user_role');
     if (!error) {
       if (typeof data === 'string' && VALID_ROLES.includes(data as UserRole)) {
         return data as UserRole;
+      }
+      return 'guest';
+    }
+
+    if (isJwtExpiredError(error)) {
+      if (!hasAttemptedRefresh && typeof supabase.auth?.refreshSession === 'function') {
+        hasAttemptedRefresh = true;
+        try {
+          const { data: refreshed, error: refreshError } = await supabase.auth.refreshSession();
+          if (!refreshError && refreshed?.session) {
+            // Retry with the freshly minted access token
+            continue;
+          }
+        } catch {
+          // Fall through to clear the unrecoverable local session
+        }
+      }
+      if (typeof supabase.auth?.signOut === 'function') {
+        void supabase.auth.signOut({ scope: 'local' }).catch(() => {});
       }
       return 'guest';
     }

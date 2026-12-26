@@ -8,12 +8,18 @@ import { useUserRole } from './useUserRole';
 vi.mock('../lib/supabase', () => ({
   supabase: {
     rpc: vi.fn(),
+    auth: {
+      refreshSession: vi.fn(),
+      signOut: vi.fn(),
+    },
   },
 }));
 
 import { supabase } from '../lib/supabase';
 
 const mockRpc = vi.mocked(supabase!.rpc);
+const mockRefreshSession = vi.mocked(supabase!.auth.refreshSession);
+const mockSignOut = vi.mocked(supabase!.auth.signOut);
 
 function createWrapper() {
   const queryClient = new QueryClient({
@@ -137,6 +143,64 @@ describe('useUserRole', () => {
     expect(result.current.role).toBe('admin');
     expect(result.current.canModerate).toBe(true);
     expect(result.current.isAdmin).toBe(true);
+    expect(consoleSpy).not.toHaveBeenCalled();
+    consoleSpy.mockRestore();
+  });
+
+  it('refreshes the session and retries get_user_role on PGRST303 JWT expired without console.error', async () => {
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockRpc
+      .mockResolvedValueOnce({
+        data: null,
+        error: { code: 'PGRST303', details: null, hint: null, message: 'JWT expired' },
+      } as never)
+      .mockResolvedValueOnce({ data: 'admin', error: null } as never);
+    mockRefreshSession.mockResolvedValueOnce({
+      data: { session: { access_token: 'fresh-token' }, user: { id: 'user-exp' } },
+      error: null,
+    } as never);
+
+    const { result } = renderHook(() => useUserRole({ id: 'user-exp' } as User), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    expect(mockRefreshSession).toHaveBeenCalledTimes(1);
+    expect(mockRpc).toHaveBeenCalledTimes(2);
+    expect(mockSignOut).not.toHaveBeenCalled();
+    expect(result.current.role).toBe('admin');
+    expect(result.current.canModerate).toBe(true);
+    expect(result.current.isAdmin).toBe(true);
+    expect(consoleSpy).not.toHaveBeenCalled();
+    consoleSpy.mockRestore();
+  });
+
+  it('clears stale local session and falls back to guest without console.error when refreshSession fails after JWT expired', async () => {
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockRpc.mockResolvedValueOnce({
+      data: null,
+      error: { code: 'PGRST303', details: null, hint: null, message: 'JWT expired' },
+    } as never);
+    mockRefreshSession.mockResolvedValueOnce({
+      data: { session: null, user: null },
+      error: new Error('Invalid Refresh Token'),
+    } as never);
+    mockSignOut.mockResolvedValueOnce({ error: null } as never);
+
+    const { result } = renderHook(() => useUserRole({ id: 'user-dead' } as User), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    expect(mockRefreshSession).toHaveBeenCalledTimes(1);
+    expect(mockSignOut).toHaveBeenCalledWith({ scope: 'local' });
+    expect(result.current.role).toBe('guest');
     expect(consoleSpy).not.toHaveBeenCalled();
     consoleSpy.mockRestore();
   });
