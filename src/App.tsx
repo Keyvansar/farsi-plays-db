@@ -87,6 +87,8 @@ function AppContent() {
         queryClient.clear();
       } else if (event === 'SIGNED_IN' || event === 'USER_UPDATED') {
         clearAuthDependentQueries(queryClient);
+      } else if (event === 'TOKEN_REFRESHED') {
+        void queryClient.invalidateQueries({ queryKey: ['user_role'] });
       }
       if (
         !session?.user &&
