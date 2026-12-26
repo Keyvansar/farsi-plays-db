@@ -440,7 +440,7 @@ export default function GuideView() {
                     : 'border-border bg-subtle/50 dark:bg-surface/80 text-ink-muted hover:border-border-strong hover:bg-surface dark:hover:bg-elevated/70 hover:text-ink'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2 text-[11px] tabular-nums">
+                <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
                   <span className={isSelected ? 'text-accent font-bold' : 'text-ink-muted'}>
                     {chapter.indexLabel}
                   </span>
@@ -517,7 +517,7 @@ export default function GuideView() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2 text-ink-muted shrink-0">
-              <span className="hidden sm:inline-flex items-center gap-1 text-[11px] me-1">
+              <span className="hidden sm:inline-flex items-center gap-1 text-xs me-1">
                 <MousePointerClick className="w-3.5 h-3.5 text-accent" strokeWidth={1.75} aria-hidden="true" />
                 <span>قابل کلیک و آزمایش</span>
               </span>
@@ -536,7 +536,7 @@ export default function GuideView() {
                       type="button"
                       aria-pressed={active}
                       onClick={() => narration.setSpeed(spd)}
-                      className={`min-h-[28px] px-2 py-0.5 rounded-md text-[11px] font-semibold tabular-nums transition-colors cursor-pointer ${
+                      className={`min-h-[28px] px-2 py-0.5 rounded-md text-xs font-semibold tabular-nums transition-colors cursor-pointer ${
                         active
                           ? 'bg-accent text-accent-fg'
                           : 'text-ink-muted hover:text-ink'
@@ -553,7 +553,7 @@ export default function GuideView() {
                 type="button"
                 onClick={narration.toggleCaptions}
                 aria-pressed={narration.showCaptions}
-                className={`inline-flex items-center gap-1 min-h-[32px] px-2 py-1 rounded-md border text-[11px] font-medium transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1 min-h-[32px] px-2 py-1 rounded-md border text-xs font-medium transition-colors cursor-pointer ${
                   narration.showCaptions
                     ? 'border-accent/50 bg-accent-soft/75 dark:bg-accent-soft text-accent'
                     : 'border-border bg-surface dark:bg-canvas/60 text-ink-muted hover:text-ink'
@@ -583,7 +583,7 @@ export default function GuideView() {
           {/* Synced Persian Narration Caption Strip (stable outer container; only text crossfades) */}
           {narration.showCaptions && activeNarration && (
             <div className="border-t border-border/80 bg-elevated/85 dark:bg-elevated/95 px-4 sm:px-5 py-3 space-y-1.5">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
                 <div className="inline-flex items-center gap-1.5 font-semibold">
                   <Headphones
                     className={`w-3.5 h-3.5 ${narration.audioEnabled ? 'text-accent' : 'text-ink-muted'}`}
@@ -755,7 +755,7 @@ export default function GuideView() {
           </div>
 
           {/* Quiet Keyboard Shortcut Note (Desktop Only) */}
-          <p className="hidden lg:block px-1 text-[11px] text-ink-muted leading-6">
+          <p className="hidden lg:block px-1 text-xs text-ink-muted leading-6">
             میان‌بر صفحه‌کلید: جهت‌نما برای گام قبلی و بعدی · فاصله برای پخش و توقف · کلید M برای
             صدا · کلید R برای تکرار گام · کلیدهای ۱ تا ۵ برای انتخاب فصل.
           </p>

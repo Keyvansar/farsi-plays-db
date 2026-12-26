@@ -91,11 +91,11 @@ export default function BorrowRequestModal({
           </div>
         </div>
 
-        {holder.lending_note && (
+        {holder.lending_terms && (
           <div className="p-3.5 rounded-xl bg-accent-soft/50 border border-accent/20 text-xs text-ink space-y-1">
             <p className="font-semibold text-accent">شرایط دارندهٔ نسخه:</p>
             <p className="leading-relaxed">
-              <bdi>{holder.lending_note}</bdi>
+              <bdi>{holder.lending_terms}</bdi>
             </p>
           </div>
         )}

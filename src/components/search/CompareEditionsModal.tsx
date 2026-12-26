@@ -300,7 +300,7 @@ export default function CompareEditionsModal({
                     </span>
                     {isCurrent && (
                       <span
-                        className={`text-[10px] px-1.5 py-0.5 rounded-full shrink-0 ${
+                        className={`text-xs px-1.5 py-0.5 rounded-full shrink-0 ${
                           isSelected
                             ? 'bg-accent-fg/20 text-accent-fg'
                             : 'bg-accent-soft text-accent'

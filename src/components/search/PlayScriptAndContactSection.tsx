@@ -176,7 +176,7 @@ export default function PlayScriptAndContactSection({
                 </div>
               ) : null}
 
-              <p className="text-[11px] text-ink-muted flex items-center gap-1.5">
+              <p className="text-xs text-ink-muted flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-success shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 <span>نشانی ایمیل نویسنده هرگز نمایش داده نمی‌شود؛ پیام از طریق سامانهٔ امن به ایشان منتقل می‌شود.</span>
               </p>

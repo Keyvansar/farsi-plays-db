@@ -102,10 +102,10 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
   });
 
   useEffect(() => {
-    if (edition?.id) {
-      recordEditionInteraction(edition.id);
+    if (edition?.id && user?.id) {
+      recordEditionInteraction(edition.id, true);
     }
-  }, [edition?.id]);
+  }, [edition?.id, user?.id]);
 
   const workId = edition?.works?.id || edition?.work_id || '';
   const { data: otherEditions = [] } = useQuery<OtherEditionRow[]>({
@@ -433,7 +433,7 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
                 <button
                   type="button"
                   onClick={() => setShowLibraryModal(true)}
-                  className={`inline-flex items-center justify-center gap-2 min-h-[42px] sm:min-h-[40px] px-4 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
+                  className={`inline-flex items-center justify-center gap-1.5 sm:gap-2 min-h-[40px] px-3 sm:px-4 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
                     libraryEntry
                       ? 'border-accent/35 bg-accent-soft text-accent hover:border-accent'
                       : 'border-transparent bg-accent text-accent-fg hover:bg-accent-hover'
@@ -449,54 +449,58 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
               ) : (
                 <Link
                   to="/login"
-                  className="inline-flex items-center justify-center gap-2 min-h-[42px] sm:min-h-[40px] px-4 rounded-lg bg-accent text-accent-fg hover:bg-accent-hover text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center justify-center gap-1.5 sm:gap-2 min-h-[40px] px-3 sm:px-4 rounded-lg bg-accent text-accent-fg hover:bg-accent-hover text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
                 >
                   <BookAddIcon className="w-4 h-4 shrink-0" />
                   <span>افزودن به کتابخانه</span>
                 </Link>
               )}
 
-              {canModerate && (
-                <button
-                  type="button"
-                  onClick={() => setShowEditModal(true)}
-                  className="inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-[40px] px-3.5 rounded-lg border border-border bg-surface text-ink text-xs font-medium hover:bg-subtle transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <Pencil className="w-3.5 h-3.5 text-ink-muted shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                  <span>ویرایش</span>
-                </button>
-              )}
-
-              {!canModerate && edition.can_edit_play && (
-                <button
-                  type="button"
-                  onClick={() => setShowOwnerEditModal(true)}
-                  className="inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-[40px] px-3.5 rounded-lg border border-border bg-surface text-ink text-xs font-medium hover:bg-subtle transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <Pencil className="w-3.5 h-3.5 text-ink-muted shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                  <span>ویرایش</span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={handleCopyPermalink}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[42px] sm:min-h-[40px] px-3.5 rounded-lg border border-border bg-surface text-ink-muted hover:text-ink hover:bg-subtle text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                {copied ? (
-                  <Check className="w-4 h-4 text-success shrink-0" strokeWidth={2} aria-hidden="true" />
-                ) : (
-                  <Link2 className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                {canModerate && (
+                  <button
+                    type="button"
+                    onClick={() => setShowEditModal(true)}
+                    className="inline-flex items-center gap-1.5 min-h-[40px] px-3 sm:px-3.5 rounded-lg border border-border bg-surface text-ink text-xs font-medium hover:bg-subtle transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Pencil className="w-3.5 h-3.5 text-ink-muted shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <span>ویرایش</span>
+                  </button>
                 )}
-                <span>{copied ? 'کپی شد' : 'کپی لینک مستقیم'}</span>
-              </button>
 
-              <ModalOverflowMenu
-                items={overflowItems}
-                label="کنش‌های بیشتر"
-                className=""
-                placement="bottom"
-              />
+                {!canModerate && edition.can_edit_play && (
+                  <button
+                    type="button"
+                    onClick={() => setShowOwnerEditModal(true)}
+                    className="inline-flex items-center gap-1.5 min-h-[40px] px-3 sm:px-3.5 rounded-lg border border-border bg-surface text-ink text-xs font-medium hover:bg-subtle transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Pencil className="w-3.5 h-3.5 text-ink-muted shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <span>ویرایش</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleCopyPermalink}
+                  aria-label={copied ? 'لینک مستقیم کپی شد' : 'کپی لینک مستقیم'}
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 sm:px-3.5 rounded-lg border border-border bg-surface text-ink-muted hover:text-ink hover:bg-subtle text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {copied ? (
+                    <Check className="w-4 h-4 text-success shrink-0" strokeWidth={2} aria-hidden="true" />
+                  ) : (
+                    <Link2 className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                  <span className="sm:hidden">{copied ? 'کپی شد' : 'کپی لینک'}</span>
+                  <span className="hidden sm:inline">{copied ? 'کپی شد' : 'کپی لینک مستقیم'}</span>
+                </button>
+
+                <ModalOverflowMenu
+                  items={overflowItems}
+                  label="کنش‌های بیشتر"
+                  className=""
+                  placement="bottom"
+                />
+              </div>
             </div>
           </div>
 
@@ -504,7 +508,7 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
             <dl className="pt-4 border-t border-border grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-3">
               {heroFacts.map((fact) => (
                 <div key={fact.label} className="min-w-0">
-                  <dt className="text-[11px] text-ink-muted">{fact.label}</dt>
+                  <dt className="text-xs text-ink-muted">{fact.label}</dt>
                   <dd className="text-sm font-semibold text-ink tabular-nums mt-0.5 truncate">
                     {fact.value}
                   </dd>

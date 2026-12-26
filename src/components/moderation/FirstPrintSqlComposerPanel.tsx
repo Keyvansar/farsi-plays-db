@@ -58,13 +58,13 @@ export default function FirstPrintSqlComposerPanel({
         </p>
 
         {doneCount > 0 && (
-          <p className="text-[11px] text-accent font-medium tabular-nums">
+          <p className="text-xs text-accent font-medium tabular-nums">
             {formatPersianNumber(doneCount)} رکورد انجام‌شده به‌طور خودکار از SQL بعدی خارج است.
           </p>
         )}
 
         {sqlOutput.excludedAcceptedCount > 0 && (
-          <div className="pt-1 space-y-1 text-[11px] text-warning tabular-nums">
+          <div className="pt-1 space-y-1 text-xs text-warning tabular-nums">
             <p className="font-medium">
               {formatPersianNumber(sqlOutput.excludedAcceptedCount)} مورد پذیرفته‌شده کنار گذاشته شده‌اند:
             </p>
@@ -80,7 +80,7 @@ export default function FirstPrintSqlComposerPanel({
         )}
 
         {sqlOutput.bookConflicts.length > 0 && (
-          <div className="pt-1.5 space-y-1 text-[11px] text-warning tabular-nums">
+          <div className="pt-1.5 space-y-1 text-xs text-warning tabular-nums">
             <p className="inline-flex items-center gap-1 font-semibold">
               <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>
@@ -105,7 +105,7 @@ export default function FirstPrintSqlComposerPanel({
       </div>
 
       <div className="space-y-1.5">
-        <p className="text-[11px] font-medium text-ink-muted">الگوهای آماده</p>
+        <p className="text-xs font-medium text-ink-muted">الگوهای آماده</p>
         <div className="grid grid-cols-1 gap-1.5">
           {SQL_PRESETS.map((preset) => {
             const active = sqlRulesEqual(rules, preset.rules);
@@ -122,7 +122,7 @@ export default function FirstPrintSqlComposerPanel({
                 }`}
               >
                 <span className="block">{preset.label}</span>
-                <span className="block text-[11px] font-normal text-ink-muted mt-0.5">
+                <span className="block text-xs font-normal text-ink-muted mt-0.5">
                   {preset.description}
                 </span>
               </button>
@@ -132,7 +132,7 @@ export default function FirstPrintSqlComposerPanel({
       </div>
 
       <fieldset className="space-y-0.5 pt-3 border-t border-border text-xs">
-        <legend className="text-[11px] font-medium text-ink-muted mb-1">
+        <legend className="text-xs font-medium text-ink-muted mb-1">
           انواع تغییرات مجاز در SQL
         </legend>
         <label className="min-h-[36px] flex items-center gap-2.5 cursor-pointer text-ink">
@@ -170,7 +170,7 @@ export default function FirstPrintSqlComposerPanel({
 
       <div className="space-y-3 pt-3 border-t border-border text-xs">
         <label className="block space-y-1">
-          <span className="text-[11px] font-medium text-ink-muted">حداقل سطح اطمینان</span>
+          <span className="text-xs font-medium text-ink-muted">حداقل سطح اطمینان</span>
           <select
             value={rules.minConfidence}
             onChange={(e) =>
@@ -185,7 +185,7 @@ export default function FirstPrintSqlComposerPanel({
         </label>
 
         <label className="block space-y-1">
-          <span className="text-[11px] font-medium text-ink-muted">حداکثر اختلاف مجاز سال</span>
+          <span className="text-xs font-medium text-ink-muted">حداکثر اختلاف مجاز سال</span>
           <select
             value={rules.maxYearJump}
             onChange={(e) =>
@@ -206,7 +206,7 @@ export default function FirstPrintSqlComposerPanel({
         </label>
 
         <label className="block space-y-1">
-          <span className="text-[11px] font-medium text-ink-muted">دامنهٔ جداول خروجی</span>
+          <span className="text-xs font-medium text-ink-muted">دامنهٔ جداول خروجی</span>
           <select
             value={rules.targetScope}
             onChange={(e) =>
@@ -221,7 +221,7 @@ export default function FirstPrintSqlComposerPanel({
         </label>
 
         <label className="block space-y-1">
-          <span className="text-[11px] font-medium text-ink-muted">حالت پایان تراکنش</span>
+          <span className="text-xs font-medium text-ink-muted">حالت پایان تراکنش</span>
           <select
             value={rules.transactionMode}
             onChange={(e) =>
@@ -275,10 +275,10 @@ export default function FirstPrintSqlComposerPanel({
       </div>
 
       <div className="pt-3 border-t border-border space-y-1.5">
-        <p className="text-[11px] font-medium text-ink-muted">پیش‌نمایش لحظه‌ای دستورهای SQL</p>
+        <p className="text-xs font-medium text-ink-muted">پیش‌نمایش لحظه‌ای دستورهای SQL</p>
         <pre
           dir="ltr"
-          className="rounded-lg border border-border bg-canvas p-2.5 text-[10px] font-mono text-ink overflow-x-auto whitespace-pre leading-relaxed max-h-40"
+          className="rounded-lg border border-border bg-canvas p-2.5 text-xs font-mono text-ink overflow-x-auto whitespace-pre leading-relaxed max-h-40"
         >
           {sqlSnippetLines}
         </pre>
@@ -325,7 +325,7 @@ export default function FirstPrintSqlComposerPanel({
           <button
             type="button"
             onClick={() => onMarkExportedDone(sqlOutput.exportedEditionIds)}
-            className="min-h-[38px] px-3 rounded-lg border border-accent/30 bg-accent-soft/40 hover:bg-accent-soft text-accent text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer col-span-2 transition-colors"
+            className="min-h-[38px] px-3 rounded-lg border border-accent/30 bg-accent-soft/40 hover:bg-accent-soft text-accent text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer col-span-2 transition-colors"
           >
             <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
             <span>

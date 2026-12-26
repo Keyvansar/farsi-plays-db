@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   ExternalLink,
   Library,
+  PenLine,
 } from 'lucide-react';
 import { joinNamesFromArray, sanitizeUrl } from '../../utils/textUtils';
 import { formatPersianNumber, formatPersianYear, formatWrittenYear } from '../../utils/bilingual';
@@ -78,7 +79,7 @@ function QuietExternalLinks({
   if (compact) {
     return (
       <div className="pt-3 border-t border-border">
-        <Heading className="text-[11px] font-semibold text-ink-muted mb-2">منابع خارجی</Heading>
+        <Heading className="text-xs font-semibold text-ink-muted mb-2">منابع خارجی</Heading>
         <ul className="space-y-1.5">
           {safeRefs.map(({ ref, safeHref, host }, idx) => (
             <li key={ref.id || `${ref.url}-${idx}`}>
@@ -352,7 +353,7 @@ export default function PlayDetailBody({
             <Library className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <bdi>{edition.book_title_fa || edition.collection_title}</bdi>
             {(edition.book_play_count ?? 0) > 1 && (
-              <span className="text-[11px] font-normal text-ink-muted">
+              <span className="text-xs font-normal text-ink-muted">
                 ({formatPersianNumber(edition.book_play_count ?? 0)} اثر)
               </span>
             )}
@@ -453,7 +454,7 @@ export default function PlayDetailBody({
   const synopsisSection =
     edition.synopsis || tags.length > 0 ? (
       <section aria-label="خلاصهٔ نمایشنامه">
-        {edition.synopsis && (
+        {edition.synopsis ? (
           <>
             <Heading className="text-xs font-semibold text-ink-muted mb-2">خلاصهٔ نمایشنامه</Heading>
             <p
@@ -476,9 +477,39 @@ export default function PlayDetailBody({
               </button>
             )}
           </>
-        )}
+        ) : isPage ? (
+          <div className="rounded-xl border border-dashed border-border-strong bg-subtle/40 p-5 space-y-3">
+            <div className="space-y-1">
+              <Heading className="text-sm font-bold text-ink">خلاصهٔ نمایشنامه</Heading>
+              <p className="text-xs sm:text-sm text-ink-muted leading-7">
+                هنوز خلاصه‌ای برای این نمایشنامه ثبت نشده است. اگر این متن را خوانده‌اید، با افزودن خلاصه‌ای کوتاه به شناخت بهتر اثر کمک کنید.
+              </p>
+            </div>
+            {onCompleteField && (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onCompleteField('synopsis')}
+                  className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-lg bg-surface border border-border-strong hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors cursor-pointer"
+                >
+                  <PenLine className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span>افزودن خلاصهٔ نمایشنامه</span>
+                </button>
+                {edition.cast_total == null && (
+                  <button
+                    type="button"
+                    onClick={() => onCompleteField('cast')}
+                    className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-lg border border-border bg-surface hover:border-accent hover:text-accent text-xs font-medium text-ink-muted transition-colors cursor-pointer"
+                  >
+                    <span>افزودن تعداد بازیگران</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        ) : null}
         {tags.length > 0 && (
-          <p className={`text-xs text-ink-muted leading-relaxed ${edition.synopsis ? 'mt-3' : ''}`}>
+          <p className={`text-xs text-ink-muted leading-relaxed ${edition.synopsis || isPage ? 'mt-3' : ''}`}>
             <span className="font-medium text-ink">موضوع‌ها: </span>
             {tags.map((tag, idx) => (
               <React.Fragment key={tag}>
@@ -488,6 +519,38 @@ export default function PlayDetailBody({
             ))}
           </p>
         )}
+      </section>
+    ) : isPage ? (
+      <section aria-label="خلاصهٔ نمایشنامه">
+        <div className="rounded-xl border border-dashed border-border-strong bg-subtle/40 p-5 space-y-3">
+          <div className="space-y-1">
+            <Heading className="text-sm font-bold text-ink">خلاصهٔ نمایشنامه</Heading>
+            <p className="text-xs sm:text-sm text-ink-muted leading-7">
+              هنوز خلاصه‌ای برای این نمایشنامه در آرشیو ثبت نشده است. اگر این متن را خوانده‌اید، می‌توانید با افزودن خلاصه یا مشخصات اجرایی به تکمیل این پرونده کمک کنید.
+            </p>
+          </div>
+          {onCompleteField && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onCompleteField('synopsis')}
+                className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-lg bg-surface border border-border-strong hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors cursor-pointer"
+              >
+                <PenLine className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>افزودن خلاصهٔ نمایشنامه</span>
+              </button>
+              {edition.cast_total == null && (
+                <button
+                  type="button"
+                  onClick={() => onCompleteField('cast')}
+                  className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-lg border border-border bg-surface hover:border-accent hover:text-accent text-xs font-medium text-ink-muted transition-colors cursor-pointer"
+                >
+                  <span>افزودن تعداد بازیگران</span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       </section>
     ) : null;
 
@@ -634,7 +697,7 @@ export default function PlayDetailBody({
           <dl className="pt-3 border-t border-border grid grid-cols-2 sm:grid-cols-4 gap-x-5 gap-y-3">
             {modalFacts.map((fact) => (
               <div key={fact.label} className="min-w-0">
-                <dt className="text-[11px] text-ink-muted">{fact.label}</dt>
+                <dt className="text-xs text-ink-muted">{fact.label}</dt>
                 <dd className="text-sm font-semibold text-ink tabular-nums mt-0.5 break-words">
                   {fact.value}
                 </dd>

@@ -55,7 +55,7 @@ export default function LibraryGuideStage({
         <div className="surface-card rounded-xl dark:bg-elevated/90 p-4 space-y-3.5">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <div className="text-[11px] text-ink-muted">نمونهٔ ثبت در کتابخانهٔ شخصی</div>
+              <div className="text-xs text-ink-muted">نمونهٔ ثبت در کتابخانهٔ شخصی</div>
               <h3 className="text-base font-extrabold text-ink mt-0.5">
                 {libraryPlay ? (
                   <Link to={`/play/${libraryPlay.id}`} className="hover:text-accent transition-colors">
@@ -140,7 +140,7 @@ export default function LibraryGuideStage({
               )}
               <div>
                 <div className="text-xs font-bold text-ink">نمایهٔ عمومی خواننده</div>
-                <div className="text-[11px] text-ink-muted">
+                <div className="text-xs text-ink-muted">
                   {publicProfileEnabled
                     ? 'فهرست قفسه‌های انتخابی با پیوند اختصاصی قابل مشاهده است'
                     : 'کتابخانهٔ شما کاملاً خصوصی و فقط برای خودتان است'}
@@ -166,7 +166,7 @@ export default function LibraryGuideStage({
           </div>
 
           <div className="space-y-1.5">
-            <div className="text-[11px] font-semibold text-ink-muted">
+            <div className="text-xs font-semibold text-ink-muted">
               آثاری که می‌توانید در کارنامهٔ مطالعه ثبت و تحلیل کنید:
             </div>
             {sampleReads.map((ed) => (
@@ -183,7 +183,7 @@ export default function LibraryGuideStage({
             ))}
           </div>
 
-          <div className="pt-1 text-[11px] text-ink-muted tabular-nums">
+          <div className="pt-1 text-xs text-ink-muted tabular-nums">
             از میان {formatPersianNumber(catalogData.stats?.totals.editions ?? sampleReads.length)} نسخهٔ
             موجود در کاتالوگ می‌توانید قفسهٔ مطالعه و گزارش چاپی شخصی بسازید.
           </div>
@@ -237,7 +237,7 @@ export default function LibraryGuideStage({
           <div className="guide-item-enter rounded-lg border border-border/80 bg-elevated/70 dark:bg-canvas/60 p-3 space-y-2.5">
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="font-semibold text-ink">درخواست امانت از یک عضو پایگاه</span>
-              <span className="inline-flex items-center gap-1 text-[11px] text-success font-medium">
+              <span className="inline-flex items-center gap-1 text-xs text-success font-medium">
                 <ShieldCheck className="w-3.5 h-3.5" strokeWidth={1.8} aria-hidden="true" />
                 <span>ایمیل شما مخفی می‌ماند</span>
               </span>
@@ -250,7 +250,7 @@ export default function LibraryGuideStage({
                 : '«سلام، امکان امانت گرفتن این نسخه برای مطالعه وجود دارد؟»'}
             </p>
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <span className="text-[11px] text-ink-muted">
+              <span className="text-xs text-ink-muted">
                 تنها پس از تأیید شما راه هماهنگی به درخواست‌کننده اعلام می‌شود.
               </span>
               <button

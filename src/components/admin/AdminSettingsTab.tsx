@@ -521,7 +521,7 @@ export default function AdminSettingsTab({
 
               {bannerDraft.message.trim() && (
                 <div className="space-y-1.5">
-                  <p className="text-[11px] font-semibold text-ink-muted">پیش‌نمایش نوار اعلان:</p>
+                  <p className="text-xs font-semibold text-ink-muted">پیش‌نمایش نوار اعلان:</p>
                   <div className="rounded-lg overflow-hidden border border-border">
                     <SiteBannerStrip
                       banner={{

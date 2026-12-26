@@ -10,6 +10,7 @@ import {
   FolderPlus,
   Handshake,
   Library,
+  Lock,
   Plus,
   Trash2,
   XCircle,
@@ -39,7 +40,8 @@ export interface LibraryEntryFormState {
   readingStatus: ReadingStatus | null;
   isOwned: boolean;
   lendingStatus: LendingStatus;
-  lendingNote: string | null;
+  lendingTerms: string | null;
+  borrowerNote: string | null;
   personalNote: string | null;
   listIds: string[];
   tagIds: string[];
@@ -51,7 +53,8 @@ export interface LibraryEntryInitialData {
   reading_status?: ReadingStatus | null;
   is_owned?: boolean;
   lending_status?: LendingStatus;
-  lending_note?: string | null;
+  lending_terms?: string | null;
+  borrower_note?: string | null;
   started_at?: string | null;
   finished_at?: string | null;
   personal_note?: string | null;
@@ -128,7 +131,8 @@ export default function BaseLibraryEntryModal({
   const [lendingStatus, setLendingStatus] = useState<LendingStatus>(
     initialEntry?.is_owned && initialEntry.lending_status ? initialEntry.lending_status : 'private'
   );
-  const [lendingNote, setLendingNote] = useState<string>(initialEntry?.lending_note || '');
+  const [lendingTerms, setLendingTerms] = useState<string>(initialEntry?.lending_terms || '');
+  const [borrowerNote, setBorrowerNote] = useState<string>(initialEntry?.borrower_note || '');
   const [startedAt, setStartedAt] = useState<string | null>(initialEntry?.started_at ?? null);
   const [finishedAt, setFinishedAt] = useState<string | null>(initialEntry?.finished_at ?? null);
   const [autoFillEnabled, setAutoFillEnabled] = useState<boolean>(autoFillDates);
@@ -218,7 +222,8 @@ export default function BaseLibraryEntryModal({
         readingStatus,
         isOwned,
         lendingStatus: effectiveLendingStatus,
-        lendingNote: effectiveLendingStatus === 'private' ? null : lendingNote.trim() || null,
+        lendingTerms: effectiveLendingStatus === 'private' ? null : lendingTerms.trim() || null,
+        borrowerNote: effectiveLendingStatus === 'lent' ? borrowerNote.trim() || null : null,
         personalNote: personalNote.trim() || null,
         listIds: selectedListIds,
         tagIds: selectedTagIds,
@@ -245,7 +250,8 @@ export default function BaseLibraryEntryModal({
         readingStatus: null,
         isOwned: false,
         lendingStatus: 'private',
-        lendingNote: null,
+        lendingTerms: null,
+        borrowerNote: null,
         personalNote: null,
         listIds: [],
         tagIds: [],
@@ -393,7 +399,7 @@ export default function BaseLibraryEntryModal({
                   <span>اشتراک‌گذاری و امانت نسخه</span>
                 </p>
                 <p className="text-xs text-ink-muted leading-relaxed">
-                  به‌صورت پیش‌فرض خصوصی است؛ در وضعیت‌های «موجود برای امانت» و «امانت‌داده‌شده»، نام نمایشی، شهر و یادداشت امانت شما در صفحهٔ نمایشنامه نمایش داده می‌شود.
+                  به‌صورت پیش‌فرض خصوصی است؛ در وضعیت‌های «موجود برای امانت» و «امانت‌داده‌شده»، نام نمایشی و شهر شما فقط به اعضای واردشده نمایش داده می‌شود.
                 </p>
               </div>
 
@@ -433,29 +439,58 @@ export default function BaseLibraryEntryModal({
               </p>
 
               {lendingStatus !== 'private' && (
-                <div className="space-y-2.5">
-                  <div>
-                    <label
-                      htmlFor={`${idPrefix}-lending-note`}
-                      className="block text-xs font-semibold text-ink mb-1"
-                    >
-                      یادداشت شرایط امانت (عمومی، اختیاری)
-                    </label>
-                    <input
-                      id={`${idPrefix}-lending-note`}
-                      type="text"
-                      maxLength={300}
-                      value={lendingNote}
-                      onChange={(e) => setLendingNote(e.target.value)}
-                      placeholder="مثلاً: فقط در محدودهٔ تهران، یا امانت دو هفته‌ای به گروه‌های دانشجویی"
-                      className="w-full min-h-[38px] px-3 py-1.5 text-xs border border-border-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
-                    />
-                    <div className="flex justify-end text-[11px] text-ink-muted mt-1 tabular-nums">
-                      <span>
-                        {formatPersianNumber(lendingNote.length)} / {formatPersianNumber(300)}
-                      </span>
+                <div className="space-y-3">
+                  {lendingStatus === 'available' && (
+                    <div>
+                      <label
+                        htmlFor={`${idPrefix}-lending-terms`}
+                        className="block text-xs font-semibold text-ink mb-1"
+                      >
+                        شرایط امانت (قابل مشاهده برای اعضای واردشده، اختیاری)
+                      </label>
+                      <input
+                        id={`${idPrefix}-lending-terms`}
+                        type="text"
+                        maxLength={300}
+                        value={lendingTerms}
+                        onChange={(e) => setLendingTerms(e.target.value)}
+                        placeholder="مثلاً: فقط در محدودهٔ تهران، یا امانت دو هفته‌ای به گروه‌های دانشجویی"
+                        className="w-full min-h-[38px] px-3 py-1.5 text-xs border border-border-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+                      />
+                      <div className="flex justify-end text-xs text-ink-muted mt-1 tabular-nums">
+                        <span>
+                          {formatPersianNumber(lendingTerms.length)} / {formatPersianNumber(300)}
+                        </span>
+                      </div>
                     </div>
-                  </div>
+                  )}
+
+                  {lendingStatus === 'lent' && (
+                    <div>
+                      <label
+                        htmlFor={`${idPrefix}-borrower-note`}
+                        className="flex items-center gap-1.5 text-xs font-semibold text-ink mb-1"
+                      >
+                        <Lock className="w-3.5 h-3.5 text-warning shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                        <span>یادداشت خصوصی امانت‌گیرنده (فقط برای شما، اختیاری)</span>
+                      </label>
+                      <input
+                        id={`${idPrefix}-borrower-note`}
+                        type="text"
+                        maxLength={200}
+                        value={borrowerNote}
+                        onChange={(e) => setBorrowerNote(e.target.value)}
+                        placeholder="مثلاً: امانت نزد سارا (گروه تئاتر)، بازگشت تا ۲۵ بهمن"
+                        className="w-full min-h-[38px] px-3 py-1.5 text-xs border border-border-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+                      />
+                      <div className="flex items-center justify-between gap-2 text-xs text-ink-muted mt-1">
+                        <span>این یادداشت هرگز به دیگران نمایش داده نمی‌شود و با ثبت بازگشت پاک می‌شود.</span>
+                        <span className="tabular-nums shrink-0">
+                          {formatPersianNumber(borrowerNote.length)} / {formatPersianNumber(200)}
+                        </span>
+                      </div>
+                    </div>
+                  )}
 
                   {showLendingProfileHint && (
                     <p className="text-xs text-ink-muted bg-surface/80 border border-border rounded-lg px-3 py-2 leading-relaxed">

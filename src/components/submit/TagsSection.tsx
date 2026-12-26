@@ -148,7 +148,7 @@ export default function TagsSection({ lockedFields = {} }: TagsSectionProps) {
               >
                 <span>{tag}</span>
                 {matchedMeta && matchedMeta.category !== 'user_tag' && (
-                  <span className="text-[11px] text-ink-muted">
+                  <span className="text-xs text-ink-muted">
                     · {getTaxonomyCategoryLabel(matchedMeta.category)}
                   </span>
                 )}

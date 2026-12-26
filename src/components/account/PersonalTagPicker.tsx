@@ -61,7 +61,7 @@ export default function PersonalTagPicker({
           <Tag className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
           <span>برچسب‌های شخصی</span>
         </p>
-        <span className="text-[11px] text-ink-muted">فقط برای شما قابل مشاهده است</span>
+        <span className="text-xs text-ink-muted">فقط برای شما قابل مشاهده است</span>
       </div>
 
       {availableTags.length > 0 && (

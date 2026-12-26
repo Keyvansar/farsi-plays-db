@@ -457,7 +457,7 @@ export default function HomePage() {
                 <div className="text-xs font-bold text-ink">
                   تازه وارد پایگاه شده‌اید؟
                 </div>
-                <p className="text-[11px] text-ink-muted leading-5 mt-0.5">
+                <p className="text-xs text-ink-muted leading-5 mt-0.5">
                   در ۳ دقیقه با راهنمای تعاملی و روایت صوتی فارسی، امکانات جست‌وجو، مقایسه و
                   کتابخانه را ببینید.
                 </p>

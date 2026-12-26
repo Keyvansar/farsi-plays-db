@@ -36,7 +36,8 @@ const SAMPLE_ENTRIES: UserLibraryEntry[] = [
     reading_status: 'read',
     is_owned: true,
     lending_status: 'lent',
-    lending_note: 'نزد سارا برای تمرین',
+    lending_terms: 'امانت دو هفته‌ای در تهران',
+    borrower_note: 'نزد سارا برای تمرین',
     personal_note: null,
     started_at: null,
     finished_at: '2026-10-01',
@@ -63,7 +64,8 @@ const SAMPLE_ENTRIES: UserLibraryEntry[] = [
     reading_status: 'read',
     is_owned: true,
     lending_status: 'available',
-    lending_note: 'تحویل در تهران',
+    lending_terms: 'تحویل در تهران',
+    borrower_note: null,
     personal_note: null,
     started_at: null,
     finished_at: null,
@@ -90,7 +92,8 @@ const SAMPLE_ENTRIES: UserLibraryEntry[] = [
     reading_status: 'want_to_read',
     is_owned: true,
     lending_status: 'private',
-    lending_note: null,
+    lending_terms: null,
+    borrower_note: null,
     personal_note: null,
     started_at: null,
     finished_at: null,
@@ -208,7 +211,8 @@ describe('LibraryLendingSection', () => {
     updateEditionLendingStatusMock.mockResolvedValue({
       edition_id: 'ed-1',
       lending_status: 'available',
-      lending_note: null,
+      lending_terms: 'امانت دو هفته‌ای در تهران',
+      borrower_note: null,
     });
   });
 
@@ -235,15 +239,15 @@ describe('LibraryLendingSection', () => {
     expect(within(outgoingSection).getByText('holder@example.com')).toBeInTheDocument();
   });
 
-  it('marks a checked-out copy as returned in one click and supports inline lending note editing', async () => {
+  it('marks a checked-out copy as returned in one click (clearing borrower_note) and supports inline private borrower note editing', async () => {
     const user = userEvent.setup();
     renderDashboard();
 
     const checkedOutSection = screen.getByRole('region', { name: /نسخه‌های امانت‌داده‌شده/ });
 
-    // Edit lending note inline
+    // Edit private borrower note inline
     await user.click(within(checkedOutSection).getByRole('button', { name: /ویرایش یادداشت/ }));
-    const noteInput = within(checkedOutSection).getByLabelText(/یادداشت امانت/);
+    const noteInput = within(checkedOutSection).getByLabelText(/یادداشت خصوصی امانت‌گیرنده/);
     await user.clear(noteInput);
     await user.type(noteInput, 'بازگشت تا ۱۰ اسفند');
     await user.click(within(checkedOutSection).getByRole('button', { name: 'ذخیرهٔ یادداشت' }));
@@ -252,22 +256,26 @@ describe('LibraryLendingSection', () => {
       expect(updateEditionLendingStatusMock).toHaveBeenCalledWith({
         editionId: 'ed-1',
         lendingStatus: 'lent',
-        lendingNote: 'بازگشت تا ۱۰ اسفند',
+        borrowerNote: 'بازگشت تا ۱۰ اسفند',
+        updateLendingTerms: false,
+        updateBorrowerNote: true,
       });
     });
 
-    // Click one-click "ثبت بازگشت"
+    // Click one-click "ثبت بازگشت" — must clear private borrowerNote to null while preserving lendingTerms
     await user.click(within(checkedOutSection).getByRole('button', { name: 'ثبت بازگشت' }));
     await waitFor(() => {
       expect(updateEditionLendingStatusMock).toHaveBeenCalledWith({
         editionId: 'ed-1',
         lendingStatus: 'available',
-        lendingNote: 'نزد سارا برای تمرین',
+        borrowerNote: null,
+        updateLendingTerms: false,
+        updateBorrowerNote: true,
       });
     });
   });
 
-  it('allows checking out a physical copy directly from the inventory status dropdown', async () => {
+  it('allows checking out a physical copy directly from the inventory status dropdown without copying lending_terms into borrower_note', async () => {
     const user = userEvent.setup();
     renderDashboard();
 
@@ -278,7 +286,9 @@ describe('LibraryLendingSection', () => {
       expect(updateEditionLendingStatusMock).toHaveBeenCalledWith({
         editionId: 'ed-2',
         lendingStatus: 'lent',
-        lendingNote: 'تحویل در تهران',
+        borrowerNote: null,
+        updateLendingTerms: false,
+        updateBorrowerNote: false,
       });
     });
   });

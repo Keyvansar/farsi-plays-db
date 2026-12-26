@@ -320,7 +320,7 @@ export default function QuickSearchModal({ onClose }: QuickSearchModalProps) {
     if (items.length === 0) return null;
     return (
       <div className="py-1.5">
-        <p className="px-4 py-1.5 text-[11px] font-semibold text-ink-muted">{heading}</p>
+        <p className="px-4 py-1.5 text-xs font-semibold text-ink-muted">{heading}</p>
         <div role="group" aria-label={heading}>
           {items.map((item) => {
             const idx = getItemIndex(item.id);
@@ -479,7 +479,7 @@ export default function QuickSearchModal({ onClose }: QuickSearchModalProps) {
         >
           {!hasQuery ? (
             <div className="py-2">
-              <p className="px-4 py-1.5 text-[11px] font-semibold text-ink-muted">دسترسی سریع</p>
+              <p className="px-4 py-1.5 text-xs font-semibold text-ink-muted">دسترسی سریع</p>
               {SHORTCUTS.map((sc, idx) => {
                 const active = idx === clampedIndex;
                 return (
@@ -574,7 +574,7 @@ export default function QuickSearchModal({ onClose }: QuickSearchModalProps) {
         </div>
 
         {/* Subtle Keyboard Footer */}
-        <div className="px-4 py-2 border-t border-border bg-subtle/40 flex items-center justify-between gap-3 text-[11px] text-ink-muted">
+        <div className="px-4 py-2 border-t border-border bg-subtle/40 flex items-center justify-between gap-3 text-xs text-ink-muted">
           <span>برای جست‌وجو از هر صفحه، کلید «/» را بزنید</span>
           <span className="hidden sm:inline tabular-nums">↑↓ جابه‌جایی · Enter انتخاب · Esc بستن</span>
         </div>

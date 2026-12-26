@@ -85,7 +85,7 @@ export default function FilterSidebar({
           <button
             type="button"
             onClick={onClearAll}
-            className="text-xs text-danger hover:underline font-semibold cursor-pointer tabular-nums"
+            className="min-h-[36px] px-2 py-1 -me-2 rounded-lg text-xs text-danger hover:bg-danger-soft/50 hover:underline font-semibold cursor-pointer tabular-nums inline-flex items-center"
           >
             پاک کردن همه ({formatPersianNumber(activeCount)})
           </button>
@@ -105,7 +105,7 @@ export default function FilterSidebar({
                   type="button"
                   aria-pressed={active}
                   onClick={() => updateFilter('status', opt.value)}
-                  className={`min-h-[36px] px-1.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors duration-150 cursor-pointer ${
+                  className={`min-h-[36px] px-1.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
                     active
                       ? 'bg-accent text-accent-fg border-accent'
                       : 'bg-surface text-ink-muted border-border hover:border-border-strong hover:text-ink'
@@ -274,15 +274,15 @@ export default function FilterSidebar({
       )}
 
       {/* Boolean Toggles */}
-      <fieldset className="space-y-2 pt-3 border-t border-border">
+      <fieldset className="space-y-0.5 pt-3 border-t border-border">
         <legend className="sr-only">فیلترهای تکمیلی</legend>
         {booleanToggles.map((toggle) => (
-          <label key={toggle.key} className="flex items-center gap-2 cursor-pointer text-sm text-ink">
+          <label key={toggle.key} className="flex items-center gap-2.5 min-h-[36px] py-1 cursor-pointer text-sm text-ink">
             <input
               type="checkbox"
               checked={filters[toggle.key]}
               onChange={(e) => updateFilter(toggle.key, e.target.checked)}
-              className="w-4 h-4 rounded accent-accent cursor-pointer"
+              className="w-4 h-4 rounded accent-accent cursor-pointer shrink-0"
             />
             <span>{toggle.label}</span>
           </label>

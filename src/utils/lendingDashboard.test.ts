@@ -13,7 +13,8 @@ function makeEntry(overrides: Partial<UserLibraryEntry> = {}): UserLibraryEntry 
     reading_status: 'read',
     is_owned: true,
     lending_status: 'private',
-    lending_note: null,
+    lending_terms: null,
+    borrower_note: null,
     personal_note: null,
     started_at: null,
     finished_at: null,
@@ -68,7 +69,7 @@ describe('lendingDashboard utilities', () => {
         edition_id: 'ed-1',
         title_fa: 'مرگ یزدگرد',
         lending_status: 'lent',
-        lending_note: 'نزد سارا تا آخر دی',
+        borrower_note: 'نزد سارا تا آخر دی',
         updated_at: '2026-11-10T12:00:00Z', // 41 days
       }),
       makeEntry({
@@ -83,7 +84,7 @@ describe('lendingDashboard utilities', () => {
         edition_id: 'ed-3',
         title_fa: 'در انتظار گودو',
         lending_status: 'available',
-        lending_note: 'تحویل در تهران',
+        lending_terms: 'تحویل در تهران',
       }),
       makeEntry({
         id: 'e-priv',
@@ -171,7 +172,7 @@ describe('lendingDashboard utilities', () => {
         edition_id: 'ed-1',
         title_fa: 'مرگ یزدگرد',
         lending_status: 'lent',
-        lending_note: 'دانشکده هنرهای زیبا',
+        borrower_note: 'دانشکده هنرهای زیبا',
         updated_at: '2026-11-15T12:00:00Z',
       }),
       makeEntry({

@@ -421,7 +421,7 @@ export default function AdminUsersTab({
                           <span className="text-xs font-normal text-ink-muted shrink-0">(شما)</span>
                         )}
                         {isSuspended && (
-                          <span className="text-[11px] font-semibold text-danger shrink-0">
+                          <span className="text-xs font-semibold text-danger shrink-0">
                             · معلق‌شده
                           </span>
                         )}
@@ -449,7 +449,7 @@ export default function AdminUsersTab({
                     </div>
 
                     {isSuspended && (u.suspended_reason || u.suspended_expires_at) && (
-                      <div className="text-[11px] text-danger/90 mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 min-w-0 [overflow-wrap:anywhere]">
+                      <div className="text-xs text-danger/90 mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 min-w-0 [overflow-wrap:anywhere]">
                         {u.suspended_reason && <span>دلیل: {u.suspended_reason}</span>}
                         {u.suspended_expires_at && (
                           <span className="tabular-nums shrink-0">
@@ -487,7 +487,7 @@ export default function AdminUsersTab({
                   </div>
 
                   {/* Dates (compact 2-line on desktop, inline on mobile/tablet) */}
-                  <div className="text-[11px] sm:text-xs text-ink-muted tabular-nums flex flex-wrap lg:flex-col gap-x-2.5 gap-y-0.5">
+                  <div className="text-xs text-ink-muted tabular-nums flex flex-wrap lg:flex-col gap-x-2.5 gap-y-0.5">
                     <span className="whitespace-nowrap">
                       <span className="text-ink-muted/80">عضویت: </span>
                       {joinedLabel}
@@ -852,7 +852,7 @@ export default function AdminUsersTab({
                   </label>
                 ))}
               </div>
-              <p className="text-[11px] text-ink-muted">
+              <p className="text-xs text-ink-muted">
                 ارتقا به نقش «مدیر» برای امنیت بیشتر فقط پس از عضویت کاربر از جدول کاربران انجام می‌شود.
               </p>
             </fieldset>

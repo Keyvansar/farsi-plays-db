@@ -118,7 +118,7 @@ export default function LibraryItemRow({
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
             {!isPlay && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-ink-muted">
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-ink-muted">
                 <BookIcon className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={2} aria-hidden="true" />
                 <span>
                   {item.entry.is_collection && item.entry.play_count > 1

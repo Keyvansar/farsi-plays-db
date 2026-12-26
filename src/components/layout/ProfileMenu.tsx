@@ -182,7 +182,7 @@ export default function ProfileMenu({
         {(canModerate || isAdmin) && (
           <>
             <div className="my-1 border-t border-border" aria-hidden="true" />
-            <p className="px-3.5 pt-1 pb-0.5 text-[11px] font-semibold text-ink-muted">
+            <p className="px-3.5 pt-1 pb-0.5 text-xs font-semibold text-ink-muted">
               {isAdmin ? 'مدیریت و نظارت' : 'نظارت'}
             </p>
 

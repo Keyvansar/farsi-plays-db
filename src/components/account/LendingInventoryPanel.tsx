@@ -195,10 +195,16 @@ export default function LendingInventoryPanel({
                       {bibLine && (
                         <p className="text-xs text-ink-muted tabular-nums">{bibLine}</p>
                       )}
-                      {entry.lending_note && status !== 'private' && (
+                      {status === 'lent' && entry.borrower_note && (
                         <p className="text-xs text-ink-muted">
-                          <span className="font-semibold text-ink me-1">یادداشت:</span>
-                          <bdi>{entry.lending_note}</bdi>
+                          <span className="font-semibold text-ink me-1">یادداشت خصوصی:</span>
+                          <bdi>{entry.borrower_note}</bdi>
+                        </p>
+                      )}
+                      {status === 'available' && entry.lending_terms && (
+                        <p className="text-xs text-ink-muted">
+                          <span className="font-semibold text-ink me-1">شرایط امانت:</span>
+                          <bdi>{entry.lending_terms}</bdi>
                         </p>
                       )}
                     </div>

@@ -74,7 +74,7 @@ export default function ContributeGuideStage({
                   : 'border-border bg-surface dark:bg-elevated/85 text-ink-muted hover:border-border-strong hover:text-ink'
               }`}
             >
-              <span className="block text-[11px] opacity-85">{phase.code}</span>
+              <span className="block text-xs opacity-85">{phase.code}</span>
               <span className="block mt-0.5 leading-4">{phase.label}</span>
             </button>
           );
@@ -89,13 +89,13 @@ export default function ContributeGuideStage({
               <BookCheck className="w-4 h-4 text-accent shrink-0" strokeWidth={1.8} aria-hidden="true" />
               <span className="text-xs font-bold text-ink">ثبت نسخهٔ چاپی یا پیشنهاد اصلاح رکورد</span>
             </div>
-            <span className="text-[11px] text-ink-muted">بازبینی توسط ویراستاران</span>
+            <span className="text-xs text-ink-muted">بازبینی توسط ویراستاران</span>
           </div>
 
           {phase1Play && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
               <div className="p-2.5 rounded-lg bg-subtle/60 dark:bg-canvas/60 border border-border/70">
-                <div className="text-[11px] text-ink-muted">عنوان و نویسنده</div>
+                <div className="text-xs text-ink-muted">عنوان و نویسنده</div>
                 <div className="font-semibold text-ink mt-0.5">
                   <Link to={`/play/${phase1Play.id}`} className="hover:text-accent transition-colors">
                     {phase1Play.title_fa}
@@ -104,7 +104,7 @@ export default function ContributeGuideStage({
                 </div>
               </div>
               <div className="p-2.5 rounded-lg bg-subtle/60 dark:bg-canvas/60 border border-border/70 tabular-nums">
-                <div className="text-[11px] text-ink-muted">مشخصات نشر</div>
+                <div className="text-xs text-ink-muted">مشخصات نشر</div>
                 <div className="font-semibold text-ink mt-0.5">{phase1PubLine || 'ثبت‌شده در پایگاه'}</div>
               </div>
             </div>
@@ -167,7 +167,7 @@ export default function ContributeGuideStage({
 
               {phase2Prod && (
                 <div className="rounded-lg border border-border/80 bg-elevated/70 dark:bg-canvas/60 p-3 space-y-1.5 text-xs tabular-nums">
-                  <div className="text-[11px] font-semibold text-ink-muted">
+                  <div className="text-xs font-semibold text-ink-muted">
                     سابقهٔ اجرای صحنه‌ای ثبت‌شده
                   </div>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-ink">
@@ -266,7 +266,7 @@ export default function ContributeGuideStage({
           <div className="rounded-lg border border-border/80 bg-elevated/70 dark:bg-canvas/60 p-3 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-semibold text-ink">درخواست خوانش کامل یا مجوز اجرا</span>
-              <span className="inline-flex items-center gap-1 text-[11px] text-success font-medium">
+              <span className="inline-flex items-center gap-1 text-xs text-success font-medium">
                 <Shield className="w-3.5 h-3.5" strokeWidth={1.8} aria-hidden="true" />
                 <span>بدون افشای ایمیل نویسنده</span>
               </span>

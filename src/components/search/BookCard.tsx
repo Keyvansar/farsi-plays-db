@@ -93,7 +93,7 @@ function BookCard({
   if (book.isbn) {
     bookMetaItems.push({
       key: 'isbn',
-      node: <span className="font-mono text-[11px]" dir="ltr">{book.isbn}</span>,
+      node: <span className="font-mono text-xs" dir="ltr">{book.isbn}</span>,
     });
   }
 

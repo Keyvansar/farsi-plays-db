@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PlayHoldersSection from './PlayHoldersSection';
-import type { Edition, EditionHolder } from '../../types';
+import type { Edition, EditionHolder, EditionHoldersResponse } from '../../types';
 
 const mockFetchEditionHolders = vi.fn();
 const mockSubmitBorrowRequest = vi.fn();
@@ -35,7 +35,7 @@ const SAMPLE_HOLDERS: EditionHolder[] = [
     display_name: 'سارا کریمی',
     city: 'تهران',
     lending_status: 'available',
-    lending_note: 'تحویل در محدودهٔ انقلاب، امانت دو هفته‌ای',
+    lending_terms: 'تحویل در محدودهٔ انقلاب، امانت دو هفته‌ای',
     is_self: false,
     updated_at: '2026-12-20T10:00:00Z',
   },
@@ -44,7 +44,7 @@ const SAMPLE_HOLDERS: EditionHolder[] = [
     display_name: 'علی مرادی',
     city: 'شیراز',
     lending_status: 'lent',
-    lending_note: null,
+    lending_terms: null,
     is_self: false,
     updated_at: '2026-12-19T10:00:00Z',
   },
@@ -53,11 +53,20 @@ const SAMPLE_HOLDERS: EditionHolder[] = [
     display_name: 'نسخه من',
     city: 'اصفهان',
     lending_status: 'available',
-    lending_note: null,
+    lending_terms: null,
     is_self: true,
     updated_at: '2026-12-18T10:00:00Z',
   },
 ];
+
+function makeResponse(holders: EditionHolder[], requiresAuth = false): EditionHoldersResponse {
+  return {
+    requires_auth: requiresAuth,
+    available_count: holders.filter((h) => h.lending_status === 'available').length,
+    lent_count: holders.filter((h) => h.lending_status === 'lent').length,
+    holders: requiresAuth ? [] : holders,
+  };
+}
 
 function renderWithProviders(
   user: { id?: string; email?: string; email_confirmed_at?: string | null } | null,
@@ -82,15 +91,40 @@ describe('PlayHoldersSection', () => {
   });
 
   it('renders nothing when no opt-in holders exist', async () => {
-    mockFetchEditionHolders.mockResolvedValue([]);
+    mockFetchEditionHolders.mockResolvedValue(makeResponse([]));
     const { container } = renderWithProviders(null);
     await waitFor(() => expect(mockFetchEditionHolders).toHaveBeenCalledWith('ed-1'));
     expect(container.firstChild).toBeNull();
   });
 
-  it('shows login link for guests and muted label for lent copies', async () => {
-    mockFetchEditionHolders.mockResolvedValue(SAMPLE_HOLDERS);
+  it('shows aggregate counts and sign-in CTA only for guests without exposing holder names, cities, or terms', async () => {
+    mockFetchEditionHolders.mockResolvedValue({
+      requires_auth: true,
+      available_count: 2,
+      lent_count: 1,
+      holders: [],
+    });
     renderWithProviders(null);
+
+    expect(await screen.findByText('نسخه‌های در دسترس برای امانت')).toBeInTheDocument();
+    expect(screen.getByText(/۳ نسخه از این نمایشنامه برای امانت ثبت شده/)).toBeInTheDocument();
+    expect(screen.getByText(/۲ نسخه موجود/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'ورود برای مشاهدهٔ دارندگان' })).toHaveAttribute(
+      'href',
+      '/login'
+    );
+    expect(screen.queryByText('سارا کریمی')).not.toBeInTheDocument();
+    expect(screen.queryByText('تهران')).not.toBeInTheDocument();
+    expect(screen.queryByText('تحویل در محدودهٔ انقلاب، امانت دو هفته‌ای')).not.toBeInTheDocument();
+  });
+
+  it('shows holder names, cities, and public lending_terms (available only) for signed-in users', async () => {
+    mockFetchEditionHolders.mockResolvedValue(makeResponse(SAMPLE_HOLDERS));
+    renderWithProviders({
+      id: 'u-viewer',
+      email: 'viewer@example.com',
+      email_confirmed_at: '2026-01-01T00:00:00Z',
+    });
 
     expect(await screen.findByText('نسخه‌های در دسترس برای امانت')).toBeInTheDocument();
     expect(screen.getByText('سارا کریمی')).toBeInTheDocument();
@@ -98,14 +132,12 @@ describe('PlayHoldersSection', () => {
     expect(screen.getByText('تحویل در محدودهٔ انقلاب، امانت دو هفته‌ای')).toBeInTheDocument();
     expect(screen.getByText('فعلاً در دست امانت')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'مدیریت در کتابخانه' })).toHaveAttribute('href', '/library');
-    expect(screen.getByRole('link', { name: 'ورود برای درخواست امانت' })).toHaveAttribute('href', '/login');
   });
 
   it('switches heading when only lent copies exist and invokes inline onManageLibrary callback', async () => {
-    mockFetchEditionHolders.mockResolvedValue([
-      SAMPLE_HOLDERS[1],
-      { ...SAMPLE_HOLDERS[2], lending_status: 'lent' },
-    ]);
+    mockFetchEditionHolders.mockResolvedValue(
+      makeResponse([SAMPLE_HOLDERS[1], { ...SAMPLE_HOLDERS[2], lending_status: 'lent' }])
+    );
     const onManage = vi.fn();
     renderWithProviders(
       { id: 'u-self', email: 'me@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' },
@@ -119,7 +151,7 @@ describe('PlayHoldersSection', () => {
   });
 
   it('links unconfirmed users to account settings before borrowing', async () => {
-    mockFetchEditionHolders.mockResolvedValue([SAMPLE_HOLDERS[0]]);
+    mockFetchEditionHolders.mockResolvedValue(makeResponse([SAMPLE_HOLDERS[0]]));
     renderWithProviders({ id: 'u-1', email: 'u@example.com', email_confirmed_at: null });
 
     expect(
@@ -129,7 +161,7 @@ describe('PlayHoldersSection', () => {
   });
 
   it('shows pending request link when user already sent a borrow_copy request for this edition', async () => {
-    mockFetchEditionHolders.mockResolvedValue([SAMPLE_HOLDERS[0]]);
+    mockFetchEditionHolders.mockResolvedValue(makeResponse([SAMPLE_HOLDERS[0]]));
     mockFetchMyContactRequests.mockResolvedValue({
       incoming: [],
       outgoing: [
@@ -167,7 +199,7 @@ describe('PlayHoldersSection', () => {
   });
 
   it('opens BorrowRequestModal and submits with opaque holder_ref_id', async () => {
-    mockFetchEditionHolders.mockResolvedValue([SAMPLE_HOLDERS[0]]);
+    mockFetchEditionHolders.mockResolvedValue(makeResponse([SAMPLE_HOLDERS[0]]));
     mockSubmitBorrowRequest.mockResolvedValue('req-borrow-1');
 
     renderWithProviders({

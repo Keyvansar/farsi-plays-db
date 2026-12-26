@@ -120,7 +120,7 @@ export default function MergeCandidatePicker({
           {migrationMissing ? (
             <p className="text-xs text-warning px-1 py-4 text-center">
               برای فعال شدن ابزار ادغام، فایل مهاجرت{' '}
-              <code dir="ltr" className="font-mono text-[11px]">
+              <code dir="ltr" className="font-mono text-xs">
                 20261218050000_admin_merge_fields_and_publishers.sql
               </code>{' '}
               را اجرا کنید.
@@ -167,7 +167,7 @@ export default function MergeCandidatePicker({
                           </span>
                         )}
                       </span>
-                      <span className="text-[11px] text-ink-muted tabular-nums shrink-0 whitespace-nowrap">
+                      <span className="text-xs text-ink-muted tabular-nums shrink-0 whitespace-nowrap">
                         {formatPersianNumber(item.related_count)} {kindMeta.countUnit}
                       </span>
                     </button>

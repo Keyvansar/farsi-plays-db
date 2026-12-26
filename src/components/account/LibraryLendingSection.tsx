@@ -144,23 +144,26 @@ export default function LibraryLendingSection({
   const handleSetLendingStatus = async (
     entry: UserLibraryEntry,
     nextStatus: LendingStatus,
-    nextNote?: string | null
+    nextBorrowerNote?: string | null
   ) => {
     if (busyEditionId) return;
     const prevStatus = getEffectiveLendingStatus(entry);
-    const resolvedNote =
-      nextStatus === 'private'
-        ? null
-        : nextNote !== undefined
-          ? nextNote
-          : entry.lending_note ?? null;
+    const shouldUpdateBorrowerNote = nextStatus !== 'lent' || nextBorrowerNote !== undefined;
+    const resolvedBorrowerNote =
+      nextStatus === 'lent'
+        ? nextBorrowerNote !== undefined
+          ? nextBorrowerNote
+          : entry.borrower_note ?? null
+        : null;
 
     setBusyEditionId(entry.edition_id);
     try {
       await updateEditionLendingStatus({
         editionId: entry.edition_id,
         lendingStatus: nextStatus,
-        lendingNote: resolvedNote,
+        borrowerNote: resolvedBorrowerNote,
+        updateLendingTerms: false,
+        updateBorrowerNote: shouldUpdateBorrowerNote,
       });
       invalidateAccountQueries(queryClient);
 
@@ -169,7 +172,7 @@ export default function LibraryLendingSection({
       }
 
       if (prevStatus === 'lent' && nextStatus === 'available') {
-        toast.success(`بازگشت «${entry.title_fa}» ثبت شد و دوباره موجود برای امانت است.`);
+        toast.success(`بازگشت «${entry.title_fa}» ثبت شد و یادداشت خصوصی امانت‌گیرنده پاک شد.`);
       } else if (nextStatus === 'lent') {
         toast.success(`«${entry.title_fa}» به‌عنوان امانت‌داده‌شده ثبت شد.`);
       } else if (nextStatus === 'available') {
@@ -191,11 +194,13 @@ export default function LibraryLendingSection({
       await updateEditionLendingStatus({
         editionId: entry.edition_id,
         lendingStatus: getEffectiveLendingStatus(entry),
-        lendingNote: rawNote.trim() || null,
+        borrowerNote: rawNote.trim() || null,
+        updateLendingTerms: false,
+        updateBorrowerNote: true,
       });
       invalidateAccountQueries(queryClient);
       setEditingNoteEditionId(null);
-      toast.success('یادداشت امانت ذخیره شد.');
+      toast.success('یادداشت خصوصی امانت‌گیرنده ذخیره شد.');
     } catch (err) {
       toast.error(extractErrorMessage(err, 'خطا در ذخیرهٔ یادداشت امانت'));
     } finally {
@@ -333,7 +338,7 @@ export default function LibraryLendingSection({
                 />
               </div>
               <p
-                className={`text-2xl font-extrabold tabular-nums ${
+                className={`text-2xl font-extrabold ${
                   summary.checkedOutCount > 0 ? 'text-warning' : 'text-ink'
                 }`}
               >
@@ -360,7 +365,7 @@ export default function LibraryLendingSection({
                 />
               </div>
               <p
-                className={`text-2xl font-extrabold tabular-nums ${
+                className={`text-2xl font-extrabold ${
                   summary.availableCount > 0 ? 'text-success' : 'text-ink'
                 }`}
               >
@@ -385,7 +390,7 @@ export default function LibraryLendingSection({
                 />
               </div>
               <p
-                className={`text-2xl font-extrabold tabular-nums ${
+                className={`text-2xl font-extrabold ${
                   summary.pendingIncomingBorrowCount > 0 ? 'text-accent' : 'text-ink'
                 }`}
               >
@@ -410,7 +415,7 @@ export default function LibraryLendingSection({
                 <span className="text-xs font-medium text-ink-muted">کل نسخه‌های شخصی</span>
                 <Library className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
               </div>
-              <p className="text-2xl font-extrabold text-ink tabular-nums">
+              <p className="text-2xl font-extrabold text-ink">
                 {formatPersianNumber(summary.totalOwnedCount)}
               </p>
               <p className="text-xs text-ink-muted tabular-nums">

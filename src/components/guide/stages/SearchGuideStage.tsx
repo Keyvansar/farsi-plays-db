@@ -190,7 +190,7 @@ export default function SearchGuideStage({
             </div>
             <kbd
               dir="ltr"
-              className="hidden sm:inline-flex items-center px-2 py-0.5 text-[11px] font-mono text-ink-muted bg-subtle dark:bg-canvas/80 border border-border rounded"
+              className="hidden sm:inline-flex items-center px-2 py-0.5 text-xs font-mono text-ink-muted bg-subtle dark:bg-canvas/80 border border-border rounded"
             >
               Ctrl + K
             </kbd>
@@ -262,7 +262,7 @@ export default function SearchGuideStage({
                     <div>{formatPersianYear(ed.publication_year_solar)}</div>
                   )}
                   {(ed.work_edition_count ?? 1) > 1 && (
-                    <div className="text-[11px] text-accent">
+                    <div className="text-xs text-accent">
                       {formatPersianNumber(ed.work_edition_count ?? 1)} نسخه
                     </div>
                   )}
@@ -407,7 +407,7 @@ export default function SearchGuideStage({
         </div>
         <div
           dir="ltr"
-          className="px-3 py-2 rounded-lg bg-subtle/80 dark:bg-canvas/75 border border-border/80 font-mono text-[11px] text-ink-muted truncate text-left"
+          className="px-3 py-2 rounded-lg bg-subtle/80 dark:bg-canvas/75 border border-border/80 font-mono text-xs text-ink-muted truncate text-left"
         >
           /works?cmax=5&amp;grouped=1
         </div>
@@ -487,7 +487,7 @@ export default function SearchGuideStage({
         ) : (
           <pre
             dir="ltr"
-            className="p-3 rounded-lg border border-border/80 bg-elevated/60 dark:bg-canvas/70 font-mono text-[11px] leading-5 text-ink-muted whitespace-pre-wrap break-words text-left"
+            className="p-3 rounded-lg border border-border/80 bg-elevated/60 dark:bg-canvas/70 font-mono text-xs leading-5 text-ink-muted whitespace-pre-wrap break-words text-left"
           >
             {jsonPreview}
           </pre>

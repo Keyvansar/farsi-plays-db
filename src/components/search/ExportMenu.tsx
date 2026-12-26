@@ -218,7 +218,7 @@ export default function ExportMenu({
         }}
         className="dropdown-menu-panel absolute end-0 mt-1.5 w-60 rounded-xl border border-border bg-surface shadow-lg py-1.5 z-20"
       >
-        <div className="px-3 py-1.5 text-[11px] text-ink-muted border-b border-border tabular-nums">
+        <div className="px-3 py-1.5 text-xs text-ink-muted border-b border-border tabular-nums">
           {totalCount > EXPORT_MAX_ROWS
             ? `خروجی تا سقف ${formatPersianNumber(EXPORT_MAX_ROWS)} مورد از ${formatPersianNumber(totalCount)} نتیجه`
             : `خروجی ${formatPersianNumber(totalCount)} نتیجهٔ فیلترشده`}
@@ -233,7 +233,7 @@ export default function ExportMenu({
           <FileSpreadsheet className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
           <span className="flex flex-col">
             <span className="font-semibold">دانلود CSV (اکسل)</span>
-            <span className="text-[11px] text-ink-muted">جدولی و سازگار با فارسی در اکسل</span>
+            <span className="text-xs text-ink-muted">جدولی و سازگار با فارسی در اکسل</span>
           </span>
         </button>
 
@@ -246,7 +246,7 @@ export default function ExportMenu({
           <FileJson className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
           <span className="flex flex-col">
             <span className="font-semibold">دانلود JSON (پژوهشی)</span>
-            <span className="text-[11px] text-ink-muted">ساختاریافته همراه با فرادادهٔ جست‌وجو</span>
+            <span className="text-xs text-ink-muted">ساختاریافته همراه با فرادادهٔ جست‌وجو</span>
           </span>
         </button>
       </div>

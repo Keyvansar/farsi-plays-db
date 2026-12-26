@@ -95,10 +95,10 @@ export default function PlayDetailModal({
   const editionId = edition?.id;
 
   useEffect(() => {
-    if (editionId) {
-      recordEditionInteraction(editionId);
+    if (editionId && user?.id) {
+      recordEditionInteraction(editionId, true);
     }
-  }, [editionId]);
+  }, [editionId, user?.id]);
 
   const { data: fullEdition, refetch: refetchFullEdition } = useQuery({
     queryKey: ['edition_full', editionId],

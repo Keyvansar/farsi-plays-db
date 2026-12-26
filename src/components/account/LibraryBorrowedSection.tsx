@@ -182,7 +182,7 @@ export default function LibraryBorrowedSection({
             />
           </div>
           <p
-            className={`text-2xl font-extrabold tabular-nums ${
+            className={`text-2xl font-extrabold ${
               summary.activeBorrowedCount > 0 ? 'text-accent' : 'text-ink'
             }`}
           >
@@ -213,7 +213,7 @@ export default function LibraryBorrowedSection({
             />
           </div>
           <p
-            className={`text-2xl font-extrabold tabular-nums ${
+            className={`text-2xl font-extrabold ${
               summary.overdueCount > 0
                 ? 'text-danger'
                 : summary.dueSoonCount > 0
@@ -244,7 +244,7 @@ export default function LibraryBorrowedSection({
             />
           </div>
           <p
-            className={`text-2xl font-extrabold tabular-nums ${
+            className={`text-2xl font-extrabold ${
               activeOutgoingCount > 0 ? 'text-accent' : 'text-ink'
             }`}
           >
@@ -270,7 +270,7 @@ export default function LibraryBorrowedSection({
               aria-hidden="true"
             />
           </div>
-          <p className="text-2xl font-extrabold text-ink tabular-nums">
+          <p className="text-2xl font-extrabold text-ink">
             {formatPersianNumber(summary.returnedCount)}
           </p>
           <p className="text-xs text-ink-muted tabular-nums">

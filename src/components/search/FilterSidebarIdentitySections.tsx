@@ -186,12 +186,12 @@ export function FilterSourceLanguageSection({
           </select>
         </div>
 
-        <label className="flex items-center gap-2 cursor-pointer text-sm text-ink">
+        <label className="flex items-center gap-2.5 min-h-[36px] py-1 cursor-pointer text-sm text-ink">
           <input
             type="checkbox"
             checked={Boolean(filters.relayTranslationOnly)}
             onChange={(e) => handleRelayToggle(e.target.checked)}
-            className="w-4 h-4 rounded accent-accent cursor-pointer"
+            className="w-4 h-4 rounded accent-accent cursor-pointer shrink-0"
           />
           <span>ترجمه از زبان غیراصلی</span>
         </label>

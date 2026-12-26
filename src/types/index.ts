@@ -550,7 +550,8 @@ export interface UserLibraryEntry {
   reading_status: ReadingStatus | null;
   is_owned: boolean;
   lending_status?: LendingStatus;
-  lending_note?: string | null;
+  lending_terms?: string | null;
+  borrower_note?: string | null;
   personal_note: string | null;
   started_at?: string | null;
   finished_at?: string | null;
@@ -692,9 +693,16 @@ export interface EditionHolder {
   display_name: string;
   city: string | null;
   lending_status: Exclude<LendingStatus, 'private'>;
-  lending_note: string | null;
+  lending_terms: string | null;
   is_self: boolean;
   updated_at: string;
+}
+
+export interface EditionHoldersResponse {
+  requires_auth: boolean;
+  available_count: number;
+  lent_count: number;
+  holders: EditionHolder[];
 }
 
 export interface PersonContactRequest {

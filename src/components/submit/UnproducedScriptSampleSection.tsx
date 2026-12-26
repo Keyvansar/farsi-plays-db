@@ -104,7 +104,7 @@ export default function UnproducedScriptSampleSection({
                     <p className="text-xs font-semibold text-ink truncate" dir="auto">
                       {sampleFile.name}
                     </p>
-                    <p className="text-[11px] text-ink-muted tabular-nums">
+                    <p className="text-xs text-ink-muted tabular-nums">
                       {formatFileSizeKb(sampleFile.size)}
                     </p>
                   </div>

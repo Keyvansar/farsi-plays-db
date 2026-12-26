@@ -137,11 +137,11 @@ export default function FirstPrintToolbarControls({
             >
               <div className="flex items-baseline justify-between gap-2">
                 <span className="text-xs font-semibold text-ink-muted">{bucket.title}</span>
-                <span className={`text-xl font-bold tabular-nums ${bucket.accent}`}>
+                <span className={`text-xl font-bold ${bucket.accent}`}>
                   {formatPersianNumber(bucket.count)}
                 </span>
               </div>
-              <p className="text-[11px] text-ink-muted mt-1.5 leading-relaxed tabular-nums">
+              <p className="text-xs text-ink-muted mt-1.5 leading-relaxed tabular-nums">
                 {bucket.note}
               </p>
             </button>
@@ -283,7 +283,7 @@ export default function FirstPrintToolbarControls({
 
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="inline-flex items-center gap-2">
-            <span className="text-[11px] font-medium text-ink-muted">اندازهٔ دسته:</span>
+            <span className="text-xs font-medium text-ink-muted">اندازهٔ دسته:</span>
             <div
               role="group"
               aria-label="انتخاب اندازهٔ دسته برای بازبینی"
