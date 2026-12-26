@@ -25,6 +25,8 @@
     "enrich:phasec:apply": "node scripts/phaseC-enrich.mjs apply",
     "enrich:first-print:run": "node scripts/first-print-enrich.mjs run",
     "enrich:first-print:apply": "node scripts/first-print-enrich.mjs apply",
+    "import:catalog": "node scripts/imports/catalog-import.mjs",
+    "import:snapshot": "node scripts/imports/catalog-import.mjs --export-snapshot backups/imports/catalog-snapshot.json",
     "guide:audio": "node scripts/generate-guide-audio.mjs",
     "guide:audio:manifest": "node scripts/generate-guide-audio.mjs --manifest-only"
   },
