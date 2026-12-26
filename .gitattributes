@@ -1,0 +1,4 @@
+# Treat generated Persian guide audio binaries cleanly in git diffs/merges.
+# If the team later adopts Git LFS for guide audio, replace this line with:
+# public/audio/guide/*.mp3 filter=lfs diff=lfs merge=lfs -text
+public/audio/guide/*.mp3 -diff -merge

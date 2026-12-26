@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import type { TablesUpdate } from '../types/database';
 import { defaultFilters, type CatalogViewMode, type SortOption } from '../hooks/useSearch';
 import { formatPersianNumber, formatPersianYear } from './bilingual';
 import { getPublicationStatusLabel, getSourceLanguageLabel } from '../constants/editionConstants';
@@ -708,7 +709,7 @@ export async function updateCuratedList(
 ): Promise<CuratedList> {
   if (!supabase) throw new Error('Supabase client is not initialized');
 
-  const updatePayload: Record<string, unknown> = {};
+  const updatePayload: TablesUpdate<'curated_lists'> = {};
   if (input.slug !== undefined) updatePayload.slug = input.slug.trim().toLowerCase();
   if (input.title !== undefined) updatePayload.title = input.title.trim();
   if (input.subtitle !== undefined) updatePayload.subtitle = input.subtitle?.trim() || null;

@@ -12,7 +12,7 @@ import {
   parseConcordDurationApproximation,
   parseDetailedCastFromText,
   parseDurationMinutesFromText,
-} from './phaseCEnricher.mjs';
+} from './lib/phaseCEnricher.mjs';
 
 describe('phaseCEnricher', () => {
   it('builds properly encoded Concord and DPS search URLs', () => {

@@ -1,57 +1,5 @@
 import { supabase } from '../lib/supabase';
-import type { Edition, EditionTag, ExternalReference, Production } from '../types';
-
-interface GetEditionFullRpcRow {
-  edition_id: string;
-  title_fa: string;
-  publisher: string | null;
-  publication_status: string;
-  publication_year_solar: number | null;
-  publication_year_gregorian: number | null;
-  original_year: number | null;
-  original_year_calendar?: 'solar' | 'gregorian' | null;
-  page_count: number | null;
-  page_range?: string | null;
-  position_in_book?: number | null;
-  isbn: string | null;
-  synopsis: string | null;
-  cast_men: number | null;
-  cast_women: number | null;
-  cast_nonspecific: number | null;
-  cast_total: number | null;
-  duration_minutes?: number | null;
-  cast_age_groups?: string[] | null;
-  is_in_collection: boolean;
-  collection_title: string | null;
-  translator_fa: string[] | null;
-  translator_latin?: string[] | null;
-  translated_from_language?: string | null;
-  is_verified: boolean;
-  is_auto_hidden?: boolean;
-  can_edit_play?: boolean;
-  flag_count: number;
-  script_sample_path?: string | null;
-  script_sample_page_count?: number | null;
-  script_sample_note?: string | null;
-  allow_contact_requests?: boolean;
-  book_id?: string | null;
-  book_title_fa?: string | null;
-  book_total_page_count?: number | null;
-  book_is_collection?: boolean;
-  book_play_count?: number;
-  work_edition_count: number;
-  work_id: string;
-  work_playwright_fa: string[] | null;
-  work_playwright_latin?: string[] | null;
-  work_original_title: string | null;
-  work_title_en?: string | null;
-  work_source_language: string;
-  work_alternative_titles: string[] | null;
-  edition_tags: EditionTag[] | null;
-  external_references: ExternalReference[] | null;
-  productions?: Production[] | null;
-  created_at?: string | null;
-}
+import type { Edition } from '../types';
 
 /**
  * Fetch full edition data (with works, tags, references, productions) by id.
@@ -72,7 +20,7 @@ export const getEditionFull = async (editionId: string): Promise<Edition | null>
             .eq('id', editionId)
             .maybeSingle(),
         )
-          .then((res) => (res?.data as { created_at?: string | null } | null)?.created_at ?? null)
+          .then((res) => res?.data?.created_at ?? null)
           .catch(() => null)
       : Promise.resolve(null);
 
@@ -84,7 +32,7 @@ export const getEditionFull = async (editionId: string): Promise<Edition | null>
   ]);
 
   if (error) throw error;
-  const rows = (data || []) as GetEditionFullRpcRow[];
+  const rows = data || [];
   if (rows.length === 0) return null;
 
   const row = rows[0];

@@ -1,34 +1,57 @@
-# Contributing | مشارکت
+# Contributing to Farsi Plays Database
 
-Thanks for helping build the Farsi Plays Database! 🎭
+## Commit Messages
 
-## Ways to Contribute
+Use short, descriptive **Conventional Commits** instead of date-only messages (e.g., avoid `fix 23122026`):
 
-- **Data** — submit missing plays, flag incorrect entries (in-app)
-- **Code** — fix bugs, improve UX, write tests
-- **Docs** — improve README, translations, taxonomy labels
+```text
+<type>(<optional-scope>): <imperative summary>
+```
 
-## Development Setup
+Common types:
+- `feat`: new user-facing capability or RPC
+- `fix`: bug fix or security/RLS hardening
+- `refactor`: structural cleanup without behavior change
+- `chore`: tooling, scripts, docs, or dependency updates
+- `test`: unit, invariant, or E2E test additions
 
-1. Fork & clone the repo
-2. `cp .env.example .env.local` and add your Supabase credentials
-3. `pnpm install` && `pnpm run dev`
+Examples:
+- `fix(lending): split public lending_terms from private borrower_note`
+- `refactor(sql): introduce jsonb search RPCs with shared filter helpers`
+- `chore(scripts): move Phase B/C enricher libraries into scripts/lib`
 
-## Pull Request Process
+## Database Migrations & Typed Client
 
-1. Create a feature branch: `git checkout -b feature/my-feature`
-2. Keep PRs small and focused; link related issues
-3. Ensure `pnpm run lint`, `pnpm run typecheck`, `pnpm run test`, and `pnpm run build` pass
-4. Write clear commit messages in English
-5. A maintainer will review within a few days
+1. **Schema only in `supabase/migrations/`**: Keep migrations focused on tables, indexes, RLS, triggers, and RPCs. Put bulk data imports and publisher backfills in `supabase/seeds/` (see `supabase/seeds/README.md`).
+2. **Verify migration invariants** before pushing:
+   ```bash
+   npm run check:migrations
+   ```
+   This verifies PostgreSQL `SQLSTATE 42P13` signature compatibility, RLS policies, `SECURITY DEFINER` hardening, and the new-migration size/bulk-INSERT guardrail.
+3. **Keep `src/types/database.ts` in sync**: After pushing or applying schema/RPC changes locally, regenerate the typed Supabase client definitions:
+   ```bash
+   npm run db:types
+   ```
+   Avoid `any` and `@ts-ignore` in application code; use `Tables<'...'>`, `TablesInsert<'...'>`, `TablesUpdate<'...'>`, and `AppSupabaseClient` from `src/types/database.ts` and `src/lib/supabase.ts`.
 
-## Code Style
+## Scripts Organization
 
-- Components small and focused; extract hooks for logic
-- Core data, constants, schemas, and hooks use strict TypeScript; `.jsx` UI components are being migrated incrementally
-- Persian UI strings live inline in components (RTL via `dir="rtl"`)
-- Format with Prettier (`.prettierrc`); lint with Oxlint
+- Executable CLI entry points live directly under `scripts/` (e.g., `scripts/phaseB-enrich.mjs`, `scripts/phaseC-enrich.mjs`, `scripts/generate-guide-audio.mjs`).
+- Pure, testable helper libraries live under `scripts/lib/` (e.g., `scripts/lib/phaseBEnricher.mjs`, `scripts/lib/phaseCEnricher.mjs`).
 
-## Code of Conduct
+## Guide Narration Audio
 
-Be respectful and constructive. This is a cultural-preservation project — kindness matters.
+The interactive guide reads `/audio/guide/manifest.json` and MP3 clips from `public/audio/guide/` by default.
+
+- To avoid growing Git object history on future regenerations, host the audio directory on external object storage or a CDN (e.g. Supabase Storage public bucket, Cloudflare R2, or S3) and set `VITE_GUIDE_AUDIO_BASE_URL` in your deployment environment (see `.env.example`).
+- When regenerating clips locally with `npm run guide:audio`, re-run `npm run guide:audio:manifest` to refresh `manifest.json`.
+
+## Pre-PR Verification
+
+```bash
+npm run check:migrations
+npm run typecheck
+npm run lint
+npm run test
+npm run build
+```

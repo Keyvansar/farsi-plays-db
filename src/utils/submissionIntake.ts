@@ -1,4 +1,5 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { AppSupabaseClient } from '../lib/supabase';
+import type { Json, TablesInsert } from '../types/database';
 
 export type PendingSubmissionActionType =
   | 'new_submission'
@@ -64,7 +65,7 @@ async function extractEdgeFunctionErrorMessage(
  *   so each visitor IP receives an isolated rate-limit bucket.
  */
 export async function submitPendingSubmission(
-  client: SupabaseClient,
+  client: AppSupabaseClient,
   input: PendingSubmissionInput,
 ): Promise<void> {
   const submittedBy = typeof input.submitted_by === 'string' && input.submitted_by.trim()
@@ -72,10 +73,10 @@ export async function submitPendingSubmission(
     : null;
 
   if (submittedBy) {
-    const row: Record<string, unknown> = {
+    const row: TablesInsert<'pending_submissions'> = {
       action_type: input.action_type,
       submitted_by: submittedBy,
-      payload: input.payload,
+      payload: input.payload as Json,
     };
     if (input.edition_id !== undefined) {
       row.edition_id = input.edition_id;

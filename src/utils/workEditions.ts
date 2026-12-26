@@ -236,7 +236,7 @@ async function fetchViaSearchFallback(
       });
       if (error || !Array.isArray(data)) break;
 
-      const rows = data as SearchFallbackRow[];
+      const rows = data;
       for (const r of rows) {
         if (r.work_id === workId && !matched.has(r.edition_id)) {
           matched.set(r.edition_id, mapSearchFallbackRow(r));
@@ -278,7 +278,7 @@ export async function fetchWorkEditionsForComparison(
     );
     rpcError = res.error;
     if (!res.error && Array.isArray(res.data)) {
-      return (res.data as ComparisonRpcRow[]).map(mapRpcRow);
+      return res.data.map(mapRpcRow);
     }
   }
 

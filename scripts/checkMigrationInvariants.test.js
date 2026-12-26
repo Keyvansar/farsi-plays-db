@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   checkFunctionSignatureCompatibility,
+  checkMigrationDataImportGuardrail,
   checkRlsPolicyInvariants,
   checkSecurityDefinerGrantInvariants,
   checkTablePrivilegeInvariants,
@@ -178,6 +179,43 @@ describe('SQL migration invariants', () => {
     expect(errors.some((e) => e.includes('SET search_path'))).toBe(true);
     expect(errors.some((e) => e.includes('REVOKE ALL ON FUNCTION'))).toBe(true);
     expect(errors.some((e) => e.includes('GRANT EXECUTE ON FUNCTION'))).toBe(true);
+  });
+
+  it('blocks future migrations with oversized payloads or bulk catalog INSERT imports while grandfathering historical ones', () => {
+    const oversizedSql = `-- schema\n${'SELECT 1;\n'.repeat(12000)}`;
+    const bulkInsertSql = Array.from(
+      { length: 55 },
+      (_, idx) => `INSERT INTO public.works (title_fa) VALUES ('اثر ${idx}');`
+    ).join('\n');
+
+    // Grandfathered historical migrations pass
+    expect(
+      checkMigrationDataImportGuardrail([
+        { file: '20260320000000_historical_import.sql', sql: `${oversizedSql}\n${bulkInsertSql}` },
+      ])
+    ).toEqual([]);
+
+    // Future oversized migration fails
+    const sizeErrors = checkMigrationDataImportGuardrail([
+      { file: '20270101000000_big_import.sql', sql: oversizedSql },
+    ]);
+    expect(sizeErrors.some((e) => e.includes('supabase/seeds/'))).toBe(true);
+
+    // Future bulk catalog INSERT migration fails
+    const insertErrors = checkMigrationDataImportGuardrail([
+      { file: '20270101010000_bulk_works.sql', sql: bulkInsertSql },
+    ]);
+    expect(insertErrors.some((e) => e.includes('bulk catalog INSERT'))).toBe(true);
+
+    // Normal future schema migration passes
+    expect(
+      checkMigrationDataImportGuardrail([
+        {
+          file: '20270101020000_add_index.sql',
+          sql: 'CREATE INDEX IF NOT EXISTS idx_works_created_at ON public.works (created_at);',
+        },
+      ])
+    ).toEqual([]);
   });
 
   it('passes all RPC security, signature compatibility, RLS, privilege, and index invariants across supabase/migrations', () => {

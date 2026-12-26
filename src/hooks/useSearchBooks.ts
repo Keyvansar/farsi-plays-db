@@ -3,42 +3,11 @@ import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-quer
 import { supabase } from '../lib/supabase';
 import { useDebouncedValue } from './useDebouncedValue';
 import { normalizeFarsi } from '../utils/textUtils';
-import type { Book, BookPlaySummary, ExternalReference, SearchFilters, SearchScope } from '../types';
+import { callJsonSearchRpc } from '../utils/searchRpc';
+import type { Book, SearchFilters, SearchScope } from '../types';
+import type { SearchBooksArgs } from '../types/database';
 
 const BOOKS_PER_PAGE = 20;
-
-interface SearchBooksRpcRow {
-  book_id: string;
-  title_fa: string;
-  publisher: string | null;
-  isbn: string | null;
-  publication_year_solar: number | null;
-  publication_year_gregorian: number | null;
-  total_page_count: number | null;
-  is_collection: boolean;
-  publication_status: string;
-  play_count: number;
-  playwrights_fa: string[] | null;
-  translators_fa: string[] | null;
-  plays: BookPlaySummary[] | null;
-  created_at?: string | null;
-  total_count: number;
-}
-
-interface GetBookDetailRpcRow {
-  book_id: string;
-  title_fa: string;
-  publisher: string | null;
-  isbn: string | null;
-  publication_year_solar: number | null;
-  publication_year_gregorian: number | null;
-  total_page_count: number | null;
-  is_collection: boolean;
-  publication_status: string;
-  plays: BookPlaySummary[] | null;
-  external_references: ExternalReference[] | null;
-  created_at?: string | null;
-}
 
 const parseOptionalInt = (value: string): number | null => {
   if (!value) return null;
@@ -58,7 +27,7 @@ export async function getBookDetail(bookId: string): Promise<Book | null> {
             .eq('id', bookId)
             .maybeSingle()
         )
-          .then((res) => (res?.data as { created_at?: string | null } | null)?.created_at ?? null)
+          .then((res) => res?.data?.created_at ?? null)
           .catch(() => null)
       : Promise.resolve(null);
 
@@ -69,7 +38,7 @@ export async function getBookDetail(bookId: string): Promise<Book | null> {
     createdAtPromise,
   ]);
   if (error) throw error;
-  const rows = (data || []) as GetBookDetailRpcRow[];
+  const rows = data || [];
   if (rows.length === 0) return null;
   const row = rows[0];
   const plays = row.plays || [];
@@ -116,7 +85,7 @@ export async function fetchBooksPage({
   const writtenYearMaxVal = parseOptionalInt(filters.writtenYearMax);
   const pageCountMinVal = parseOptionalInt(filters.pageCountMin);
   const pageCountMaxVal = parseOptionalInt(filters.pageCountMax);
-  const rpcArgs: Record<string, unknown> = {
+  const rpcArgs: SearchBooksArgs = {
     search_term: normalizeFarsi(searchTerm),
     search_scope: searchScope,
     playwrights: filters.playwrights,
@@ -154,9 +123,14 @@ export async function fetchBooksPage({
   if (pageCountMaxVal !== null) {
     rpcArgs.page_count_max = pageCountMaxVal;
   }
-  const { data: rowsData, error } = await supabase.rpc('search_books', rpcArgs);
+  const client = supabase;
+  const { data: rowsData, error } = await callJsonSearchRpc(
+    'search_books_json',
+    () => client.rpc('search_books_json', { p_filters: rpcArgs }),
+    () => client.rpc('search_books', rpcArgs)
+  );
   if (error) throw error;
-  const rows = (rowsData || []) as SearchBooksRpcRow[];
+  const rows = rowsData || [];
   const books: Book[] = rows.map((row) => ({
     id: row.book_id,
     title_fa: row.title_fa,

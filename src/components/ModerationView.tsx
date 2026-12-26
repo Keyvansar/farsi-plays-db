@@ -61,7 +61,7 @@ async function fetchFlaggedEditions(): Promise<FlaggedEditionItem[]> {
   }
   const { data, error } = await supabase.rpc('get_flagged_editions');
   if (error) throw error;
-  return (data || []) as FlaggedEditionItem[];
+  return data || [];
 }
 
 const DESKTOP_MEDIA_QUERY = '(min-width: 1024px)';
