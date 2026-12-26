@@ -65,7 +65,13 @@ export default function LibraryEntryModal({
       removedSuccessMessage="اثر از کتابخانهٔ شخصی شما حذف شد."
       saveErrorFallback="خطا در ذخیرهٔ اطلاعات کتابخانه"
       removeErrorFallback="خطا در حذف از کتابخانه"
-      onPersist={async ({ lendingStatus, lendingTerms, borrowerNote, ...entryPayload }) => {
+      onPersist={async ({
+        lendingStatus,
+        lendingTerms,
+        borrowerNote,
+        clearLegacyNote,
+        ...entryPayload
+      }) => {
         const res = await upsertLibraryEntry({
           editionId,
           ...entryPayload,
@@ -77,7 +83,7 @@ export default function LibraryEntryModal({
         const prevBorrowerNote = initialEntry?.borrower_note ?? null;
         const nextTerms = lendingStatus === 'private' ? null : lendingTerms;
         const nextBorrowerNote = lendingStatus === 'lent' ? borrowerNote : null;
-        const termsChanged = nextTerms !== prevTerms;
+        const termsChanged = nextTerms !== prevTerms || Boolean(clearLegacyNote);
         const borrowerNoteChanged = nextBorrowerNote !== prevBorrowerNote;
         const lendingChanged =
           !res.removed &&

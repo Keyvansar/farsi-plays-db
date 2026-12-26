@@ -116,7 +116,8 @@ export function authorMatchesTarget(candidateAuthors, targetAuthors) {
 export function extractOpenLibraryEnrichment(doc, { targetTitle, targetAuthors } = {}) {
   if (!doc || typeof doc !== 'object') return null;
   if (targetTitle && !titleMatchesTarget(doc.title, targetTitle)) return null;
-  if (targetAuthors?.length && !authorMatchesTarget(doc.author_name, targetAuthors)) return null;
+  const hasTargetAuthors = Array.isArray(targetAuthors) && targetAuthors.length > 0;
+  if (hasTargetAuthors && !authorMatchesTarget(doc.author_name, targetAuthors)) return null;
 
   const year =
     Number.isInteger(doc.first_publish_year) && doc.first_publish_year >= 1400 && doc.first_publish_year <= 2030
@@ -137,6 +138,7 @@ export function extractOpenLibraryEnrichment(doc, { targetTitle, targetAuthors }
     first_publish_year: year,
     page_count: pages,
     url,
+    verification: hasTargetAuthors ? 'author_verified' : 'title_only',
   };
 }
 
@@ -170,7 +172,8 @@ export function extractWikipediaEnEnrichment(summary, { targetTitle, targetAutho
 
   if (!looksLikePlay) return null;
 
-  if (Array.isArray(targetAuthors) && targetAuthors.length > 0) {
+  const hasTargetAuthors = Array.isArray(targetAuthors) && targetAuthors.length > 0;
+  if (hasTargetAuthors) {
     const extractNorm = normalizeLatinKey(extract);
     const extractTokens = new Set(extractNorm.split(' ').filter(Boolean));
     const authorFound = targetAuthors.some((author) => {
@@ -188,6 +191,7 @@ export function extractWikipediaEnEnrichment(summary, { targetTitle, targetAutho
     title,
     url,
     extract_en: extract.slice(0, 800) || null,
+    verification: hasTargetAuthors ? 'author_verified' : 'title_only',
   };
 }
 
@@ -256,7 +260,7 @@ export function buildPhaseBSql(records) {
   let externalRefsInserts = 0;
 
   for (const rec of records) {
-    if (!rec || !rec.approved || !UUID_REGEX.test(rec.work_id)) continue;
+    if (!rec || rec.approved !== true || !UUID_REGEX.test(rec.work_id)) continue;
 
     // 1. works: fill written_year only if NULL and within DB CHECK constraint (-1000..2200, <> 0)
     if (
@@ -272,7 +276,7 @@ export function buildPhaseBSql(records) {
       worksUpdates += 1;
     }
 
-    // 2. farsi_editions: fill cast_total, duration_minutes, page_count only if NULL
+    // 2. farsi_editions: fill cast_total, duration_minutes, page_count only if NULL and owned by work_id
     const editionIds = Array.isArray(rec.edition_ids)
       ? rec.edition_ids.filter((id) => UUID_REGEX.test(id))
       : [];
@@ -295,13 +299,13 @@ export function buildPhaseBSql(records) {
     if (editionSet.length > 0 && editionIds.length > 0) {
       for (const editionId of editionIds) {
         statements.push(
-          `UPDATE public.farsi_editions SET ${editionSet.join(', ')} WHERE id = ${sqlLiteral(editionId)} AND (${editionWhere.join(' OR ')});`
+          `UPDATE public.farsi_editions SET ${editionSet.join(', ')} WHERE id = ${sqlLiteral(editionId)} AND work_id = ${sqlLiteral(rec.work_id)} AND (${editionWhere.join(' OR ')});`
         );
         editionsUpdates += 1;
       }
     }
 
-    // 3. external_references: Open Library / Wikipedia EN / Concord / DPS
+    // 3. external_references: Open Library / Wikipedia EN / Concord / DPS (guarded by work_id ownership)
     const refs = Array.isArray(rec.references) ? rec.references : [];
     for (const ref of refs) {
       if (!ref || !ref.url || !HTTP_URL_REGEX.test(ref.url)) continue;
@@ -310,7 +314,7 @@ export function buildPhaseBSql(records) {
       const refType = ref.ref_type || 'article';
       const title = ref.title || rec.title_en || rec.title_fa || 'Reference';
       statements.push(
-        `INSERT INTO public.external_references (farsi_edition_id, ref_type, title, url) SELECT ${sqlLiteral(targetEditionId)}, ${sqlLiteral(refType)}, ${sqlLiteral(title)}, ${sqlLiteral(ref.url)} WHERE EXISTS (SELECT 1 FROM public.farsi_editions WHERE id = ${sqlLiteral(targetEditionId)}) AND NOT EXISTS (SELECT 1 FROM public.external_references WHERE farsi_edition_id = ${sqlLiteral(targetEditionId)} AND url = ${sqlLiteral(ref.url)});`
+        `INSERT INTO public.external_references (farsi_edition_id, ref_type, title, url) SELECT ${sqlLiteral(targetEditionId)}, ${sqlLiteral(refType)}, ${sqlLiteral(title)}, ${sqlLiteral(ref.url)} WHERE EXISTS (SELECT 1 FROM public.farsi_editions WHERE id = ${sqlLiteral(targetEditionId)} AND work_id = ${sqlLiteral(rec.work_id)}) AND NOT EXISTS (SELECT 1 FROM public.external_references WHERE farsi_edition_id = ${sqlLiteral(targetEditionId)} AND url = ${sqlLiteral(ref.url)});`
       );
       externalRefsInserts += 1;
     }

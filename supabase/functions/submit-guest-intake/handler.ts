@@ -92,12 +92,21 @@ function normalizeIpCandidate(raw: string): string | null {
   return null;
 }
 
+export interface GuestIntakeConnInfo {
+  remoteAddr?: { hostname?: string } | null;
+}
+
 /**
- * Extracts the best available client IP address from reverse-proxy headers.
- * Prefers Cloudflare/Supabase Edge's `cf-connecting-ip`, then `x-real-ip`,
- * then the leftmost valid IP in `x-forwarded-for`.
+ * Extracts the best trusted client IP address for per-IP rate limiting.
+ * Trust order:
+ *   1. `cf-connecting-ip` (overwritten by Cloudflare / Supabase Edge gateway)
+ *   2. `x-real-ip` (set by the edge reverse proxy)
+ *   3. `remoteAddr` (direct connection peer hostname from Deno.serve)
+ *
+ * Intentionally ignores `x-forwarded-for`, which clients can freely spoof
+ * unless stripped/overwritten by every upstream hop.
  */
-export function extractClientIp(req: Request): string | null {
+export function extractClientIp(req: Request, remoteAddr?: string | null): string | null {
   const directHeaders = ['cf-connecting-ip', 'x-real-ip'];
   for (const name of directHeaders) {
     const val = req.headers.get(name);
@@ -107,12 +116,9 @@ export function extractClientIp(req: Request): string | null {
     }
   }
 
-  const forwarded = req.headers.get('x-forwarded-for');
-  if (forwarded) {
-    for (const part of forwarded.split(',')) {
-      const normalized = normalizeIpCandidate(part);
-      if (normalized) return normalized;
-    }
+  if (remoteAddr) {
+    const normalized = normalizeIpCandidate(remoteAddr);
+    if (normalized) return normalized;
   }
 
   return null;
@@ -148,7 +154,7 @@ export function createSubmitGuestIntakeHandler(deps: SubmitGuestIntakeDeps) {
     }
   });
 
-  return async (req: Request): Promise<Response> => {
+  return async (req: Request, connInfo?: GuestIntakeConnInfo): Promise<Response> => {
     const corsHeaders = getCorsHeaders(req, getEnv);
 
     if (req.method === 'OPTIONS') {
@@ -233,7 +239,7 @@ export function createSubmitGuestIntakeHandler(deps: SubmitGuestIntakeDeps) {
     const payloadBytes = new TextEncoder().encode(JSON.stringify(payload)).byteLength;
     if (payloadBytes > MAX_GUEST_PAYLOAD_BYTES) {
       return jsonResponse(
-        { ok: false, error: 'حجم اطلاعات ارسالی بیش از حد مجاز (۶۴ کیلوبایت) است.' },
+        { ok: false, error: 'حجم اطلاعات ارسالی بیش از حد مجاز (۳۲ کیلوبایت) است.' },
         413,
         corsHeaders,
       );
@@ -278,7 +284,7 @@ export function createSubmitGuestIntakeHandler(deps: SubmitGuestIntakeDeps) {
     //    exhaust the quota for other guests) — FAIL CLOSED on DB error
     const scope = actionType === 'flag' ? 'flag' : 'submission';
     const limits = GUEST_RATE_LIMITS[scope];
-    const clientIp = extractClientIp(req);
+    const clientIp = extractClientIp(req, connInfo?.remoteAddr?.hostname ?? null);
     const salt = (getEnv('GUEST_RATE_LIMIT_SALT') || '').trim() || serviceRoleKey;
 
     let perIpBucketKey: string;

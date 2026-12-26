@@ -50,8 +50,31 @@ The interactive guide reads `/audio/guide/manifest.json` and MP3 clips from `pub
 
 ```bash
 npm run check:migrations
+node scripts/generate-canonical-rpc-index.mjs --check
 npm run typecheck
 npm run lint
 npm run test
 npm run build
 ```
+
+## GitHub Branch Protection Ruleset Checklist
+
+Configure the `main` branch ruleset in **GitHub → Settings → Rules → Rulesets** to protect database migrations and security boundaries:
+
+1. **Require all 4 CI status checks to pass before merging**:
+   - `lint-and-build`
+   - `edge-functions`
+   - `db-authorization`
+   - `secret-scan`
+2. **Restrict bypass actors**:
+   - Remove broad **Repository admin / Repository role** and third-party **GitHub App / integration** bypass entries from the bypass list so routine pushes cannot skip migrations or authorization checks.
+   - If an emergency break-glass path is needed, restrict bypass to a dedicated, audited emergency step (temporarily enable, merge hotfix, then remove immediately).
+3. **Require a pull request before merging**:
+   - Enable **Require a pull request before merging** and **Dismiss stale pull request approvals when new commits are pushed**.
+   - **Multi-maintainer team**: require at least **1 approving review** (plus code-owner review for `supabase/migrations/` and `supabase/functions/`).
+   - **Solo maintainer**: require PRs with all 4 CI checks green and zero direct pushes to `main`; set required approvals to `0` while solo, and raise to `1` as soon as a second reviewer is added.
+4. **Prevent history rewriting**:
+   - Keep **Block force pushes** and **Restrict deletions** enabled on `main`.
+5. **Deployment proxy check (`submit-guest-intake`)**:
+   - Ensure the edge proxy (Supabase / Cloudflare) overwrites `cf-connecting-ip` / `x-real-ip` on every request; `submit-guest-intake` ignores client-supplied `x-forwarded-for` headers and falls back to the TCP peer `remoteAddr`.
+

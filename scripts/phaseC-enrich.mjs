@@ -391,10 +391,16 @@ async function enrichWork(work, cfg, opts) {
       ]
     : [];
 
-  const approved = Boolean(best);
+  const isAuthorVerified = Boolean(
+    best && (best.verification === 'author_verified' || best.verification === 'author_text_verified')
+  );
+  const approved = isAuthorVerified;
+  const needs_review = Boolean(best && !isAuthorVerified);
 
   return {
     approved,
+    needs_review,
+    verification: best?.verification || null,
     work_id: work.id,
     edition_ids: work.editions.map((e) => e.id),
     title_fa: work.editions[0]?.title_fa || null,

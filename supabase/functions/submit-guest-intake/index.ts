@@ -106,4 +106,10 @@ const handler = createSubmitGuestIntakeHandler({
   createAdminClient: buildAdminClient,
 });
 
-Deno.serve(handler);
+Deno.serve((req, info) => {
+  const remoteAddr =
+    info.remoteAddr && info.remoteAddr.transport === 'tcp'
+      ? { hostname: info.remoteAddr.hostname }
+      : null;
+  return handler(req, { remoteAddr });
+});

@@ -943,7 +943,11 @@ function makeGuestIntakeHarness(options?: {
     logError: () => {},
   });
 
-  const post = (body: unknown, headers: Record<string, string> = {}) =>
+  const post = (
+    body: unknown,
+    headers: Record<string, string> = {},
+    remoteAddr?: string,
+  ) =>
     handler(
       new Request('https://example.supabase.co/functions/v1/submit-guest-intake', {
         method: 'POST',
@@ -953,6 +957,7 @@ function makeGuestIntakeHarness(options?: {
         },
         body: JSON.stringify(body),
       }),
+      remoteAddr ? { remoteAddr: { hostname: remoteAddr } } : undefined,
     );
 
   return { handler, post, insertedRows, checkedBucketKeys, buckets };
@@ -1014,7 +1019,7 @@ export const SUBMIT_GUEST_INTAKE_TESTS: EdgeTestCase[] = [
     },
   },
   {
-    name: 'enforces separate per-IP buckets for flags vs submissions and normalizes IPv6-mapped headers',
+    name: 'enforces separate per-IP buckets for flags vs submissions and normalizes IPv6-mapped trusted headers',
     async run() {
       const harness = makeGuestIntakeHarness();
       const flagLimit = GUEST_RATE_LIMITS.flag.perIp.maxHits;
@@ -1027,8 +1032,10 @@ export const SUBMIT_GUEST_INTAKE_TESTS: EdgeTestCase[] = [
             field_name: 'flag',
             payload: { title_fa: 'اثر', flag_type: 'wrong_info', description: `گزارش ${i + 1}` },
           },
-          // Alternate raw IPv4 and IPv6-mapped IPv4 to ensure they map to the same bucket
-          { 'x-forwarded-for': i % 2 === 0 ? '203.0.113.77, 10.0.0.1' : '::ffff:203.0.113.77' },
+          // Alternate raw IPv4 and IPv6-mapped IPv4 across trusted headers to ensure they map to the same bucket
+          i % 2 === 0
+            ? { 'cf-connecting-ip': '203.0.113.77' }
+            : { 'x-real-ip': '::ffff:203.0.113.77' },
         );
         assertEqual(res.status, 200, `Flag #${i + 1} should succeed`);
       }
@@ -1055,6 +1062,153 @@ export const SUBMIT_GUEST_INTAKE_TESTS: EdgeTestCase[] = [
         { 'cf-connecting-ip': '198.51.100.99' },
       );
       assertEqual(otherFlag.status, 200, 'Different IP must still be allowed to submit flags');
+    },
+  },
+  {
+    name: 'ignores spoofed x-forwarded-for headers so attackers cannot bypass per-IP rate limits',
+    async run() {
+      // Case A: Attacker rotates x-forwarded-for while cf-connecting-ip stays fixed
+      const harnessWithTrusted = makeGuestIntakeHarness();
+      const flagLimit = GUEST_RATE_LIMITS.flag.perIp.maxHits;
+
+      for (let i = 0; i < flagLimit; i += 1) {
+        const res = await harnessWithTrusted.post(
+          {
+            action_type: 'flag',
+            edition_id: EDITION_ID,
+            field_name: 'flag',
+            payload: { title_fa: 'اثر', flag_type: 'wrong_info', description: `حمله ${i + 1}` },
+          },
+          {
+            'cf-connecting-ip': '203.0.113.88',
+            'x-forwarded-for': `198.51.100.${i + 1}, 10.0.0.1`,
+          },
+        );
+        assertEqual(res.status, 200, `Request #${i + 1} within trusted-IP limit should pass`);
+      }
+
+      const spoofBlocked = await harnessWithTrusted.post(
+        {
+          action_type: 'flag',
+          edition_id: EDITION_ID,
+          field_name: 'flag',
+          payload: { title_fa: 'اثر', flag_type: 'wrong_info', description: 'تلاش دور زدن محدودیت' },
+        },
+        {
+          'cf-connecting-ip': '203.0.113.88',
+          'x-forwarded-for': '192.0.2.250',
+        },
+      );
+      assertEqual(spoofBlocked.status, 429, 'Rotating x-forwarded-for must NOT bypass per-IP limit when cf-connecting-ip is fixed');
+
+      // Case B: Attacker sends ONLY spoofed x-forwarded-for with no trusted proxy header or remoteAddr
+      const harnessOnlyXff = makeGuestIntakeHarness();
+      const unknownLimit = GUEST_RATE_LIMITS.submission.unknownIp.maxHits;
+
+      for (let i = 0; i < unknownLimit; i += 1) {
+        const res = await harnessOnlyXff.post(
+          {
+            action_type: 'new_submission',
+            payload: { title_fa: `ارسال جعلی ${i + 1}`, seq: i + 1 },
+          },
+          { 'x-forwarded-for': `192.0.2.${i + 1}` },
+        );
+        assertEqual(res.status, 200, `Unknown-IP submission #${i + 1} within tighter cap should succeed`);
+      }
+
+      const xffOnlyBlocked = await harnessOnlyXff.post(
+        {
+          action_type: 'new_submission',
+          payload: { title_fa: 'ارسال جعلی اضافه', seq: unknownLimit + 1 },
+        },
+        { 'x-forwarded-for': '192.0.2.254' },
+      );
+      assertEqual(xffOnlyBlocked.status, 429, 'Untrusted x-forwarded-for alone must fall into stricter unknown-IP bucket and be blocked');
+      const unknownKeys = harnessOnlyXff.checkedBucketKeys.filter((k) => k.startsWith('guest_ip:'));
+      assert(
+        unknownKeys.every((k) => k === 'guest_ip:submission:unknown'),
+        'Untrusted x-forwarded-for must never create distinct per-IP buckets',
+      );
+    },
+  },
+  {
+    name: 'falls back to connection remoteAddr when proxy headers are absent and caps undetectable IPs tightly',
+    async run() {
+      const harness = makeGuestIntakeHarness();
+      const flagLimit = GUEST_RATE_LIMITS.flag.perIp.maxHits;
+
+      // Client A identified only by remoteAddr (alternating raw IPv4 and IPv6-mapped IPv4)
+      for (let i = 0; i < flagLimit; i += 1) {
+        const res = await harness.post(
+          {
+            action_type: 'flag',
+            edition_id: EDITION_ID,
+            field_name: 'flag',
+            payload: { title_fa: 'اثر', flag_type: 'wrong_info', description: `مستقیم ${i + 1}` },
+          },
+          {},
+          i % 2 === 0 ? '198.51.100.15' : '::ffff:198.51.100.15',
+        );
+        assertEqual(res.status, 200, `remoteAddr flag #${i + 1} should succeed`);
+      }
+
+      const blockedRemoteA = await harness.post(
+        {
+          action_type: 'flag',
+          edition_id: EDITION_ID,
+          field_name: 'flag',
+          payload: { title_fa: 'اثر', flag_type: 'wrong_info', description: 'مستقیم اضافی' },
+        },
+        {},
+        '198.51.100.15',
+      );
+      assertEqual(blockedRemoteA.status, 429, 'remoteAddr client exceeding per-IP cap must receive 429');
+
+      // Different remoteAddr client B is isolated and still succeeds
+      const allowedRemoteB = await harness.post(
+        {
+          action_type: 'flag',
+          edition_id: EDITION_ID,
+          field_name: 'flag',
+          payload: { title_fa: 'اثر', flag_type: 'wrong_info', description: 'کاربر مستقیم دوم' },
+        },
+        {},
+        '198.51.100.16',
+      );
+      assertEqual(allowedRemoteB.status, 200, 'Different remoteAddr client must remain isolated from client A');
+
+      // Completely undetectable IP (no trusted headers, no remoteAddr) uses tighter unknownIp cap (5 flags)
+      const unknownHarness = makeGuestIntakeHarness();
+      const unknownFlagLimit = GUEST_RATE_LIMITS.flag.unknownIp.maxHits;
+      for (let i = 0; i < unknownFlagLimit; i += 1) {
+        const res = await unknownHarness.post(
+          {
+            action_type: 'flag',
+            edition_id: EDITION_ID,
+            field_name: 'flag',
+            payload: { title_fa: 'اثر', flag_type: 'wrong_info', description: `ناشناس ${i + 1}` },
+          },
+          {},
+        );
+        assertEqual(res.status, 200, `Unknown-IP flag #${i + 1} should succeed`);
+      }
+
+      const blockedUnknown = await unknownHarness.post(
+        {
+          action_type: 'flag',
+          edition_id: EDITION_ID,
+          field_name: 'flag',
+          payload: { title_fa: 'اثر', flag_type: 'wrong_info', description: 'ناشناس اضافه' },
+        },
+        {},
+      );
+      assertEqual(blockedUnknown.status, 429, 'Undetectable IP exceeding unknownIp flag cap must receive 429');
+      const body = await blockedUnknown.json();
+      assertEqual(body.reason, 'ip_rate_limited', 'Unknown-IP throttle must return ip_rate_limited');
+      assert(
+        unknownHarness.checkedBucketKeys.includes('guest_ip:flag:unknown'),
+        'Undetectable IP must be routed to guest_ip:flag:unknown bucket',
+      );
     },
   },
   {
@@ -1088,7 +1242,7 @@ export const SUBMIT_GUEST_INTAKE_TESTS: EdgeTestCase[] = [
     },
   },
   {
-    name: 'validates action_type, edition_id, 64 KB payload cap (413), and blocks 60s duplicates (409)',
+    name: 'validates action_type, edition_id, 32 KB payload cap (413), and blocks 60s duplicates (409)',
     async run() {
       const harness = makeGuestIntakeHarness();
 
@@ -1108,7 +1262,7 @@ export const SUBMIT_GUEST_INTAKE_TESTS: EdgeTestCase[] = [
         { action_type: 'new_submission', payload: { title_fa: 'بزرگ', blob: 'x'.repeat(70_000) } },
         { 'cf-connecting-ip': '203.0.113.8' },
       );
-      assertEqual(rHuge.status, 413, 'Payload exceeding 64 KB must return 413');
+      assertEqual(rHuge.status, 413, 'Payload exceeding 32 KB must return 413');
 
       const dupPayload = {
         action_type: 'edit_suggestion',

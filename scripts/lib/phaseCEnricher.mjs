@@ -389,7 +389,7 @@ function verifyTitleAndAuthor({ candidateTitle, candidateAuthors, pageText, targ
     return { ok: true, reason: 'author_text_verified' };
   }
 
-  return { ok: true, reason: 'title_only_verified' };
+  return { ok: true, reason: 'title_only' };
 }
 
 /**
@@ -613,7 +613,8 @@ export function extractConcordAlgoliaHit(hit, { targetTitle, targetAuthors } = {
     ? hit.TitleAuthors.map((a) => (typeof a === 'string' ? a : a?.FullName || '')).filter(Boolean)
     : [];
 
-  if (Array.isArray(targetAuthors) && targetAuthors.length > 0) {
+  const hasTargetAuthors = Array.isArray(targetAuthors) && targetAuthors.length > 0;
+  if (hasTargetAuthors) {
     if (authors.length === 0 || !authorMatchesTarget(authors, targetAuthors)) {
       return null;
     }
@@ -700,7 +701,7 @@ export function extractConcordAlgoliaHit(hit, { targetTitle, targetAuthors } = {
     url,
     title: rawName,
     authors,
-    verification: 'author_verified',
+    verification: hasTargetAuthors ? 'author_verified' : 'title_only',
     ...cast,
     ...duration,
   };
@@ -730,7 +731,7 @@ export function buildPhaseCSql(records) {
   let externalRefsInserts = 0;
 
   for (const rec of records) {
-    if (!rec || !rec.approved || !UUID_REGEX.test(rec.work_id)) continue;
+    if (!rec || rec.approved !== true || !UUID_REGEX.test(rec.work_id)) continue;
 
     const editionIds = Array.isArray(rec.edition_ids)
       ? rec.edition_ids.filter((id) => UUID_REGEX.test(id))
@@ -755,19 +756,19 @@ export function buildPhaseCSql(records) {
     for (const editionId of editionIds) {
       if (hasBreakdown) {
         statements.push(
-          `UPDATE public.farsi_editions SET cast_men = ${rec.cast_men}, cast_women = ${rec.cast_women}, cast_nonspecific = ${rec.cast_nonspecific}, cast_total = ${rec.cast_total} WHERE id = ${sqlLiteral(editionId)} AND cast_total IS NULL AND cast_men IS NULL AND cast_women IS NULL AND cast_nonspecific IS NULL;`
+          `UPDATE public.farsi_editions SET cast_men = ${rec.cast_men}, cast_women = ${rec.cast_women}, cast_nonspecific = ${rec.cast_nonspecific}, cast_total = ${rec.cast_total} WHERE id = ${sqlLiteral(editionId)} AND work_id = ${sqlLiteral(rec.work_id)} AND cast_total IS NULL AND cast_men IS NULL AND cast_women IS NULL AND cast_nonspecific IS NULL;`
         );
         castUpdates += 1;
       } else if (hasTotalOnly) {
         statements.push(
-          `UPDATE public.farsi_editions SET cast_total = ${rec.cast_total} WHERE id = ${sqlLiteral(editionId)} AND cast_total IS NULL AND cast_men IS NULL AND cast_women IS NULL AND cast_nonspecific IS NULL;`
+          `UPDATE public.farsi_editions SET cast_total = ${rec.cast_total} WHERE id = ${sqlLiteral(editionId)} AND work_id = ${sqlLiteral(rec.work_id)} AND cast_total IS NULL AND cast_men IS NULL AND cast_women IS NULL AND cast_nonspecific IS NULL;`
         );
         castUpdates += 1;
       }
 
       if (hasDuration) {
         statements.push(
-          `UPDATE public.farsi_editions SET duration_minutes = COALESCE(duration_minutes, ${rec.duration_minutes}) WHERE id = ${sqlLiteral(editionId)} AND duration_minutes IS NULL;`
+          `UPDATE public.farsi_editions SET duration_minutes = COALESCE(duration_minutes, ${rec.duration_minutes}) WHERE id = ${sqlLiteral(editionId)} AND work_id = ${sqlLiteral(rec.work_id)} AND duration_minutes IS NULL;`
         );
         durationUpdates += 1;
       }
@@ -780,7 +781,7 @@ export function buildPhaseCSql(records) {
       const refType = ref.ref_type || 'article';
       const title = ref.title || rec.title_en || rec.title_fa || 'Theatrical Reference';
       statements.push(
-        `INSERT INTO public.external_references (farsi_edition_id, ref_type, title, url) SELECT ${sqlLiteral(targetEditionId)}, ${sqlLiteral(refType)}, ${sqlLiteral(title)}, ${sqlLiteral(ref.url)} WHERE EXISTS (SELECT 1 FROM public.farsi_editions WHERE id = ${sqlLiteral(targetEditionId)}) AND NOT EXISTS (SELECT 1 FROM public.external_references WHERE farsi_edition_id = ${sqlLiteral(targetEditionId)} AND url = ${sqlLiteral(ref.url)});`
+        `INSERT INTO public.external_references (farsi_edition_id, ref_type, title, url) SELECT ${sqlLiteral(targetEditionId)}, ${sqlLiteral(refType)}, ${sqlLiteral(title)}, ${sqlLiteral(ref.url)} WHERE EXISTS (SELECT 1 FROM public.farsi_editions WHERE id = ${sqlLiteral(targetEditionId)} AND work_id = ${sqlLiteral(rec.work_id)}) AND NOT EXISTS (SELECT 1 FROM public.external_references WHERE farsi_edition_id = ${sqlLiteral(targetEditionId)} AND url = ${sqlLiteral(ref.url)});`
       );
       externalRefsInserts += 1;
     }
