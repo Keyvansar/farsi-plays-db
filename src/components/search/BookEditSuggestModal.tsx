@@ -2,6 +2,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { supabase } from '../../lib/supabase';
+import { submitPendingSubmission } from '../../utils/submissionIntake';
 import Modal from '../ui/Modal';
 import {
   BOOK_PUBLICATION_STATUS_OPTIONS,
@@ -125,7 +126,7 @@ export default function BookEditSuggestModal({
 
     setSubmitting(true);
     try {
-      const { error } = await supabase.from('pending_submissions').insert({
+      await submitPendingSubmission(supabase, {
         action_type: 'edit_suggestion',
         edition_id: firstEditionId,
         field_name: selectedField,
@@ -141,7 +142,6 @@ export default function BookEditSuggestModal({
           note: standardizePersianSpelling(note) || null,
         },
       });
-      if (error) throw error;
 
       invalidateModerationQueries(queryClient);
       toast.success('پیشنهاد ویرایش کتاب برای بررسی ویراستاران ثبت شد.');

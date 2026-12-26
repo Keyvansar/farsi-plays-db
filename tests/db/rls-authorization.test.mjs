@@ -234,44 +234,83 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
     );
   });
 
-  await t.test('3. HIGH #1 Regression: guest pending_submissions 64 KB cap & 40/5min rate limit enforced', async () => {
+  await t.test('3. HIGH #1 Regression: direct anon pending_submissions blocked, 64 KB cap enforced, and per-IP throttle isolated', async () => {
+    // Direct anonymous PostgREST inserts MUST be blocked so guests cannot bypass the
+    // IP-aware `submit-guest-intake` Edge Function.
+    const { error: directGuestErr } = await guest.from('pending_submissions').insert({
+      action_type: 'new_submission',
+      payload: {
+        probe_tag: '__rls_rate_limit_probe__',
+        title_fa: 'تلاش مستقیم مهمان',
+      },
+    });
+    assert.notEqual(
+      directGuestErr,
+      null,
+      'Direct anonymous pending_submissions INSERT MUST be denied (must route through submit-guest-intake Edge Function)',
+    );
+
+    // Oversized (>64 KB) authenticated payload MUST still be rejected by the DB trigger
     // Use incompressible random hex bytes (~120 KB) so TOAST compression cannot shrink below 64 KB
     const hugeSynopsis = crypto.randomBytes(60_000).toString('hex');
-    const { error: hugeErr } = await guest.from('pending_submissions').insert({
+    const { error: hugeErr } = await contributor.client.from('pending_submissions').insert({
       action_type: 'new_submission',
+      submitted_by: contributor.userId,
       payload: {
         probe_tag: '__rls_rate_limit_probe__',
         title_fa: 'تست حجم زیاد',
         synopsis: hugeSynopsis,
       },
     });
-    assert.notEqual(hugeErr, null, 'Oversized (>64KB) guest pending_submission MUST be rejected');
+    assert.notEqual(hugeErr, null, 'Oversized (>64KB) pending_submission MUST be rejected');
 
-    // Insert 40 unique small guest submissions -> should succeed, 41st MUST fail
-    const batch40 = Array.from({ length: 40 }, (_, i) => ({
-      action_type: 'new_submission',
-      payload: {
-        probe_tag: '__rls_rate_limit_probe__',
-        title_fa: `تست محدودیت ${i + 1}`,
-        seq: i + 1,
-      },
-    }));
-    const { error: batchErr } = await guest.from('pending_submissions').insert(batch40);
-    assert.equal(batchErr, null, `First 40 guest submissions should succeed, got: ${batchErr?.message}`);
-
-    const { error: overflowErr } = await guest.from('pending_submissions').insert({
-      action_type: 'new_submission',
-      payload: {
-        probe_tag: '__rls_rate_limit_probe__',
-        title_fa: 'تست چهل و یکم',
-        seq: 41,
-      },
+    // Non-service roles MUST NOT be able to execute check_guest_intake_throttle directly
+    const { error: anonThrottleErr } = await guest.rpc('check_guest_intake_throttle', {
+      p_bucket_key: 'guest_ip:submission:probe_anon',
+      p_max_hits: 2,
+      p_window_seconds: 600,
     });
-    assert.notEqual(
-      overflowErr,
-      null,
-      '41st guest pending_submission within 5 minutes MUST be blocked by rate limit',
-    );
+    assert.notEqual(anonThrottleErr, null, 'anon MUST NOT be allowed to call check_guest_intake_throttle');
+
+    const { error: authThrottleErr } = await contributor.client.rpc('check_guest_intake_throttle', {
+      p_bucket_key: 'guest_ip:submission:probe_auth',
+      p_max_hits: 2,
+      p_window_seconds: 600,
+    });
+    assert.notEqual(authThrottleErr, null, 'authenticated MUST NOT be allowed to call check_guest_intake_throttle');
+
+    // Service-role per-IP buckets MUST isolate IP A from IP B
+    const bucketA = `guest_ip:submission:__rls_probe_a_${Date.now()}`;
+    const bucketB = `guest_ip:submission:__rls_probe_b_${Date.now()}`;
+    try {
+      const rA1 = await adminClient.rpc('check_guest_intake_throttle', {
+        p_bucket_key: bucketA,
+        p_max_hits: 2,
+        p_window_seconds: 600,
+      });
+      const rA2 = await adminClient.rpc('check_guest_intake_throttle', {
+        p_bucket_key: bucketA,
+        p_max_hits: 2,
+        p_window_seconds: 600,
+      });
+      const rA3 = await adminClient.rpc('check_guest_intake_throttle', {
+        p_bucket_key: bucketA,
+        p_max_hits: 2,
+        p_window_seconds: 600,
+      });
+      assert.equal(rA1.data, true, 'IP A hit 1/2 should be allowed');
+      assert.equal(rA2.data, true, 'IP A hit 2/2 should be allowed');
+      assert.equal(rA3.data, false, 'IP A hit 3/2 MUST be throttled');
+
+      const rB1 = await adminClient.rpc('check_guest_intake_throttle', {
+        p_bucket_key: bucketB,
+        p_max_hits: 2,
+        p_window_seconds: 600,
+      });
+      assert.equal(rB1.data, true, 'IP B hit 1/2 MUST remain allowed after IP A is throttled');
+    } finally {
+      await adminClient.from('edition_interaction_throttle').delete().in('bucket_key', [bucketA, bucketB]);
+    }
   });
 
   await t.test('4. HIGH #2 Regression: confirmed user cannot rewrite shared verified work written_year', async () => {

@@ -76,10 +76,10 @@ export interface NotifyAdminClient {
     sentAt: string;
     providerId: string | null;
   }) => Promise<void>;
-  isUserSuspended?: (
+  isUserSuspended: (
     userId: string,
   ) => Promise<{ suspended: boolean; error: { message?: string } | null }>;
-  isRelayPaused?: () => Promise<{ paused: boolean; error: { message?: string } | null }>;
+  isRelayPaused: () => Promise<{ paused: boolean; error: { message?: string } | null }>;
   isCallerAdmin?: (
     userId: string,
   ) => Promise<{ isAdmin: boolean; error: { message?: string } | null }>;
@@ -210,72 +210,68 @@ export function createNotifyContactRequestHandler(deps: NotifyContactRequestDeps
     }
 
     // Block suspended callers (both ordinary requesters and suspended admins) — FAIL CLOSED
-    if (adminClient.isUserSuspended) {
-      const { suspended, error: suspErr } = await adminClient.isUserSuspended(caller.id);
-      if (suspErr || typeof suspended !== 'boolean') {
-        logError(
-          JSON.stringify({
-            event: 'contact_notify_suspension_check_unavailable',
-            caller_id: caller.id,
-            request_id: requestId,
-            error: suspErr?.message || 'unexpected_non_boolean_response',
-          }),
-        );
-        return jsonResponse(
-          { ok: false, error: 'Notification service temporarily unavailable. Please try again shortly.' },
-          503,
-          { ...corsHeaders, 'Retry-After': '60' },
-        );
-      }
-      if (suspended) {
-        return jsonResponse(
-          {
-            ok: false,
-            notified: false,
-            reason: 'user_suspended',
-            error: 'حساب کاربری شما موقتاً معلق شده است.',
-          },
-          403,
-          corsHeaders,
-        );
-      }
+    const { suspended, error: suspErr } = await adminClient.isUserSuspended(caller.id);
+    if (suspErr || typeof suspended !== 'boolean') {
+      logError(
+        JSON.stringify({
+          event: 'contact_notify_suspension_check_unavailable',
+          caller_id: caller.id,
+          request_id: requestId,
+          error: suspErr?.message || 'unexpected_non_boolean_response',
+        }),
+      );
+      return jsonResponse(
+        { ok: false, error: 'Notification service temporarily unavailable. Please try again shortly.' },
+        503,
+        { ...corsHeaders, 'Retry-After': '60' },
+      );
+    }
+    if (suspended) {
+      return jsonResponse(
+        {
+          ok: false,
+          notified: false,
+          reason: 'user_suspended',
+          error: 'حساب کاربری شما موقتاً معلق شده است.',
+        },
+        403,
+        corsHeaders,
+      );
     }
 
     // Respect admin contact-relay pause kill switch — FAIL CLOSED on lookup error
-    if (adminClient.isRelayPaused) {
-      const { paused, error: pauseErr } = await adminClient.isRelayPaused();
-      if (pauseErr || typeof paused !== 'boolean') {
-        logError(
-          JSON.stringify({
-            event: 'contact_notify_pause_check_unavailable',
-            caller_id: caller.id,
-            request_id: requestId,
-            error: pauseErr?.message || 'unexpected_non_boolean_response',
-          }),
-        );
-        return jsonResponse(
-          {
-            ok: false,
-            notified: false,
-            reason: 'relay_status_unavailable',
-            error: 'بررسی وضعیت سرویس ارتباط امن موقتاً با خطا مواجه شد. لطفاً لحظاتی دیگر تلاش کنید.',
-          },
-          503,
-          { ...corsHeaders, 'Retry-After': '60' },
-        );
-      }
-      if (paused) {
-        return jsonResponse(
-          {
-            ok: false,
-            notified: false,
-            reason: 'relay_paused',
-            error: 'ارسال ایمیل‌های ارتباط امن موقتاً توسط مدیر سامانه متوقف شده است.',
-          },
-          503,
-          { ...corsHeaders, 'Retry-After': '300' },
-        );
-      }
+    const { paused, error: pauseErr } = await adminClient.isRelayPaused();
+    if (pauseErr || typeof paused !== 'boolean') {
+      logError(
+        JSON.stringify({
+          event: 'contact_notify_pause_check_unavailable',
+          caller_id: caller.id,
+          request_id: requestId,
+          error: pauseErr?.message || 'unexpected_non_boolean_response',
+        }),
+      );
+      return jsonResponse(
+        {
+          ok: false,
+          notified: false,
+          reason: 'relay_status_unavailable',
+          error: 'بررسی وضعیت سرویس ارتباط امن موقتاً با خطا مواجه شد. لطفاً لحظاتی دیگر تلاش کنید.',
+        },
+        503,
+        { ...corsHeaders, 'Retry-After': '60' },
+      );
+    }
+    if (paused) {
+      return jsonResponse(
+        {
+          ok: false,
+          notified: false,
+          reason: 'relay_paused',
+          error: 'ارسال ایمیل‌های ارتباط امن موقتاً توسط مدیر سامانه متوقف شده است.',
+        },
+        503,
+        { ...corsHeaders, 'Retry-After': '300' },
+      );
     }
 
     // Load contact request row scoped to caller ownership in a single query;

@@ -17,6 +17,11 @@ import {
   createAdminUserOpsHandler,
   type AdminUserOpsAdminClient,
 } from '../admin-user-ops/handler.ts';
+import {
+  createSubmitGuestIntakeHandler,
+  GUEST_RATE_LIMITS,
+  type GuestIntakeAdminClient,
+} from '../submit-guest-intake/handler.ts';
 
 export interface EdgeTestCase {
   name: string;
@@ -872,4 +877,253 @@ export const ADMIN_USER_OPS_TESTS: EdgeTestCase[] = [
     },
   },
 ];
+
+function makeGuestIntakeHarness(options?: {
+  guestEnabled?: boolean;
+  settingError?: { message?: string } | null;
+  throttleError?: { message?: string } | null;
+  duplicateError?: { message?: string } | null;
+  insertError?: { message?: string } | null;
+  envOverrides?: Record<string, string | undefined>;
+}) {
+  const buckets = new Map<string, number>();
+  const checkedBucketKeys: string[] = [];
+  const insertedRows: Array<{
+    actionType: string;
+    editionId: string | null;
+    fieldName: string | null;
+    payload: Record<string, unknown>;
+  }> = [];
+
+  const adminClient: GuestIntakeAdminClient = {
+    async isGuestSubmissionsEnabled() {
+      return {
+        enabled: options?.guestEnabled ?? true,
+        error: options?.settingError ?? null,
+      };
+    },
+    async checkThrottle({ bucketKey, maxHits }) {
+      checkedBucketKeys.push(bucketKey);
+      if (options?.throttleError) {
+        return { allowed: null, error: options.throttleError };
+      }
+      const next = (buckets.get(bucketKey) ?? 0) + 1;
+      buckets.set(bucketKey, next);
+      return { allowed: next <= maxHits, error: null };
+    },
+    async hasRecentDuplicate({ actionType, editionId, fieldName, payload }) {
+      if (options?.duplicateError) {
+        return { duplicate: false, error: options.duplicateError };
+      }
+      const serialized = JSON.stringify(payload);
+      const duplicate = insertedRows.some(
+        (r) =>
+          r.actionType === actionType &&
+          r.editionId === editionId &&
+          r.fieldName === fieldName &&
+          JSON.stringify(r.payload) === serialized,
+      );
+      return { duplicate, error: null };
+    },
+    async insertGuestSubmission(row) {
+      if (options?.insertError) {
+        return { error: options.insertError };
+      }
+      insertedRows.push(row);
+      return { error: null };
+    },
+  };
+
+  const handler = createSubmitGuestIntakeHandler({
+    getEnv: makeEnv({
+      GUEST_RATE_LIMIT_SALT: 'test-salt-value',
+      ...options?.envOverrides,
+    }),
+    createAdminClient: () => adminClient,
+    logError: () => {},
+  });
+
+  const post = (body: unknown, headers: Record<string, string> = {}) =>
+    handler(
+      new Request('https://example.supabase.co/functions/v1/submit-guest-intake', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...headers,
+        },
+        body: JSON.stringify(body),
+      }),
+    );
+
+  return { handler, post, insertedRows, checkedBucketKeys, buckets };
+}
+
+export const SUBMIT_GUEST_INTAKE_TESTS: EdgeTestCase[] = [
+  {
+    name: 'isolates per-IP rate limits so an abusive IP cannot block legitimate visitors from other IPs',
+    async run() {
+      const harness = makeGuestIntakeHarness();
+      const limit = GUEST_RATE_LIMITS.submission.perIp.maxHits;
+
+      for (let i = 0; i < limit; i += 1) {
+        const res = await harness.post(
+          {
+            action_type: 'new_submission',
+            payload: { title_fa: `اثر تستی ${i + 1}`, seq: i + 1 },
+          },
+          { 'cf-connecting-ip': '203.0.113.10' },
+        );
+        assertEqual(res.status, 200, `Submission #${i + 1} from IP A should succeed`);
+      }
+
+      // Next request from the same abusive IP MUST be blocked (429)
+      const blocked = await harness.post(
+        {
+          action_type: 'new_submission',
+          payload: { title_fa: 'اثر اضافه از IP مسدود', seq: limit + 1 },
+        },
+        { 'cf-connecting-ip': '203.0.113.10' },
+      );
+      assertEqual(blocked.status, 429, 'Abusive IP exceeding per-IP submission limit must receive 429');
+      assertEqual(
+        blocked.headers.get('Retry-After'),
+        String(GUEST_RATE_LIMITS.submission.perIp.windowSeconds),
+        '429 must include Retry-After matching per-IP window',
+      );
+      const blockedBody = await blocked.json();
+      assertEqual(blockedBody.reason, 'ip_rate_limited', 'Reason must indicate per-IP rate limit');
+
+      // Legitimate visitor from a different IP MUST still succeed!
+      const otherIpRes = await harness.post(
+        {
+          action_type: 'new_submission',
+          payload: { title_fa: 'اثر کاربر عادی از IP دیگر', seq: 1 },
+        },
+        { 'cf-connecting-ip': '198.51.100.42' },
+      );
+      assertEqual(otherIpRes.status, 200, 'Legitimate visitor from IP B must NOT be blocked by IP A');
+      assertEqual(harness.insertedRows.length, limit + 1, 'Legitimate visitor submission must be inserted');
+
+      // Verify raw IP addresses are NEVER stored in throttle bucket keys
+      const ipKeys = harness.checkedBucketKeys.filter((k) => k.startsWith('guest_ip:'));
+      assert(ipKeys.length > 0, 'Per-IP throttle keys must be checked');
+      for (const key of ipKeys) {
+        assert(!key.includes('203.0.113.10') && !key.includes('198.51.100.42'), 'Bucket keys must never contain raw IPs');
+        assert(/^guest_ip:submission:[0-9a-f]{64}$/.test(key), `Expected hashed IP bucket key, got ${key}`);
+      }
+    },
+  },
+  {
+    name: 'enforces separate per-IP buckets for flags vs submissions and normalizes IPv6-mapped headers',
+    async run() {
+      const harness = makeGuestIntakeHarness();
+      const flagLimit = GUEST_RATE_LIMITS.flag.perIp.maxHits;
+
+      for (let i = 0; i < flagLimit; i += 1) {
+        const res = await harness.post(
+          {
+            action_type: 'flag',
+            edition_id: EDITION_ID,
+            field_name: 'flag',
+            payload: { title_fa: 'اثر', flag_type: 'wrong_info', description: `گزارش ${i + 1}` },
+          },
+          // Alternate raw IPv4 and IPv6-mapped IPv4 to ensure they map to the same bucket
+          { 'x-forwarded-for': i % 2 === 0 ? '203.0.113.77, 10.0.0.1' : '::ffff:203.0.113.77' },
+        );
+        assertEqual(res.status, 200, `Flag #${i + 1} should succeed`);
+      }
+
+      const blockedFlag = await harness.post(
+        {
+          action_type: 'flag',
+          edition_id: EDITION_ID,
+          field_name: 'flag',
+          payload: { title_fa: 'اثر', flag_type: 'wrong_info', description: 'گزارش اضافی' },
+        },
+        { 'x-real-ip': '203.0.113.77' },
+      );
+      assertEqual(blockedFlag.status, 429, 'Same IP exceeding flag limit must receive 429');
+
+      // Different IP can still flag
+      const otherFlag = await harness.post(
+        {
+          action_type: 'flag',
+          edition_id: EDITION_ID,
+          field_name: 'flag',
+          payload: { title_fa: 'اثر', flag_type: 'spam', description: 'گزارش از کاربر دیگر' },
+        },
+        { 'cf-connecting-ip': '198.51.100.99' },
+      );
+      assertEqual(otherFlag.status, 200, 'Different IP must still be allowed to submit flags');
+    },
+  },
+  {
+    name: 'enforces guest_submissions_enabled kill switch (403) and fails closed (503) on DB errors',
+    async run() {
+      const disabled = makeGuestIntakeHarness({ guestEnabled: false });
+      const rDisabled = await disabled.post(
+        { action_type: 'new_submission', payload: { title_fa: 'تست توقف' } },
+        { 'cf-connecting-ip': '203.0.113.5' },
+      );
+      assertEqual(rDisabled.status, 403, 'Disabled guest submissions must return 403');
+      const disabledBody = await rDisabled.json();
+      assertEqual(disabledBody.reason, 'guest_submissions_disabled', 'Reason must report guest_submissions_disabled');
+      assertEqual(disabled.insertedRows.length, 0, 'Disabled kill switch must not insert');
+
+      const settingErr = makeGuestIntakeHarness({ settingError: { message: 'db timeout' } });
+      const rSettingErr = await settingErr.post(
+        { action_type: 'new_submission', payload: { title_fa: 'تست خطای تنظیمات' } },
+        { 'cf-connecting-ip': '203.0.113.5' },
+      );
+      assertEqual(rSettingErr.status, 503, 'Setting lookup error must fail closed with 503');
+      assertEqual(rSettingErr.headers.get('Retry-After'), '60', '503 must include Retry-After: 60');
+
+      const throttleErr = makeGuestIntakeHarness({ throttleError: { message: 'rpc down' } });
+      const rThrottleErr = await throttleErr.post(
+        { action_type: 'new_submission', payload: { title_fa: 'تست خطای لیمیت' } },
+        { 'cf-connecting-ip': '203.0.113.5' },
+      );
+      assertEqual(rThrottleErr.status, 503, 'Throttle RPC error must fail closed with 503');
+      assertEqual(throttleErr.insertedRows.length, 0, 'Throttle error must never insert');
+    },
+  },
+  {
+    name: 'validates action_type, edition_id, 64 KB payload cap (413), and blocks 60s duplicates (409)',
+    async run() {
+      const harness = makeGuestIntakeHarness();
+
+      const rBadAction = await harness.post(
+        { action_type: 'direct_edit', payload: { title_fa: 'نامعتبر' } },
+        { 'cf-connecting-ip': '203.0.113.8' },
+      );
+      assertEqual(rBadAction.status, 400, 'Disallowed action_type must return 400');
+
+      const rBadUuid = await harness.post(
+        { action_type: 'edit_suggestion', edition_id: 'not-a-uuid', payload: { new_value: 'x' } },
+        { 'cf-connecting-ip': '203.0.113.8' },
+      );
+      assertEqual(rBadUuid.status, 400, 'Invalid edition_id UUID must return 400');
+
+      const rHuge = await harness.post(
+        { action_type: 'new_submission', payload: { title_fa: 'بزرگ', blob: 'x'.repeat(70_000) } },
+        { 'cf-connecting-ip': '203.0.113.8' },
+      );
+      assertEqual(rHuge.status, 413, 'Payload exceeding 64 KB must return 413');
+
+      const dupPayload = {
+        action_type: 'edit_suggestion',
+        edition_id: EDITION_ID,
+        field_name: 'publisher',
+        payload: { title_fa: 'مرگ یزدگرد', new_value: 'نشر روشنگران' },
+      };
+      const rFirst = await harness.post(dupPayload, { 'cf-connecting-ip': '203.0.113.8' });
+      assertEqual(rFirst.status, 200, 'First valid edit suggestion should succeed');
+
+      const rSecond = await harness.post(dupPayload, { 'cf-connecting-ip': '203.0.113.8' });
+      assertEqual(rSecond.status, 409, 'Identical submission within 60s must be rejected with 409');
+      assertEqual(harness.insertedRows.length, 1, 'Duplicate submission must not be inserted twice');
+    },
+  },
+];
+
 

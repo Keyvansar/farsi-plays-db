@@ -1107,6 +1107,15 @@ const RPC_INVARIANTS = [
     ],
   },
   {
+    fn: 'check_guest_intake_throttle',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'SECURITY DEFINER', pattern: /\bSECURITY\s+DEFINER\b/i },
+      { label: 'namespace prefix guard (guest_ip / guest_global)', pattern: /guest_ip:%[\s\S]*?guest_global:%/i },
+      { label: 'advisory-lock rate limiting', pattern: /pg_advisory_xact_lock\(/i },
+    ],
+  },
+  {
     fn: 'guard_shared_work_year',
     rules: [
       { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
@@ -1299,6 +1308,9 @@ export function checkRlsPolicyInvariants(allSql) {
     }
     if (!/submitted_by\s*=\s*auth\.uid\(\)/i.test(anyoneSubmitPolicy.text)) {
       errors.push('RLS policy "Anyone submit" on public.pending_submissions must bind submitted_by to auth.uid()');
+    }
+    if (!/\bTO\s+authenticated\b/i.test(anyoneSubmitPolicy.text)) {
+      errors.push('RLS policy "Anyone submit" on public.pending_submissions must be restricted TO authenticated');
     }
   }
 

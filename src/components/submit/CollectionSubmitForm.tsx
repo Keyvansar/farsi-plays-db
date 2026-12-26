@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ExternalLink, Library, RotateCcw, Send } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '../../lib/supabase';
+import { submitPendingSubmission } from '../../utils/submissionIntake';
 import {
   BOOK_PUBLICATION_STATUS_OPTIONS,
   SOURCE_LANGUAGE_OPTIONS,
@@ -281,7 +282,7 @@ export default function CollectionSubmitForm({ user, canModerate }: CollectionSu
         );
         invalidateCatalogQueries(queryClient);
       } else {
-        const { error } = await supabase.from('pending_submissions').insert({
+        await submitPendingSubmission(supabase, {
           action_type: 'new_submission',
           submitted_by: user?.id || null,
           status: 'pending',
@@ -295,7 +296,6 @@ export default function CollectionSubmitForm({ user, canModerate }: CollectionSu
             submitter_email: !user ? submitterEmail.trim() || null : null,
           },
         });
-        if (error) throw error;
         toast.success(
           `کتاب مجموعه «${cleanTitle}» (${formatPersianNumber(playsPayload.length)} نمایشنامه) برای بررسی ناظر ارسال شد.`
         );

@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { ChevronDown } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { submitPendingSubmission } from '../utils/submissionIntake';
 import { editionSchema, type EditionFormData } from '../schemas/editionSchema';
 import { useCastTotal } from '../hooks/useCastTotal';
 import { useSubmitDraft } from '../hooks/useSubmitDraft';
@@ -234,12 +235,11 @@ export default function SubmitView({ user }: SubmitViewProps) {
         toast.success('اثر با موفقیت ثبت و تأیید شد.');
       } else {
         if (!supabase) throw new Error('اتصال به پایگاه داده برقرار نیست');
-        const { error: qErr } = await supabase.from('pending_submissions').insert({
+        await submitPendingSubmission(supabase, {
           action_type: 'new_submission',
           submitted_by: user?.id || null,
-          payload: p,
+          payload: p as unknown as Record<string, unknown>,
         });
-        if (qErr) throw qErr;
         invalidateModerationQueries(queryClient);
         toast.success('اثر شما برای بررسی ثبت شد. پس از تأیید ویراستاران منتشر خواهد شد.');
       }

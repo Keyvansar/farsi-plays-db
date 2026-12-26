@@ -1,4 +1,5 @@
 import { standardizePersianSpelling } from '../../utils/textUtils';
+import { submitPendingSubmission } from '../../utils/submissionIntake';
 import type { UnproducedPlayFormData } from '../../schemas/unproducedPlaySchema';
 import type { MyContributionsResponse } from '../../types';
 import {
@@ -153,7 +154,7 @@ export const queueUnproducedPlay = async (
 ): Promise<void> => {
   const client = requireSupabase();
   const play = buildUnproducedPlayPayload(formData, null);
-  const { error } = await client.from('pending_submissions').insert({
+  await submitPendingSubmission(client, {
     action_type: 'new_submission',
     submitted_by: user?.id || null,
     payload: {
@@ -165,7 +166,6 @@ export const queueUnproducedPlay = async (
       submitter_email: formData.submitter_email?.trim() || null,
     },
   });
-  if (error) throw error;
 };
 
 export const updateUnproducedPlayByOwner = async (

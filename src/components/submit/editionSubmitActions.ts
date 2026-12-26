@@ -1,4 +1,5 @@
 import { supabase } from '../../lib/supabase';
+import { submitPendingSubmission } from '../../utils/submissionIntake';
 import {
   canonicalizePublisher,
   normalizeFarsi,
@@ -232,7 +233,7 @@ export const queueNewEdition = async (
 ): Promise<void> => {
   const client = requireSupabase();
 
-  const { error } = await client.from('pending_submissions').insert({
+  await submitPendingSubmission(client, {
     action_type: 'new_submission',
     submitted_by: user?.id || null,
     payload: {
@@ -240,7 +241,6 @@ export const queueNewEdition = async (
       existing_work_id: existingWorkId,
     },
   });
-  if (error) throw error;
 };
 
 /**
@@ -471,7 +471,7 @@ export const queueCompletionSuggestions = async (
     const newValue = getNewValue(field);
     if (!newValue) continue;
 
-    const { error: qErr } = await client.from('pending_submissions').insert({
+    await submitPendingSubmission(client, {
       action_type: 'edit_suggestion',
       edition_id: ed.id,
       field_name: field,
@@ -484,7 +484,6 @@ export const queueCompletionSuggestions = async (
         note: 'تکمیل اثر از فرم ثبت',
       },
     });
-    if (qErr) throw qErr;
   }
 };
 

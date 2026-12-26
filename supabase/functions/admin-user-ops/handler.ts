@@ -24,7 +24,7 @@ export interface AdminUserOpsCallerClient {
 
 export interface AdminUserOpsAdminClient {
   isCallerAdmin: (userId: string) => Promise<{ isAdmin: boolean; error: { message?: string } | null }>;
-  isUserSuspended?: (userId: string) => Promise<{ suspended: boolean; error: { message?: string } | null }>;
+  isUserSuspended: (userId: string) => Promise<{ suspended: boolean; error: { message?: string } | null }>;
   inviteUserByEmail: (params: {
     email: string;
     displayName: string;
@@ -113,15 +113,16 @@ export function createAdminUserOpsHandler(deps: AdminUserOpsDeps) {
       return jsonResponse({ ok: false, error: 'Admin privileges required' }, 403, corsHeaders);
     }
 
-    if (adminClient.isUserSuspended) {
-      const { suspended, error: suspError } = await adminClient.isUserSuspended(caller.id);
-      if (suspError) {
-        logError('Failed verifying caller suspension status in admin-user-ops:', suspError.message);
-        return jsonResponse({ ok: false, error: 'Authorization check failed' }, 503, corsHeaders);
-      }
-      if (suspended) {
-        return jsonResponse({ ok: false, error: 'حساب کاربری شما موقتاً معلق شده است.' }, 403, corsHeaders);
-      }
+    const { suspended, error: suspError } = await adminClient.isUserSuspended(caller.id);
+    if (suspError || typeof suspended !== 'boolean') {
+      logError(
+        'Failed verifying caller suspension status in admin-user-ops:',
+        suspError?.message || 'unexpected_non_boolean_response',
+      );
+      return jsonResponse({ ok: false, error: 'Authorization check failed' }, 503, corsHeaders);
+    }
+    if (suspended) {
+      return jsonResponse({ ok: false, error: 'حساب کاربری شما موقتاً معلق شده است.' }, 403, corsHeaders);
     }
 
     let body: Record<string, unknown>;
