@@ -523,13 +523,29 @@ const RPC_INVARIANTS = [
       { label: 'FOR UPDATE row lock', pattern: /\bFOR\s+UPDATE\b/i },
       { label: 'admin-only hard delete', pattern: /v_caller_role\s*=\s*'admin'[\s\S]*?DELETE\s+FROM\s+public\.farsi_editions/i },
       { label: 'flag_count increment', pattern: /SET\s+flag_count\s*=\s*COALESCE\(flag_count,\s*0\)\s*\+\s*1/i },
+      { label: 'staged_play pending submission delegation', pattern: /submission_kind'[^=]*=\s*'staged_play'[\s\S]*?create_staged_play/i },
+      { label: 'delegation to _approve_new_edition_submission', pattern: /public\._approve_new_edition_submission\(/i },
+      { label: 'delegation to _approve_edition_field_edit', pattern: /public\._approve_edition_field_edit\(/i },
+    ],
+  },
+  {
+    fn: '_approve_new_edition_submission',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'http(s) external_references validation', pattern: /\^https\?:\/\// },
+      { label: 'is_approved = true on moderator tags', pattern: /is_approved\s*=\s*true/i },
+      { label: 'cast_total fallback computation', pattern: /v_cast_total\s*:=/i },
+    ],
+  },
+  {
+    fn: '_approve_edition_field_edit',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
       { label: 'http(s) external_references validation', pattern: /\^https\?:\/\// },
       { label: 'comma and Persian-comma array splitting', pattern: /regexp_split_to_array/i },
       { label: 'edit_history audit logging', pattern: /INSERT\s+INTO\s+public\.edit_history/i },
       { label: 'is_approved = true on moderator tags', pattern: /is_approved\s*=\s*true/i },
-      { label: 'cast_total fallback computation', pattern: /v_cast_total\s*:=/i },
       { label: 'original_year_calendar persistence on original_year edits', pattern: /v_field_name\s*=\s*'original_year'[\s\S]*?original_year_calendar/i },
-      { label: 'staged_play pending submission delegation', pattern: /submission_kind'[^=]*=\s*'staged_play'[\s\S]*?create_staged_play/i },
     ],
   },
   {
@@ -552,37 +568,61 @@ const RPC_INVARIANTS = [
     ],
   },
   {
-    fn: 'search_editions',
+    fn: 'search_editions_json',
     rules: [
       { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
       { label: 'role-aware Phase 2 visibility and auto-hide gating', pattern: /v_is_mod[\s\S]*?e\.publication_status\s*=\s*'staged_unpublished'[\s\S]*?is_auto_hidden/i },
       { label: 'pagination upper bound (LEAST)', pattern: /LEAST\(/i },
       { label: 'LIKE wildcard escaping', pattern: /escape_like_pattern/i },
       { label: 'compact-key space-tolerant fuzzy matching', pattern: /normalize_farsi_compact_key/i },
-      { label: 'optional server-side work grouping', pattern: /group_by_work[\s\S]*?matched_edition_count/i },
+      { label: 'shared work filter helper', pattern: /public\._search_matches_work_filters\(/i },
+      { label: 'optional server-side work grouping', pattern: /v_group_by_work[\s\S]*?matched_edition_count/i },
       { label: 'popularity-aware and oldest-first representative edition selection', pattern: /edition_popularity_metrics[\s\S]*?user_library_entries[\s\S]*?ASC\s+NULLS\s+LAST/i },
     ],
   },
   {
-    fn: 'search_productions',
+    fn: 'search_editions',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'delegation to search_editions_json', pattern: /public\.search_editions_json\(/i },
+    ],
+  },
+  {
+    fn: 'search_productions_json',
     rules: [
       { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
       { label: 'staged_unpublished filter and auto-hide gating', pattern: /e\.publication_status\s*=\s*'staged_unpublished'[\s\S]*?is_auto_hidden/i },
       { label: 'pagination upper bound (LEAST)', pattern: /LEAST\(/i },
       { label: 'LIKE wildcard escaping', pattern: /escape_like_pattern/i },
       { label: 'compact-key space-tolerant fuzzy matching', pattern: /normalize_farsi_compact_key/i },
+      { label: 'shared work filter helper', pattern: /public\._search_matches_work_filters\(/i },
       { label: 'owner edit capability flags (can_edit_play and can_edit)', pattern: /can_edit_play[\s\S]*?'can_edit'/i },
+    ],
+  },
+  {
+    fn: 'search_productions',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'delegation to search_productions_json', pattern: /public\.search_productions_json\(/i },
+    ],
+  },
+  {
+    fn: 'search_books_json',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'verified_only gating for non-moderators', pattern: /v_verified_only\s*:=\s*true/i },
+      { label: 'pagination upper bound (LEAST)', pattern: /LEAST\(/i },
+      { label: 'LIKE wildcard escaping', pattern: /escape_like_pattern/i },
+      { label: 'shared work filter helper', pattern: /public\._search_matches_work_filters\(/i },
+      { label: 'pre-aggregated book_written_years CTE', pattern: /\bbook_written_years\s+AS\s*\(/i },
+      { label: 'compact-key space-tolerant fuzzy matching', pattern: /normalize_farsi_compact_key/i },
     ],
   },
   {
     fn: 'search_books',
     rules: [
       { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
-      { label: 'verified_only gating for non-moderators', pattern: /verified_only\s*:=\s*true/i },
-      { label: 'pagination upper bound (LEAST)', pattern: /LEAST\(/i },
-      { label: 'LIKE wildcard escaping', pattern: /escape_like_pattern/i },
-      { label: 'pre-aggregated book_written_years CTE', pattern: /\bbook_written_years\s+AS\s*\(/i },
-      { label: 'compact-key space-tolerant fuzzy matching', pattern: /normalize_farsi_compact_key/i },
+      { label: 'delegation to search_books_json', pattern: /public\.search_books_json\(/i },
     ],
   },
   {
@@ -1541,6 +1581,45 @@ export function checkSecurityDefinerGrantInvariants(latest, allSql) {
   return errors;
 }
 
+const HISTORICAL_DATA_MIGRATION_CUTOFF = '20261226030000';
+const MAX_NEW_MIGRATION_BYTES = 100 * 1024;
+const MAX_BULK_CATALOG_INSERTS_PER_MIGRATION = 50;
+
+/**
+ * Prevents future bulk catalog data imports from being mixed into schema
+ * migrations. Historical migrations up through HISTORICAL_DATA_MIGRATION_CUTOFF
+ * are grandfathered so applied Supabase history is never rewritten.
+ */
+export function checkMigrationDataImportGuardrail(migrationEntries) {
+  const errors = [];
+  const bulkCatalogInsertRe =
+    /\bINSERT\s+INTO\s+(?:"?public"?\.)?"?(?:works|farsi_editions|books|person_profiles|publisher_profiles)"?\b/gi;
+
+  for (const { file, sql } of migrationEntries) {
+    const prefixMatch = /^(\d{14})_/.exec(file);
+    if (prefixMatch && prefixMatch[1] <= HISTORICAL_DATA_MIGRATION_CUTOFF) {
+      continue;
+    }
+
+    const byteLength = Buffer.byteLength(sql, 'utf8');
+    if (byteLength > MAX_NEW_MIGRATION_BYTES) {
+      errors.push(
+        `Migration ${file} is ${(byteLength / 1024).toFixed(1)} KB (limit: ${Math.round(MAX_NEW_MIGRATION_BYTES / 1024)} KB). Put bulk data imports in supabase/seeds/ or scripts/ instead of schema migrations.`
+      );
+    }
+
+    const clean = stripSqlCommentsOutsideBodies(sql);
+    const insertMatches = clean.match(bulkCatalogInsertRe);
+    if (insertMatches && insertMatches.length > MAX_BULK_CATALOG_INSERTS_PER_MIGRATION) {
+      errors.push(
+        `Migration ${file} contains ${insertMatches.length} bulk catalog INSERT statements (limit: ${MAX_BULK_CATALOG_INSERTS_PER_MIGRATION}). Put bulk catalog imports in supabase/seeds/ instead of schema migrations.`
+      );
+    }
+  }
+
+  return errors;
+}
+
 export function verifyMigrationInvariants(migrationsDir = DEFAULT_MIGRATIONS_DIR) {
   const { files, entries, latest, allSql } = loadLatestFunctionDefinitions(migrationsDir);
   const errors = [];
@@ -1634,6 +1713,9 @@ export function verifyMigrationInvariants(migrationsDir = DEFAULT_MIGRATIONS_DIR
   if (!/CREATE\s+TRIGGER\s+aaa_block_suspended/i.test(allSql)) {
     errors.push('Missing defense-in-depth trigger aaa_block_suspended on public catalog tables');
   }
+
+  // Guard against future bulk data imports sneaking into schema migrations
+  errors.push(...checkMigrationDataImportGuardrail(entries));
 
   // Ensure app_settings.updated_by is hidden from direct PostgREST SELECT for anon & authenticated
   if (!/REVOKE\s+SELECT\s+ON\s+TABLE\s+public\.app_settings\s+FROM\s+anon,\s*authenticated/i.test(allSql)) {

@@ -1,17 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { formatPersianNumber } from '../../utils/bilingual';
-import { matchesFarsiSearch } from '../../utils/textUtils';
 import {
   downloadTextFile,
-  isValidSolarYear,
   parseFirstPrintReport,
   type FirstPrintReport,
 } from './firstPrintReviewUtils';
 import type { ChangeYearOptions } from './FirstPrintWorkbenchCard';
 import type { SplitPagesState } from './FirstPrintSplitColumns';
 import {
-  BATCH_SIZE_OPTIONS,
   DEFAULT_BATCH_SIZE,
   DEFAULT_SQL_RULES,
   SAMPLE_WORKBENCH_REPORT,
@@ -32,69 +29,27 @@ import {
   type SqlExportRules,
   type TriageDecision,
   type ViewLayoutMode,
-  type WorkbenchDraftPatch,
   type WorkbenchItem,
 } from './firstPrintWorkbenchData';
+import {
+  DEFAULT_SPLIT_PAGES,
+  MAX_UNDO_STEPS,
+  applyDraftToItems,
+  buildDecisionUpdate,
+  buildYearChangeUpdate,
+  computeBucketCounts,
+  computeWorkbenchPagination,
+  matchesWorkbenchSearchAndStatus,
+  planBulkDecision,
+  planMarkItemsDone,
+  sanitizeBatchSize,
+  type PendingExportPrompt,
+  type UndoEntry,
+  type UndoItemSnapshot,
+} from './firstPrintWorkbenchState';
 
-export interface UndoItemSnapshot {
-  editionId: string;
-  prevItem: WorkbenchItem;
-  wasPinned: boolean;
-}
-
-export interface UndoEntry {
-  message: string;
-  entries: UndoItemSnapshot[];
-  prevRules?: SqlExportRules;
-  prevExportBatchCounter?: number;
-}
-
-export interface PendingExportPrompt {
-  editionIds: string[];
-  actionLabel: string;
-}
-
-const MAX_UNDO_STEPS = 25;
-export const DEFAULT_SPLIT_PAGES: SplitPagesState = {
-  accepted: 1,
-  rejected: 1,
-  pending: 1,
-  done: 1,
-};
-
-function sanitizeBatchSize(value: unknown): BatchSize {
-  return BATCH_SIZE_OPTIONS.includes(value as BatchSize)
-    ? (value as BatchSize)
-    : DEFAULT_BATCH_SIZE;
-}
-
-function decisionLabelFa(decision: TriageDecision): string {
-  if (decision === 'done') return 'انجام‌شده';
-  if (decision === 'accepted') return 'پذیرفتنی';
-  if (decision === 'rejected') return 'نپذیرفتنی';
-  return 'نیازمند تصمیم';
-}
-
-function applyDraftToItems(
-  hydrated: WorkbenchItem[],
-  patches: Record<string, WorkbenchDraftPatch>,
-): WorkbenchItem[] {
-  return hydrated.map((item) => {
-    const patch = patches[item.edition_id];
-    if (!patch) return item;
-    return {
-      ...item,
-      decision: patch.decision,
-      approved: patch.decision === 'accepted',
-      proposed_year_solar: patch.proposed_year_solar,
-      confidence: patch.confidence ?? item.confidence,
-      isManualYear: patch.isManualYear ?? item.isManualYear,
-      rejectionReason: patch.rejectionReason,
-      exportedAt: patch.exportedAt,
-      exportedBatchLabel: patch.exportedBatchLabel,
-    };
-  });
-}
+export { DEFAULT_SPLIT_PAGES };
+export type { PendingExportPrompt, UndoEntry, UndoItemSnapshot };
 
 export function useFirstPrintWorkbench() {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -253,19 +208,7 @@ export function useFirstPrintWorkbench() {
     return map;
   }, [originalItems]);
 
-  const bucketCounts = useMemo(() => {
-    let accepted = 0;
-    let rejected = 0;
-    let pending = 0;
-    let done = 0;
-    for (const item of items) {
-      if (item.decision === 'done') done++;
-      else if (item.decision === 'accepted') accepted++;
-      else if (item.decision === 'rejected') rejected++;
-      else pending++;
-    }
-    return { all: items.length, accepted, rejected, pending, done };
-  }, [items]);
+  const bucketCounts = useMemo(() => computeBucketCounts(items), [items]);
 
   const modifiedCount = useMemo(() => {
     let count = 0;
@@ -286,98 +229,19 @@ export function useFirstPrintWorkbench() {
   const sqlOutput = useMemo(() => buildWorkbenchSql(items, rules), [items, rules]);
   const hasSqlUpdates = sqlOutput.editionsUpdated > 0 || sqlOutput.booksUpdated > 0;
 
-  const matchesSearchAndStatus = useCallback(
-    (item: WorkbenchItem) => {
-      if (statusFilter !== 'all' && item.status !== statusFilter) return false;
-      const q = searchQuery.trim();
-      if (!q) return true;
-      const haystack = [
-        item.title_fa,
-        item.book_title_fa,
-        item.publisher,
-        item.isbn,
-        ...(item.playwright_fa || []),
-      ]
-        .filter(Boolean)
-        .join(' ');
-      return matchesFarsiSearch(haystack, q);
-    },
-    [searchQuery, statusFilter],
-  );
-
-  const unifiedFiltered = useMemo(() => {
-    return items.filter((item) => {
-      if (!matchesSearchAndStatus(item)) return false;
-      if (bucketTab === 'all') return true;
-      if (item.decision === bucketTab) return true;
-      return pinnedIds.has(item.edition_id);
-    });
-  }, [items, bucketTab, pinnedIds, matchesSearchAndStatus]);
-
-  const pinnedOutsideBucketCount = useMemo(() => {
-    if (bucketTab === 'all') return 0;
-    return unifiedFiltered.filter(
-      (item) => item.decision !== bucketTab && pinnedIds.has(item.edition_id),
-    ).length;
-  }, [unifiedFiltered, bucketTab, pinnedIds]);
-
-  const splitAccepted = useMemo(
-    () => items.filter((item) => item.decision === 'accepted' && matchesSearchAndStatus(item)),
-    [items, matchesSearchAndStatus],
-  );
-  const splitRejected = useMemo(
-    () => items.filter((item) => item.decision === 'rejected' && matchesSearchAndStatus(item)),
-    [items, matchesSearchAndStatus],
-  );
-  const splitPending = useMemo(
-    () => items.filter((item) => item.decision === 'pending' && matchesSearchAndStatus(item)),
-    [items, matchesSearchAndStatus],
-  );
-  const splitDone = useMemo(
-    () => items.filter((item) => item.decision === 'done' && matchesSearchAndStatus(item)),
-    [items, matchesSearchAndStatus],
-  );
-
-  const unifiedTotalPages = Math.max(1, Math.ceil(unifiedFiltered.length / batchSize));
-  const safeCurrentPage = Math.min(Math.max(1, currentPage), unifiedTotalPages);
-  const unifiedBatchStart = unifiedFiltered.length === 0 ? 0 : (safeCurrentPage - 1) * batchSize;
-  const unifiedBatchItems = useMemo(
-    () => unifiedFiltered.slice(unifiedBatchStart, unifiedBatchStart + batchSize),
-    [unifiedFiltered, unifiedBatchStart, batchSize],
-  );
-
-  const splitPendingPage = Math.min(
-    Math.max(1, splitPages.pending),
-    Math.max(1, Math.ceil(splitPending.length / batchSize)),
-  );
-  const splitAcceptedPage = Math.min(
-    Math.max(1, splitPages.accepted),
-    Math.max(1, Math.ceil(splitAccepted.length / batchSize)),
-  );
-  const splitRejectedPage = Math.min(
-    Math.max(1, splitPages.rejected),
-    Math.max(1, Math.ceil(splitRejected.length / batchSize)),
-  );
-  const splitDonePage = Math.min(
-    Math.max(1, splitPages.done),
-    Math.max(1, Math.ceil(splitDone.length / batchSize)),
-  );
-
-  const splitPendingBatch = useMemo(
-    () => splitPending.slice((splitPendingPage - 1) * batchSize, splitPendingPage * batchSize),
-    [splitPending, splitPendingPage, batchSize],
-  );
-  const splitAcceptedBatch = useMemo(
-    () => splitAccepted.slice((splitAcceptedPage - 1) * batchSize, splitAcceptedPage * batchSize),
-    [splitAccepted, splitAcceptedPage, batchSize],
-  );
-  const splitRejectedBatch = useMemo(
-    () => splitRejected.slice((splitRejectedPage - 1) * batchSize, splitRejectedPage * batchSize),
-    [splitRejected, splitRejectedPage, batchSize],
-  );
-  const splitDoneBatch = useMemo(
-    () => splitDone.slice((splitDonePage - 1) * batchSize, splitDonePage * batchSize),
-    [splitDone, splitDonePage, batchSize],
+  const pagination = useMemo(
+    () =>
+      computeWorkbenchPagination({
+        items,
+        bucketTab,
+        pinnedIds,
+        searchQuery,
+        statusFilter,
+        batchSize,
+        currentPage,
+        splitPages,
+      }),
+    [items, bucketTab, pinnedIds, searchQuery, statusFilter, batchSize, currentPage, splitPages],
   );
 
   const handleChangeBatchSize = (nextSize: BatchSize) => {
@@ -397,52 +261,25 @@ export function useFirstPrintWorkbench() {
     (editionId: string, nextDecision: TriageDecision, rejectionReason?: string) => {
       const target = itemsRef.current.find((i) => i.edition_id === editionId);
       if (!target) return;
-      if (nextDecision === 'accepted' && !isValidSolarYear(target.proposed_year_solar)) return;
 
-      const normalizedNextReason = nextDecision === 'rejected' ? rejectionReason : undefined;
-      if (target.decision === nextDecision && target.rejectionReason === normalizedNextReason) {
-        return;
-      }
+      const update = buildDecisionUpdate(target, nextDecision, rejectionReason, {
+        layoutMode: layoutModeRef.current,
+        bucketTab: bucketTabRef.current,
+      });
+      if (!update) return;
 
       const wasPinned = pinnedRef.current.has(editionId);
-      const decisionChanged = target.decision !== nextDecision;
-      const shouldPin =
-        decisionChanged && layoutModeRef.current === 'unified' && bucketTabRef.current !== 'all';
-
-      const message = !decisionChanged
-        ? `دلیل رد «${target.title_fa}» به‌روزرسانی شد.`
-        : layoutModeRef.current === 'split'
-          ? `وضعیت «${target.title_fa}» به «${decisionLabelFa(nextDecision)}» تغییر کرد (به ستون جدید منتقل شد).`
-          : shouldPin
-            ? `وضعیت «${target.title_fa}» به «${decisionLabelFa(nextDecision)}» تغییر کرد (کارت در جای خود باقی ماند).`
-            : `وضعیت «${target.title_fa}» به «${decisionLabelFa(nextDecision)}» تغییر کرد.`;
-
       pushUndo({
-        message,
+        message: update.message,
         entries: [{ editionId, prevItem: { ...target }, wasPinned }],
       });
 
       setItems((prev) =>
-        prev.map((item) =>
-          item.edition_id === editionId
-            ? {
-                ...item,
-                decision: nextDecision,
-                approved: nextDecision === 'accepted',
-                rejectionReason: normalizedNextReason,
-                exportedAt: nextDecision === 'done' ? item.exportedAt : undefined,
-                exportedBatchLabel: nextDecision === 'done' ? item.exportedBatchLabel : undefined,
-              }
-            : item,
-        ),
+        prev.map((item) => (item.edition_id === editionId ? update.nextItem : item)),
       );
 
-      if (shouldPin) {
-        setPinnedIds((prev) => {
-          const next = new Set(prev);
-          next.add(editionId);
-          return next;
-        });
+      if (update.shouldPin) {
+        setPinnedIds((prev) => new Set(prev).add(editionId));
       }
       setDraftRestored(false);
     },
@@ -454,88 +291,28 @@ export function useFirstPrintWorkbench() {
       const target = itemsRef.current.find((i) => i.edition_id === editionId);
       if (!target) return;
 
-      const { markAccepted = false, sourceConfidence, isManualYear = false } = options;
-
-      const nextDecision: TriageDecision =
-        nextYear == null
-          ? target.decision === 'accepted'
-            ? 'pending'
-            : target.decision
-          : markAccepted
-            ? 'accepted'
-            : target.decision;
-
-      const nextConfidence =
-        nextYear == null
-          ? target.confidence
-          : markAccepted
-            ? sourceConfidence ?? target.confidence ?? 'manual'
-            : isManualYear
-              ? 'manual'
-              : target.confidence;
-
-      const nextIsManualYear =
-        nextYear == null ? false : markAccepted ? false : isManualYear || Boolean(target.isManualYear);
-
-      const nextReason = nextDecision === 'rejected' ? target.rejectionReason : undefined;
-      const clearingDone = nextDecision !== 'done';
-
-      if (
-        target.proposed_year_solar === nextYear &&
-        target.decision === nextDecision &&
-        target.confidence === nextConfidence &&
-        Boolean(target.isManualYear) === nextIsManualYear &&
-        target.rejectionReason === nextReason &&
-        (!clearingDone || (!target.exportedAt && !target.exportedBatchLabel))
-      ) {
-        return;
-      }
+      const update = buildYearChangeUpdate(target, nextYear, options, {
+        layoutMode: layoutModeRef.current,
+        bucketTab: bucketTabRef.current,
+      });
+      if (!update) return;
 
       const wasPinned = pinnedRef.current.has(editionId);
-      const decisionChanged = target.decision !== nextDecision;
-      const shouldPin =
-        decisionChanged && layoutModeRef.current === 'unified' && bucketTabRef.current !== 'all';
-
-      const message =
-        nextYear == null
-          ? `سال پیشنهادی «${target.title_fa}» پاک شد.`
-          : markAccepted
-            ? `«${target.title_fa}» با سال ${formatPersianNumber(nextYear, { grouping: false })} پذیرفته شد.`
-            : `سال پیشنهادی «${target.title_fa}» به ${formatPersianNumber(nextYear, { grouping: false })} تغییر کرد.`;
-
       pushUndo({
-        message,
+        message: update.message,
         entries: [{ editionId, prevItem: { ...target }, wasPinned }],
       });
 
       setItems((prev) =>
-        prev.map((item) =>
-          item.edition_id === editionId
-            ? {
-                ...item,
-                proposed_year_solar: nextYear,
-                decision: nextDecision,
-                approved: nextDecision === 'accepted',
-                confidence: nextConfidence,
-                isManualYear: nextIsManualYear,
-                rejectionReason: nextReason,
-                exportedAt: clearingDone ? undefined : item.exportedAt,
-                exportedBatchLabel: clearingDone ? undefined : item.exportedBatchLabel,
-              }
-            : item,
-        ),
+        prev.map((item) => (item.edition_id === editionId ? update.nextItem : item)),
       );
 
-      if (nextYear == null && target.decision === 'accepted') {
+      if (update.movedFromAccepted) {
         toast.info('به‌دلیل پاک شدن سال، کارت به فهرست نیازمند تصمیم منتقل شد.');
       }
 
-      if (shouldPin) {
-        setPinnedIds((prev) => {
-          const next = new Set(prev);
-          next.add(editionId);
-          return next;
-        });
+      if (update.shouldPin) {
+        setPinnedIds((prev) => new Set(prev).add(editionId));
       }
       setDraftRestored(false);
     },
@@ -569,34 +346,20 @@ export function useFirstPrintWorkbench() {
     (nextDecision: 'accepted' | 'rejected', scope: 'filtered' | 'batch' = 'filtered') => {
       const sourceItems =
         scope === 'batch' && layoutModeRef.current === 'unified'
-          ? unifiedBatchItems
+          ? pagination.unifiedBatchItems
           : layoutModeRef.current === 'unified'
-            ? unifiedFiltered
-            : itemsRef.current.filter(matchesSearchAndStatus);
+            ? pagination.unifiedFiltered
+            : itemsRef.current.filter((item) =>
+                matchesWorkbenchSearchAndStatus(item, searchQuery, statusFilter),
+              );
       const targetIds = new Set(sourceItems.map((i) => i.edition_id));
-
-      const affected: UndoItemSnapshot[] = [];
-      let skippedInvalidYear = 0;
-      let skippedDone = 0;
-      const allowModifyingDone = bucketTabRef.current === 'done';
-
-      for (const item of itemsRef.current) {
-        if (!targetIds.has(item.edition_id)) continue;
-        if (item.decision === 'done' && !allowModifyingDone) {
-          skippedDone++;
-          continue;
-        }
-        if (nextDecision === 'accepted' && !isValidSolarYear(item.proposed_year_solar)) {
-          skippedInvalidYear++;
-          continue;
-        }
-        if (item.decision === nextDecision) continue;
-        affected.push({
-          editionId: item.edition_id,
-          prevItem: { ...item },
-          wasPinned: pinnedRef.current.has(item.edition_id),
-        });
-      }
+      const { affected, affectedIds, skippedInvalidYear, skippedDone } = planBulkDecision(
+        itemsRef.current,
+        targetIds,
+        nextDecision,
+        bucketTabRef.current === 'done',
+        pinnedRef.current,
+      );
 
       if (affected.length === 0) {
         if (skippedDone > 0 && skippedInvalidYear === 0) {
@@ -615,7 +378,6 @@ export function useFirstPrintWorkbench() {
         return;
       }
 
-      const affectedIds = new Set(affected.map((e) => e.editionId));
       const label = nextDecision === 'accepted' ? 'پذیرفته' : 'ردشده';
       const scopeLabel = scope === 'batch' ? 'در این دسته' : 'به‌صورت گروهی';
 
@@ -660,35 +422,25 @@ export function useFirstPrintWorkbench() {
         }.`,
       );
     },
-    [matchesSearchAndStatus, pushUndo, unifiedBatchItems, unifiedFiltered],
+    [pagination.unifiedBatchItems, pagination.unifiedFiltered, pushUndo, searchQuery, statusFilter],
   );
 
   const handleMarkItemsDone = useCallback(
     (editionIds: string[]) => {
-      const targetIds = new Set(editionIds);
-      const affected: UndoItemSnapshot[] = [];
-
-      for (const item of itemsRef.current) {
-        if (!targetIds.has(item.edition_id)) continue;
-        if (item.decision === 'done') continue;
-        affected.push({
-          editionId: item.edition_id,
-          prevItem: { ...item },
-          wasPinned: pinnedRef.current.has(item.edition_id),
-        });
-      }
+      const prevCounter = exportBatchCounterRef.current;
+      const { affected, affectedIds, nextCounter, batchLabel } = planMarkItemsDone(
+        itemsRef.current,
+        editionIds,
+        pinnedRef.current,
+        prevCounter,
+      );
 
       if (affected.length === 0) {
         setPendingExportPrompt(null);
         return;
       }
 
-      const prevCounter = exportBatchCounterRef.current;
-      const nextCounter = prevCounter + 1;
-      const batchLabel = `خروجی ${formatPersianNumber(nextCounter, { grouping: false })}`;
       const exportedAt = new Date().toISOString();
-      const affectedIds = new Set(affected.map((e) => e.editionId));
-
       pushUndo({
         message: `${formatPersianNumber(affected.length)} رکورد به «انجام‌شده» (${batchLabel}) منتقل شد و از SQL بعدی خارج می‌شود.`,
         entries: affected,
@@ -696,17 +448,18 @@ export function useFirstPrintWorkbench() {
       });
 
       setItems((prev) =>
-        prev.map((item) => {
-          if (!affectedIds.has(item.edition_id)) return item;
-          return {
-            ...item,
-            decision: 'done',
-            approved: false,
-            rejectionReason: undefined,
-            exportedAt,
-            exportedBatchLabel: batchLabel,
-          };
-        }),
+        prev.map((item) =>
+          affectedIds.has(item.edition_id)
+            ? {
+                ...item,
+                decision: 'done',
+                approved: false,
+                rejectionReason: undefined,
+                exportedAt,
+                exportedBatchLabel: batchLabel,
+              }
+            : item,
+        ),
       );
 
       setExportBatchCounter(nextCounter);
@@ -762,9 +515,7 @@ export function useFirstPrintWorkbench() {
     setPinnedIds(new Set());
     setPendingExportPrompt(null);
     setDraftRestored(false);
-    if (reportSignature) {
-      clearWorkbenchDraft(reportSignature);
-    }
+    if (reportSignature) clearWorkbenchDraft(reportSignature);
     toast.success('همهٔ تغییرات به وضعیت اولیه فایل بازگردانده شد.');
   }, [originalItems, originalMap, pushUndo, reportSignature, rules]);
 
@@ -887,24 +638,7 @@ export function useFirstPrintWorkbench() {
     hasSqlUpdates,
     sqlSnippetLines,
     hasActiveFilters,
-    unifiedFiltered,
-    pinnedOutsideBucketCount,
-    unifiedTotalPages,
-    safeCurrentPage,
-    unifiedBatchStart,
-    unifiedBatchItems,
-    splitAccepted,
-    splitRejected,
-    splitPending,
-    splitDone,
-    splitPendingPage,
-    splitAcceptedPage,
-    splitRejectedPage,
-    splitDonePage,
-    splitPendingBatch,
-    splitAcceptedBatch,
-    splitRejectedBatch,
-    splitDoneBatch,
+    ...pagination,
     hasCustomRules: !sqlRulesEqual(rules, DEFAULT_SQL_RULES),
     handleLoadSample,
     handleFileChange,

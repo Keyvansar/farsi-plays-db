@@ -1,4 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { Database } from '../types/database';
+
+export type AppSupabaseClient = SupabaseClient<Database>;
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -78,13 +81,13 @@ export const SUPABASE_AUTH_OPTIONS = {
 };
 
 export let initializationError: string | null = null;
-export let supabase: SupabaseClient | null = null;
+export let supabase: AppSupabaseClient | null = null;
 
 if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
   initializationError = 'کلیدهای اتصال به پایگاه داده یافت نشدند.';
 } else {
   try {
-    supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    supabase = createClient<Database>(SUPABASE_URL, SUPABASE_ANON_KEY, {
       auth: SUPABASE_AUTH_OPTIONS,
       global: {
         fetch: createClockSkewRetryFetch(),

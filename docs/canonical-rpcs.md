@@ -3,7 +3,7 @@
 > Auto-generated from `supabase/migrations/*.sql` by `node scripts/generate-canonical-rpc-index.mjs`.
 > Use this index to locate the **latest active definition** of any RPC or trigger function without grepping across all migrations.
 
-- **Total migrations scanned:** 84
+- **Total migrations scanned:** 85
 - **Active `public.*` functions:** 136
 - **SECURITY DEFINER functions:** 112
 
@@ -24,6 +24,7 @@
 | `public.get_catalog_stats` | 6 | `supabase/migrations/20261218010000_canonical_dates_sync.sql` | SECURITY DEFINER |
 | `public.get_publishers_directory` | 6 | `supabase/migrations/20261214020000_seed_publishers_and_import_bidgol_mahi_elmi.sql` | SECURITY DEFINER |
 | `public.create_unproduced_play` | 5 | `supabase/migrations/20261224010000_suspension_enforcement_and_privacy_hardening.sql` | SECURITY DEFINER |
+| `public.get_my_library` | 5 | `supabase/migrations/20261226020000_lending_privacy_and_popularity_hardening.sql` | SECURITY DEFINER |
 | `public.report_edition_flag` | 5 | `supabase/migrations/20261223020000_admin_controls_and_settings.sql` | SECURITY DEFINER |
 | `public.search_tags` | 5 | `supabase/migrations/20261217020000_taxonomy_standardization.sql` | SECURITY DEFINER |
 | `public.search_translators` | 5 | `supabase/migrations/20261213040000_fix_collections_and_fuzzy_search.sql` | SECURITY DEFINER |
@@ -31,7 +32,6 @@
 | `public.trg_normalize_works` | 5 | `supabase/migrations/20261213030000_enrich_missing_latin_and_known_names.sql` | INVOKER |
 | `public.add_staged_production` | 4 | `supabase/migrations/20261224010000_suspension_enforcement_and_privacy_hardening.sql` | SECURITY DEFINER |
 | `public.enforce_submission_rate_limit` | 4 | `supabase/migrations/20261223020000_admin_controls_and_settings.sql` | SECURITY DEFINER |
-| `public.get_my_library` | 4 | `supabase/migrations/20261221010000_lending_and_ownership_tracking.sql` | SECURITY DEFINER |
 | `public.search_editions_for_linking` | 4 | `supabase/migrations/20261212000000_pillar1_security_hardening.sql` | SECURITY DEFINER |
 | `public.search_publishers` | 4 | `supabase/migrations/20261213040000_fix_collections_and_fuzzy_search.sql` | SECURITY DEFINER |
 | `public.update_unproduced_play_by_owner` | 4 | `supabase/migrations/20261224010000_suspension_enforcement_and_privacy_hardening.sql` | SECURITY DEFINER |
@@ -161,7 +161,7 @@
 | `public.trg_sync_edition_original_year_to_work_after` | 1 | `20261214110000_enrich_canonical_plays_performance_metadata.sql` | `supabase/migrations/20261214110000_enrich_canonical_plays_performance_metadata.sql` | SECURITY DEFINER |
 | `public.trg_sync_person_profile_latin_name` | 1 | `20261213010000_auto_link_person_latin_names.sql` | `supabase/migrations/20261213010000_auto_link_person_latin_names.sql` | SECURITY DEFINER |
 | `public.trg_sync_work_written_year_to_editions` | 3 | `20261207060000_works_written_year.sql` | `supabase/migrations/20261214110000_enrich_canonical_plays_performance_metadata.sql` | SECURITY DEFINER |
-| `public.trg_user_library_entries_reset_lending` | 1 | `20261221010000_lending_and_ownership_tracking.sql` | `supabase/migrations/20261221010000_lending_and_ownership_tracking.sql` | SECURITY DEFINER |
+| `public.trg_user_library_entries_reset_lending` | 2 | `20261221010000_lending_and_ownership_tracking.sql` | `supabase/migrations/20261226020000_lending_privacy_and_popularity_hardening.sql` | SECURITY DEFINER |
 | `public.update_book_details` | 2 | `20261211030000_book_editing_collections_and_play_extraction.sql` | `supabase/migrations/20261211030500_fix_publication_status_text_in_book_rpcs.sql` | SECURITY DEFINER |
 | `public.update_edition_direct` | 3 | `20261212010000_pillar2_bugs_and_transactional_rpcs.sql` | `supabase/migrations/20261215040000_relay_translation_language.sql` | SECURITY DEFINER |
 | `public.update_personal_tag` | 1 | `20261216050000_personal_library_books_categories_and_tags.sql` | `supabase/migrations/20261216050000_personal_library_books_categories_and_tags.sql` | SECURITY DEFINER |

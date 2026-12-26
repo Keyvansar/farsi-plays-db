@@ -8,7 +8,25 @@ export const GUIDE_PLAYBACK_SPEEDS: readonly GuidePlaybackSpeed[] = [0.9, 1, 1.2
 
 export const GUIDE_AUDIO_ADVANCE_DELAY_MS = 450;
 
-export const GUIDE_AUDIO_MANIFEST_URL = '/audio/guide/manifest.json';
+const DEFAULT_GUIDE_AUDIO_BASE_URL =
+  typeof import.meta.env?.VITE_GUIDE_AUDIO_BASE_URL === 'string'
+    ? import.meta.env.VITE_GUIDE_AUDIO_BASE_URL
+    : '';
+
+export function resolveGuideAssetUrl(
+  assetPath: string,
+  baseUrl: string = DEFAULT_GUIDE_AUDIO_BASE_URL
+): string {
+  const trimmedPath = assetPath.trim();
+  if (!trimmedPath) return '';
+  if (/^https?:\/\//i.test(trimmedPath)) return trimmedPath;
+  const trimmedBase = baseUrl.trim().replace(/\/+$/, '');
+  if (!trimmedBase) return trimmedPath;
+  const normalizedPath = trimmedPath.startsWith('/') ? trimmedPath : `/${trimmedPath}`;
+  return `${trimmedBase}${normalizedPath}`;
+}
+
+export const GUIDE_AUDIO_MANIFEST_URL = resolveGuideAssetUrl('/audio/guide/manifest.json');
 
 export interface GuideStepNarration {
   id: string;
@@ -59,13 +77,14 @@ export function getNextGuideStepId(chapterIndex: number, stepIndex: number): str
 
 export function resolveStepAudioSrc(
   manifest: GuideAudioManifest | null,
-  stepId: string
+  stepId: string,
+  baseUrl: string = DEFAULT_GUIDE_AUDIO_BASE_URL
 ): string | null {
   const entry = manifest?.steps?.[stepId];
   if (!entry || typeof entry.src !== 'string' || !entry.src.trim()) {
     return null;
   }
-  return entry.src;
+  return resolveGuideAssetUrl(entry.src, baseUrl);
 }
 
 export function isManifestPopulated(manifest: GuideAudioManifest | null): boolean {

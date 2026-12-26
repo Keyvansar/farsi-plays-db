@@ -7,50 +7,7 @@ import type {
   SortOption,
   UnifiedPersonProfile,
 } from '../../types';
-
-interface SearchEditionsRpcRow {
-  edition_id: string;
-  work_id: string;
-  title_fa: string;
-  publisher: string | null;
-  publication_status: string;
-  publication_year_solar: number | null;
-  publication_year_gregorian: number | null;
-  original_year: number | null;
-  original_year_calendar?: 'solar' | 'gregorian' | null;
-  page_count: number | null;
-  page_range?: string | null;
-  position_in_book?: number | null;
-  isbn: string | null;
-  synopsis: string | null;
-  cast_men: number | null;
-  cast_women: number | null;
-  cast_nonspecific: number | null;
-  cast_total: number | null;
-  duration_minutes?: number | null;
-  cast_age_groups?: string[] | null;
-  is_in_collection: boolean;
-  collection_title: string | null;
-  translator_fa?: string[] | null;
-  translator_latin?: string[] | null;
-  is_verified: boolean;
-  flag_count: number;
-  book_id?: string | null;
-  book_title_fa?: string | null;
-  book_total_page_count?: number | null;
-  book_is_collection?: boolean | null;
-  book_play_count?: number | null;
-  work_edition_count?: number;
-  work_playwright_fa?: string[] | null;
-  work_playwright_latin?: string[] | null;
-  work_original_title: string | null;
-  work_title_en?: string | null;
-  work_source_language: string;
-  work_alternative_titles?: string[] | null;
-  edition_tags?: Edition['edition_tags'];
-  external_references?: Edition['external_references'];
-  total_count?: number;
-}
+import type { SearchEditionRpcRow } from '../../types/database';
 
 export async function fetchPersonEditions(
   role: 'playwright' | 'translator',
@@ -64,7 +21,7 @@ export async function fetchPersonEditions(
   const PAGE_SIZE = 100;
   const MAX_PAGES = 100;
   const seenIds = new Set<string>();
-  const allRows: SearchEditionsRpcRow[] = [];
+  const allRows: SearchEditionRpcRow[] = [];
   let reportedTotalCount = 0;
 
   for (let pageNumber = 1; pageNumber <= MAX_PAGES; pageNumber++) {
@@ -80,7 +37,7 @@ export async function fetchPersonEditions(
 
     if (error) throw error;
 
-    const batch = (data as SearchEditionsRpcRow[] | null) || [];
+    const batch = data || [];
     if (pageNumber === 1 && batch[0]?.total_count) {
       reportedTotalCount = Number(batch[0].total_count);
     }
@@ -189,7 +146,7 @@ export async function fetchLegacyPersonBioProfile(
     return null;
   }
 
-  const rows = data as PersonProfile[];
+  const rows: PersonProfile[] = [...data];
   const priority: Record<string, number> = { unified: 1, playwright: 2, translator: 3, director: 4 };
   rows.sort((a, b) => (priority[a.role] ?? 5) - (priority[b.role] ?? 5));
 

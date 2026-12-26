@@ -1,6 +1,7 @@
 import { supabase } from '../../lib/supabase';
 import { matchesFarsiSearch, normalizeFarsi, normalizePublisherKey } from '../../utils/textUtils';
 import type { Edition, PublisherProfile, SortOption } from '../../types';
+import type { GetPublisherEditionRpcRow, SearchEditionRpcRow } from '../../types/database';
 
 export interface PublisherInfoFormState {
   description: string;
@@ -9,56 +10,11 @@ export interface PublisherInfoFormState {
   website_url: string;
 }
 
-interface PublisherEditionRpcRow {
-  id?: string;
-  edition_id?: string;
-  work_id: string;
-  title_fa: string;
-  publisher: string | null;
-  publication_status: string;
-  publication_year_solar: number | null;
-  publication_year_gregorian: number | null;
-  original_year: number | null;
-  original_year_calendar?: 'solar' | 'gregorian' | null;
-  page_count: number | null;
-  page_range?: string | null;
-  position_in_book?: number | null;
-  isbn: string | null;
-  synopsis: string | null;
-  cast_men: number | null;
-  cast_women: number | null;
-  cast_nonspecific: number | null;
-  cast_total: number | null;
-  duration_minutes?: number | null;
-  cast_age_groups?: string[] | null;
-  is_in_collection: boolean;
-  collection_title: string | null;
-  translator_fa?: string[] | null;
-  translator_latin?: string[] | null;
-  is_verified: boolean;
-  flag_count: number;
-  created_at?: string | null;
-  book_id?: string | null;
-  book_title_fa?: string | null;
-  book_total_page_count?: number | null;
-  book_is_collection?: boolean | null;
-  book_play_count?: number | null;
-  work_edition_count?: number;
-  work_playwright_fa?: string[] | null;
-  work_playwright_latin?: string[] | null;
-  work_original_title: string | null;
-  work_title_en?: string | null;
-  work_source_language: string;
-  work_alternative_titles?: string[] | null;
-  edition_tags?: Edition['edition_tags'];
-  external_references?: Edition['external_references'];
-  productions?: Edition['productions'];
-  total_count?: number;
-}
+type PublisherEditionRow = GetPublisherEditionRpcRow | SearchEditionRpcRow;
 
-function mapRpcRow(row: PublisherEditionRpcRow): Edition {
+function mapRpcRow(row: PublisherEditionRow): Edition {
   return {
-    id: row.id || row.edition_id || '',
+    id: ('id' in row ? row.id : row.edition_id) || '',
     work_id: row.work_id,
     title_fa: row.title_fa,
     publisher: row.publisher,
@@ -125,7 +81,7 @@ export async function fetchPublisherEditions(
   });
 
   if (!firstRes.error && Array.isArray(firstRes.data)) {
-    const firstRows = firstRes.data as PublisherEditionRpcRow[];
+    const firstRows = firstRes.data;
     reportedTotalCount = Number(firstRows[0]?.total_count || firstRows.length);
     for (const row of firstRows) {
       const mapped = mapRpcRow(row);
@@ -144,7 +100,7 @@ export async function fetchPublisherEditions(
         p_offset: offset,
       });
       if (nextRes.error || !Array.isArray(nextRes.data)) break;
-      const batch = nextRes.data as PublisherEditionRpcRow[];
+      const batch = nextRes.data;
       if (batch.length === 0) break;
       for (const row of batch) {
         const mapped = mapRpcRow(row);
@@ -170,7 +126,7 @@ export async function fetchPublisherEditions(
   });
 
   if (!legacyRes.error && Array.isArray(legacyRes.data)) {
-    const legacyRows = legacyRes.data as PublisherEditionRpcRow[];
+    const legacyRows = legacyRes.data;
     const legacyTotal = Number(legacyRows[0]?.total_count || legacyRows.length);
     if (legacyRows.length >= legacyTotal) {
       const results = legacyRows.map(mapRpcRow);
@@ -205,7 +161,7 @@ export async function fetchPublisherEditions(
       if (collected.length > 0) break;
       throw fbErr;
     }
-    const batch = (fbData as PublisherEditionRpcRow[] | null) || [];
+    const batch = fbData || [];
     const batchTotal = Number(batch[0]?.total_count || 0);
 
     for (const row of batch) {
@@ -239,7 +195,7 @@ export async function fetchPublisherProfile(
     .maybeSingle();
 
   if (error) return null;
-  return (data as PublisherProfile | null) || null;
+  return data || null;
 }
 
 export function filterAndSortPublisherEditions(

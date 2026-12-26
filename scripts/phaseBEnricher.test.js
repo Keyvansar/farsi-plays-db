@@ -7,7 +7,7 @@ import {
   normalizeLatinKey,
   parseTheatricalMetricsFromText,
   titleMatchesTarget,
-} from './phaseBEnricher.mjs';
+} from './lib/phaseBEnricher.mjs';
 
 describe('phaseBEnricher', () => {
   it('normalizes latin keys with accents and punctuation', () => {

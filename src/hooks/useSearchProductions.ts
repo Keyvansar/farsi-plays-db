@@ -3,41 +3,10 @@ import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-quer
 import { supabase } from '../lib/supabase';
 import { useDebouncedValue } from './useDebouncedValue';
 import { normalizeFarsi } from '../utils/textUtils';
-import type { Edition, EditionTag, Production, SearchFilters } from '../types';
+import { callJsonSearchRpc } from '../utils/searchRpc';
+import type { Edition, SearchFilters } from '../types';
+import type { SearchProductionsArgs } from '../types/database';
 import type { SortOption } from './useSearch';
-
-interface SearchProductionRpcRow {
-  edition_id: string;
-  work_id: string;
-  title_fa: string;
-  original_title: string | null;
-  title_en: string | null;
-  source_language: string;
-  playwright_fa: string[] | null;
-  playwright_latin: string[] | null;
-  translator_fa: string[] | null;
-  translator_latin?: string[] | null;
-  translated_from_language?: string | null;
-  publication_status: string;
-  original_year: number | null;
-  original_year_calendar: 'solar' | 'gregorian' | null;
-  synopsis: string | null;
-  cast_men: number | null;
-  cast_women: number | null;
-  cast_nonspecific: number | null;
-  cast_total: number | null;
-  duration_minutes: number | null;
-  cast_age_groups: string[] | null;
-  is_verified: boolean;
-  is_auto_hidden: boolean;
-  can_edit_play?: boolean;
-  flag_count: number;
-  premiere_year_solar: number | null;
-  production_count: number;
-  productions: Production[] | null;
-  edition_tags: EditionTag[] | null;
-  total_count: number;
-}
 
 interface SearchProductionsParams {
   searchTerm: string;
@@ -64,7 +33,7 @@ export async function fetchProductions(params: Omit<SearchProductionsParams, 'en
 
   const writtenYearMinVal = parseOptionalInt(params.filters.writtenYearMin);
   const writtenYearMaxVal = parseOptionalInt(params.filters.writtenYearMax);
-  const rpcArgs: Record<string, unknown> = {
+  const rpcArgs: SearchProductionsArgs = {
     search_term: normalizeFarsi(params.searchTerm),
     city_filter: normalizeFarsi(params.filters.city || ''),
     director_filter: normalizeFarsi(params.filters.director || ''),
@@ -99,11 +68,16 @@ export async function fetchProductions(params: Omit<SearchProductionsParams, 'en
     }
   }
 
-  const { data, error } = await supabase.rpc('search_productions', rpcArgs);
+  const client = supabase;
+  const { data, error } = await callJsonSearchRpc(
+    'search_productions_json',
+    () => client.rpc('search_productions_json', { p_filters: rpcArgs }),
+    () => client.rpc('search_productions', rpcArgs)
+  );
 
   if (error) throw error;
 
-  const rows = (data || []) as SearchProductionRpcRow[];
+  const rows = data || [];
   const results: Edition[] = rows.map((row) => ({
     id: row.edition_id,
     work_id: row.work_id,

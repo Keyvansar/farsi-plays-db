@@ -24,7 +24,7 @@ import {
   CONCORD_BASE_URL,
   extractConcordAlgoliaConfig,
   extractConcordAlgoliaHit,
-} from './phaseCEnricher.mjs';
+} from './lib/phaseCEnricher.mjs';
 
 const USER_AGENT =
   'Mozilla/5.0 (compatible; FarsiPlaysDB/1.0; +https://farsiplays.netlify.app; theatrical-metadata-enrichment)';

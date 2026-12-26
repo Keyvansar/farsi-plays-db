@@ -7,6 +7,7 @@ import type {
   UserAccountProfile,
   UserSavedSearch,
 } from '../../types';
+import type { TablesInsert } from '../../types/database';
 
 export async function fetchAccountOverview(): Promise<AccountOverviewResponse> {
   const client = requireSupabase();
@@ -49,7 +50,7 @@ export async function upsertUserProfile(input: UpsertProfileInput): Promise<User
     throw new Error('آدرس شبکهٔ اجتماعی باید با http:// یا https:// شروع شود.');
   }
 
-  const payload: Record<string, unknown> = {
+  const payload: TablesInsert<'user_profiles'> = {
     user_id: input.user_id,
     updated_at: new Date().toISOString(),
   };
@@ -104,7 +105,7 @@ export async function upsertUserProfile(input: UpsertProfileInput): Promise<User
     .single();
 
   if (error) throw error;
-  return data as UserAccountProfile;
+  return data;
 }
 
 // ===== SAVED SEARCHES =====
@@ -116,7 +117,7 @@ export async function fetchMySavedSearches(): Promise<UserSavedSearch[]> {
     .select('*')
     .order('created_at', { ascending: false });
   if (error) throw error;
-  return (data || []) as UserSavedSearch[];
+  return data || [];
 }
 
 export async function createSavedSearch(input: {
@@ -142,7 +143,7 @@ export async function createSavedSearch(input: {
     .select('*')
     .single();
   if (error) throw error;
-  return data as UserSavedSearch;
+  return data;
 }
 
 export async function deleteSavedSearch(searchId: string): Promise<void> {

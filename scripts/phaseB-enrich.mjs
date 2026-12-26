@@ -20,7 +20,7 @@ import {
   buildPhaseBSql,
   extractOpenLibraryEnrichment,
   extractWikipediaEnEnrichment,
-} from './phaseBEnricher.mjs';
+} from './lib/phaseBEnricher.mjs';
 
 const USER_AGENT = 'FarsiPlaysDB/1.0 (https://farsiplays.netlify.app; metadata-enrichment)';
 const REQUEST_DELAY_MS = 150;

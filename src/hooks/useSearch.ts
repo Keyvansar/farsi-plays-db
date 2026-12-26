@@ -4,14 +4,13 @@ import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-quer
 import { supabase } from '../lib/supabase';
 import { useDebouncedValue } from './useDebouncedValue';
 import { normalizeFarsi } from '../utils/textUtils';
+import { callJsonSearchRpc } from '../utils/searchRpc';
 import type {
   Edition,
-  EditionTag,
-  ExternalReference,
-  Production,
   SearchFilters,
   SearchScope,
 } from '../types';
+import type { SearchEditionsArgs } from '../types/database';
 
 export const PAGE_SIZE_OPTIONS = [20, 50, 100] as const;
 const DEFAULT_PAGE_SIZE = 20;
@@ -93,59 +92,6 @@ export interface SearchQueryParams {
   groupByWork?: boolean;
 }
 
-interface SearchEditionRpcRow {
-  edition_id: string;
-  title_fa: string;
-  publisher: string | null;
-  publication_status: string;
-  publication_year_solar: number | null;
-  publication_year_gregorian: number | null;
-  original_year: number | null;
-  original_year_calendar?: 'solar' | 'gregorian' | null;
-  page_count: number | null;
-  page_range?: string | null;
-  position_in_book?: number | null;
-  isbn: string | null;
-  synopsis: string | null;
-  cast_men: number | null;
-  cast_women: number | null;
-  cast_nonspecific: number | null;
-  cast_total: number | null;
-  duration_minutes?: number | null;
-  cast_age_groups?: string[] | null;
-  is_in_collection: boolean;
-  collection_title: string | null;
-  translator_fa: string[] | null;
-  translator_latin?: string[] | null;
-  translated_from_language?: string | null;
-  is_verified: boolean;
-  is_auto_hidden?: boolean;
-  flag_count: number;
-  book_id?: string | null;
-  book_title_fa?: string | null;
-  book_total_page_count?: number | null;
-  book_is_collection?: boolean;
-  book_play_count?: number;
-  work_edition_count: number;
-  matched_edition_count?: number;
-  work_id: string;
-  work_playwright_fa: string[] | null;
-  work_playwright_latin?: string[] | null;
-  work_original_title: string | null;
-  work_title_en?: string | null;
-  work_source_language: string;
-  work_alternative_titles: string[] | null;
-  edition_tags: EditionTag[] | null;
-  external_references: ExternalReference[] | null;
-  productions?: Production[] | null;
-  script_sample_path?: string | null;
-  script_sample_page_count?: number | null;
-  script_sample_note?: string | null;
-  allow_contact_requests?: boolean;
-  created_at?: string | null;
-  total_count: number;
-}
-
 interface SearchResultsResponse {
   results: Edition[];
   totalCount: number;
@@ -166,7 +112,7 @@ export async function fetchSearchResults(params: SearchQueryParams): Promise<Sea
   const writtenYearMaxVal = parseOptionalInt(params.filters.writtenYearMax);
   const pageCountMinVal = parseOptionalInt(params.filters.pageCountMin);
   const pageCountMaxVal = parseOptionalInt(params.filters.pageCountMax);
-  const rpcArgs: Record<string, unknown> = {
+  const rpcArgs: SearchEditionsArgs = {
     search_term: normalizeFarsi(params.searchTerm),
     search_scope: params.searchScope,
     playwrights: params.filters.playwrights,
@@ -227,11 +173,16 @@ export async function fetchSearchResults(params: SearchQueryParams): Promise<Sea
     rpcArgs.has_productions = true;
   }
 
-  const { data, error } = await supabase.rpc('search_editions', rpcArgs);
+  const client = supabase;
+  const { data, error } = await callJsonSearchRpc(
+    'search_editions_json',
+    () => client.rpc('search_editions_json', { p_filters: rpcArgs }),
+    () => client.rpc('search_editions', rpcArgs)
+  );
 
   if (error) throw error;
 
-  const rows = (data || []) as SearchEditionRpcRow[];
+  const rows = data || [];
   const results: Edition[] = rows.map((row) => ({
     id: row.edition_id,
     work_id: row.work_id,

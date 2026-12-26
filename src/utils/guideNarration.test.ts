@@ -7,6 +7,7 @@ import {
   getNextGuideStepId,
   getStepNarration,
   isManifestPopulated,
+  resolveGuideAssetUrl,
   resolveStepAudioSrc,
 } from './guideNarration';
 
@@ -56,7 +57,18 @@ describe('guideNarration', () => {
     };
     expect(isManifestPopulated(populated)).toBe(true);
     expect(resolveStepAudioSrc(populated, 'search-query')).toBe('/audio/guide/search-query.mp3');
+    expect(
+      resolveStepAudioSrc(populated, 'search-query', 'https://cdn.example.com/media/')
+    ).toBe('https://cdn.example.com/media/audio/guide/search-query.mp3');
     expect(resolveStepAudioSrc(populated, 'missing-step')).toBeNull();
+
+    expect(resolveGuideAssetUrl('/audio/guide/manifest.json', '')).toBe('/audio/guide/manifest.json');
+    expect(
+      resolveGuideAssetUrl('audio/guide/manifest.json', 'https://cdn.example.com///')
+    ).toBe('https://cdn.example.com/audio/guide/manifest.json');
+    expect(
+      resolveGuideAssetUrl('https://other.cdn.example/clip.mp3', 'https://cdn.example.com')
+    ).toBe('https://other.cdn.example/clip.mp3');
   });
 
   it('formats Persian playback speeds and mm:ss timestamps cleanly', () => {
