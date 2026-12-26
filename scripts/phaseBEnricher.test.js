@@ -44,6 +44,18 @@ describe('phaseBEnricher', () => {
       first_publish_year: 1953,
       page_count: 109,
       url: 'https://openlibrary.org/works/OL123W',
+      verification: 'author_verified',
+    });
+
+    // Missing targetAuthors must be marked title_only (never author_verified)
+    expect(
+      extractOpenLibraryEnrichment(doc, {
+        targetTitle: 'Waiting for Godot',
+        targetAuthors: [],
+      })
+    ).toMatchObject({
+      source: 'open_library',
+      verification: 'title_only',
     });
 
     expect(
@@ -64,6 +76,7 @@ describe('phaseBEnricher', () => {
     expect(extractWikipediaEnEnrichment(playSummary, { targetTitle: 'Waiting for Godot' })).toMatchObject({
       source: 'wikipedia_en',
       url: 'https://en.wikipedia.org/wiki/Waiting_for_Godot',
+      verification: 'title_only',
     });
 
     const nonPlay = {
@@ -91,7 +104,7 @@ describe('phaseBEnricher', () => {
         targetTitle: 'Antigone',
         targetAuthors: ['Jean Anouilh'],
       })
-    ).toMatchObject({ source: 'wikipedia_en' });
+    ).toMatchObject({ source: 'wikipedia_en', verification: 'author_verified' });
   });
 
   it('parses cast counts and duration from theatrical text', () => {
@@ -160,7 +173,12 @@ describe('phaseBEnricher', () => {
     expect(sql).toContain('COALESCE(cast_total, 5)');
     expect(sql).toContain('COALESCE(duration_minutes, 120)');
     expect(sql).toContain('COALESCE(page_count, 109)');
-    expect(sql).toContain('WHERE EXISTS (SELECT 1 FROM public.farsi_editions WHERE id =');
+    expect(sql).toContain(
+      "WHERE id = '22222222-2222-4222-8222-222222222222' AND work_id = '11111111-1111-4111-8111-111111111111' AND ("
+    );
+    expect(sql).toContain(
+      "WHERE EXISTS (SELECT 1 FROM public.farsi_editions WHERE id = '22222222-2222-4222-8222-222222222222' AND work_id = '11111111-1111-4111-8111-111111111111')"
+    );
     expect(sql).toContain('AND NOT EXISTS');
     expect(sql).toContain('COMMIT;');
   });

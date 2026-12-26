@@ -1192,5 +1192,683 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
       await adminClient.auth.admin.deleteUser(secondAdmin.userId).catch(() => {});
     }
   });
+
+  await t.test('16. Lending privacy, legacy-note quarantine, and authenticated-only popularity tracking', async () => {
+    const privateBorrowerNote = 'امانت نزد سارا رضایی تا ۲۵ بهمن';
+    const quarantinedLegacyNote = 'یادداشت قدیمی محرمانه با نام فرهاد';
+    const publicTerms = 'فقط تحویل حضوری در اصفهان';
+    const reviewedTerms = 'شرایط بررسی‌شده برای امانت در تهران';
+
+    // Ensure owner profile has display_name and city so holder responses can be checked thoroughly
+    const { error: profErr } = await adminClient
+      .from('user_profiles')
+      .upsert(
+        {
+          user_id: owner.userId,
+          display_name: 'دارنده نمونه امانت',
+          city: 'اصفهان',
+        },
+        { onConflict: 'user_id' },
+      );
+    assert.equal(profErr, null, `Failed upserting owner profile: ${profErr?.message}`);
+
+    // Seed an owned library entry for owner on verifiedEdition
+    const { error: libSeedErr } = await adminClient
+      .from('user_library_entries')
+      .upsert(
+        {
+          user_id: owner.userId,
+          edition_id: verifiedEdition.id,
+          reading_status: 'read',
+          is_owned: true,
+          lending_status: 'private',
+          lending_terms: null,
+          borrower_note: null,
+          legacy_lending_note: null,
+        },
+        { onConflict: 'user_id,edition_id' },
+      );
+    assert.equal(libSeedErr, null, `Failed seeding owner library entry: ${libSeedErr?.message}`);
+
+    const suspendedViewer = await createAuthedUser('suspended-popularity');
+    try {
+      // 16a. Owner sets copy available with public lending_terms
+      const { data: availRes, error: availErr } = await owner.client.rpc('set_edition_lending_status', {
+        p_edition_id: verifiedEdition.id,
+        p_lending_status: 'available',
+        p_lending_terms: publicTerms,
+        p_borrower_note: null,
+        p_update_lending_terms: true,
+        p_update_borrower_note: false,
+      });
+      assert.equal(availErr, null, `set_edition_lending_status(available) failed: ${availErr?.message}`);
+      assert.equal(availRes?.success, true);
+      assert.equal(availRes?.lending_status, 'available');
+      assert.equal(availRes?.lending_terms, publicTerms);
+
+      // Simulate a quarantined pre-migration legacy note still awaiting owner review
+      const { error: quarantineSeedErr } = await adminClient
+        .from('user_library_entries')
+        .update({ legacy_lending_note: quarantinedLegacyNote })
+        .eq('user_id', owner.userId)
+        .eq('edition_id', verifiedEdition.id);
+      assert.equal(quarantineSeedErr, null, `Failed seeding legacy_lending_note: ${quarantineSeedErr?.message}`);
+
+      // Guest calling get_edition_holders gets aggregate counts only + requires_auth: true + empty holders
+      const { data: guestAvailHolders, error: guestAvailErr } = await guest.rpc('get_edition_holders', {
+        p_edition_id: verifiedEdition.id,
+      });
+      assert.equal(guestAvailErr, null, `Guest get_edition_holders failed: ${guestAvailErr?.message}`);
+      assert.equal(guestAvailHolders?.requires_auth, true, 'Guest must receive requires_auth: true');
+      assert.equal(guestAvailHolders?.available_count, 1);
+      assert.equal(guestAvailHolders?.lent_count, 0);
+      assert.deepEqual(guestAvailHolders?.holders, [], 'Guest must receive empty holders array');
+      const guestAvailSerialized = JSON.stringify(guestAvailHolders);
+      assert.equal(guestAvailSerialized.includes('دارنده نمونه امانت'), false, 'Guest response must not leak display_name');
+      assert.equal(guestAvailSerialized.includes('اصفهان'), false, 'Guest response must not leak city');
+      assert.equal(guestAvailSerialized.includes(publicTerms), false, 'Guest response must not leak lending_terms');
+      assert.equal(guestAvailSerialized.includes(quarantinedLegacyNote), false, 'Guest response must not leak legacy_lending_note');
+
+      // Signed-in contributor sees holder display_name, city, and lending_terms on available copy, NEVER legacy_lending_note
+      const { data: memberAvailHolders, error: memberAvailErr } = await contributor.client.rpc('get_edition_holders', {
+        p_edition_id: verifiedEdition.id,
+      });
+      assert.equal(memberAvailErr, null, `Contributor get_edition_holders failed: ${memberAvailErr?.message}`);
+      assert.equal(memberAvailHolders?.requires_auth, false);
+      assert.equal(memberAvailHolders?.available_count, 1);
+      assert.equal(memberAvailHolders?.holders?.length, 1);
+      assert.equal(memberAvailHolders.holders[0].display_name, 'دارنده نمونه امانت');
+      assert.equal(memberAvailHolders.holders[0].city, 'اصفهان');
+      assert.equal(memberAvailHolders.holders[0].lending_terms, publicTerms);
+      assert.equal('borrower_note' in memberAvailHolders.holders[0], false, 'borrower_note key must never be returned by get_edition_holders');
+      assert.equal('legacy_lending_note' in memberAvailHolders.holders[0], false, 'legacy_lending_note key must never be returned by get_edition_holders');
+      assert.equal(
+        JSON.stringify(memberAvailHolders).includes(quarantinedLegacyNote),
+        false,
+        'Quarantined legacy_lending_note must never leak to signed-in members',
+      );
+
+      // 16b. Owner marks copy as lent with private borrower_note (without updating lending_terms)
+      const { data: lentRes, error: lentErr } = await owner.client.rpc('set_edition_lending_status', {
+        p_edition_id: verifiedEdition.id,
+        p_lending_status: 'lent',
+        p_lending_terms: null,
+        p_borrower_note: privateBorrowerNote,
+        p_update_lending_terms: false,
+        p_update_borrower_note: true,
+      });
+      assert.equal(lentErr, null, `set_edition_lending_status(lent) failed: ${lentErr?.message}`);
+      assert.equal(lentRes?.success, true);
+      assert.equal(lentRes?.lending_status, 'lent');
+      assert.equal(lentRes?.borrower_note, privateBorrowerNote);
+
+      // Signed-in contributor calling get_edition_holders on lent copy sees NULL lending_terms and NEVER borrower_note
+      const { data: memberLentHolders, error: memberLentErr } = await contributor.client.rpc('get_edition_holders', {
+        p_edition_id: verifiedEdition.id,
+      });
+      assert.equal(memberLentErr, null, `Contributor get_edition_holders(lent) failed: ${memberLentErr?.message}`);
+      assert.equal(memberLentHolders?.available_count, 0);
+      assert.equal(memberLentHolders?.lent_count, 1);
+      assert.equal(memberLentHolders?.holders?.length, 1);
+      assert.equal(memberLentHolders.holders[0].lending_status, 'lent');
+      assert.equal(memberLentHolders.holders[0].lending_terms, null, 'Lent copies must not display lending_terms');
+      const memberLentSerialized = JSON.stringify(memberLentHolders);
+      assert.equal(memberLentSerialized.includes(privateBorrowerNote), false, 'Private borrower_note must NEVER leak in get_edition_holders');
+      assert.equal(memberLentSerialized.includes('سارا'), false, 'Borrower name must NEVER leak in get_edition_holders');
+      assert.equal(memberLentSerialized.includes(quarantinedLegacyNote), false, 'legacy_lending_note must NEVER leak in get_edition_holders');
+
+      // Owner's own get_my_library returns BOTH borrower_note and quarantined legacy_lending_note
+      const { data: ownerLib, error: ownerLibErr } = await owner.client.rpc('get_my_library');
+      assert.equal(ownerLibErr, null, `Owner get_my_library failed: ${ownerLibErr?.message}`);
+      const ownerEntry = (ownerLib?.entries || []).find((e) => e.edition_id === verifiedEdition.id);
+      assert.ok(ownerEntry, 'Owner must see own library entry');
+      assert.equal(ownerEntry.borrower_note, privateBorrowerNote);
+      assert.equal(ownerEntry.legacy_lending_note, quarantinedLegacyNote);
+
+      // Contributor's get_my_library must never return owner's entries
+      const { data: contribLib, error: contribLibErr } = await contributor.client.rpc('get_my_library');
+      assert.equal(contribLibErr, null, `Contributor get_my_library failed: ${contribLibErr?.message}`);
+      const leakedEntry = (contribLib?.entries || []).find((e) => e.edition_id === verifiedEdition.id);
+      assert.equal(leakedEntry, undefined, 'Contributor must never see owner library entries');
+
+      // 16c. Returning the copy to available automatically clears borrower_note at the DB level
+      const { data: returnRes, error: returnErr } = await owner.client.rpc('set_edition_lending_status', {
+        p_edition_id: verifiedEdition.id,
+        p_lending_status: 'available',
+        p_lending_terms: null,
+        p_borrower_note: null,
+        p_update_lending_terms: false,
+        p_update_borrower_note: false,
+      });
+      assert.equal(returnErr, null, `Returning copy to available failed: ${returnErr?.message}`);
+      assert.equal(returnRes?.success, true);
+      assert.equal(returnRes?.borrower_note, null, 'borrower_note must be cleared when copy is returned');
+
+      const { data: afterReturnRow } = await adminClient
+        .from('user_library_entries')
+        .select('lending_status, lending_terms, borrower_note, legacy_lending_note')
+        .eq('user_id', owner.userId)
+        .eq('edition_id', verifiedEdition.id)
+        .single();
+      assert.equal(afterReturnRow?.borrower_note, null, 'DB borrower_note must be NULL after return');
+      assert.equal(afterReturnRow?.legacy_lending_note, quarantinedLegacyNote, 'legacy_lending_note stays quarantined until explicitly reviewed');
+
+      // 16d. Explicitly updating lending_terms clears legacy_lending_note at the DB level
+      const { data: reviewRes, error: reviewErr } = await owner.client.rpc('set_edition_lending_status', {
+        p_edition_id: verifiedEdition.id,
+        p_lending_status: 'available',
+        p_lending_terms: reviewedTerms,
+        p_borrower_note: null,
+        p_update_lending_terms: true,
+        p_update_borrower_note: false,
+      });
+      assert.equal(reviewErr, null, `Updating lending_terms failed: ${reviewErr?.message}`);
+      assert.equal(reviewRes?.success, true);
+      assert.equal(reviewRes?.lending_terms, reviewedTerms);
+
+      const { data: afterReviewRow } = await adminClient
+        .from('user_library_entries')
+        .select('lending_terms, legacy_lending_note')
+        .eq('user_id', owner.userId)
+        .eq('edition_id', verifiedEdition.id)
+        .single();
+      assert.equal(afterReviewRow?.lending_terms, reviewedTerms);
+      assert.equal(afterReviewRow?.legacy_lending_note, null, 'DB legacy_lending_note must clear once owner updates lending_terms');
+
+      // 16e. Popularity hardening: anon revoked, signed-in counted once per 6h window, suspended rejected
+      const { error: anonPopErr } = await guest.rpc('record_edition_interaction', {
+        p_edition_id: verifiedEdition.id,
+      });
+      assert.notEqual(anonPopErr, null, 'Anonymous call to record_edition_interaction MUST be rejected (EXECUTE revoked from anon)');
+
+      const { data: popBeforeRow } = await adminClient
+        .from('edition_popularity_metrics')
+        .select('view_count')
+        .eq('edition_id', verifiedEdition.id)
+        .maybeSingle();
+      const countBefore = Number(popBeforeRow?.view_count || 0);
+
+      const { data: firstPopRes, error: firstPopErr } = await contributor.client.rpc('record_edition_interaction', {
+        p_edition_id: verifiedEdition.id,
+      });
+      assert.equal(firstPopErr, null, `Signed-in record_edition_interaction failed: ${firstPopErr?.message}`);
+      assert.equal(firstPopRes, true, 'First signed-in interaction should be counted');
+
+      const { data: popAfterFirst } = await adminClient
+        .from('edition_popularity_metrics')
+        .select('view_count')
+        .eq('edition_id', verifiedEdition.id)
+        .single();
+      assert.ok(
+        Number(popAfterFirst?.view_count || 0) > countBefore,
+        'edition_popularity_metrics.view_count must increment after signed-in interaction',
+      );
+      const countAfterFirst = Number(popAfterFirst.view_count);
+
+      // Second immediate call from same user is deduplicated within 6-hour window
+      const { data: dupPopRes, error: dupPopErr } = await contributor.client.rpc('record_edition_interaction', {
+        p_edition_id: verifiedEdition.id,
+      });
+      assert.equal(dupPopErr, null);
+      assert.equal(dupPopRes, false, 'Repeated interaction from same user within 6h must return false');
+
+      // Suspended user cannot increment popularity
+      await adminClient.from('user_suspensions').upsert(
+        {
+          user_id: suspendedViewer.userId,
+          suspended_by: admin.userId,
+          reason: 'تست محدودیت بازدید',
+          is_active: true,
+        },
+        { onConflict: 'user_id' },
+      );
+      const { data: suspPopRes, error: suspPopErr } = await suspendedViewer.client.rpc('record_edition_interaction', {
+        p_edition_id: verifiedEdition.id,
+      });
+      assert.equal(suspPopErr, null);
+      assert.equal(suspPopRes, false, 'Suspended user interaction must return false');
+
+      const { data: popAfterSusp } = await adminClient
+        .from('edition_popularity_metrics')
+        .select('view_count')
+        .eq('edition_id', verifiedEdition.id)
+        .single();
+      assert.equal(
+        Number(popAfterSusp?.view_count || 0),
+        countAfterFirst,
+        'Suspended user must not increment edition_popularity_metrics.view_count',
+      );
+    } finally {
+      await adminClient.from('user_suspensions').delete().eq('user_id', suspendedViewer.userId);
+      await adminClient.auth.admin.deleteUser(suspendedViewer.userId).catch(() => {});
+      await adminClient
+        .from('user_library_entries')
+        .delete()
+        .eq('user_id', owner.userId)
+        .eq('edition_id', verifiedEdition.id);
+    }
+  });
+
+  await t.test('17. Refactored search RPCs (JSONB + legacy wrappers), visibility, grouping, pagination & helper isolation', async () => {
+    const marker = 'آزمون‌جستجوی‌هفده';
+    let workAId = null;
+    let workStagedId = null;
+    const createdBookIds = [];
+
+    try {
+      // Seed isolated French work with 2 verified editions + 1 unverified published edition
+      const { data: workA, error: workAErr } = await adminClient
+        .from('works')
+        .insert({
+          original_title: 'Test Seventeen French Play',
+          title_en: 'Test Seventeen French Play',
+          source_language: 'fr',
+          playwright_fa: [`نویسنده ${marker}`],
+          written_year: 1962,
+          written_year_calendar: 'gregorian',
+        })
+        .select('id')
+        .single();
+      assert.equal(workAErr, null, `Failed seeding search test workA: ${workAErr?.message}`);
+      workAId = workA.id;
+
+      const { data: bookVerified, error: bVerErr } = await adminClient
+        .from('books')
+        .insert({
+          title_fa: `مجموعه تاییدشده ${marker}`,
+          publisher: `نشر ${marker}`,
+          publication_year_solar: 1395,
+          total_page_count: 220,
+          is_collection: true,
+          publication_status: 'published',
+        })
+        .select('id')
+        .single();
+      assert.equal(bVerErr, null, `Failed seeding verified book: ${bVerErr?.message}`);
+      createdBookIds.push(bookVerified.id);
+
+      const { data: bookUnverified, error: bUnvErr } = await adminClient
+        .from('books')
+        .insert({
+          title_fa: `کتاب تاییدنشده ${marker}`,
+          publisher: `نشر ${marker}`,
+          publication_year_solar: 1400,
+          total_page_count: 110,
+          is_collection: false,
+          publication_status: 'published',
+        })
+        .select('id')
+        .single();
+      assert.equal(bUnvErr, null, `Failed seeding unverified book: ${bUnvErr?.message}`);
+      createdBookIds.push(bookUnverified.id);
+
+      const { data: edA1, error: edA1Err } = await adminClient
+        .from('farsi_editions')
+        .insert({
+          work_id: workA.id,
+          book_id: bookVerified.id,
+          title_fa: `چاپ نخست ${marker}`,
+          publisher: `نشر ${marker}`,
+          publication_status: 'published',
+          publication_year_solar: 1395,
+          page_count: 120,
+          cast_total: 4,
+          is_in_collection: true,
+          is_verified: true,
+          is_auto_hidden: false,
+          submitted_by: owner.userId,
+        })
+        .select('id')
+        .single();
+      assert.equal(edA1Err, null, `Failed seeding edA1: ${edA1Err?.message}`);
+
+      const { data: edA2, error: edA2Err } = await adminClient
+        .from('farsi_editions')
+        .insert({
+          work_id: workA.id,
+          title_fa: `چاپ دوم ${marker}`,
+          publisher: `نشر ${marker}`,
+          publication_status: 'published',
+          publication_year_solar: 1401,
+          page_count: 85,
+          cast_total: 2,
+          is_in_collection: false,
+          is_verified: true,
+          is_auto_hidden: false,
+          submitted_by: owner.userId,
+        })
+        .select('id')
+        .single();
+      assert.equal(edA2Err, null, `Failed seeding edA2: ${edA2Err?.message}`);
+
+      const { data: edAUnverified, error: edAUnvErr } = await adminClient
+        .from('farsi_editions')
+        .insert({
+          work_id: workA.id,
+          book_id: bookUnverified.id,
+          title_fa: `چاپ تاییدنشده ${marker}`,
+          publisher: `نشر ${marker}`,
+          publication_status: 'published',
+          publication_year_solar: 1400,
+          page_count: 110,
+          cast_total: 5,
+          is_verified: false,
+          is_auto_hidden: false,
+          submitted_by: owner.userId,
+        })
+        .select('id')
+        .single();
+      assert.equal(edAUnvErr, null, `Failed seeding edAUnverified: ${edAUnvErr?.message}`);
+
+      // Seed isolated staged work + visible & hidden productions
+      const { data: workStaged, error: workStagedErr } = await adminClient
+        .from('works')
+        .insert({
+          original_title: 'Test Seventeen Staged Play',
+          source_language: 'fa',
+          playwright_fa: [`نویسنده صحنه ${marker}`],
+        })
+        .select('id')
+        .single();
+      assert.equal(workStagedErr, null, `Failed seeding workStaged: ${workStagedErr?.message}`);
+      workStagedId = workStaged.id;
+
+      const { data: edStagedVisible, error: edStagedVisErr } = await adminClient
+        .from('farsi_editions')
+        .insert({
+          work_id: workStaged.id,
+          title_fa: `اجرای عمومی ${marker}`,
+          publication_status: 'staged_unpublished',
+          cast_total: 3,
+          is_verified: false,
+          is_auto_hidden: false,
+          submitted_by: owner.userId,
+        })
+        .select('id')
+        .single();
+      assert.equal(edStagedVisErr, null, `Failed seeding edStagedVisible: ${edStagedVisErr?.message}`);
+
+      const { data: edStagedHidden, error: edStagedHidErr } = await adminClient
+        .from('farsi_editions')
+        .insert({
+          work_id: workStaged.id,
+          title_fa: `اجرای مخفی ${marker}`,
+          publication_status: 'staged_unpublished',
+          cast_total: 3,
+          is_verified: false,
+          is_auto_hidden: true,
+          submitted_by: owner.userId,
+        })
+        .select('id')
+        .single();
+      assert.equal(edStagedHidErr, null, `Failed seeding edStagedHidden: ${edStagedHidErr?.message}`);
+
+      const { data: prodVisible, error: prodVisErr } = await adminClient
+        .from('productions')
+        .insert({
+          work_id: workStaged.id,
+          farsi_edition_id: edStagedVisible.id,
+          director_fa: [`کارگردان شیراز ${marker}`],
+          city: 'شیراز',
+          venue: 'تالار حافظ آزمون',
+          year_solar: 1402,
+          is_premiere: true,
+          is_verified: false,
+          is_auto_hidden: false,
+          submitted_by: owner.userId,
+        })
+        .select('id')
+        .single();
+      assert.equal(prodVisErr, null, `Failed seeding prodVisible: ${prodVisErr?.message}`);
+
+      const { data: prodHidden, error: prodHidErr } = await adminClient
+        .from('productions')
+        .insert({
+          work_id: workStaged.id,
+          farsi_edition_id: edStagedVisible.id,
+          director_fa: [`کارگردان مخفی ${marker}`],
+          city: 'تبریز',
+          venue: 'تالار مخفی آزمون',
+          year_solar: 1403,
+          is_premiere: false,
+          is_verified: false,
+          is_auto_hidden: true,
+          submitted_by: owner.userId,
+        })
+        .select('id')
+        .single();
+      assert.equal(prodHidErr, null, `Failed seeding prodHidden: ${prodHidErr?.message}`);
+
+      // 17a. search_editions_json: guest vs moderator visibility, filters, pagination, grouping, and legacy wrapper parity
+      const { data: guestEdRows, error: guestEdErr } = await guest.rpc('search_editions_json', {
+        p_filters: {
+          search_term: marker,
+          source_language: 'fr',
+          verified_only: false,
+          group_by_work: false,
+          sort_by: 'newest',
+        },
+      });
+      assert.equal(guestEdErr, null, `Guest search_editions_json failed: ${guestEdErr?.message}`);
+      assert.deepEqual(
+        (guestEdRows || []).map((r) => r.edition_id).sort(),
+        [edA1.id, edA2.id].sort(),
+        'Guest search_editions_json must return only the 2 verified French editions and exclude unverified published edition',
+      );
+
+      // Moderator with verified_only: false sees all 3 including edAUnverified
+      const { data: modEdRows, error: modEdErr } = await moderator.client.rpc('search_editions_json', {
+        p_filters: {
+          search_term: marker,
+          source_language: 'fr',
+          verified_only: false,
+          group_by_work: false,
+        },
+      });
+      assert.equal(modEdErr, null, `Moderator search_editions_json failed: ${modEdErr?.message}`);
+      assert.deepEqual(
+        (modEdRows || []).map((r) => r.edition_id).sort(),
+        [edA1.id, edA2.id, edAUnverified.id].sort(),
+        'Moderator with verified_only=false must also see unverified published edition',
+      );
+
+      // Combined filter check (cast_min=3 + year_max=1398 matches only edA1)
+      const { data: filteredEdRows, error: filteredEdErr } = await guest.rpc('search_editions_json', {
+        p_filters: {
+          search_term: marker,
+          source_language: 'fr',
+          cast_min: 3,
+          year_max: 1398,
+        },
+      });
+      assert.equal(filteredEdErr, null, `Filtered search_editions_json failed: ${filteredEdErr?.message}`);
+      assert.deepEqual(
+        (filteredEdRows || []).map((r) => r.edition_id),
+        [edA1.id],
+        'Combined cast_min + year_max filter must narrow results to edA1',
+      );
+
+      // Pagination check (page_size=1 across 2 verified French editions)
+      const { data: page1Rows, error: p1Err } = await guest.rpc('search_editions_json', {
+        p_filters: {
+          search_term: marker,
+          source_language: 'fr',
+          sort_by: 'newest',
+          page_number: 1,
+          page_size: 1,
+        },
+      });
+      const { data: page2Rows, error: p2Err } = await guest.rpc('search_editions_json', {
+        p_filters: {
+          search_term: marker,
+          source_language: 'fr',
+          sort_by: 'newest',
+          page_number: 2,
+          page_size: 1,
+        },
+      });
+      assert.equal(p1Err, null);
+      assert.equal(p2Err, null);
+      assert.equal(page1Rows?.length, 1);
+      assert.equal(page2Rows?.length, 1);
+      assert.equal(Number(page1Rows[0].total_count), 2);
+      assert.equal(page1Rows[0].edition_id, edA2.id, 'Newest sort should place 1401 edition first');
+      assert.equal(page2Rows[0].edition_id, edA1.id, 'Page 2 should return 1395 edition');
+
+      // Grouping check (group_by_work=true collapses 2 editions of workA into 1 row with matched_edition_count=2)
+      const { data: groupedRows, error: grpErr } = await guest.rpc('search_editions_json', {
+        p_filters: {
+          search_term: marker,
+          source_language: 'fr',
+          group_by_work: true,
+        },
+      });
+      assert.equal(grpErr, null, `Grouped search_editions_json failed: ${grpErr?.message}`);
+      assert.equal(groupedRows?.length, 1, 'group_by_work=true must collapse editions of same work to 1 row');
+      assert.equal(Number(groupedRows[0].matched_edition_count), 2);
+      assert.equal(Number(groupedRows[0].total_count), 1);
+
+      // Legacy search_editions wrapper parity
+      const { data: legacyEdRows, error: legacyEdErr } = await guest.rpc('search_editions', {
+        search_term: marker,
+        source_language: 'fr',
+        group_by_work: true,
+      });
+      assert.equal(legacyEdErr, null, `Legacy search_editions wrapper failed: ${legacyEdErr?.message}`);
+      assert.equal(legacyEdRows?.length, 1);
+      assert.equal(legacyEdRows[0].edition_id, groupedRows[0].edition_id);
+      assert.equal(Number(legacyEdRows[0].matched_edition_count), 2);
+
+      // 17b. search_books_json + legacy search_books wrapper: visibility & nested plays array
+      const { data: guestBookRows, error: guestBookErr } = await guest.rpc('search_books_json', {
+        p_filters: {
+          search_term: marker,
+          verified_only: false,
+        },
+      });
+      assert.equal(guestBookErr, null, `Guest search_books_json failed: ${guestBookErr?.message}`);
+      assert.deepEqual(
+        (guestBookRows || []).map((b) => b.book_id),
+        [bookVerified.id],
+        'Guest search_books_json must force verified_only=true and hide unverified books',
+      );
+      assert.equal(Number(guestBookRows[0].play_count), 1);
+      assert.equal(guestBookRows[0].plays?.[0]?.edition_id, edA1.id);
+
+      const { data: modBookRows, error: modBookErr } = await moderator.client.rpc('search_books_json', {
+        p_filters: {
+          search_term: marker,
+          verified_only: false,
+        },
+      });
+      assert.equal(modBookErr, null, `Moderator search_books_json failed: ${modBookErr?.message}`);
+      assert.deepEqual(
+        (modBookRows || []).map((b) => b.book_id).sort(),
+        [bookVerified.id, bookUnverified.id].sort(),
+        'Moderator search_books_json with verified_only=false must include unverified books',
+      );
+
+      const { data: legacyBookRows, error: legacyBookErr } = await guest.rpc('search_books', {
+        search_term: marker,
+        collection_only: true,
+      });
+      assert.equal(legacyBookErr, null, `Legacy search_books wrapper failed: ${legacyBookErr?.message}`);
+      assert.deepEqual((legacyBookRows || []).map((b) => b.book_id), [bookVerified.id]);
+
+      // 17c. search_productions_json + legacy search_productions: city/director filters, nested productions, visibility & can_edit flags
+      const { data: guestProdRows, error: guestProdErr } = await guest.rpc('search_productions_json', {
+        p_filters: {
+          search_term: marker,
+          city_filter: 'شیراز',
+          director_filter: `کارگردان شیراز ${marker}`,
+        },
+      });
+      assert.equal(guestProdErr, null, `Guest search_productions_json failed: ${guestProdErr?.message}`);
+      assert.deepEqual(
+        (guestProdRows || []).map((r) => r.edition_id),
+        [edStagedVisible.id],
+        'Guest search_productions_json must return visible staged play matching city & director, excluding auto-hidden play',
+      );
+      assert.equal(guestProdRows[0].can_edit_play, false, 'Guest must get can_edit_play=false');
+      assert.equal(Number(guestProdRows[0].production_count), 1, 'Guest must not see auto-hidden nested production');
+      assert.deepEqual(
+        (guestProdRows[0].productions || []).map((p) => p.id),
+        [prodVisible.id],
+      );
+      assert.equal(guestProdRows[0].productions[0].can_edit, false);
+
+      // Owner gets can_edit_play=true and nested can_edit=true; contributor gets false
+      const { data: ownerProdRows, error: ownerProdErr } = await owner.client.rpc('search_productions_json', {
+        p_filters: { search_term: marker },
+      });
+      assert.equal(ownerProdErr, null);
+      assert.deepEqual((ownerProdRows || []).map((r) => r.edition_id), [edStagedVisible.id]);
+      assert.equal(ownerProdRows[0].can_edit_play, true, 'Owner must get can_edit_play=true on unverified staged play');
+      assert.equal(ownerProdRows[0].productions[0].can_edit, true, 'Owner must get can_edit=true on own unverified production');
+
+      const { data: contribProdRows, error: contribProdErr } = await contributor.client.rpc('search_productions_json', {
+        p_filters: { search_term: marker },
+      });
+      assert.equal(contribProdErr, null);
+      assert.equal(contribProdRows[0].can_edit_play, false, 'Non-owner contributor must get can_edit_play=false');
+      assert.equal(contribProdRows[0].productions[0].can_edit, false);
+
+      // Moderator sees both visible and auto-hidden staged plays AND auto-hidden nested productions
+      const { data: modProdRows, error: modProdErr } = await moderator.client.rpc('search_productions_json', {
+        p_filters: { search_term: marker, verified_only: false },
+      });
+      assert.equal(modProdErr, null);
+      assert.deepEqual(
+        (modProdRows || []).map((r) => r.edition_id).sort(),
+        [edStagedVisible.id, edStagedHidden.id].sort(),
+        'Moderator must see both visible and auto-hidden staged plays',
+      );
+      const modVisRow = modProdRows.find((r) => r.edition_id === edStagedVisible.id);
+      assert.equal(Number(modVisRow?.production_count), 2, 'Moderator must see both visible and auto-hidden productions');
+      assert.deepEqual(
+        (modVisRow?.productions || []).map((p) => p.id).sort(),
+        [prodVisible.id, prodHidden.id].sort(),
+      );
+
+      // Legacy search_productions wrapper parity
+      const { data: legacyProdRows, error: legacyProdErr } = await guest.rpc('search_productions', {
+        search_term: marker,
+        city_filter: 'شیراز',
+      });
+      assert.equal(legacyProdErr, null, `Legacy search_productions wrapper failed: ${legacyProdErr?.message}`);
+      assert.deepEqual((legacyProdRows || []).map((r) => r.edition_id), [edStagedVisible.id]);
+
+      // 17d. Internal refactored helper functions MUST NOT be executable by anon or authenticated
+      for (const client of [guest, contributor.client]) {
+        const { error: normErr } = await client.rpc('_search_normalize_text_array', { p_items: ['تست'] });
+        assert.notEqual(normErr, null, 'Internal _search_normalize_text_array must not be callable by anon/authenticated');
+
+        const { error: approveNewErr } = await client.rpc('_approve_new_edition_submission', { p_payload: {} });
+        assert.notEqual(approveNewErr, null, 'Internal _approve_new_edition_submission must not be callable by anon/authenticated');
+
+        const { error: approveEditErr } = await client.rpc('_approve_edition_field_edit', {
+          p_edition_id: verifiedEdition.id,
+          p_work_id: sharedWork.id,
+          p_submission_type: 'edit_edition',
+          p_payload: {},
+          p_reviewer_id: owner.userId,
+        });
+        assert.notEqual(approveEditErr, null, 'Internal _approve_edition_field_edit must not be callable by anon/authenticated');
+      }
+    } finally {
+      if (workStagedId) {
+        await adminClient.from('productions').delete().eq('work_id', workStagedId);
+        await adminClient.from('farsi_editions').delete().eq('work_id', workStagedId);
+        await adminClient.from('works').delete().eq('id', workStagedId);
+      }
+      if (workAId) {
+        await adminClient.from('farsi_editions').delete().eq('work_id', workAId);
+        await adminClient.from('works').delete().eq('id', workAId);
+      }
+      for (const bId of createdBookIds) {
+        await adminClient.from('books').delete().eq('id', bId);
+      }
+    }
+  });
 });
 

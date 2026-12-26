@@ -275,13 +275,17 @@ describe('phaseCEnricher', () => {
     expect(statementCount).toBe(4);
     expect(sql).toContain('BEGIN;');
     expect(sql).toContain(
-      'SET cast_men = 8, cast_women = 5, cast_nonspecific = 0, cast_total = 13 WHERE id = \'22222222-2222-4222-8222-222222222222\' AND cast_total IS NULL AND cast_men IS NULL AND cast_women IS NULL AND cast_nonspecific IS NULL;'
+      "SET cast_men = 8, cast_women = 5, cast_nonspecific = 0, cast_total = 13 WHERE id = '22222222-2222-4222-8222-222222222222' AND work_id = '11111111-1111-4111-8111-111111111111' AND cast_total IS NULL AND cast_men IS NULL AND cast_women IS NULL AND cast_nonspecific IS NULL;"
     );
     expect(sql).toContain(
-      'SET cast_total = 5 WHERE id = \'44444444-4444-4444-8444-444444444444\' AND cast_total IS NULL AND cast_men IS NULL AND cast_women IS NULL AND cast_nonspecific IS NULL;'
+      "SET cast_total = 5 WHERE id = '44444444-4444-4444-8444-444444444444' AND work_id = '33333333-3333-4333-8333-333333333333' AND cast_total IS NULL AND cast_men IS NULL AND cast_women IS NULL AND cast_nonspecific IS NULL;"
     );
-    expect(sql).toContain('COALESCE(duration_minutes, 150)');
-    expect(sql).toContain('WHERE EXISTS (SELECT 1 FROM public.farsi_editions WHERE id =');
+    expect(sql).toContain(
+      "SET duration_minutes = COALESCE(duration_minutes, 150) WHERE id = '22222222-2222-4222-8222-222222222222' AND work_id = '11111111-1111-4111-8111-111111111111' AND duration_minutes IS NULL;"
+    );
+    expect(sql).toContain(
+      "WHERE EXISTS (SELECT 1 FROM public.farsi_editions WHERE id = '22222222-2222-4222-8222-222222222222' AND work_id = '11111111-1111-4111-8111-111111111111')"
+    );
     expect(sql).toContain('AND NOT EXISTS');
     expect(sql).not.toContain('999');
     expect(sql).not.toContain('88888888-8888-4888-8888-888888888888');
@@ -375,5 +379,25 @@ describe('phaseCEnricher', () => {
         { targetTitle: 'Antigone', targetAuthors: ['Sophocles'] }
       )
     ).toBeNull();
+
+    // Missing targetAuthors must return verification: 'title_only' (never 'author_verified')
+    const missingAuthorHit = extractConcordAlgoliaHit(
+      {
+        objectID: '1000',
+        SeName: 'antigone',
+        Name: 'Antigone',
+        TitleAuthors: [{ FullName: 'Jean Anouilh' }],
+        TitleAttributeDisplayModel: {
+          Type: 'Play',
+          CastSize: { Men: 4, Boys: 0, Women: 3, Girls: 0, TotalCastSize: 7 },
+        },
+      },
+      { targetTitle: 'Antigone', targetAuthors: [] }
+    );
+    expect(missingAuthorHit).toMatchObject({
+      source: 'concord',
+      verification: 'title_only',
+      cast_total: 7,
+    });
   });
 });

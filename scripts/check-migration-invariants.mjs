@@ -948,6 +948,7 @@ const RPC_INVARIANTS = [
       { label: 'user suspension guard', pattern: /is_user_suspended\(v_user_id\)/i },
       { label: 'FOR UPDATE row lock', pattern: /\bFOR\s+UPDATE\b/i },
       { label: 'private borrower_note cleared on return', pattern: /IF\s+v_status\s*=\s*'available'\s+THEN[\s\S]*?v_borrower_note\s*:=\s*NULL/i },
+      { label: 'quarantined legacy_lending_note cleared on explicit terms update', pattern: /v_legacy_note\s*:=\s*NULL/i },
     ],
   },
   {

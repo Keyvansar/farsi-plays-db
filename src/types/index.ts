@@ -552,6 +552,7 @@ export interface UserLibraryEntry {
   lending_status?: LendingStatus;
   lending_terms?: string | null;
   borrower_note?: string | null;
+  legacy_lending_note?: string | null;
   personal_note: string | null;
   started_at?: string | null;
   finished_at?: string | null;

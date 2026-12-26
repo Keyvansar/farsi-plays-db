@@ -140,9 +140,10 @@ async function enrichWork(work) {
 
   const references = [];
   const sourceLang = (work.source_language || '').trim().toLowerCase();
-  let written_year = null;
-  let written_year_calendar = null;
+  let open_library_first_publish_year_ref = null;
   let open_library_page_count_ref = null;
+  let hasAuthorVerifiedMatch = false;
+  let hasTitleOnlyMatch = false;
 
   // 1. Open Library Search
   const olParams = new URLSearchParams({ title: targetTitle, limit: '3' });
@@ -154,16 +155,14 @@ async function enrichWork(work) {
     for (const doc of olData.docs) {
       const match = extractOpenLibraryEnrichment(doc, { targetTitle, targetAuthors });
       if (match) {
-        if (!work.written_year && match.first_publish_year) {
-          if (sourceLang === 'fa' && match.first_publish_year >= 1800) {
-            written_year = match.first_publish_year - 621;
-            written_year_calendar = 'solar';
-          } else {
-            written_year = match.first_publish_year;
-            written_year_calendar = 'gregorian';
-          }
+        if (match.verification === 'author_verified') {
+          hasAuthorVerifiedMatch = true;
+        } else {
+          hasTitleOnlyMatch = true;
         }
-        // Keep foreign Open Library page count strictly informational — never write into farsi_editions.page_count
+        // Keep Open Library first_publish_year & page_count strictly informational —
+        // first publication year is NOT reliably the play's writing year.
+        if (match.first_publish_year) open_library_first_publish_year_ref = match.first_publish_year;
         if (match.page_count) open_library_page_count_ref = match.page_count;
         if (match.url) {
           references.push({
@@ -177,33 +176,50 @@ async function enrichWork(work) {
     }
   }
 
-  // 2. Wikipedia EN REST summary (author-verified when targetAuthors is available)
+  // 2. Wikipedia EN REST summary (author-verified only when targetAuthors is available)
   const slug = encodeURIComponent(targetTitle.replace(/\s+/g, '_'));
   const wikiData = await fetchJsonWithRetry(`https://en.wikipedia.org/api/rest_v1/page/summary/${slug}`);
   await sleep(REQUEST_DELAY_MS);
 
   if (wikiData) {
     const wikiMatch = extractWikipediaEnEnrichment(wikiData, { targetTitle, targetAuthors });
-    if (wikiMatch?.url) {
-      references.push({
-        ref_type: 'article',
-        title: `${wikiMatch.title} (Wikipedia EN)`,
-        url: wikiMatch.url,
-      });
+    if (wikiMatch) {
+      if (wikiMatch.verification === 'author_verified') {
+        hasAuthorVerifiedMatch = true;
+      } else {
+        hasTitleOnlyMatch = true;
+      }
+      if (wikiMatch.url) {
+        references.push({
+          ref_type: 'article',
+          title: `${wikiMatch.title} (Wikipedia EN)`,
+          url: wikiMatch.url,
+        });
+      }
     }
   }
 
-  const approved = Boolean(written_year || references.length > 0);
+  const verification = hasAuthorVerifiedMatch
+    ? 'author_verified'
+    : hasTitleOnlyMatch
+      ? 'title_only'
+      : null;
+  const approved = Boolean(hasAuthorVerifiedMatch && references.length > 0);
+  const needs_review = Boolean(!approved && (hasTitleOnlyMatch || open_library_first_publish_year_ref));
+
   return {
     approved,
+    needs_review,
+    verification,
     work_id: work.id,
     edition_ids: work.editions.map((e) => e.id),
     title_fa: work.editions[0]?.title_fa || null,
     title_en: targetTitle,
     source_language: sourceLang || null,
     playwright_latin: targetAuthors,
-    written_year,
-    written_year_calendar,
+    written_year: null,
+    written_year_calendar: null,
+    open_library_first_publish_year_ref,
     cast_total: null,
     duration_minutes: null,
     page_count: null,

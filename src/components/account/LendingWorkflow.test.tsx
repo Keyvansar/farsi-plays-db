@@ -259,4 +259,99 @@ describe('Lending UI workflow', () => {
     expect(screen.getByText(/دارندهٔ نسخه: آرش ناصری/)).toBeInTheDocument();
     expect(screen.getByText('شنبه در تئاتر شهر تحویل می‌دهم.')).toBeInTheDocument();
   });
+
+  it('shows quarantined legacy_lending_note privately and lets owner promote it to lending_terms', async () => {
+    mockUpsertLibraryEntry.mockResolvedValue({ removed: false, edition_id: 'ed-1' });
+    mockUpdateEditionLendingStatus.mockResolvedValue({
+      edition_id: 'ed-1',
+      lending_status: 'available',
+      lending_terms: 'امانت فقط در تهران',
+      borrower_note: null,
+    });
+
+    const onClose = vi.fn();
+    renderWithQuery(
+      <LibraryEntryModal
+        userId="u-1"
+        editionId="ed-1"
+        editionTitle="هملت"
+        initialEntry={{
+          ...OWNED_ENTRY,
+          lending_status: 'available',
+          lending_terms: null,
+          legacy_lending_note: 'امانت فقط در تهران',
+        }}
+        lists={[]}
+        onClose={onClose}
+      />
+    );
+
+    expect(screen.getByText('یادداشت قدیمی امانت (محرمانه تا بررسی شما)')).toBeInTheDocument();
+    expect(screen.getByText('امانت فقط در تهران')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'انتقال به شرایط امانت' }));
+
+    expect(screen.queryByText('یادداشت قدیمی امانت (محرمانه تا بررسی شما)')).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/شرایط امانت/)).toHaveValue('امانت فقط در تهران');
+
+    fireEvent.click(screen.getByRole('button', { name: 'ذخیره در کتابخانه' }));
+
+    await waitFor(() => {
+      expect(mockUpdateEditionLendingStatus).toHaveBeenCalledWith({
+        editionId: 'ed-1',
+        lendingStatus: 'available',
+        lendingTerms: 'امانت فقط در تهران',
+        borrowerNote: null,
+        updateLendingTerms: true,
+        updateBorrowerNote: false,
+      });
+      expect(onClose).toHaveBeenCalled();
+    });
+  });
+
+  it('lets owner dismiss a quarantined legacy_lending_note without publishing it', async () => {
+    mockUpsertLibraryEntry.mockResolvedValue({ removed: false, edition_id: 'ed-1' });
+    mockUpdateEditionLendingStatus.mockResolvedValue({
+      edition_id: 'ed-1',
+      lending_status: 'available',
+      lending_terms: null,
+      borrower_note: null,
+    });
+
+    const onClose = vi.fn();
+    renderWithQuery(
+      <LibraryEntryModal
+        userId="u-1"
+        editionId="ed-1"
+        editionTitle="هملت"
+        initialEntry={{
+          ...OWNED_ENTRY,
+          lending_status: 'available',
+          lending_terms: null,
+          legacy_lending_note: 'نزد سارا رضایی، شماره ۰۹۱۲...',
+        }}
+        lists={[]}
+        onClose={onClose}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'حذف یادداشت قدیمی' }));
+
+    expect(screen.queryByText('یادداشت قدیمی امانت (محرمانه تا بررسی شما)')).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/شرایط امانت/)).toHaveValue('');
+
+    fireEvent.click(screen.getByRole('button', { name: 'ذخیره در کتابخانه' }));
+
+    await waitFor(() => {
+      expect(mockUpdateEditionLendingStatus).toHaveBeenCalledWith({
+        editionId: 'ed-1',
+        lendingStatus: 'available',
+        lendingTerms: null,
+        borrowerNote: null,
+        updateLendingTerms: true,
+        updateBorrowerNote: false,
+      });
+      expect(onClose).toHaveBeenCalled();
+    });
+  });
 });

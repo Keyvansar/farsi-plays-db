@@ -42,6 +42,7 @@ export interface LibraryEntryFormState {
   lendingStatus: LendingStatus;
   lendingTerms: string | null;
   borrowerNote: string | null;
+  clearLegacyNote?: boolean;
   personalNote: string | null;
   listIds: string[];
   tagIds: string[];
@@ -55,6 +56,7 @@ export interface LibraryEntryInitialData {
   lending_status?: LendingStatus;
   lending_terms?: string | null;
   borrower_note?: string | null;
+  legacy_lending_note?: string | null;
   started_at?: string | null;
   finished_at?: string | null;
   personal_note?: string | null;
@@ -133,6 +135,11 @@ export default function BaseLibraryEntryModal({
   );
   const [lendingTerms, setLendingTerms] = useState<string>(initialEntry?.lending_terms || '');
   const [borrowerNote, setBorrowerNote] = useState<string>(initialEntry?.borrower_note || '');
+  const [legacyNoteDismissed, setLegacyNoteDismissed] = useState<boolean>(false);
+  const quarantinedLegacyNote =
+    !legacyNoteDismissed && initialEntry?.legacy_lending_note?.trim()
+      ? initialEntry.legacy_lending_note.trim()
+      : null;
   const [startedAt, setStartedAt] = useState<string | null>(initialEntry?.started_at ?? null);
   const [finishedAt, setFinishedAt] = useState<string | null>(initialEntry?.finished_at ?? null);
   const [autoFillEnabled, setAutoFillEnabled] = useState<boolean>(autoFillDates);
@@ -224,6 +231,7 @@ export default function BaseLibraryEntryModal({
         lendingStatus: effectiveLendingStatus,
         lendingTerms: effectiveLendingStatus === 'private' ? null : lendingTerms.trim() || null,
         borrowerNote: effectiveLendingStatus === 'lent' ? borrowerNote.trim() || null : null,
+        clearLegacyNote: legacyNoteDismissed && Boolean(initialEntry?.legacy_lending_note),
         personalNote: personalNote.trim() || null,
         listIds: selectedListIds,
         tagIds: selectedTagIds,
@@ -440,6 +448,45 @@ export default function BaseLibraryEntryModal({
 
               {lendingStatus !== 'private' && (
                 <div className="space-y-3">
+                  {quarantinedLegacyNote && (
+                    <div
+                      role="region"
+                      aria-label="یادداشت قدیمی امانت"
+                      className="rounded-lg border border-warning/30 bg-warning-soft p-3 space-y-2"
+                    >
+                      <p className="flex items-center gap-1.5 text-xs font-semibold text-warning">
+                        <Lock className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                        <span>یادداشت قدیمی امانت (محرمانه تا بررسی شما)</span>
+                      </p>
+                      <p className="text-xs text-ink leading-relaxed">
+                        برای حفظ حریم خصوصی، این یادداشت قدیمی موقتاً از دید دیگران پنهان شده است. اگر شامل نام امانت‌گیرنده نیست می‌توانید آن را به «شرایط امانت» منتقل کنید یا حذفش کنید:
+                      </p>
+                      <p className="text-xs text-ink bg-surface/80 border border-border rounded-md px-2.5 py-1.5 break-words">
+                        <bdi>{quarantinedLegacyNote}</bdi>
+                      </p>
+                      <div className="flex flex-wrap gap-2 pt-0.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLendingStatus('available');
+                            setLendingTerms(quarantinedLegacyNote);
+                            setLegacyNoteDismissed(true);
+                          }}
+                          className="min-h-[34px] px-2.5 py-1 rounded-lg bg-accent text-accent-fg text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+                        >
+                          انتقال به شرایط امانت
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setLegacyNoteDismissed(true)}
+                          className="min-h-[34px] px-2.5 py-1 rounded-lg border border-border-strong bg-surface text-ink text-xs font-medium hover:bg-subtle transition-colors cursor-pointer"
+                        >
+                          حذف یادداشت قدیمی
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
                   {lendingStatus === 'available' && (
                     <div>
                       <label
