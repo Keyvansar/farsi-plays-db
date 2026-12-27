@@ -180,7 +180,7 @@ export default function ExportMenu({
             }
           }
         }}
-        className="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-lg border border-border bg-surface text-xs font-semibold text-ink hover:border-accent/50 hover:text-accent disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer"
+        className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-3 py-1 rounded-lg border border-border bg-surface text-xs font-semibold text-ink hover:border-accent/50 hover:text-accent disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer"
       >
         {isExporting ? (
           <Loader2 className="w-3.5 h-3.5 animate-spin text-accent shrink-0" strokeWidth={2} aria-hidden="true" />

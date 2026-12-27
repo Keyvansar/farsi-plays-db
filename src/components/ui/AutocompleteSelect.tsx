@@ -242,7 +242,7 @@ export default function AutocompleteSelect({
               return (
                 <span
                   key={val}
-                  className="inline-flex items-center gap-1 max-w-full min-w-0 px-2.5 py-0.5 bg-accent-soft text-accent rounded-full text-xs font-medium"
+                  className="inline-flex items-center gap-1 max-w-full min-w-0 ps-2.5 pe-1 py-0.5 bg-accent-soft text-accent rounded-full text-xs font-medium"
                 >
                   <bdi className="truncate" title={displayLabel}>
                     {displayLabel}
@@ -253,10 +253,10 @@ export default function AutocompleteSelect({
                       e.stopPropagation();
                       removeChip(val);
                     }}
-                    className="w-6 h-6 shrink-0 rounded-full text-accent hover:bg-accent/15 inline-flex items-center justify-center cursor-pointer transition-colors"
+                    className="w-8 h-8 sm:w-7 sm:h-7 shrink-0 rounded-full text-accent hover:bg-accent/15 inline-flex items-center justify-center cursor-pointer transition-colors"
                     aria-label={`حذف ${displayLabel}`}
                   >
-                    <X className="w-3 h-3" strokeWidth={2.25} aria-hidden="true" />
+                    <X className="w-3.5 h-3.5" strokeWidth={2.25} aria-hidden="true" />
                   </button>
                 </span>
               );
@@ -283,7 +283,7 @@ export default function AutocompleteSelect({
               onFocus={handleFocus}
               onKeyDown={handleKeyDown}
               placeholder={selectedValues.length === 0 ? placeholder : ''}
-              className="flex-1 min-w-[80px] min-h-[32px] outline-none focus:outline-none focus-visible:outline-none bg-transparent text-sm text-ink text-start placeholder:text-ink-muted py-1"
+              className="flex-1 min-w-[80px] min-h-[38px] sm:min-h-[36px] outline-none focus:outline-none focus-visible:outline-none bg-transparent text-sm text-ink text-start placeholder:text-ink-muted py-1"
               aria-label={label}
               autoComplete="off"
             />

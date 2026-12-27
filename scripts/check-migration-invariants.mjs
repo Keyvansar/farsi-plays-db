@@ -569,17 +569,66 @@ const RPC_INVARIANTS = [
     ],
   },
   {
+    fn: '_search_parse_term',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'LIKE wildcard escaping', pattern: /escape_like_pattern/i },
+      { label: 'compact-key space-tolerant fuzzy matching', pattern: /normalize_farsi_compact_key/i },
+      { label: 'publisher key normalization', pattern: /normalize_publisher_key/i },
+    ],
+  },
+  {
+    fn: '_search_parse_common_filters',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'shared term parser delegation', pattern: /public\._search_parse_term\(/i },
+      { label: 'pagination upper bound (LEAST)', pattern: /LEAST\(/i },
+      { label: 'canonical written year conversion', pattern: /to_canonical_year_ce\(/i },
+    ],
+  },
+  {
+    fn: '_search_is_edition_visible',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'role-aware Phase 2 visibility and auto-hide gating', pattern: /staged_unpublished[\s\S]*?unproduced[\s\S]*?p_is_auto_hidden/i },
+    ],
+  },
+  {
+    fn: '_search_matches_cast_duration',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'cast, duration, and age-group bounds', pattern: /p_cast_total[\s\S]*?p_duration_minutes[\s\S]*?p_cast_age_groups/i },
+    ],
+  },
+  {
+    fn: '_search_matches_catalog_text',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'shared Farsi text matching helper', pattern: /public\._search_matches_text\(/i },
+      { label: 'publisher key normalization', pattern: /normalize_publisher_key/i },
+    ],
+  },
+  {
+    fn: '_search_matches_production_text',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'auto-hide production gating', pattern: /is_auto_hidden/i },
+      { label: 'crew jsonb matching', pattern: /jsonb_array_elements\(/i },
+    ],
+  },
+  {
     fn: 'search_editions_json',
     rules: [
       { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
-      { label: 'role-aware Phase 2 visibility and auto-hide gating', pattern: /v_is_mod[\s\S]*?e\.publication_status\s*=\s*'staged_unpublished'[\s\S]*?is_auto_hidden/i },
-      { label: 'pagination upper bound (LEAST)', pattern: /LEAST\(/i },
-      { label: 'LIKE wildcard escaping', pattern: /escape_like_pattern/i },
-      { label: 'compact-key space-tolerant fuzzy matching', pattern: /normalize_farsi_compact_key/i },
+      { label: 'shared common filter parser', pattern: /public\._search_parse_common_filters\(/i },
+      { label: 'shared edition visibility gating', pattern: /public\._search_is_edition_visible\(/i },
       { label: 'shared work filter helper', pattern: /public\._search_matches_work_filters\(/i },
+      { label: 'shared cast and duration filter helper', pattern: /public\._search_matches_cast_duration\(/i },
+      { label: 'shared catalog text matching helper', pattern: /public\._search_matches_catalog_text\(/i },
+      { label: 'shared production text matching helper', pattern: /public\._search_matches_production_text\(/i },
       { label: 'optional server-side work grouping', pattern: /v_group_by_work[\s\S]*?matched_edition_count/i },
       { label: 'popularity-aware and oldest-first representative edition selection', pattern: /edition_popularity_metrics[\s\S]*?user_library_entries[\s\S]*?ASC\s+NULLS\s+LAST/i },
-      { label: 'unpublished_only combined status filter', pattern: /v_status\s*=\s*'unpublished_only'[\s\S]*?'staged_unpublished'[\s\S]*?'unproduced'/i },
+      { label: 'unpublished_only combined status filter', pattern: /v_cf\.status\s*=\s*'unpublished_only'[\s\S]*?'staged_unpublished'[\s\S]*?'unproduced'/i },
     ],
   },
   {
@@ -593,11 +642,12 @@ const RPC_INVARIANTS = [
     fn: 'search_productions_json',
     rules: [
       { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
-      { label: 'staged_unpublished filter and auto-hide gating', pattern: /e\.publication_status\s*=\s*'staged_unpublished'[\s\S]*?is_auto_hidden/i },
-      { label: 'pagination upper bound (LEAST)', pattern: /LEAST\(/i },
-      { label: 'LIKE wildcard escaping', pattern: /escape_like_pattern/i },
-      { label: 'compact-key space-tolerant fuzzy matching', pattern: /normalize_farsi_compact_key/i },
+      { label: 'shared common filter parser', pattern: /public\._search_parse_common_filters\(/i },
+      { label: 'staged_unpublished filter and shared visibility gating', pattern: /e\.publication_status\s*=\s*'staged_unpublished'[\s\S]*?public\._search_is_edition_visible\(/i },
       { label: 'shared work filter helper', pattern: /public\._search_matches_work_filters\(/i },
+      { label: 'shared cast and duration filter helper', pattern: /public\._search_matches_cast_duration\(/i },
+      { label: 'shared catalog text matching helper', pattern: /public\._search_matches_catalog_text\(/i },
+      { label: 'shared production text matching helper', pattern: /public\._search_matches_production_text\(/i },
       { label: 'owner edit capability flags (can_edit_play and can_edit)', pattern: /can_edit_play[\s\S]*?'can_edit'/i },
     ],
   },
@@ -612,12 +662,11 @@ const RPC_INVARIANTS = [
     fn: 'search_books_json',
     rules: [
       { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'shared common filter parser', pattern: /public\._search_parse_common_filters\(/i },
       { label: 'verified_only gating for non-moderators', pattern: /v_verified_only\s*:=\s*true/i },
-      { label: 'pagination upper bound (LEAST)', pattern: /LEAST\(/i },
-      { label: 'LIKE wildcard escaping', pattern: /escape_like_pattern/i },
       { label: 'shared work filter helper', pattern: /public\._search_matches_work_filters\(/i },
+      { label: 'shared catalog text matching helper', pattern: /public\._search_matches_catalog_text\(/i },
       { label: 'pre-aggregated book_written_years CTE', pattern: /\bbook_written_years\s+AS\s*\(/i },
-      { label: 'compact-key space-tolerant fuzzy matching', pattern: /normalize_farsi_compact_key/i },
     ],
   },
   {

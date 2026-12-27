@@ -24,9 +24,13 @@ function createMockClients({
   searchRows = [{ edition_id: 'e-1' }, { edition_id: 'e-2' }],
   statsError = null,
   bucketPublic = false,
+  supportAuthAdmin = true,
 } = {}) {
-  let sentinelExists = false;
-  let sentinelCleaned = false;
+  const activeSentinels = new Map(); // table -> Set<id>
+  const cleanedTables = new Set();
+  const createdUsers = [];
+  const deletedUsers = [];
+  let idSeq = 0;
 
   const anonClient = {
     from(table) {
@@ -65,15 +69,35 @@ function createMockClients({
   };
 
   const adminClient = {
+    ...(supportAuthAdmin
+      ? {
+          auth: {
+            admin: {
+              createUser() {
+                const uid = `sentinel-user-${createdUsers.length + 1}`;
+                createdUsers.push(uid);
+                return Promise.resolve({ data: { user: { id: uid } }, error: null });
+              },
+              deleteUser(uid) {
+                deletedUsers.push(uid);
+                return Promise.resolve({ data: {}, error: null });
+              },
+            },
+          },
+        }
+      : {}),
     from(table) {
       return {
         insert() {
-          sentinelExists = true;
+          idSeq += 1;
+          const id = `sentinel-${table}-${idSeq}`;
+          if (!activeSentinels.has(table)) activeSentinels.set(table, new Set());
+          activeSentinels.get(table).add(id);
           return {
             select() {
               return {
                 single() {
-                  return Promise.resolve({ data: { id: 'sentinel-uuid-1' }, error: null });
+                  return Promise.resolve({ data: { id }, error: null });
                 },
               };
             },
@@ -81,16 +105,23 @@ function createMockClients({
         },
         select(_cols, opts) {
           if (opts?.head) {
-            const extra = table === 'pending_submissions' && sentinelExists ? 1 : 0;
+            const extra = activeSentinels.get(table)?.size ?? 0;
             return Promise.resolve({
               count: (counts[table] ?? 0) + extra,
               error: null,
             });
           }
           return {
-            eq() {
+            limit() {
+              if (table === 'farsi_editions' && (counts.farsi_editions ?? 0) > 0) {
+                return Promise.resolve({ data: [{ id: 'ed-1' }], error: null });
+              }
+              return Promise.resolve({ data: [], error: null });
+            },
+            eq(_col, val) {
+              const found = activeSentinels.get(table)?.has(val);
               return Promise.resolve({
-                data: sentinelExists ? [{ id: 'sentinel-uuid-1' }] : [],
+                data: found ? [{ id: val }] : [],
                 error: null,
               });
             },
@@ -98,9 +129,9 @@ function createMockClients({
         },
         delete() {
           return {
-            eq() {
-              sentinelExists = false;
-              sentinelCleaned = true;
+            eq(_col, val) {
+              activeSentinels.get(table)?.delete(val);
+              cleanedTables.add(table);
               return Promise.resolve({ error: null });
             },
           };
@@ -117,13 +148,34 @@ function createMockClients({
   return {
     anonClient,
     adminClient,
-    wasSentinelCleaned: () => sentinelCleaned,
+    getCleanedTables: () => Array.from(cleanedTables).sort(),
+    getCreatedUsers: () => [...createdUsers],
+    getDeletedUsers: () => [...deletedUsers],
   };
 }
 
 describe('verify-backup-restore.mjs', () => {
-  it('proves private-table RLS with a seeded sentinel row, verifies private storage, and cleans up', async () => {
-    const { anonClient, adminClient, wasSentinelCleaned } = createMockClients();
+  it('proves private-table RLS across all 3 private tables, seeds empty tables via ephemeral users, and cleans up', async () => {
+    const {
+      anonClient,
+      adminClient,
+      getCleanedTables,
+      getCreatedUsers,
+      getDeletedUsers,
+    } = createMockClients({
+      counts: {
+        works: 1200,
+        books: 1100,
+        farsi_editions: 2400,
+        taxonomy: 80,
+        person_profiles: 350,
+        publisher_profiles: 140,
+        productions: 120,
+        pending_submissions: 0,
+        user_library_entries: 0,
+        person_contact_requests: 0,
+      },
+    });
     const report = await verifyRestoredDatabase(anonClient, {
       minEditions: 2000,
       adminClient,
@@ -132,31 +184,79 @@ describe('verify-backup-restore.mjs', () => {
     expect(report.ok).toBe(true);
     expect(report.failures).toEqual([]);
     expect(report.rlsChecks.pending_submissions).toContain('verified_blocked (privileged_rows=1)');
-    expect(report.rlsChecks.user_library_entries).toContain('verified_blocked (privileged_rows=4)');
+    expect(report.rlsChecks.user_library_entries).toContain('verified_blocked (privileged_rows=1)');
+    expect(report.rlsChecks.person_contact_requests).toContain('verified_blocked (privileged_rows=1)');
     expect(report.storageCheck).toBe('verified_private (public=false)');
-    expect(wasSentinelCleaned()).toBe(true);
+    expect(getCleanedTables()).toEqual([
+      'pending_submissions',
+      'person_contact_requests',
+      'user_library_entries',
+    ]);
+    expect(getCreatedUsers()).toHaveLength(2);
+    expect(getDeletedUsers()).toEqual(getCreatedUsers());
 
     const md = formatDrillSummaryMarkdown(report);
     expect(md).toContain('Backup-Restore Verification Summary (PASS)');
     expect(md).toContain('verified_private (public=false)');
   });
 
-  it('fails when an anonymous query hits an unexpected DB error instead of a real RLS denial', async () => {
-    const { anonClient, adminClient } = createMockClients({
-      privateErrors: {
-        pending_submissions: { code: '42P01', message: 'relation "pending_submissions" does not exist' },
-      },
-    });
-    const report = await verifyRestoredDatabase(anonClient, { minEditions: 100, adminClient });
-    expect(report.ok).toBe(false);
-    expect(report.failures.join(' ')).toContain('Unexpected query error');
+  it('rejects PostgREST PGRST301 JWT errors instead of mistaking them for RLS denials', async () => {
+    expect(isExplicitRlsOrPermissionError({ code: 'PGRST301', message: 'JWT invalid' })).toBe(false);
     expect(isExplicitRlsOrPermissionError({ code: '42501', message: 'permission denied' })).toBe(true);
     expect(isExplicitRlsOrPermissionError({ code: '42P01', message: 'relation does not exist' })).toBe(false);
+
+    const { anonClient, adminClient } = createMockClients({
+      privateErrors: {
+        pending_submissions: { code: 'PGRST301', message: 'JWSInvalidSignature' },
+      },
+    });
+    const report = await verifyRestoredDatabase(anonClient, {
+      minEditions: 100,
+      adminClient,
+      requireRlsProof: true,
+    });
+    expect(report.ok).toBe(false);
+    expect(report.rlsChecks.pending_submissions).toContain('AUTH_OR_QUERY_ERROR');
+    expect(report.failures.join(' ')).toContain('PGRST301');
+  });
+
+  it('fails under --require-rls-proof when any private table has 0 rows and cannot be seeded', async () => {
+    const { anonClient, adminClient } = createMockClients({
+      counts: {
+        works: 1200,
+        books: 1100,
+        farsi_editions: 2400,
+        taxonomy: 80,
+        person_profiles: 350,
+        publisher_profiles: 140,
+        productions: 120,
+        pending_submissions: 0,
+        user_library_entries: 0,
+        person_contact_requests: 0,
+      },
+      supportAuthAdmin: false,
+    });
+    const report = await verifyRestoredDatabase(anonClient, {
+      minEditions: 100,
+      adminClient,
+      requireRlsProof: true,
+    });
+    expect(report.ok).toBe(false);
+    expect(report.failures.join(' ')).toContain('user_library_entries');
+    expect(report.failures.join(' ')).toContain('person_contact_requests');
   });
 
   it('fails when editions fall below threshold, private tables leak, or --require-rls-proof lacks service key', async () => {
     const { anonClient } = createMockClients({
-      counts: { works: 10, books: 5, farsi_editions: 50, taxonomy: 2, person_profiles: 1, publisher_profiles: 1, productions: 0 },
+      counts: {
+        works: 10,
+        books: 5,
+        farsi_editions: 50,
+        taxonomy: 2,
+        person_profiles: 1,
+        publisher_profiles: 1,
+        productions: 0,
+      },
       privateLeaks: { pending_submissions: [{ id: 'leaked-1' }] },
       statsError: { message: 'function not found' },
     });

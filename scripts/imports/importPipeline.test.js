@@ -830,7 +830,7 @@ describe('catalog-import CLI helpers', () => {
       }),
     ).not.toThrow();
 
-    // detectLinkedProjectRef resolves SUPABASE_PROJECT_REF and VITE_SUPABASE_URL cleanly
+    // detectLinkedProjectRef resolves SUPABASE_PROJECT_REF and VITE_SUPABASE_URL cleanly when no linked file exists
     expect(detectLinkedProjectRef('/nonexistent', { SUPABASE_PROJECT_REF: 'abc123456789' })).toBe(
       'abc123456789',
     );
@@ -839,5 +839,75 @@ describe('catalog-import CLI helpers', () => {
         VITE_SUPABASE_URL: `https://${KNOWN_PRODUCTION_PROJECT_REF}.supabase.co`,
       }),
     ).toBe(KNOWN_PRODUCTION_PROJECT_REF);
+  });
+
+  it('treats supabase/.temp/project-ref as authoritative for --linked and aborts on env/URL mismatch', async () => {
+    const os = await import('node:os');
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fpdb-ref-guard-'));
+    try {
+      // Missing supabase/.temp/project-ref must fail closed on --apply even if SUPABASE_PROJECT_REF points to staging
+      expect(() =>
+        assertSafeApplyTarget({
+          allowProduction: false,
+          cwd: tmpDir,
+          env: { SUPABASE_PROJECT_REF: 'stagingprojectref1234' },
+        }),
+      ).toThrow(/supabase\/\.temp\/project-ref is missing/);
+
+      // Link tmpDir to production ref
+      fs.mkdirSync(path.join(tmpDir, 'supabase', '.temp'), { recursive: true });
+      fs.writeFileSync(
+        path.join(tmpDir, 'supabase', '.temp', 'project-ref'),
+        `${KNOWN_PRODUCTION_PROJECT_REF}\n`,
+        'utf8',
+      );
+
+      // Authoritative file ref is returned when env is clean
+      expect(detectLinkedProjectRef(tmpDir, {})).toBe(KNOWN_PRODUCTION_PROJECT_REF);
+
+      // Stale staging SUPABASE_PROJECT_REF disagreeing with production project-ref MUST abort (never mask prod!)
+      expect(() =>
+        detectLinkedProjectRef(tmpDir, { SUPABASE_PROJECT_REF: 'stagingprojectref1234' }),
+      ).toThrow(/Project ref mismatch/);
+      expect(() =>
+        assertSafeApplyTarget({
+          allowProduction: false,
+          cwd: tmpDir,
+          env: { SUPABASE_PROJECT_REF: 'stagingprojectref1234' },
+        }),
+      ).toThrow(/project ref mismatch/i);
+      expect(() =>
+        assertSafeApplyTarget({
+          allowProduction: true,
+          cwd: tmpDir,
+          env: { SUPABASE_PROJECT_REF: 'stagingprojectref1234' },
+        }),
+      ).toThrow(/project ref mismatch/i);
+
+      // Disagreeing VITE_SUPABASE_URL also aborts
+      expect(() =>
+        assertSafeApplyTarget({
+          allowProduction: false,
+          cwd: tmpDir,
+          env: { VITE_SUPABASE_URL: 'https://stagingprojectref1234.supabase.co' },
+        }),
+      ).toThrow(/project ref mismatch/i);
+
+      // Matching staging link + matching env succeeds without --allow-production
+      fs.writeFileSync(
+        path.join(tmpDir, 'supabase', '.temp', 'project-ref'),
+        'stagingprojectref1234\n',
+        'utf8',
+      );
+      expect(() =>
+        assertSafeApplyTarget({
+          allowProduction: false,
+          cwd: tmpDir,
+          env: { SUPABASE_PROJECT_REF: 'stagingprojectref1234' },
+        }),
+      ).not.toThrow();
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   });
 });

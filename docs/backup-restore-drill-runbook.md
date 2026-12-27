@@ -1,49 +1,66 @@
 # Backup & Restore Drill Runbook
 
-> **Why this drill exists:** On Supabase's free tier, Point-in-Time Recovery (PITR) is not included, and CI schema replay verifies migrations on an *empty* database rather than restoring real production data, Auth accounts, and Storage objects. Running this drill before launch (and quarterly thereafter) proves full end-to-end recovery into an isolated scratch environment.
+> **Why this drill exists:** On Supabase's free tier, Point-in-Time Recovery (PITR) is not included, and CI schema replay verifies migrations on an *empty* database rather than restoring real production data, Auth accounts, and Storage objects. **Disaster recovery is not considered verified until this full procedure has been executed end-to-end and recorded in the Drill Execution Log below.**
 
 ---
 
-## Target Cadence & Objectives
+## Target Cadence, Safety & Data Protection Policy
 
 - **Cadence:** Before public launch, then quarterly (and prior to any major schema or bulk catalog change).
 - **Target RTO (Recovery Time Objective):** ≤ 30 minutes to a verified scratch instance.
 - **Safety Rule:** **Never** restore onto the live production database (`fznjnpbomymaufuskeyt`). Always target local Docker Supabase (`supabase start`) or an isolated staging/scratch project.
 
+### Sensitive Backup Handling, Encryption at Rest & Retention
+
+Backups containing `auth` accounts, user libraries, contact requests, or private script samples contain sensitive personal data and credentials (password hashes, email addresses, private notes). Follow these rules on every export and drill:
+
+1. **Restrict filesystem permissions before exporting:** Always run `umask 077` in the shell session so newly created files/directories are owner-only (`0600`/`0700`). Keep temporary files strictly inside the gitignored `backups/drills/` directory — **never** commit backups to Git or upload plaintext dumps to shared drives/chat.
+2. **Encrypt at rest before storing off-host:** Any backup retained beyond an immediate local drill MUST be encrypted immediately with `age` or AES-256 `gpg` (storing the decryption key/passphrase in a separate password manager/vault):
+   ```bash
+   tar -C backups/drills -cf - "drill-${STAMP}" \
+     | gpg --symmetric --cipher-algo AES256 --output "backups/drills/backup-${STAMP}.tar.gpg"
+   chmod 600 "backups/drills/backup-${STAMP}.tar.gpg"
+   ```
+   Store encrypted archives only in a private, access-restricted vault/bucket with MFA-protected owner-only access.
+3. **Retention policy:**
+   - **Drill scratch artifacts:** Remove immediately after verification completes (within the same session).
+   - **Encrypted production snapshots:** Retain at most 30 days of rolling encrypted backups (e.g., 4 weekly + 1 monthly), deleting expired archives on schedule.
+4. **Honest secure-erasure note (`rm -f` is not physical erasure):** On modern SSDs (wear leveling) and copy-on-write filesystems (APFS, Btrfs, ZFS), neither `rm -f` nor `shred` guarantees physical block erasure. Therefore:
+   - Run drills only on a **full-disk-encrypted workstation** (FileVault / LUKS / BitLocker) or a RAM-backed `tmpfs` mount (e.g. `/dev/shm` on Linux), and
+   - Keep any retained off-host backup **encrypted at rest** so destroying its encryption key renders expired copies permanently unreadable.
+
 ---
 
-## Step 1 — Capture Logical Backup (Public Schema, Auth Metadata & Storage)
+## Step 1 — Capture Logical Database & Storage Binary Backup
 
-Store temporary dump files inside the gitignored `backups/` directory (never commit dumps to Git):
+Run in a shell with restrictive `umask 077` and full-disk encryption (or `tmpfs`):
 
 ```bash
-mkdir -p backups/drills
-STAMP=$(date +%Y%m%d-%H%M%S)
+umask 077
+STAMP=$(date -u +%Y%m%d-%H%M%S)
+DRILL_DIR="backups/drills/drill-${STAMP}"
+mkdir -p "${DRILL_DIR}/storage"
 
 # 1a. Public schema + data
-supabase db dump --linked --schema public -f "backups/drills/public-schema-${STAMP}.sql"
-supabase db dump --linked --schema public --data-only --use-copy -f "backups/drills/public-data-${STAMP}.sql"
+supabase db dump --linked --schema public -f "${DRILL_DIR}/public-schema.sql"
+supabase db dump --linked --schema public --data-only --use-copy -f "${DRILL_DIR}/public-data.sql"
 
-# 1b. Auth accounts & identities (required if restoring user_roles, libraries, claims, or contact requests)
-supabase db dump --linked --schema auth --data-only --use-copy -f "backups/drills/auth-data-${STAMP}.sql"
+# 1b. Auth accounts & identities (required to restore user_roles, libraries, claims, contact requests)
+supabase db dump --linked --schema auth --data-only --use-copy -f "${DRILL_DIR}/auth-data.sql"
 
-# 1c. Storage object metadata (`storage.buckets` + `storage.objects`)
-supabase db dump --linked --schema storage --data-only --use-copy -f "backups/drills/storage-data-${STAMP}.sql"
-```
+# 1c. Storage PDF binaries + SHA-256 manifest (`script-samples` bucket)
+# Note: We intentionally do NOT dump/load raw `storage.objects` SQL rows.
+# Bucket configuration (`public = false`) is recreated by `supabase/migrations/`,
+# and `sync-script-samples-backup.mjs --restore` re-uploads each binary PDF via
+# the Storage API — cleanly recreating `storage.objects` metadata and verifying
+# every SHA-256 checksum round-trip.
+SOURCE_SUPABASE_URL="https://fznjnpbomymaufuskeyt.supabase.co" \
+SOURCE_SERVICE_ROLE_KEY="<production-service-role-key>" \
+node scripts/sync-script-samples-backup.mjs --export --out-dir "${DRILL_DIR}/storage"
 
-**Important note on Storage object binaries (`script-samples`):**
-Postgres dumps capture `storage.objects` metadata rows, **not** the underlying binary PDF files stored in Supabase Storage's object backend. Include an object export step (via Supabase Storage API / `s3` sync into an encrypted local backup folder) for every object referenced by `farsi_editions.script_sample_path`:
-
-```sql
--- Export active script_sample_path inventory to cross-check against binary backup
-SELECT id, script_sample_path, script_sample_size_bytes
-FROM public.farsi_editions
-WHERE script_sample_path IS NOT NULL;
-```
-
-Record checksums before restoring:
-```bash
-sha256sum backups/drills/*-"${STAMP}".sql
+# 1d. Record SQL dump checksums
+sha256sum "${DRILL_DIR}"/*.sql > "${DRILL_DIR}/sql-checksums.sha256"
+cat "${DRILL_DIR}/sql-checksums.sha256"
 ```
 
 ---
@@ -61,28 +78,38 @@ supabase db reset --local
 
 ---
 
-## Step 3 — Restore Auth, Public Data & Storage into the Scratch Database
+## Step 3 — Restore Auth, Public Data & Storage Binaries into Scratch
 
-Retrieve the local Postgres connection string (`DB URL` from `supabase status`):
+Retrieve the local connection string and keys from `supabase status`:
 
 ```bash
 SCRATCH_DB_URL="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
 
+# Verify SQL dump integrity before restoring
+sha256sum -c "${DRILL_DIR}/sql-checksums.sha256"
+
 # 3a. Restore auth users first so FK references (user_roles, submitted_by, user_library_entries) resolve
-psql "${SCRATCH_DB_URL}" -v ON_ERROR_STOP=1 -c "SET session_replication_role = 'replica';" -f "backups/drills/auth-data-${STAMP}.sql"
+psql "${SCRATCH_DB_URL}" -v ON_ERROR_STOP=1 -c "SET session_replication_role = 'replica';" -f "${DRILL_DIR}/auth-data.sql"
 
 # 3b. Restore public catalog & user data
-psql "${SCRATCH_DB_URL}" -v ON_ERROR_STOP=1 -c "SET session_replication_role = 'replica';" -f "backups/drills/public-data-${STAMP}.sql"
+psql "${SCRATCH_DB_URL}" -v ON_ERROR_STOP=1 -c "SET session_replication_role = 'replica';" -f "${DRILL_DIR}/public-data.sql"
 psql "${SCRATCH_DB_URL}" -v ON_ERROR_STOP=1 -c "ANALYZE;"
-```
 
-Then re-upload backed-up PDF sample binaries into the scratch `script-samples` bucket via `service_role` and verify every non-null `farsi_editions.script_sample_path` resolves cleanly via `get-script-sample-url`.
+# 3c. Restore Storage PDF binaries via Storage API (recreates `storage.objects`
+# metadata cleanly and verifies SHA-256 checksums before upload AND after download)
+RESTORE_TARGET_URL="http://127.0.0.1:54321" \
+RESTORE_TARGET_SERVICE_ROLE_KEY="<local-service-role-key>" \
+node scripts/sync-script-samples-backup.mjs --restore --in-dir "${DRILL_DIR}/storage"
+```
 
 ---
 
-## Step 4 — Run Automated Restore & RLS Sentinel Verification
+## Step 4 — Run Automated Restore, Strict RLS Proof & Isolation Tests
 
-Run the verification script against the **scratch** instance using both the scratch `anon` key and `service_role` key (`--require-rls-proof` seeds and cleans up a known private sentinel row to prove non-empty RLS enforcement and verifies `script-samples` has `public = false`):
+Run the verification script against the **scratch** instance using both the scratch `anon` key and `service_role` key. With `--require-rls-proof`:
+- Every private table (`pending_submissions`, `user_library_entries`, `person_contact_requests`) is verified to have non-empty privileged rows (seeding and cleaning up ephemeral sentinels if any table is empty) and zero anonymous leakage.
+- JWT/authentication errors (such as PostgREST `PGRST301`) fail the check rather than being mistaken for RLS denials.
+- The `script-samples` Storage bucket is verified to exist with `public = false`.
 
 ```bash
 RESTORE_TARGET_URL="http://127.0.0.1:54321" \
@@ -104,14 +131,16 @@ node --test tests/db/rls-authorization.test.mjs
 
 ## Step 5 — Clean Up & Log the Drill Result
 
-1. Securely delete temporary dump files containing any user/auth data once verification passes:
+1. Encrypt and move the bundle off-host ONLY if retaining a scheduled production snapshot; otherwise remove the plaintext scratch drill directory and stop the scratch container:
    ```bash
-   rm -f backups/drills/*-"${STAMP}".sql
+   rm -rf "${DRILL_DIR}"
+   supabase stop --no-backup
    ```
-2. Record the completed drill outcome below (do not commit PII or secrets).
+   *(Per the Data Protection Policy above, rely on full-disk encryption / `tmpfs` and encrypted-at-rest key management rather than assuming `rm -rf` physically overwrites SSD blocks.)*
+2. Record the completed drill outcome below (never commit PII, credentials, or dump files).
 
 ### Drill Execution Log
 
-| Date (UTC) | Operator | Target | Elapsed Time (RTO) | Verified Editions | Auth & Storage Verified | `verify-backup-restore.mjs` | RLS Suite | Notes |
+| Date (UTC) | Operator | Target | Elapsed Time (RTO) | Verified Editions | Auth & Storage SHA-256 Verified | `verify-backup-restore.mjs` | RLS Suite | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | *(pending first operator run)* | — | local / staging | — | — | — | — | — | Run prior to launch |

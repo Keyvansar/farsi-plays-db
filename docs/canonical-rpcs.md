@@ -3,8 +3,8 @@
 > Auto-generated from `supabase/migrations/*.sql` by `node scripts/generate-canonical-rpc-index.mjs`.
 > Use this index to locate the **latest active definition** of any RPC or trigger function without grepping across all migrations.
 
-- **Total migrations scanned:** 92
-- **Active `public.*` functions:** 151
+- **Total migrations scanned:** 93
+- **Active `public.*` functions:** 157
 - **SECURITY DEFINER functions:** 115
 
 ## Most Frequently Redefined Functions (High-Churn Reference)
@@ -45,14 +45,20 @@
 | `public._approve_new_edition_submission` | 1 | `20261226030000_refactor_search_and_moderation_rpcs.sql` | `supabase/migrations/20261226030000_refactor_search_and_moderation_rpcs.sql` | INVOKER |
 | `public._get_app_setting_bool` | 1 | `20261223020000_admin_controls_and_settings.sql` | `supabase/migrations/20261223020000_admin_controls_and_settings.sql` | SECURITY DEFINER |
 | `public._get_app_setting_int` | 1 | `20261223020000_admin_controls_and_settings.sql` | `supabase/migrations/20261223020000_admin_controls_and_settings.sql` | SECURITY DEFINER |
+| `public._search_is_edition_visible` | 1 | `20261227040000_share_search_rpc_filtering.sql` | `supabase/migrations/20261227040000_share_search_rpc_filtering.sql` | INVOKER |
 | `public._search_jsonb_text_array` | 1 | `20261226030000_refactor_search_and_moderation_rpcs.sql` | `supabase/migrations/20261226030000_refactor_search_and_moderation_rpcs.sql` | INVOKER |
 | `public._search_jsonb_uuid_array` | 1 | `20261226030000_refactor_search_and_moderation_rpcs.sql` | `supabase/migrations/20261226030000_refactor_search_and_moderation_rpcs.sql` | INVOKER |
+| `public._search_matches_cast_duration` | 1 | `20261227040000_share_search_rpc_filtering.sql` | `supabase/migrations/20261227040000_share_search_rpc_filtering.sql` | INVOKER |
+| `public._search_matches_catalog_text` | 1 | `20261227040000_share_search_rpc_filtering.sql` | `supabase/migrations/20261227040000_share_search_rpc_filtering.sql` | INVOKER |
+| `public._search_matches_production_text` | 1 | `20261227040000_share_search_rpc_filtering.sql` | `supabase/migrations/20261227040000_share_search_rpc_filtering.sql` | INVOKER |
 | `public._search_matches_publisher_filters` | 1 | `20261226030000_refactor_search_and_moderation_rpcs.sql` | `supabase/migrations/20261226030000_refactor_search_and_moderation_rpcs.sql` | INVOKER |
 | `public._search_matches_text` | 1 | `20261226030000_refactor_search_and_moderation_rpcs.sql` | `supabase/migrations/20261226030000_refactor_search_and_moderation_rpcs.sql` | INVOKER |
 | `public._search_matches_text_array` | 1 | `20261226030000_refactor_search_and_moderation_rpcs.sql` | `supabase/migrations/20261226030000_refactor_search_and_moderation_rpcs.sql` | INVOKER |
 | `public._search_matches_work_filters` | 1 | `20261226030000_refactor_search_and_moderation_rpcs.sql` | `supabase/migrations/20261226030000_refactor_search_and_moderation_rpcs.sql` | INVOKER |
 | `public._search_normalize_publisher_keys` | 1 | `20261226030000_refactor_search_and_moderation_rpcs.sql` | `supabase/migrations/20261226030000_refactor_search_and_moderation_rpcs.sql` | INVOKER |
 | `public._search_normalize_text_array` | 1 | `20261226030000_refactor_search_and_moderation_rpcs.sql` | `supabase/migrations/20261226030000_refactor_search_and_moderation_rpcs.sql` | INVOKER |
+| `public._search_parse_common_filters` | 1 | `20261227040000_share_search_rpc_filtering.sql` | `supabase/migrations/20261227040000_share_search_rpc_filtering.sql` | INVOKER |
+| `public._search_parse_term` | 1 | `20261227040000_share_search_rpc_filtering.sql` | `supabase/migrations/20261227040000_share_search_rpc_filtering.sql` | INVOKER |
 | `public.add_staged_production` | 4 | `20261212030000_sprint3_phase2_productions_and_trust.sql` | `supabase/migrations/20261224010000_suspension_enforcement_and_privacy_hardening.sql` | SECURITY DEFINER |
 | `public.admin_get_data_quality_summary` | 1 | `20261218030000_admin_console_rpcs.sql` | `supabase/migrations/20261218030000_admin_console_rpcs.sql` | SECURITY DEFINER |
 | `public.admin_get_merge_record_details` | 1 | `20261218050000_admin_merge_fields_and_publishers.sql` | `supabase/migrations/20261218050000_admin_merge_fields_and_publishers.sql` | SECURITY DEFINER |
@@ -139,14 +145,14 @@
 | `public.review_person_claim` | 2 | `20261216000000_user_account_hub.sql` | `supabase/migrations/20261216010000_unified_person_profiles.sql` | SECURITY DEFINER |
 | `public.sanitize_production_crew` | 1 | `20261213020000_production_cast_and_crew.sql` | `supabase/migrations/20261213020000_production_cast_and_crew.sql` | INVOKER |
 | `public.search_books` | 15 | `20261207000000_books_and_page_count_separation.sql` | `supabase/migrations/20261226030000_refactor_search_and_moderation_rpcs.sql` | SECURITY DEFINER |
-| `public.search_books_json` | 1 | `20261226030000_refactor_search_and_moderation_rpcs.sql` | `supabase/migrations/20261226030000_refactor_search_and_moderation_rpcs.sql` | SECURITY DEFINER |
+| `public.search_books_json` | 2 | `20261226030000_refactor_search_and_moderation_rpcs.sql` | `supabase/migrations/20261227040000_share_search_rpc_filtering.sql` | SECURITY DEFINER |
 | `public.search_duplicates` | 9 | `20260822194312_remote_schema.sql` | `supabase/migrations/20261217030000_security_audit_hardening.sql` | SECURITY DEFINER |
 | `public.search_editions` | 27 | `20260822194312_remote_schema.sql` | `supabase/migrations/20261226030000_refactor_search_and_moderation_rpcs.sql` | SECURITY DEFINER |
 | `public.search_editions_for_linking` | 4 | `20260822194312_remote_schema.sql` | `supabase/migrations/20261212000000_pillar1_security_hardening.sql` | SECURITY DEFINER |
-| `public.search_editions_json` | 2 | `20261226030000_refactor_search_and_moderation_rpcs.sql` | `supabase/migrations/20261227010000_search_editions_unpublished_only.sql` | SECURITY DEFINER |
+| `public.search_editions_json` | 3 | `20261226030000_refactor_search_and_moderation_rpcs.sql` | `supabase/migrations/20261227040000_share_search_rpc_filtering.sql` | SECURITY DEFINER |
 | `public.search_playwrights` | 7 | `20260822194312_remote_schema.sql` | `supabase/migrations/20261213040000_fix_collections_and_fuzzy_search.sql` | SECURITY DEFINER |
 | `public.search_productions` | 9 | `20261212030000_sprint3_phase2_productions_and_trust.sql` | `supabase/migrations/20261226030000_refactor_search_and_moderation_rpcs.sql` | SECURITY DEFINER |
-| `public.search_productions_json` | 1 | `20261226030000_refactor_search_and_moderation_rpcs.sql` | `supabase/migrations/20261226030000_refactor_search_and_moderation_rpcs.sql` | SECURITY DEFINER |
+| `public.search_productions_json` | 2 | `20261226030000_refactor_search_and_moderation_rpcs.sql` | `supabase/migrations/20261227040000_share_search_rpc_filtering.sql` | SECURITY DEFINER |
 | `public.search_publishers` | 4 | `20261209020000_canonicalize_publishers.sql` | `supabase/migrations/20261213040000_fix_collections_and_fuzzy_search.sql` | SECURITY DEFINER |
 | `public.search_tags` | 5 | `20260822194312_remote_schema.sql` | `supabase/migrations/20261217020000_taxonomy_standardization.sql` | SECURITY DEFINER |
 | `public.search_translators` | 5 | `20260822194312_remote_schema.sql` | `supabase/migrations/20261213040000_fix_collections_and_fuzzy_search.sql` | SECURITY DEFINER |

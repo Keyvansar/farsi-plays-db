@@ -268,7 +268,7 @@ function ProductionCard({
                   onEdit?.(edition);
                 }}
                 aria-label={`ویرایش اجرای ${edition.title_fa}`}
-                className="relative z-10 inline-flex items-center gap-1.5 min-h-[32px] px-2.5 py-1 rounded-lg border border-border-strong bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink-muted transition-colors cursor-pointer"
+                className="relative z-10 inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-3 py-1.5 sm:py-1 rounded-lg border border-border-strong bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink-muted transition-colors cursor-pointer"
               >
                 <Pencil className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 <span>ویرایش</span>

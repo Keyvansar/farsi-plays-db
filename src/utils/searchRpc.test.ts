@@ -62,3 +62,4 @@ describe('searchRpc', () => {
     expect(callLegacy).not.toHaveBeenCalled();
   });
 });
+

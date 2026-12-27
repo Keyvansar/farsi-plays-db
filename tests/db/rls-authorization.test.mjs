@@ -1723,158 +1723,230 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
         .single();
       assert.equal(prodHidErr, null, `Failed seeding prodHidden: ${prodHidErr?.message}`);
 
+      const assertSearchRpcParity = async (client, legacyFn, jsonFn, params, label) => {
+        const [{ data: legacyRows, error: legacyErr }, { data: jsonRows, error: jsonErr }] = await Promise.all([
+          client.rpc(legacyFn, params),
+          client.rpc(jsonFn, { p_filters: params }),
+        ]);
+        assert.equal(legacyErr, null, `${label}: legacy ${legacyFn} failed: ${legacyErr?.message}`);
+        assert.equal(jsonErr, null, `${label}: json ${jsonFn} failed: ${jsonErr?.message}`);
+        assert.deepEqual(
+          jsonRows || [],
+          legacyRows || [],
+          `${label}: ${jsonFn} must return identical rows to legacy ${legacyFn}`,
+        );
+        return jsonRows || [];
+      };
+
       // 17a. search_editions_json: guest vs moderator visibility, filters, pagination, grouping, and legacy wrapper parity
-      const { data: guestEdRows, error: guestEdErr } = await guest.rpc('search_editions_json', {
-        p_filters: {
+      const guestEdRows = await assertSearchRpcParity(
+        guest,
+        'search_editions',
+        'search_editions_json',
+        {
           search_term: marker,
           source_language: 'fr',
           verified_only: false,
           group_by_work: false,
           sort_by: 'newest',
         },
-      });
-      assert.equal(guestEdErr, null, `Guest search_editions_json failed: ${guestEdErr?.message}`);
+        'Guest search_editions French unscoped',
+      );
       assert.deepEqual(
-        (guestEdRows || []).map((r) => r.edition_id).sort(),
+        guestEdRows.map((r) => r.edition_id).sort(),
         [edA1.id, edA2.id].sort(),
         'Guest search_editions_json must return only the 2 verified French editions and exclude unverified published edition',
       );
 
-      // Moderator with verified_only: false sees all 3 including edAUnverified
-      const { data: modEdRows, error: modEdErr } = await moderator.client.rpc('search_editions_json', {
-        p_filters: {
+      // Moderator with verified_only: false sees all 3 including edAUnverified (exact parity)
+      const modEdRows = await assertSearchRpcParity(
+        moderator.client,
+        'search_editions',
+        'search_editions_json',
+        {
           search_term: marker,
           source_language: 'fr',
           verified_only: false,
           group_by_work: false,
         },
-      });
-      assert.equal(modEdErr, null, `Moderator search_editions_json failed: ${modEdErr?.message}`);
+        'Moderator search_editions unverified visibility',
+      );
       assert.deepEqual(
-        (modEdRows || []).map((r) => r.edition_id).sort(),
+        modEdRows.map((r) => r.edition_id).sort(),
         [edA1.id, edA2.id, edAUnverified.id].sort(),
         'Moderator with verified_only=false must also see unverified published edition',
       );
 
-      // Combined filter check (cast_min=3 + year_max=1398 matches only edA1)
-      const { data: filteredEdRows, error: filteredEdErr } = await guest.rpc('search_editions_json', {
-        p_filters: {
+      // Combined filter check (cast_min=3 + year_max=1398 matches only edA1) with legacy parity
+      const filteredEdRows = await assertSearchRpcParity(
+        guest,
+        'search_editions',
+        'search_editions_json',
+        {
           search_term: marker,
           source_language: 'fr',
           cast_min: 3,
           year_max: 1398,
         },
-      });
-      assert.equal(filteredEdErr, null, `Filtered search_editions_json failed: ${filteredEdErr?.message}`);
+        'Guest search_editions cast_min + year_max',
+      );
       assert.deepEqual(
-        (filteredEdRows || []).map((r) => r.edition_id),
+        filteredEdRows.map((r) => r.edition_id),
         [edA1.id],
         'Combined cast_min + year_max filter must narrow results to edA1',
       );
 
-      // Pagination check (page_size=1 across 2 verified French editions)
-      const { data: page1Rows, error: p1Err } = await guest.rpc('search_editions_json', {
-        p_filters: {
+      // Scoped search parity (title, author, publisher) and status partitions (published_only vs unpublished_only)
+      for (const scope of ['title', 'author', 'publisher']) {
+        await assertSearchRpcParity(
+          guest,
+          'search_editions',
+          'search_editions_json',
+          { search_term: marker, search_scope: scope },
+          `Guest search_editions scope=${scope}`,
+        );
+      }
+      const publishedOnlyRows = await assertSearchRpcParity(
+        guest,
+        'search_editions',
+        'search_editions_json',
+        { search_term: marker, status: 'published_only' },
+        'Guest search_editions status=published_only',
+      );
+      const unpublishedOnlyRows = await assertSearchRpcParity(
+        guest,
+        'search_editions',
+        'search_editions_json',
+        { search_term: marker, status: 'unpublished_only' },
+        'Guest search_editions status=unpublished_only',
+      );
+      assert.deepEqual(
+        publishedOnlyRows.map((r) => r.edition_id).sort(),
+        [edA1.id, edA2.id].sort(),
+        'published_only must return only verified published editions',
+      );
+      assert.deepEqual(
+        unpublishedOnlyRows.map((r) => r.edition_id).sort(),
+        [edStagedVisible.id].sort(),
+        'unpublished_only must return only visible unpublished editions',
+      );
+
+      // Pagination check (page_size=1 across 2 verified French editions) with parity
+      const page1Rows = await assertSearchRpcParity(
+        guest,
+        'search_editions',
+        'search_editions_json',
+        {
           search_term: marker,
           source_language: 'fr',
           sort_by: 'newest',
           page_number: 1,
           page_size: 1,
         },
-      });
-      const { data: page2Rows, error: p2Err } = await guest.rpc('search_editions_json', {
-        p_filters: {
+        'Guest search_editions page 1',
+      );
+      const page2Rows = await assertSearchRpcParity(
+        guest,
+        'search_editions',
+        'search_editions_json',
+        {
           search_term: marker,
           source_language: 'fr',
           sort_by: 'newest',
           page_number: 2,
           page_size: 1,
         },
-      });
-      assert.equal(p1Err, null);
-      assert.equal(p2Err, null);
-      assert.equal(page1Rows?.length, 1);
-      assert.equal(page2Rows?.length, 1);
+        'Guest search_editions page 2',
+      );
+      assert.equal(page1Rows.length, 1);
+      assert.equal(page2Rows.length, 1);
       assert.equal(Number(page1Rows[0].total_count), 2);
       assert.equal(page1Rows[0].edition_id, edA2.id, 'Newest sort should place 1401 edition first');
       assert.equal(page2Rows[0].edition_id, edA1.id, 'Page 2 should return 1395 edition');
 
       // Grouping check (group_by_work=true collapses 2 editions of workA into 1 row with matched_edition_count=2)
-      const { data: groupedRows, error: grpErr } = await guest.rpc('search_editions_json', {
-        p_filters: {
+      const groupedRows = await assertSearchRpcParity(
+        guest,
+        'search_editions',
+        'search_editions_json',
+        {
           search_term: marker,
           source_language: 'fr',
           group_by_work: true,
         },
-      });
-      assert.equal(grpErr, null, `Grouped search_editions_json failed: ${grpErr?.message}`);
-      assert.equal(groupedRows?.length, 1, 'group_by_work=true must collapse editions of same work to 1 row');
+        'Guest search_editions group_by_work=true',
+      );
+      assert.equal(groupedRows.length, 1, 'group_by_work=true must collapse editions of same work to 1 row');
       assert.equal(Number(groupedRows[0].matched_edition_count), 2);
       assert.equal(Number(groupedRows[0].total_count), 1);
 
-      // Legacy search_editions wrapper parity
-      const { data: legacyEdRows, error: legacyEdErr } = await guest.rpc('search_editions', {
-        search_term: marker,
-        source_language: 'fr',
-        group_by_work: true,
-      });
-      assert.equal(legacyEdErr, null, `Legacy search_editions wrapper failed: ${legacyEdErr?.message}`);
-      assert.equal(legacyEdRows?.length, 1);
-      assert.equal(legacyEdRows[0].edition_id, groupedRows[0].edition_id);
-      assert.equal(Number(legacyEdRows[0].matched_edition_count), 2);
-
-      // 17b. search_books_json + legacy search_books wrapper: visibility & nested plays array
+      // 17b. search_books_json + legacy search_books wrapper: visibility, nested plays array & parity
       const expectedVerifiedBookIds = [bookVerified.id, ...(edA2.book_id ? [edA2.book_id] : [])].sort();
-      const { data: guestBookRows, error: guestBookErr } = await guest.rpc('search_books_json', {
-        p_filters: {
+      const guestBookRows = await assertSearchRpcParity(
+        guest,
+        'search_books',
+        'search_books_json',
+        {
           search_term: marker,
           source_language: 'fr',
           verified_only: false,
         },
-      });
-      assert.equal(guestBookErr, null, `Guest search_books_json failed: ${guestBookErr?.message}`);
+        'Guest search_books French verified_only enforcement',
+      );
       assert.deepEqual(
-        (guestBookRows || []).map((b) => b.book_id).sort(),
+        guestBookRows.map((b) => b.book_id).sort(),
         expectedVerifiedBookIds,
         'Guest search_books_json must force verified_only=true and hide unverified books',
       );
-      const guestCollectionRow = (guestBookRows || []).find((b) => b.book_id === bookVerified.id);
+      const guestCollectionRow = guestBookRows.find((b) => b.book_id === bookVerified.id);
       assert.ok(guestCollectionRow, 'Verified collection book must be present in guest search_books_json');
       assert.equal(Number(guestCollectionRow.play_count), 1);
       assert.equal(guestCollectionRow.plays?.[0]?.edition_id, edA1.id);
 
-      const { data: modBookRows, error: modBookErr } = await moderator.client.rpc('search_books_json', {
-        p_filters: {
+      const modBookRows = await assertSearchRpcParity(
+        moderator.client,
+        'search_books',
+        'search_books_json',
+        {
           search_term: marker,
           source_language: 'fr',
           verified_only: false,
         },
-      });
-      assert.equal(modBookErr, null, `Moderator search_books_json failed: ${modBookErr?.message}`);
+        'Moderator search_books unverified visibility',
+      );
       assert.deepEqual(
-        (modBookRows || []).map((b) => b.book_id).sort(),
+        modBookRows.map((b) => b.book_id).sort(),
         [...expectedVerifiedBookIds, bookUnverified.id].sort(),
         'Moderator search_books_json with verified_only=false must include unverified books',
       );
 
-      const { data: legacyBookRows, error: legacyBookErr } = await guest.rpc('search_books', {
-        search_term: marker,
-        collection_only: true,
-      });
-      assert.equal(legacyBookErr, null, `Legacy search_books wrapper failed: ${legacyBookErr?.message}`);
-      assert.deepEqual((legacyBookRows || []).map((b) => b.book_id), [bookVerified.id]);
+      const collectionBookRows = await assertSearchRpcParity(
+        guest,
+        'search_books',
+        'search_books_json',
+        {
+          search_term: marker,
+          collection_only: true,
+          search_scope: 'title',
+        },
+        'Guest search_books collection_only + title scope',
+      );
+      assert.deepEqual(collectionBookRows.map((b) => b.book_id), [bookVerified.id]);
 
-      // 17c. search_productions_json + legacy search_productions: city/director filters, nested productions, visibility & can_edit flags
-      const { data: guestProdRows, error: guestProdErr } = await guest.rpc('search_productions_json', {
-        p_filters: {
+      // 17c. search_productions_json + legacy search_productions: city/director filters, nested productions, visibility, can_edit & parity
+      const guestProdRows = await assertSearchRpcParity(
+        guest,
+        'search_productions',
+        'search_productions_json',
+        {
           search_term: marker,
           city_filter: 'شیراز',
           director_filter: `کارگردان شیراز ${marker}`,
         },
-      });
-      assert.equal(guestProdErr, null, `Guest search_productions_json failed: ${guestProdErr?.message}`);
+        'Guest search_productions city + director',
+      );
       assert.deepEqual(
-        (guestProdRows || []).map((r) => r.edition_id),
+        guestProdRows.map((r) => r.edition_id),
         [edStagedVisible.id],
         'Guest search_productions_json must return visible staged play matching city & director, excluding auto-hidden play',
       );
@@ -1886,29 +1958,38 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
       );
       assert.equal(guestProdRows[0].productions[0].can_edit, false);
 
-      // Owner gets can_edit_play=true and nested can_edit=true; contributor gets false
-      const { data: ownerProdRows, error: ownerProdErr } = await owner.client.rpc('search_productions_json', {
-        p_filters: { search_term: marker },
-      });
-      assert.equal(ownerProdErr, null);
-      assert.deepEqual((ownerProdRows || []).map((r) => r.edition_id), [edStagedVisible.id]);
+      // Owner gets can_edit_play=true and nested can_edit=true; contributor gets false (with exact parity)
+      const ownerProdRows = await assertSearchRpcParity(
+        owner.client,
+        'search_productions',
+        'search_productions_json',
+        { search_term: marker },
+        'Owner search_productions edit capabilities',
+      );
+      assert.deepEqual(ownerProdRows.map((r) => r.edition_id), [edStagedVisible.id]);
       assert.equal(ownerProdRows[0].can_edit_play, true, 'Owner must get can_edit_play=true on unverified staged play');
       assert.equal(ownerProdRows[0].productions[0].can_edit, true, 'Owner must get can_edit=true on own unverified production');
 
-      const { data: contribProdRows, error: contribProdErr } = await contributor.client.rpc('search_productions_json', {
-        p_filters: { search_term: marker },
-      });
-      assert.equal(contribProdErr, null);
+      const contribProdRows = await assertSearchRpcParity(
+        contributor.client,
+        'search_productions',
+        'search_productions_json',
+        { search_term: marker },
+        'Contributor search_productions edit capabilities',
+      );
       assert.equal(contribProdRows[0].can_edit_play, false, 'Non-owner contributor must get can_edit_play=false');
       assert.equal(contribProdRows[0].productions[0].can_edit, false);
 
       // Moderator sees both visible and auto-hidden staged plays AND auto-hidden nested productions
-      const { data: modProdRows, error: modProdErr } = await moderator.client.rpc('search_productions_json', {
-        p_filters: { search_term: marker, verified_only: false },
-      });
-      assert.equal(modProdErr, null);
+      const modProdRows = await assertSearchRpcParity(
+        moderator.client,
+        'search_productions',
+        'search_productions_json',
+        { search_term: marker, verified_only: false },
+        'Moderator search_productions auto-hidden visibility',
+      );
       assert.deepEqual(
-        (modProdRows || []).map((r) => r.edition_id).sort(),
+        modProdRows.map((r) => r.edition_id).sort(),
         [edStagedVisible.id, edStagedHidden.id].sort(),
         'Moderator must see both visible and auto-hidden staged plays',
       );
@@ -1919,30 +2000,69 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
         [prodVisible.id, prodHidden.id].sort(),
       );
 
-      // Legacy search_productions wrapper parity
-      const { data: legacyProdRows, error: legacyProdErr } = await guest.rpc('search_productions', {
-        search_term: marker,
-        city_filter: 'شیراز',
-      });
-      assert.equal(legacyProdErr, null, `Legacy search_productions wrapper failed: ${legacyProdErr?.message}`);
-      assert.deepEqual((legacyProdRows || []).map((r) => r.edition_id), [edStagedVisible.id]);
-
       // 17d. Internal refactored helper functions MUST NOT be executable by anon or authenticated
+      const internalHelperCalls = [
+        ['_search_normalize_text_array', { p_items: ['تست'] }],
+        ['_search_parse_term', { p_raw_term: 'تست' }],
+        ['_search_parse_common_filters', { p_filters: {} }],
+        [
+          '_search_is_edition_visible',
+          {
+            p_is_mod: false,
+            p_verified_only: false,
+            p_is_verified: true,
+            p_publication_status: 'published',
+            p_submitted_by: null,
+            p_is_auto_hidden: false,
+          },
+        ],
+        [
+          '_search_matches_cast_duration',
+          {
+            p_cast_total: 2,
+            p_duration_minutes: 60,
+            p_cast_age_groups: [],
+            p_cast_min: null,
+            p_cast_max: null,
+            p_duration_min: null,
+            p_duration_max: null,
+            p_age_groups: [],
+          },
+        ],
+        [
+          '_search_matches_production_text',
+          {
+            p_edition_id: verifiedEdition.id,
+            p_is_mod: false,
+            p_search_pattern: '%تست%',
+            p_key_pattern: '%تست%',
+            p_compact_key: 'تست',
+            p_compact_key_pattern: '%تست%',
+            p_include_extended_fields: false,
+          },
+        ],
+        ['_approve_new_edition_submission', { p_payload: {} }],
+        [
+          '_approve_edition_field_edit',
+          {
+            p_edition_id: verifiedEdition.id,
+            p_work_id: sharedWork.id,
+            p_submission_type: 'edit_edition',
+            p_payload: {},
+            p_reviewer_id: owner.userId,
+          },
+        ],
+      ];
+
       for (const client of [guest, contributor.client]) {
-        const { error: normErr } = await client.rpc('_search_normalize_text_array', { p_items: ['تست'] });
-        assert.notEqual(normErr, null, 'Internal _search_normalize_text_array must not be callable by anon/authenticated');
-
-        const { error: approveNewErr } = await client.rpc('_approve_new_edition_submission', { p_payload: {} });
-        assert.notEqual(approveNewErr, null, 'Internal _approve_new_edition_submission must not be callable by anon/authenticated');
-
-        const { error: approveEditErr } = await client.rpc('_approve_edition_field_edit', {
-          p_edition_id: verifiedEdition.id,
-          p_work_id: sharedWork.id,
-          p_submission_type: 'edit_edition',
-          p_payload: {},
-          p_reviewer_id: owner.userId,
-        });
-        assert.notEqual(approveEditErr, null, 'Internal _approve_edition_field_edit must not be callable by anon/authenticated');
+        for (const [fnName, fnArgs] of internalHelperCalls) {
+          const { error: helperErr } = await client.rpc(fnName, fnArgs);
+          assert.notEqual(
+            helperErr,
+            null,
+            `Internal ${fnName} must not be callable by anon/authenticated`,
+          );
+        }
       }
     } finally {
       if (workStagedId) {

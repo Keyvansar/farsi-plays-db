@@ -137,55 +137,110 @@ function parseArgs(argv) {
 export const KNOWN_PRODUCTION_PROJECT_REF = 'fznjnpbomymaufuskeyt';
 
 /**
- * Resolve the currently linked Supabase project ref (if any) from
- * `supabase/.temp/project-ref` or environment variables.
+ * Inspect all configured Supabase project-ref signals without silently hiding
+ * disagreements between `supabase/.temp/project-ref` (used by `--linked`) and
+ * environment variables.
+ */
+export function inspectTargetProjectRefs(cwd = process.cwd(), env = process.env) {
+  const refPath = path.resolve(cwd, 'supabase', '.temp', 'project-ref');
+  const fileRef = fs.existsSync(refPath) ? fs.readFileSync(refPath, 'utf8').trim() : '';
+  const envRef = String(env.SUPABASE_PROJECT_REF || '').trim();
+  const supaUrl = String(env.VITE_SUPABASE_URL || env.SUPABASE_URL || '').trim();
+  const match = supaUrl.match(/^https:\/\/([a-z0-9]{10,})\.supabase\.co\b/i);
+  const urlRef = match ? match[1] : '';
+  return { fileRef, envRef, urlRef };
+}
+
+/**
+ * Resolve the currently linked Supabase project ref.
+ *
+ * `supabase/.temp/project-ref` is authoritative because `supabase db query --linked`
+ * executes exclusively against the CLI-linked project. If `SUPABASE_PROJECT_REF` or
+ * `VITE_SUPABASE_URL`/`SUPABASE_URL` is also set and disagrees with the linked file
+ * (or with each other), this function aborts loudly instead of silently trusting one.
  */
 export function detectLinkedProjectRef(cwd = process.cwd(), env = process.env) {
-  const fromEnv = (env.SUPABASE_PROJECT_REF || '').trim();
-  if (fromEnv) return fromEnv;
+  const { fileRef, envRef, urlRef } = inspectTargetProjectRefs(cwd, env);
 
-  const refPath = path.resolve(cwd, 'supabase', '.temp', 'project-ref');
-  if (fs.existsSync(refPath)) {
-    const ref = fs.readFileSync(refPath, 'utf8').trim();
-    if (ref) return ref;
+  if (fileRef) {
+    if (envRef && envRef !== fileRef) {
+      throw new Error(
+        `Project ref mismatch: SUPABASE_PROJECT_REF ("${envRef}") disagrees with authoritative ` +
+          `supabase/.temp/project-ref ("${fileRef}"). Clear the stale env var or re-link the intended project.`,
+      );
+    }
+    if (urlRef && urlRef !== fileRef) {
+      throw new Error(
+        `Project ref mismatch: SUPABASE_URL/VITE_SUPABASE_URL ("${urlRef}") disagrees with authoritative ` +
+          `supabase/.temp/project-ref ("${fileRef}"). Align your env and linked project before continuing.`,
+      );
+    }
+    return fileRef;
   }
 
-  const supaUrl = (env.VITE_SUPABASE_URL || env.SUPABASE_URL || '').trim();
-  const match = supaUrl.match(/^https:\/\/([a-z0-9]{10,})\.supabase\.co\b/i);
-  return match ? match[1] : '';
+  if (envRef && urlRef && envRef !== urlRef) {
+    throw new Error(
+      `Project ref mismatch: SUPABASE_PROJECT_REF ("${envRef}") disagrees with ` +
+        `SUPABASE_URL/VITE_SUPABASE_URL ("${urlRef}").`,
+    );
+  }
+
+  return envRef || urlRef || '';
 }
 
 /**
  * Safety rail (fail-closed): blocks `--apply` writes when:
- *   1. The target Supabase project ref cannot be verified (fail-closed instead of
- *      silently proceeding against an unknown linked database), OR
- *   2. The detected project ref matches the live production project.
- *
- * Pass `--allow-production` (or `ALLOW_PRODUCTION_WRITES=true`) only after
- * human review of the `--dry-run` report. Automated agents should target
- * explicitly identified local/staging databases only.
+ *   1. `SUPABASE_PROJECT_REF` or `SUPABASE_URL`/`VITE_SUPABASE_URL` disagrees with the
+ *      authoritative linked project ref (`supabase/.temp/project-ref`) — always aborts.
+ *   2. The authoritative linked project ref (`supabase/.temp/project-ref`) is missing
+ *      or empty (cannot verify which database `supabase db query --linked` targets).
+ *   3. The linked project ref matches the live production project without explicit
+ *      `--allow-production` or `ALLOW_PRODUCTION_WRITES=true`.
  */
 export function assertSafeApplyTarget({
   allowProduction = false,
-  linkedRef = detectLinkedProjectRef(),
+  linkedRef,
   productionRef = (process.env.PRODUCTION_SUPABASE_REF || KNOWN_PRODUCTION_PROJECT_REF).trim(),
+  cwd = process.cwd(),
   env = process.env,
 } = {}) {
-  const envConfirmed = String(env.ALLOW_PRODUCTION_WRITES || '').toLowerCase() === 'true';
-  if (allowProduction || envConfirmed) return;
+  const { fileRef, envRef, urlRef } = inspectTargetProjectRefs(cwd, env);
+  const usingExplicitRef = linkedRef !== undefined;
+  const authoritativeRef = usingExplicitRef ? String(linkedRef || '').trim() : fileRef;
 
-  const cleanRef = String(linkedRef || '').trim();
-  if (!cleanRef) {
+  if (authoritativeRef) {
+    if (envRef && envRef !== authoritativeRef) {
+      throw new Error(
+        `Refusing to --apply due to project ref mismatch: SUPABASE_PROJECT_REF ("${envRef}") ` +
+          `disagrees with authoritative linked project ("${authoritativeRef}").`,
+      );
+    }
+    if (urlRef && urlRef !== authoritativeRef) {
+      throw new Error(
+        `Refusing to --apply due to project ref mismatch: SUPABASE_URL/VITE_SUPABASE_URL ("${urlRef}") ` +
+          `disagrees with authoritative linked project ("${authoritativeRef}").`,
+      );
+    }
+  }
+
+  const envConfirmed = String(env.ALLOW_PRODUCTION_WRITES || '').toLowerCase() === 'true';
+
+  if (!authoritativeRef) {
+    if (usingExplicitRef && (allowProduction || envConfirmed)) return;
+    const hint = usingExplicitRef
+      ? 'neither supabase/.temp/project-ref nor an explicit target ref was verified'
+      : 'supabase/.temp/project-ref is missing or empty (supabase db query --linked requires an explicitly linked project)';
     throw new Error(
-      'Refusing to --apply because the target Supabase project ref could not be verified ' +
-        '(neither SUPABASE_PROJECT_REF, supabase/.temp/project-ref, nor SUPABASE_URL was detected). ' +
-        'Link a staging/local project explicitly or pass --allow-production after reviewing the dry-run report.',
+      `Refusing to --apply because the target Supabase project ref could not be verified (${hint}). ` +
+        'Run `supabase link --project-ref <ref>` for your intended staging/local project before applying.',
     );
   }
 
-  if (productionRef && cleanRef === productionRef) {
+  if (allowProduction || envConfirmed) return;
+
+  if (productionRef && authoritativeRef === productionRef) {
     throw new Error(
-      `Refusing to --apply against production Supabase project "${cleanRef}" without explicit confirmation. ` +
+      `Refusing to --apply against production Supabase project "${authoritativeRef}" without explicit confirmation. ` +
         `Target a staging/local DB or pass --allow-production (or ALLOW_PRODUCTION_WRITES=true) after reviewing the dry-run report.`,
     );
   }

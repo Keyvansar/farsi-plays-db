@@ -5,14 +5,18 @@
  * Verifies that a restored scratch/staging Supabase database has:
  *   1. All core catalog tables readable via PostgREST with expected non-empty counts
  *   2. Working `get_catalog_stats` and `search_editions_json` RPCs
- *   3. Real RLS verification on private tables (`pending_submissions`,
+ *   3. Real RLS verification on ALL private tables (`pending_submissions`,
  *      `user_library_entries`, `person_contact_requests`):
- *        - Distinguishes genuine Postgres/PostgREST permission denials (`42501`)
- *          from unexpected query/schema/network errors (which FAIL the check).
+ *        - Distinguishes genuine PostgreSQL privilege/RLS denials (`42501`)
+ *          from JWT/authentication failures (`PGRST301`) and unexpected DB/network
+ *          errors (both of which FAIL verification).
  *        - When `RESTORE_TARGET_SERVICE_ROLE_KEY` is provided (recommended),
- *          verifies non-empty private rows via privileged client AND inserts/
- *          cleans up a known private sentinel row in `pending_submissions` to
- *          prove the row exists privately yet is completely invisible to `anon`.
+ *          verifies non-empty private rows via privileged client AND seeds/cleans
+ *          temporary sentinel rows for any empty private table so every checked
+ *          table is proven to hold real private data that `anon` cannot read.
+ *        - With `--require-rls-proof`, EVERY private table must have verified
+ *          privileged rows (> 0) and zero anonymous leakage; empty or unprovable
+ *          tables FAIL the check rather than downgrading to warnings.
  *        - Verifies the `script-samples` Storage bucket exists with `public=false`.
  *
  * Usage:
@@ -23,6 +27,7 @@
  */
 
 import { createClient } from '@supabase/supabase-js';
+import crypto from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
 export const CORE_TABLES = [
@@ -41,13 +46,20 @@ export const PRIVATE_TABLES = [
   'person_contact_requests',
 ];
 
+/**
+ * Returns true ONLY for explicit PostgreSQL privilege / RLS denials (`42501`).
+ * PostgREST authentication/JWT errors such as `PGRST301` ("JWT invalid") are
+ * explicitly NOT permission denials and must fail verification.
+ */
 export function isExplicitRlsOrPermissionError(error) {
   if (!error) return false;
   const code = String(error.code || '').toUpperCase();
   const msg = String(error.message || '');
+  if (code === 'PGRST301' || /\b(?:jwt|jws|unauthorized|invalid token)\b/i.test(msg)) {
+    return false;
+  }
   return (
     code === '42501' ||
-    code === 'PGRST301' ||
     /permission denied|row-level security|insufficient_privilege/i.test(msg)
   );
 }
@@ -75,6 +87,16 @@ export function parseCliArgs(argv) {
     }
   }
   return { help: false, minEditions, jsonOnly, requireRlsProof };
+}
+
+async function queryPrivilegedCount(adminClient, table) {
+  const { count, error } = await adminClient
+    .from(table)
+    .select('*', { count: 'exact', head: true });
+  if (error) {
+    return { count: null, error };
+  }
+  return { count: typeof count === 'number' ? count : 0, error: null };
 }
 
 /**
@@ -140,15 +162,36 @@ export async function verifyRestoredDatabase(anonClient, options = {}) {
     }
   }
 
-  // Verify RLS on private tables using known sentinel data + strict error distinction
+  // Verify RLS on EVERY private table using known sentinel data + strict error distinction
   const rlsChecks = {};
-  let sentinelId = null;
+  const seededRows = []; // Array of { table, id }
+  const createdAuthUserIds = [];
+
+  const ensureEphemeralAuthUsers = async (neededCount) => {
+    if (!adminClient?.auth?.admin?.createUser) return [];
+    while (createdAuthUserIds.length < neededCount) {
+      const suffix = crypto.randomBytes(6).toString('hex');
+      const { data: userData, error: userErr } = await adminClient.auth.admin.createUser({
+        email: `restore-drill-sentinel-${createdAuthUserIds.length + 1}-${suffix}@example.invalid`,
+        password: `Drill-${crypto.randomBytes(16).toString('hex')}!`,
+        email_confirm: true,
+      });
+      if (userErr || !userData?.user?.id) {
+        failures.push(
+          `Failed creating ephemeral auth user for private-table RLS sentinel: ${userErr?.message || 'missing user id'}`,
+        );
+        return [];
+      }
+      createdAuthUserIds.push(userData.user.id);
+    }
+    return createdAuthUserIds.slice(0, neededCount);
+  };
 
   try {
     if (adminClient) {
-      // Seed a known private sentinel row in pending_submissions so RLS proof
-      // never passes trivially on an empty table.
-      const { data: inserted, error: seedErr } = await adminClient
+      // 1. Always seed a known sentinel row in pending_submissions so RLS proof
+      //    verifies active privileged write/readback + anonymous invisibility.
+      const { data: insertedPending, error: seedPendingErr } = await adminClient
         .from('pending_submissions')
         .insert({
           action_type: 'new_submission',
@@ -160,21 +203,93 @@ export async function verifyRestoredDatabase(anonClient, options = {}) {
         .select('id')
         .single();
 
-      if (seedErr || !inserted?.id) {
+      if (seedPendingErr || !insertedPending?.id) {
         failures.push(
-          `Failed seeding private RLS sentinel row via service_role: ${seedErr?.message || 'missing id'}`,
+          `Failed seeding private RLS sentinel row in "pending_submissions": ${seedPendingErr?.message || 'missing id'}`,
         );
       } else {
-        sentinelId = inserted.id;
-        // Confirm privileged client can actually read back the sentinel row
+        seededRows.push({ table: 'pending_submissions', id: insertedPending.id });
         const { data: privSentinel, error: privReadErr } = await adminClient
           .from('pending_submissions')
           .select('id')
-          .eq('id', sentinelId);
+          .eq('id', insertedPending.id);
         if (privReadErr || !Array.isArray(privSentinel) || privSentinel.length !== 1) {
           failures.push(
-            `Privileged verification failed to read back private sentinel row: ${privReadErr?.message || 'not found'}`,
+            `Privileged verification failed to read back "pending_submissions" sentinel row: ${privReadErr?.message || 'not found'}`,
           );
+        }
+      }
+
+      // 2. Check existing counts on user_library_entries and person_contact_requests;
+      //    when either is empty and auth.admin is available, seed ephemeral sentinel rows
+      //    so strict RLS proof covers every private table without skipping empty ones.
+      const libPre = await queryPrivilegedCount(adminClient, 'user_library_entries');
+      const contactPre = await queryPrivilegedCount(adminClient, 'person_contact_requests');
+
+      const needsLibSentinel = libPre.error === null && libPre.count === 0;
+      const needsContactSentinel = contactPre.error === null && contactPre.count === 0;
+
+      if ((needsLibSentinel || needsContactSentinel) && adminClient.auth?.admin?.createUser) {
+        const users = await ensureEphemeralAuthUsers(needsContactSentinel ? 2 : 1);
+
+        if (needsLibSentinel && users.length >= 1) {
+          const { data: sampleEds, error: edErr } = await adminClient
+            .from('farsi_editions')
+            .select('id')
+            .limit(1);
+          const sampleEditionId = Array.isArray(sampleEds) ? sampleEds[0]?.id : null;
+          if (edErr || !sampleEditionId) {
+            if (requireRlsProof) {
+              failures.push(
+                `Cannot seed "user_library_entries" sentinel because no farsi_editions row was readable: ${edErr?.message || 'empty'}`,
+              );
+            }
+          } else {
+            const { data: insertedLib, error: seedLibErr } = await adminClient
+              .from('user_library_entries')
+              .insert({
+                user_id: users[0],
+                edition_id: sampleEditionId,
+                reading_status: 'read',
+                is_owned: true,
+                personal_note: 'یادداشت آزمایشی بازیابی بکاپ',
+              })
+              .select('id')
+              .single();
+
+            if (seedLibErr || !insertedLib?.id) {
+              failures.push(
+                `Failed seeding private RLS sentinel row in "user_library_entries": ${seedLibErr?.message || 'missing id'}`,
+              );
+            } else {
+              seededRows.push({ table: 'user_library_entries', id: insertedLib.id });
+            }
+          }
+        }
+
+        if (needsContactSentinel && users.length >= 2) {
+          const { data: insertedContact, error: seedContactErr } = await adminClient
+            .from('person_contact_requests')
+            .insert({
+              requester_user_id: users[0],
+              target_user_id: users[1],
+              person_name: 'نویسنده آزمایشی بکاپ',
+              person_name_norm: 'نویسنده آزمایشی بکاپ',
+              person_role: 'playwright',
+              subject_type: 'read_script',
+              requester_name: 'کاربر آزمایشی بکاپ',
+              message: 'پیام آزمایشی برای راستی‌آزمایی امنیت بازیابی بکاپ.',
+            })
+            .select('id')
+            .single();
+
+          if (seedContactErr || !insertedContact?.id) {
+            failures.push(
+              `Failed seeding private RLS sentinel row in "person_contact_requests": ${seedContactErr?.message || 'missing id'}`,
+            );
+          } else {
+            seededRows.push({ table: 'person_contact_requests', id: insertedContact.id });
+          }
         }
       }
     } else if (requireRlsProof) {
@@ -190,13 +305,11 @@ export async function verifyRestoredDatabase(anonClient, options = {}) {
     for (const privateTable of PRIVATE_TABLES) {
       let privilegedCount = null;
       if (adminClient) {
-        const { count, error: countErr } = await adminClient
-          .from(privateTable)
-          .select('*', { count: 'exact', head: true });
+        const { count, error: countErr } = await queryPrivilegedCount(adminClient, privateTable);
         if (countErr) {
           failures.push(`Privileged count on "${privateTable}" failed: ${countErr.message}`);
         } else {
-          privilegedCount = typeof count === 'number' ? count : 0;
+          privilegedCount = count;
         }
       }
 
@@ -207,14 +320,21 @@ export async function verifyRestoredDatabase(anonClient, options = {}) {
 
       if (anonErr) {
         if (isExplicitRlsOrPermissionError(anonErr)) {
-          rlsChecks[privateTable] =
-            privilegedCount !== null && privilegedCount > 0
-              ? `verified_permission_denied (privileged_rows=${privilegedCount})`
-              : 'permission_denied';
+          if (requireRlsProof && (privilegedCount === null || privilegedCount < 1)) {
+            rlsChecks[privateTable] = 'UNPROVEN_EMPTY_TABLE (permission_denied_with_0_rows)';
+            failures.push(
+              `Cannot prove RLS on "${privateTable}" because it has 0 privileged rows (--require-rls-proof requires known private records in every checked table).`,
+            );
+          } else {
+            rlsChecks[privateTable] =
+              privilegedCount !== null && privilegedCount > 0
+                ? `verified_permission_denied (privileged_rows=${privilegedCount})`
+                : 'permission_denied';
+          }
         } else {
-          rlsChecks[privateTable] = `QUERY_ERROR (${anonErr.message})`;
+          rlsChecks[privateTable] = `AUTH_OR_QUERY_ERROR (${anonErr.code || 'ERR'}: ${anonErr.message})`;
           failures.push(
-            `Unexpected query error while checking anonymous access to "${privateTable}" (not an RLS denial): ${anonErr.message}`,
+            `Unexpected authentication or query error while checking anonymous access to "${privateTable}" (not an RLS denial): [${anonErr.code || 'ERR'}] ${anonErr.message}`,
           );
         }
         continue;
@@ -230,16 +350,29 @@ export async function verifyRestoredDatabase(anonClient, options = {}) {
         rlsChecks[privateTable] = `verified_blocked (privileged_rows=${privilegedCount})`;
       } else if (adminClient) {
         rlsChecks[privateTable] = 'unverified_empty_table (privileged_rows=0)';
-        warnings.push(
-          `Private table "${privateTable}" has 0 rows in the restored DB; seed a private test record or run tests/db/rls-authorization.test.mjs for full proof.`,
-        );
+        if (requireRlsProof) {
+          failures.push(
+            `Cannot prove RLS on "${privateTable}" because it has 0 privileged rows (--require-rls-proof requires known private records in every checked table).`,
+          );
+        } else {
+          warnings.push(
+            `Private table "${privateTable}" has 0 rows in the restored DB; seed a private test record or run tests/db/rls-authorization.test.mjs for full proof.`,
+          );
+        }
       } else {
         rlsChecks[privateTable] = 'unverified_no_service_key (anon_rows=0)';
       }
     }
   } finally {
-    if (adminClient && sentinelId) {
-      await adminClient.from('pending_submissions').delete().eq('id', sentinelId).catch(() => {});
+    if (adminClient) {
+      for (const row of seededRows.reverse()) {
+        await adminClient.from(row.table).delete().eq('id', row.id).catch(() => {});
+      }
+      if (adminClient.auth?.admin?.deleteUser) {
+        for (const uid of createdAuthUserIds) {
+          await adminClient.auth.admin.deleteUser(uid).catch(() => {});
+        }
+      }
     }
   }
 

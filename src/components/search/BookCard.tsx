@@ -196,7 +196,7 @@ function BookCard({
                     e.stopPropagation();
                     setExpandedPlayId((prev) => (prev === p.edition_id ? null : p.edition_id));
                   }}
-                  className={`min-h-[38px] sm:min-h-[34px] max-w-full px-3 py-1.5 sm:py-1 rounded-lg text-xs font-medium border transition-colors duration-150 cursor-pointer text-start ${
+                  className={`min-h-[40px] sm:min-h-[36px] max-w-full px-3 py-1.5 sm:py-1 rounded-lg text-xs font-medium border transition-colors duration-150 cursor-pointer text-start ${
                     isSelected
                       ? 'bg-accent text-accent-fg border-accent font-semibold'
                       : 'bg-canvas text-ink border-border hover:border-accent/50 hover:text-accent'
@@ -215,7 +215,7 @@ function BookCard({
                   e.stopPropagation();
                   setShowAllChips(true);
                 }}
-                className="min-h-[38px] sm:min-h-[34px] px-2.5 py-1 text-xs font-semibold text-accent hover:underline cursor-pointer"
+                className="min-h-[40px] sm:min-h-[36px] px-2.5 py-1 text-xs font-semibold text-accent hover:underline cursor-pointer"
               >
                 +{formatPersianNumber(hiddenCount)} نمایشنامهٔ دیگر
               </button>
@@ -226,7 +226,7 @@ function BookCard({
                   e.stopPropagation();
                   setShowAllChips(false);
                 }}
-                className="min-h-[38px] sm:min-h-[34px] px-2.5 py-1 text-xs font-semibold text-ink-muted hover:text-accent cursor-pointer"
+                className="min-h-[40px] sm:min-h-[36px] px-2.5 py-1 text-xs font-semibold text-ink-muted hover:text-accent cursor-pointer"
               >
                 نمایش کمتر
               </button>
