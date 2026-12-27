@@ -1,11 +1,12 @@
 // ===== IMPORTS & DEPENDENCIES =====
-import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
 import type { User as SupabaseUser } from '@supabase/supabase-js';
 import { supabase, initializationError } from './lib/supabase';
 import { clearAuthDependentQueries } from './utils/cacheInvalidation';
+import { resolveSafeRedirectTarget } from './utils/authRedirect';
 import { applyTheme, getPreferredTheme, subscribeToSystemTheme, syncThemeColorMeta } from './utils/theme';
 import { installResponsivePlaceholders } from './utils/responsivePlaceholders';
 import { useUserRole } from './hooks/useUserRole';
@@ -62,6 +63,11 @@ function AppContent() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [quickSearchOpen, setQuickSearchOpen] = useState(false);
+  const pathnameRef = useRef(location.pathname);
+
+  useEffect(() => {
+    pathnameRef.current = location.pathname;
+  }, [location.pathname]);
 
   // ===== LIFECYCLE & AUTHENTICATION =====
   useEffect(() => {
@@ -90,13 +96,14 @@ function AppContent() {
       } else if (event === 'TOKEN_REFRESHED') {
         void queryClient.invalidateQueries({ queryKey: ['user_role'] });
       }
+      const currentPath = pathnameRef.current;
       if (
         !session?.user &&
-        (window.location.pathname === '/moderate' ||
-          window.location.pathname === '/admin' ||
-          window.location.pathname === '/account' ||
-          window.location.pathname === '/library' ||
-          window.location.pathname === '/first-print-review')
+        (currentPath === '/moderate' ||
+          currentPath === '/admin' ||
+          currentPath === '/account' ||
+          currentPath === '/library' ||
+          currentPath === '/first-print-review')
       ) {
         navigate('/');
       }
@@ -243,7 +250,7 @@ function AppContent() {
                 ) : user ? (
                   <ErrorBoundary boundaryName="LibraryPageView" resetKeys={[location.pathname, location.search]}><LibraryPageView user={user} /></ErrorBoundary>
                 ) : (
-                  <Navigate to="/login" replace />
+                  <Navigate to="/login" state={{ from: location }} replace />
                 )
               }
             />
@@ -259,7 +266,7 @@ function AppContent() {
                 ) : user ? (
                   <ErrorBoundary boundaryName="AccountView" resetKeys={[location.pathname, location.search]}><AccountView user={user} onThemeApplied={setTheme} /></ErrorBoundary>
                 ) : (
-                  <Navigate to="/" replace />
+                  <Navigate to="/login" state={{ from: location }} replace />
                 )
               }
             />
@@ -281,7 +288,11 @@ function AppContent() {
             <Route
               path="/login"
               element={
-                user ? <Navigate to="/" replace /> : <ErrorBoundary boundaryName="LoginForm" resetKeys={[location.pathname, location.search]}><LoginForm /></ErrorBoundary>
+                user ? (
+                  <Navigate to={resolveSafeRedirectTarget(location.state, location.search, '/')} replace />
+                ) : (
+                  <ErrorBoundary boundaryName="LoginForm" resetKeys={[location.pathname, location.search]}><LoginForm /></ErrorBoundary>
+                )
               }
             />
             <Route

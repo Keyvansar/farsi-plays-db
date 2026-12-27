@@ -251,7 +251,70 @@ function sqlLiteral(value) {
 }
 
 const AUTHOR_VERIFIED_STATES = new Set(['author_verified', 'author_text_verified']);
-const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
+const ISO_DATE_PARTS_RE =
+  /^(\d{4})-(\d{2})-(\d{2})(?:([T ])(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(Z|([+-])(\d{2}):?(\d{2}))?)?$/;
+
+function isLeapYear(year) {
+  return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+}
+
+function daysInGregorianMonth(year, month) {
+  if (month === 2) return isLeapYear(year) ? 29 : 28;
+  if (month === 4 || month === 6 || month === 9 || month === 11) return 30;
+  return 31;
+}
+
+/**
+ * Strictly validates an ISO-8601 calendar date (`YYYY-MM-DD`) or date-time
+ * (`YYYY-MM-DD[T ]HH:MM[:SS[.fff]][Z|±HH:MM]`) against real Gregorian calendar
+ * bounds, clock bounds (00..23, 00..59, 00..59), and real timezone offset bounds
+ * (-12:00..+14:00, minutes 00..59).
+ */
+export function parseIsoDateOrDateTime(value) {
+  if (typeof value !== 'string') return null;
+  const raw = value.trim();
+  const match = ISO_DATE_PARTS_RE.exec(raw);
+  if (!match) return null;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (year < 1900 || year > 2100) return null;
+  if (month < 1 || month > 12) return null;
+  if (day < 1 || day > daysInGregorianMonth(year, month)) return null;
+
+  const hasTime = match[4] !== undefined;
+  if (!hasTime) {
+    const iso = `${match[1]}-${match[2]}-${match[3]}T00:00:00Z`;
+    return Number.isFinite(Date.parse(iso)) ? { raw, iso } : null;
+  }
+
+  const hour = Number(match[5]);
+  const minute = Number(match[6]);
+  const second = match[7] !== undefined ? Number(match[7]) : 0;
+  if (hour < 0 || hour > 23) return null;
+  if (minute < 0 || minute > 59) return null;
+  if (second < 0 || second > 59) return null;
+
+  let tzNormalized = 'Z';
+  const tzFull = match[9];
+  if (tzFull && tzFull !== 'Z') {
+    const tzSign = match[10];
+    const tzHour = Number(match[11]);
+    const tzMinute = Number(match[12]);
+    if (tzMinute < 0 || tzMinute > 59) return null;
+    const totalOffsetMinutes = (tzSign === '-' ? -1 : 1) * (tzHour * 60 + tzMinute);
+    if (totalOffsetMinutes < -12 * 60 || totalOffsetMinutes > 14 * 60) return null;
+    tzNormalized = `${tzSign}${match[11]}:${match[12]}`;
+  }
+
+  const secPart = match[7] !== undefined ? match[7] : '00';
+  const fracPart = match[8] !== undefined ? `.${match[8]}` : '';
+  const iso = `${match[1]}-${match[2]}-${match[3]}T${match[5]}:${match[6]}:${secPart}${fracPart}${tzNormalized}`;
+
+  if (!Number.isFinite(Date.parse(iso))) return null;
+  return { raw, iso };
+}
 
 function sanitizeSqlComment(value, maxLen = 160) {
   return String(value ?? '')
@@ -267,13 +330,67 @@ function sanitizeSqlComment(value, maxLen = 160) {
  */
 export function validateManualReview(review) {
   if (!review || typeof review !== 'object' || Array.isArray(review)) return null;
-  const reviewer = sanitizeSqlComment(review.reviewer, 80);
-  const reviewed_at = sanitizeSqlComment(review.reviewed_at, 40);
-  const reason = sanitizeSqlComment(review.reason, 200);
+  const reviewer = sanitizeSqlComment(review.reviewer, 120);
+  const reason = sanitizeSqlComment(review.reason, 500);
   if (reviewer.length < 2) return null;
-  if (!ISO_DATE_RE.test(reviewed_at)) return null;
   if (reason.length < 5) return null;
-  return { reviewer, reviewed_at, reason };
+
+  const rawDate = typeof review.reviewed_at === 'string' ? review.reviewed_at.trim() : '';
+  const parsedDate = parseIsoDateOrDateTime(rawDate);
+  if (!parsedDate) return null;
+
+  let reviewer_user_id = null;
+  if (
+    review.reviewer_user_id !== undefined &&
+    review.reviewer_user_id !== null &&
+    String(review.reviewer_user_id).trim() !== ''
+  ) {
+    const candidateUid = String(review.reviewer_user_id).trim();
+    if (!UUID_REGEX.test(candidateUid)) return null;
+    reviewer_user_id = candidateUid;
+  }
+
+  let source_url = null;
+  if (
+    review.source_url !== undefined &&
+    review.source_url !== null &&
+    String(review.source_url).trim() !== ''
+  ) {
+    const candidateUrl = String(review.source_url).trim();
+    if (candidateUrl.length > 1000 || !HTTP_URL_REGEX.test(candidateUrl)) return null;
+    source_url = candidateUrl;
+  }
+
+  return {
+    reviewer,
+    reviewer_user_id,
+    reviewed_at: parsedDate.raw,
+    reviewed_at_iso: parsedDate.iso,
+    reason,
+    source_url,
+  };
+}
+
+/**
+ * Builds an idempotent INSERT statement persisting a manual enrichment review
+ * decision into the append-only `public.enrichment_manual_reviews` audit table.
+ */
+export function buildManualReviewAuditInsertSql({
+  workId,
+  phase,
+  verification = null,
+  review,
+  fallbackSourceUrl = null,
+}) {
+  const resolvedSourceUrl =
+    review.source_url ||
+    (typeof fallbackSourceUrl === 'string' &&
+    fallbackSourceUrl.length <= 1000 &&
+    HTTP_URL_REGEX.test(fallbackSourceUrl)
+      ? fallbackSourceUrl
+      : null);
+
+  return `INSERT INTO public.enrichment_manual_reviews (work_id, phase, verification, reviewer, reviewer_user_id, reviewed_at, reason, source_url) SELECT ${sqlLiteral(workId)}, ${sqlLiteral(phase)}, ${sqlLiteral(verification)}, ${sqlLiteral(review.reviewer)}, ${review.reviewer_user_id ? `${sqlLiteral(review.reviewer_user_id)}::uuid` : 'NULL'}, ${sqlLiteral(review.reviewed_at_iso)}::timestamptz, ${sqlLiteral(review.reason)}, ${sqlLiteral(resolvedSourceUrl)} WHERE EXISTS (SELECT 1 FROM public.works WHERE id = ${sqlLiteral(workId)}) ON CONFLICT DO NOTHING;`;
 }
 
 /**
@@ -304,6 +421,7 @@ export function buildPhaseBSql(records) {
   let worksUpdates = 0;
   let editionsUpdates = 0;
   let externalRefsInserts = 0;
+  let manualReviewAuditInserts = 0;
   let skippedUnverifiedCount = 0;
   let manualApprovedCount = 0;
 
@@ -376,8 +494,20 @@ export function buildPhaseBSql(records) {
     if (recordStatements.length > 0) {
       if (decision.mode === 'manual_review' && decision.review) {
         manualApprovedCount += 1;
+        manualReviewAuditInserts += 1;
+        const fallbackSourceUrl =
+          refs.find((r) => r && typeof r.url === 'string' && HTTP_URL_REGEX.test(r.url))?.url || null;
         statements.push(
           `-- MANUAL REVIEW: work_id=${rec.work_id} reviewer=${decision.review.reviewer} reviewed_at=${decision.review.reviewed_at} reason=${decision.review.reason}`
+        );
+        statements.push(
+          buildManualReviewAuditInsertSql({
+            workId: rec.work_id,
+            phase: 'phase_b',
+            verification: typeof rec.verification === 'string' ? rec.verification : null,
+            review: decision.review,
+            fallbackSourceUrl,
+          })
         );
       }
       statements.push(...recordStatements);
@@ -394,10 +524,11 @@ export function buildPhaseBSql(records) {
 
   return {
     sql,
-    statementCount: worksUpdates + editionsUpdates + externalRefsInserts,
+    statementCount: worksUpdates + editionsUpdates + externalRefsInserts + manualReviewAuditInserts,
     worksUpdates,
     editionsUpdates,
     externalRefsInserts,
+    manualReviewAuditInserts,
     skippedUnverifiedCount,
     manualApprovedCount,
   };

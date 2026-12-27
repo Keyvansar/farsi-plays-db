@@ -1,54 +1,41 @@
 # Handoff — Persian Plays Database (بانک اطلاعات نمایشنامه‌های فارسی)
-*Updated: 2026-12-26 22:15*
+*Updated: 2026-12-27*
 
 ## 1. Current Goal
-Stages 0, 1, 2, and **Stage 3 Track 3B** are applied and verified on live Supabase (`fznjnpbomymaufuskeyt`). Next up in [`docs/stage3-catalog-expansion-plan.md`](docs/stage3-catalog-expansion-plan.md):
-1. **Track 3D (new):** Systematically audit all **55 existing publishers** for missing published plays (backlist + `1395–1405` releases), folding in the `301` published spillover titles found during Track 3B (`backups/imports/wave-3b-published-spillover.json`).
-2. **Track 3A:** Expand catalog with new published plays across under-represented Iranian drama publishers (`1400–1405`).
-3. **Track 3C:** Remaining enrichment backlog (`1,227` missing synopses, Persian `written_year`, remaining `person_profiles` bios, 1 unprofiled publisher, and clean up `10` deferred 3B homonym-title plays + 1 DB typo).
+Staged remediation of agreed Security (S1–S8), UX/Accessibility (V1–V6), and Code Hygiene/Documentation (C1, C4–C5) audit findings is complete and verified locally.
 
 ## 2. Completed & Verified
-- **Stage 0 (Applied unapplied local backups to live DB):**
-  - `phasec-smoke.sql` + `first-print.sql` + `first-print-retry.sql` applied & idempotency verified.
-  - `cast_total`: `558` → **835** · `duration_minutes`: `101` → **262** · `publication_year_solar`: `1,182` → **1,544** · `books.publication_year_solar`: `905` → **1,182** · `external_references`: `2,297` → **2,647**.
-- **Stage 1 (`scripts/imports/` Bulk Data-Import Pipeline):**
-  - Contract-compliant harness per `docs/data-import-pipeline.md`: `--dry-run` default, normalized-key matching (zero hardcoded UUIDs), PII guard, `pg_trgm >= 0.7` ambiguous routing, `COALESCE` fill-empty-only + `--overwrite-fields` allowlist/audit, auto-chunking (>150 KB), `--farsi-only-productions`, and JSON/Markdown reports in gitignored `backups/imports/<batch-id>/`.
-- **Stage 2 (Parallel `flash` Enrichment — Applied & Verified):**
-  - **Wave 2A (Taxonomy):** `edition_tags`: `8` → **5,434** (`1,492 / 1,704` editions tagged, `87.6%`).
-  - **Wave 2B (Profiles):** `publisher_profiles`: `26` → **54 / 55** · `person_profiles`: `555` → **657** (**529** w/ bio).
-  - **Wave 2C (Original Titles):** translated missing `original_title`: `73` → **25** · `works.written_year`: `754` → **800** · `external_references`: **2,672**.
-- **Stage 3 Track 3B (Original Farsi + Persian Adaptations, Unpublished Stage Productions — Applied & Verified):**
-  - Updated policy in `docs/stage3-catalog-expansion-plan.md`, `scripts/imports/iranian-stage-creators-100.json`, and `scripts/imports/importPipeline.test.js`: **includes** Iranian-authored Persian dramatic adaptations/rewrites (e.g., Charmshir, Servati, Ghanizadeh) modeled as `source_language = 'fa'`, `translator_fa = []`, tag `اقتباس`/`اقتباس ادبی`; strictly excludes straight translations.
-  - Added **Track 3D — Existing Publishers Completeness Audit** to `docs/stage3-catalog-expansion-plan.md` with snapshot baseline tiers across all 55 publishers.
-  - Ran 10 parallel `flash` shards across all 100 creators (`303` raw staged works, `308` published spillover). Spot-checked 16 entries (100% unpublished/original-or-adapted accuracy); merged 2 intra-batch duplicates (`مترسک` → `مترسگ`, `فهرست` → `فهرست مردگان`); removed `پاییز` by `نادر برهانی‌مرند` (already in DB under typo `نادر برهانی‌مقدم`); deferred 10 verified-distinct homonym-title plays to `backups/imports/wave-3b-homonym-distinct.json`.
-  - Applied `wave-3b-staged-plays-batch.json` (`289` works/books/editions + `1,126` tags across 8 chunks) and `wave-3b-productions-batch.json` (`356` productions across 5 chunks).
-  - **Live DB post-3B totals:** `works`: **1,814** (+289) · `books`: **1,574** (+289) · `farsi_editions`: **1,993** (+289) · `staged_unpublished`: **291** (+289) · `productions`: **358** (+356) · `edition_tags`: **6,560** (`1,781 / 1,993` tagged, **89.4%**) · `external_references`: **2,672**.
-  - **Policy & hygiene assertions (live DB):** `bad_staged_non_farsi=0`, `bad_prod_non_farsi=0`, `bad_prod_urls=0`, `bad_ext_urls=0`.
-  - **Idempotency re-runs:** both `wave-3b-staged-plays-batch.json` (`skipped_duplicates=1415`) and `wave-3b-productions-batch.json` (`skipped_duplicates=356`) returned **`statements=0`**.
-- **Verified checks:** `bun run lint`, `bun run typecheck`, `bun run check:migrations`, `bun run test` (79 files, 461 tests), `bun run build`.
+- **Security & Database Hardening (Stage 1)**:
+  - `scripts/netlifyHeaders.mjs` & `vite.config.js` — Added explicit `media-src 'self' blob:` CSP directive and optional `VITE_GUIDE_AUDIO_BASE_URL` origin pinning in `media-src` and deduplicated `connect-src`.
+  - `src/utils/errorReporting.ts` & `errorReporting.test.ts` — Scrubbed OAuth/recovery query params (`code`, `token`, `token_hash`, `access_token`, `refresh_token`, `id_token`, `provider_token`, `provider_refresh_token`, `type`) and URL fragments from error reports.
+  - `supabase/functions/admin-user-ops/handler.ts` & `src/components/admin/AdminAuditLogTab.tsx` — Added durable `sessions_revoked` entries to `admin_audit_log` (with optional `reason` and `ban_duration`) and Persian audit-log labels.
+  - `supabase/functions/submit-guest-intake/handler.ts` & `.env.example` — Added once-per-instance structured warning (`guest_rate_limit_salt_fallback`) when `GUEST_RATE_LIMIT_SALT` is unset and documented the dedicated 32+ byte secret.
+  - `supabase/migrations/20261226060000_fail_closed_invites_column_grants_and_rls_initplan.sql` — Made `handle_new_user()` fail-closed to `'contributor'`, scoped `authenticated` `SELECT` column grants to hide internal `submitted_by`/`updated_by`/`created_by`/`added_by` UUIDs (with `src/utils/curatedLists.ts` returning explicit columns), and wrapped remaining `public.get_user_role()` RLS calls in `(SELECT public.get_user_role())` for `initPlan` caching.
+  - `scripts/check-migration-invariants.mjs` & `tests/db/rls-authorization.test.mjs` — Enforced fail-closed invite trigger invariants, column-grant assertions for `authenticated`, and Test 19 verifying invited users receive `'contributor'`.
+- **UX, Touch Targets, Accessibility & Styling (Stage 2)**:
+  - Upgraded sub-40px interactive touch targets to `>= 40px` (`SiteAnnouncementBanner`, `PersonProfileHeader`, `HomePage`, `LoginForm`).
+  - `src/components/LoginForm.tsx` & `src/utils/authRedirect.ts` — Wired ARIA `tablist`/`tab`/`tabpanel` attributes & arrow/Home/End keyboard navigation, anti-enumeration neutral duplicate-signup response, and safe post-login redirect handling (honoring `location.state.from` and safe `?next=`).
+  - `src/index.css` & `scripts/repoHygiene.test.js` — Synced `<select>` chevron SVG strokes with `tokens.dtcg.json` OKLCH muted-ink tokens via `--select-chevron-svg` and `:dir(rtl)`/`:dir(ltr)` selectors, and improved catalog scroll anchoring with `contain-intrinsic-block-size: auto 260px`.
+  - `package.json` — Declared explicit `browserslist` floor (`Chrome >= 120`, `Edge >= 120`, `Safari >= 16.4`, `iOS >= 16.4`, `Firefox >= 120`).
+  - `e2e/a11y.spec.ts` & `.github/workflows/ci.yml` — Expanded Playwright `axe-core` WCAG 2.2 AA audits to authenticated routes (`/account`, `/library`, `/moderate`, `/admin`) across light & dark themes with stress fixtures (long bilingual titles, missing optional fields).
+- **Code Hygiene & Living Docs (Stage 3)**:
+  - `src/App.tsx` — Replaced `window.location.pathname` inside `onAuthStateChange` with `pathnameRef` synced to `location.pathname`.
+  - `src/lib/supabase.ts` & `src/hooks/useUserRole.ts` — Deduplicated PostgREST `PGRST303` clock-skew and expired-JWT payload detection into shared helpers.
+  - Updated `PROJECT_STATE.md`, `HANDOFF.md`, `public/audio/guide/README.md`, and `docs/canonical-rpcs.md` (**89 migrations**, **151 active public functions**, **86 verified RPCs**, **28 required indexes**).
 
-## 3. Key Files & Symbols
-- `docs/stage3-catalog-expansion-plan.md` — Full Stage 3 blueprint (Tracks 3A, 3B w/ adaptations, 3C, **3D Existing Publishers Audit**, checklist).
-- `docs/data-import-pipeline.md` — Mandatory bulk-import contract (keep `supabase/migrations/` schema-only).
-- `scripts/imports/iranian-stage-creators-100.json` — 100 curated Iranian directors & playwrights (`include_persian_adaptations: true`, `exclude_translated_plays: true`).
-- `scripts/imports/catalog-import.mjs` / `planner.mjs` / `schema.mjs` / `normalize.mjs` / `importPipeline.test.js` — Bulk import pipeline & tests.
-- `backups/imports/catalog-snapshot.json` — Gitignored post-Track-3B anonymized live snapshot (0 PII keys).
-- `backups/imports/wave-3b-published-spillover.json` — `301` deduplicated published-play leads for Track 3D / 3A.
-- `backups/imports/wave-3b-homonym-distinct.json` — `10` verified-distinct Iranian plays deferred solely because `planner.mjs` flags `bestSim >= 0.85` even when `shares_playwright === false` (`شکار روباه`، `یرما`، `ویتسک`، `شام آخر`، `همزاد`، `جن‌گیر`، `جنایت و مکافات` [رویا اسدی]، `حکومت نظامی`، `زمستان`، `تهران پاریس تهران / پل`).
+## 3. Operational Follow-Ups & Deferred Items
+- **Deploy DB & Edge Functions**: Apply `20261226060000_fail_closed_invites_column_grants_and_rls_initplan.sql` via `supabase db push` and redeploy `admin-user-ops` and `submit-guest-intake`.
+- **Set Dedicated Rate-Limit Salt**: Provision a random 32+ byte `GUEST_RATE_LIMIT_SALT` secret in Supabase Edge Function secrets so `submit-guest-intake` stops emitting `guest_rate_limit_salt_fallback`.
+- **Verify `pg_cron` & Warning Logs**: Confirm hosted `pg_cron` retention schedules (`SELECT jobname, schedule, active FROM cron.job;`) and monitor Postgres/Edge `WARNING` logs.
+- **Manual Accessibility Check**: Run a manual 200% browser zoom pass and Persian screen-reader verification (NVDA/VoiceOver) on core flows.
+- **Branch & Local Hygiene**: Delete stale local branch `fix/flag-type-enum` (`git branch -D fix/flag-type-enum`) and remove or archive any untracked local ElevenLabs scratch MP3s outside the 15 committed Gemini-TTS clips in `public/audio/guide/`.
+- **Deferred Refactors**: Splitting the 6 large components (`C3`), migration squashing (`C2`), and extra TS strictness flags (`C6`) were intentionally deferred.
 
-## 4. Open Issues / Blockers
-- **Working tree:** Modified tracked files: `docs/stage3-catalog-expansion-plan.md`, `scripts/imports/importPipeline.test.js`, `scripts/imports/iranian-stage-creators-100.json`. Untracked `.agents/` exists locally (never run `git add -A` / `git add .`).
-- **Existing DB typo discovered during 3B:** `پاییز` (انتشارات نمایش، ۱۳۸۱، `work_id: 8e288964-1749-4ca0-b338-7bbe65325831`) lists `نادر برهانی‌مقدم` instead of `نادر برهانی‌مرند`. Fix the surname and optionally attach its 1381/1393 stage productions.
-- **10 deferred homonym-title 3B plays:** In `backups/imports/wave-3b-homonym-distinct.json` — can be imported once reviewed or after adding an explicit `--allow-cross-playwright-homonyms` override in `planner.mjs`.
-- **Stage 3B `source_url`:** `0/356` productions carry direct URLs because `search_web` only returned grounding proxy URLs (stripped cleanly to keep DB free of expiring redirects). Can backfill direct Tiwall/Theater.ir URLs in a future pass if desired.
-- **Remaining catalog gaps:** `missing_synopses=1,227`, Persian `written_year` missing (~`427`+ new staged plays), `person_profiles` bios missing for newly added 3B creators + `84` existing 2-edition creators, `1` unprofiled publisher, `10` Stage 2A micro-tail tag links.
-- **Deferred:** Stale local branch `fix/flag-type-enum`, local Docker stopped, 24 optional `/break-ui` edge-case findings.
-
-## 5. Run / Test Commands
-- `bun run import:snapshot` — refresh `backups/imports/catalog-snapshot.json` (0 PII)
-- `bun run import:catalog -- --in <batch.json> --snapshot backups/imports/catalog-snapshot.json [--farsi-only-productions] [--apply]`
-- `bun run lint` / `bun run typecheck` / `bun run check:migrations` / `bun run test` / `bun run build`
-- `bunx supabase db query --linked "<sql>"` — verify remote DB state (`fznjnpbomymaufuskeyt`)
-
-## 6. Immediate Next Step
-Start **Track 3D** (existing publishers completeness audit across all 55 publishers in `catalog-snapshot.json`, starting with Tier 2 high-gap mid-size publishers + `backups/imports/wave-3b-published-spillover.json` leads) or **Track 3A** per `docs/stage3-catalog-expansion-plan.md`.
+## 4. Run / Test Commands
+- `bun install --frozen-lockfile` — install dependencies (canonical lockfile: `bun.lock`)
+- `bun run lint` / `bun run typecheck` / `bun run build` — lint, TS check (app + e2e), production build
+- `bun run check:migrations` / `node scripts/generate-canonical-rpc-index.mjs --check` — migration invariants & RPC index
+- `bun run test` — run Vitest unit suite
+- `bun run test:e2e` — run Playwright smoke, guide, workflow, public & authenticated WCAG 2.2 AA & focus-trap suites
+- `deno test --frozen --config supabase/functions/deno.json supabase/functions/edge_functions.deno.test.ts` — Edge Function tests
+- `node --test tests/db/rls-authorization.test.mjs` — runtime RLS suite (requires local Supabase/Docker; see `tests/db/README.md`)

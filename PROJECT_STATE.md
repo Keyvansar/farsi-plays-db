@@ -1,4 +1,4 @@
-# Farsi Plays Database — Project State (2026-12-17)
+# Farsi Plays Database — Project State (2026-12-27)
 
 > Purpose: seed document for a fresh AI chat session or developer onboarding. Contains everything needed to continue work without prior context.
 
@@ -7,25 +7,25 @@
 ## 1. Overview
 
 - **Project:** بانک اطلاعات نمایشنامه‌های فارسی / Farsi Plays Database
-- **Mission:** open-source, research-oriented catalog of Persian-language published plays (Phase 1), staged unpublished plays & productions (Phase 2), unproduced scripts showcase with privacy-preserving contact relay (Phase 3), books/anthologies, unified multi-role creator profiles, publishers, and personal reading libraries
+- **Mission:** open-source, research-oriented catalog of Persian-language published plays (Phase 1), staged unpublished plays & productions (Phase 2), unproduced scripts showcase with privacy-preserving contact relay (Phase 3), books/anthologies, unified multi-role creator profiles, publishers, curated lists, lending & ownership tracking, and personal reading libraries
 - **Live:** https://farsiplays.netlify.app
 - **Repo:** https://github.com/Keyvansar/farsi-plays-db
 - **Version:** 0.1.0
-- **UI:** Persian, RTL (`dir="rtl"` on root `<html>`), light/dark theme synced via `tokens.dtcg.json` and `src/index.css`. Bilingual README.
+- **UI:** Persian, RTL (`dir="rtl"` on root `<html>`), light/dark theme synced via `tokens.dtcg.json` and `src/index.css`. Supported browser floor declared via `browserslist` in `package.json`: `Chrome >= 120`, `Edge >= 120`, `Safari >= 16.4`, `iOS >= 16.4`, `Firefox >= 120`. Bilingual README.
 
 ## 2. Tech Stack
 
 | Layer | Tech |
 | --- | --- |
-| Frontend | React 19 + Vite 8 (vendor chunk splitting + lazy route & modal bundles) |
-| Styling | Tailwind CSS 4 + metric-harmonized `IBM Plex Sans` (Latin) & `Vazirmatn` Variable (Arabic/Persian) |
+| Frontend | React 19 + Vite 8 (vendor chunk splitting + lazy route & modal bundles + dynamic Netlify `_headers` CSP plugin) |
+| Styling | Tailwind CSS 4 + OKLCH semantic tokens (`tokens.dtcg.json` <-> `src/index.css`) + metric-harmonized `IBM Plex Sans` (Latin) & `Vazirmatn` Variable (Arabic/Persian) |
 | Data Fetching / Cache | TanStack React Query 5 (`staleTime: 30s`, `retry: 1`, centralized invalidation in `cacheInvalidation.ts`) |
 | Forms / Validation | React Hook Form 7 + Zod 4 (loaded lazily on Submit & Edit flows) |
-| Routing | React Router DOM 7 (lazy route bundles) |
-| Backend / DB | Supabase (PostgreSQL + Auth + RLS + private Storage `script-samples` + Edge Functions `get-script-sample-url` & `notify-contact-request` + PL/pgSQL RPCs, governed by `supabase/migrations/`) |
-| Types / Linting | TypeScript 7 (`strict: true`, `allowJs: false`, 100% `.ts`/`.tsx` under `src/`) + Oxlint (`0 warnings, 0 errors`) |
-| Testing | Vitest 4 + React Testing Library + jsdom + SQL migration invariant verifier |
-| Package Manager & Hosting | Bun (`bun.lock`) / npm scripts + Netlify (`netlify.toml` with CSP, HSTS & security headers) |
+| Routing | React Router DOM 7 (lazy route bundles + safe internal redirect helper `src/utils/authRedirect.ts`) |
+| Backend / DB | Supabase (PostgreSQL + Auth + RLS + private Storage `script-samples` + Edge Functions `get-script-sample-url`, `notify-contact-request`, `admin-user-ops`, & `submit-guest-intake` + PL/pgSQL RPCs, governed by `supabase/migrations/` and indexed in `docs/canonical-rpcs.md`) |
+| Types / Linting | TypeScript (`strict: true`, `allowJs: false`, 100% `.ts`/`.tsx` under `src/`) + Oxlint (`0 warnings, 0 errors`) |
+| Testing | Vitest 4 + React Testing Library + jsdom + Playwright (`axe-core` WCAG 2.2 AA on public & authenticated routes + focus-trap tests) + Deno Edge Function tests + PostgreSQL RLS authorization matrix + SQL migration invariant verifier |
+| Package Manager & Hosting | Bun (`bun.lock`) / npm scripts + Netlify (`netlify.toml` + Vite-generated `dist/_headers` CSP including `media-src` & optional `VITE_GUIDE_AUDIO_BASE_URL` origin pinning) |
 
 ## 3. Repository Structure
 
@@ -119,32 +119,28 @@ Root & DB files: `README.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `SECURITY.md`, `L
 ### Core Tables
 - `works` (`playwright_fa[]`, `playwright_latin[]`, `playwright_aliases[]`, `source_language`, `original_title`, `title_en`, `alternative_titles[]`, `written_year`, `written_year_calendar`)
 - `books` (`title_fa`, `publisher`, `isbn`, `publication_year_solar`, `publication_year_gregorian`, `total_page_count`, `is_collection`, `publication_status`)
-- `farsi_editions` (`work_id` FK, `book_id` FK, `title_fa`, `translator_fa[]`, `translator_latin[]`, `publisher`, `publication_status` incl. `'staged_unpublished'` & `'unproduced'`, years solar/gregorian/original, `original_year_calendar`, `isbn`, `page_count`, `page_range`, `position_in_book`, `cast_*`, `duration_minutes`, `cast_age_groups[]`, `synopsis`, `sample_pdf_path`, `sample_pdf_filename`, `sample_pdf_size_bytes`, `allow_contact_requests`, `is_verified`, `submitted_by`, `is_auto_hidden`, `auto_hidden_at`, `flag_count`, `is_in_collection`, `collection_title`)
+- `farsi_editions` (`work_id` FK, `book_id` FK, `title_fa`, `translator_fa[]`, `translator_latin[]`, `publisher`, `publication_status` incl. `'staged_unpublished'` & `'unproduced'`, years solar/gregorian/original, `original_year_calendar`, `isbn`, `page_count`, `page_range`, `position_in_book`, `cast_*`, `duration_minutes`, `cast_age_groups[]`, `synopsis`, `script_sample_path`, `script_sample_filename`, `script_sample_size_bytes`, `allow_contact_requests`, `is_verified`, `submitted_by`, `is_auto_hidden`, `auto_hidden_at`, `flag_count`, `is_in_collection`, `collection_title`)
 - `productions` (`work_id` FK, `farsi_edition_id` FK, `director_fa[]`, `cast_fa[]`, `crew` jsonb `[{role, name}]`, `venue`, `city`, `year_solar`, `year_gregorian`, `theater_group`, `festival`, `source_url` CHECK `^https?://`, `notes`, `is_premiere`, `submitted_by`, `is_verified`, `is_auto_hidden`)
 - `taxonomy` (`label_fa`, `category` CHECK IN `('genre', 'form', 'theme', 'period', 'audience', 'user_tag')`, `is_approved`, unique normalized `label_fa` index) & `edition_tags` (M2M)
 - `external_references` (`url` CHECK `^https?://`, `ref_type`, `title`)
-- `person_profiles` (`person_name`, `role`, `latin_name`, `aliases[]`, `bio_fa`, `birth_year`, `death_year`, `nationality`, `website_url`, `awards` jsonb, `social_links` jsonb) & `publisher_profiles`
-- `user_profiles` (`user_id`, `username`, `display_name`, `bio_fa`, `theater_roles[]`, `city`, `website_url`, `is_public_profile`, `show_library_publicly`, `accept_contact_requests`)
-- `user_library_entries`, `user_book_library_entries` (personal shelves, ratings, notes, Jalali/Gregorian reading start & finish dates)
-- `user_personal_tags`, `user_library_item_tags` (personal user-scoped categories & tags for plays and books)
+- `person_profiles` (`person_name`, `role`, `latin_name`, `aliases[]`, `bio_fa`, `birth_year`, `death_year`, `nationality`, `website_url`, `awards` jsonb, `social_links` jsonb, `updated_by`) & `publisher_profiles` (`updated_by`)
+- `curated_lists` & `curated_list_items` (editorial reading lists; internal `created_by`/`added_by` UUIDs restricted from direct `anon`/`authenticated` table `SELECT`)
+- `user_profiles` (`user_id`, `display_name`, `bio`, `theater_roles[]`, `city`, `website_url`, `social_url`, `show_reading_stats_publicly`, `accept_contact_requests`)
+- `user_library_entries`, `user_book_library_entries` (personal shelves, lending terms vs private `borrower_note` / quarantined `legacy_lending_note`, ratings, notes, Jalali/Gregorian reading start & finish dates)
+- `user_personal_tags`, `user_library_item_tags`, `user_reading_lists`, `user_reading_goals`, `user_saved_searches`
 - `person_profile_claims` (author/translator/director identity verification claims linking `user_id` to `person_profiles`)
-- `contact_requests` (privacy-preserving read/stage request relay with `email_notified_at` deduplication)
-- `edition_popularity_metrics` (view/library counters for representative edition selection)
-- `pending_submissions` (`action_type`: `new_submission` | `edit_suggestion` | `flag` | `delete_suggestion`; supports `book_edit`, `staged_play`, `unproduced_play`, `person_profile_edit`), `edit_history`, `flags`, `user_roles`
+- `person_contact_requests` (privacy-preserving read/stage/borrow request relay with `email_notification_status` / `email_notification_attempts` tracking)
+- `edition_popularity_metrics` (authenticated view/library counters for representative edition selection)
+- `pending_submissions` (`action_type`: `new_submission` | `edit_suggestion` | `flag` | `delete_suggestion`; supports `book_edit`, `staged_play`, `unproduced_play`, `person_profile_edit`; anonymous writes gated strictly via `submit-guest-intake` Edge Function), `edit_history`, `flags`, `user_roles`, `admin_audit_log`, `app_settings`
 
-### Key RPCs (`SECURITY DEFINER` with `SET search_path TO 'public'`) & Permissions
-- **Catalog Search & Detail:** `search_editions`, `search_books`, `search_productions`, `get_edition_full`, `get_book_detail`, `suggest_search_terms`, `get_catalog_stats`, `search_playwrights`, `search_translators`, `search_tags`, `list_approved_taxonomy_tags`, `resolve_person_latin_names`, `search_duplicates`, `search_editions_for_linking`.
-- **Unified People & Creator Management:** `get_people_directory`, `get_person_profile`, `get_unified_person_profile`, `upsert_person_profile` (moderators/admins + verified claimed owners), `submit_person_profile_suggestion` (email-verified members -> `pending_submissions`), `rename_or_merge_person` (atomic moderator/admin rename & merge across `works`, `farsi_editions`, `productions`, `person_profiles`, `person_profile_claims`), `link_existing_edition_to_person` (moderator/admin direct linking).
-- **Publishers:** `get_publishers_directory`, `get_publisher_profile`.
-- **Taxonomy Standardization & Moderation:** `list_taxonomy_for_moderation`, `upsert_taxonomy_tag`, `merge_taxonomy_tags` (deterministic `FOR UPDATE` locks + conflict-safe `edition_tags` reassignment + delete), `delete_taxonomy_tag`.
-- **Phase 2 & Phase 3 Contributor Flows:** `create_staged_play`, `add_staged_production`, `update_staged_play_by_owner`, `update_production_direct`, `delete_production_direct`, `create_unproduced_play`, `update_unproduced_play_by_owner`, `report_edition_flag`, `get_my_contributions`.
-- **Account Hub, Personal Library & Privacy-Preserving Contact Relay:** `get_my_user_profile`, `upsert_my_user_profile`, `get_public_user_profile`, `get_my_reading_analytics`, `upsert_user_library_entry`, `remove_user_library_entry`, `upsert_user_book_library_entry`, `remove_user_book_library_entry`, `get_my_library_entries`, `get_my_personal_tags`, `upsert_personal_tag`, `delete_personal_tag`, `set_library_item_personal_tags`, `request_person_profile_claim`, `list_person_claims_for_moderation`, `review_person_profile_claim`, `get_edition_contact_status`, `create_contact_request`, `list_my_contact_requests`, `update_contact_request_status`.
-- **Moderation & Direct Writes:** `get_user_role`, `is_email_confirmed`, `get_flagged_editions`, `moderate_flagged_edition`, `create_edition_direct`, `update_edition_direct`, `create_collection_book`, `update_book_direct`, `extract_plays_from_book`, `approve_pending_submission`, `reject_pending_submission`.
+### Key RPCs & Canonical Index
+- **Source of truth:** `docs/canonical-rpcs.md` (auto-generated by `node scripts/generate-canonical-rpc-index.mjs`, currently **151 active public functions across 89 migrations**, enforced in CI via `--check`).
+- **Security model:** `SECURITY DEFINER` RPCs pin `SET search_path TO 'public'`; `anon` and `authenticated` table-level `SELECT` grants exclude internal submitter/editor UUID columns (`submitted_by`, `updated_by`, `created_by`, `added_by`), and all RLS policies calling `public.get_user_role()` wrap it in `(SELECT public.get_user_role())` for PostgreSQL `initPlan` caching.
 
 ### Triggers & Indexes
-- `handle_new_user` — invited users (`invited_at IS NOT NULL`) auto-receive `moderator` role; open self-signups auto-receive `contributor` role.
+- `handle_new_user` — **fail-closed**: unconditionally assigns `'contributor'` to every new signup or invited account; moderator/admin elevation is performed explicitly after invite creation by `admin-user-ops` (`assignInvitedRole`) or `admin_set_user_role`.
 - Bidirectional written-year & calendar sync triggers (`works` <-> `farsi_editions`), Farsi/ZWNJ normalization (`trg_normalize_works`, `trg_normalize_taxonomy`, `normalize_production_fields`), automatic Latin-name linking & profile propagation, publisher canonicalization, and `updated_at` triggers.
-- 26 verified required indexes in `scripts/check-migration-invariants.mjs`, including functional publisher keys, partial visibility indexes (`staged_unpublished`, `unproduced`), `pg_trgm` GIN indexes on normalized & compact search keys, library/personal-tag indexes, `idx_person_profiles_aliases_gin`, `idx_taxonomy_label_fa_norm_unique`, and `idx_taxonomy_approved_category`.
+- **28 verified required indexes** in `scripts/check-migration-invariants.mjs`, including functional publisher keys, partial visibility indexes (`staged_unpublished`, `unproduced`), `pg_trgm` GIN indexes on normalized & compact search keys, library/personal-tag indexes, `idx_person_profiles_aliases_gin`, `idx_taxonomy_label_fa_norm_unique`, and `idx_taxonomy_approved_category`.
 
 ## 5. React Query Cache Keys
 
@@ -162,11 +158,16 @@ Write mutations use `src/utils/cacheInvalidation.ts` (`invalidateCatalogQueries`
 
 ## 6. Deployment & Operational Notes
 
-- **Migrations:** Managed solely via `supabase/migrations/` (68 migrations through `20261217040000_phase1_security_infra_hardening.sql`). Apply pending migrations to remote Supabase with `supabase db push`.
-- **Storage & Edge Functions:** Phase 3 PDF script samples use the private `script-samples` Supabase Storage bucket (`public = false`) with owner-folder RLS; downloads use short-lived (5-minute) signed URLs minted by `supabase/functions/get-script-sample-url` (checks `is_edition_publicly_visible()` or owner/moderator access). Contact relay email notifications use `supabase/functions/notify-contact-request` (requires `RESEND_API_KEY`, `CONTACT_RELAY_FROM_EMAIL`, and `APP_PUBLIC_URL` secrets in Supabase).
-- **MARC Enrichment CLI:** `scripts/mrc-enrich.mjs` + `scripts/mrcParser.mjs` support author-surname disambiguation, numeric cast/duration extraction, and non-destructive SQL migration generation (`--out-sql`).
-- **Migration Invariants:** `npm run check:migrations` validates the latest chronological definition of 63 critical RPCs, `SQLSTATE 42P13` function signature/default compatibility across migrations, RLS/storage invariants, and 26 required indexes (runs in CI and Vitest).
-- **Auth config:** Supabase Site URL `https://farsiplays.netlify.app`, redirect includes `/reset-password` and `/submit`, Email provider **Confirm email** enabled; `src/lib/supabase.ts` includes clock-skew retry handling for `PGRST303` ("JWT issued at future"); first-login `ProfileSetupGate` in `src/components/layout/ProfileSetupGate.tsx` requires `display_name` + password.
+- **Migrations:** Managed solely via `supabase/migrations/` (**89 migrations** through `20261226060000_fail_closed_invites_column_grants_and_rls_initplan.sql`). Apply pending migrations to remote Supabase with `supabase db push`.
+- **Storage & Edge Functions:**
+  - `get-script-sample-url`: mints short-lived (5-minute) signed URLs for the private `script-samples` bucket (`public = false`).
+  - `notify-contact-request`: delivers contact relay emails (requires `RESEND_API_KEY`, `CONTACT_RELAY_FROM_EMAIL`, and `APP_PUBLIC_URL`).
+  - `admin-user-ops`: admin-only invite, role elevation, and global session revocation (`sessions_revoked` written to `admin_audit_log`).
+  - `submit-guest-intake`: per-IP & global throttled anonymous submission/flag intake. Configure a dedicated 32+ byte random `GUEST_RATE_LIMIT_SALT` secret in Supabase Edge Function secrets (falls back to `SUPABASE_SERVICE_ROLE_KEY` with a structured `guest_rate_limit_salt_fallback` warning if unset).
+- **Retention & Monitoring:** Verify `pg_cron` retention jobs are active on hosted Supabase (`SELECT jobname, schedule, active FROM cron.job;`) and monitor Postgres/Edge `WARNING` logs for salt fallback warnings or `guest_rate_limit` cleanup notices.
+- **Migration Invariants:** `npm run check:migrations` validates the latest chronological definition of **86 critical RPCs**, `SQLSTATE 42P13` signature compatibility across all **89 migrations**, RLS/storage/fail-closed invite invariants, and **28 required indexes** (runs in CI and Vitest).
+- **Auth & Error Reporting:** Supabase Site URL `https://farsiplays.netlify.app`, PKCE flow, redirect includes `/reset-password` and `/submit`; `src/lib/supabase.ts` exports shared `isJwtFutureSkewPayload` & `isJwtExpiredPayload` classifiers used by both fetch retry and `useUserRole`; `src/utils/errorReporting.ts` scrubs sensitive OAuth/recovery query params and URL fragments before displaying or copying error reports.
+- **Manual Accessibility Sign-Off:** Alongside automated Playwright `axe-core` WCAG 2.2 AA audits (10 public + 4 authenticated routes × 2 themes), run periodic manual checks at **200% browser zoom** and with a **Persian-capable screen reader** (NVDA / VoiceOver) on key workflows.
 
 ## 7. Quick Commands
 

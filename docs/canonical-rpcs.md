@@ -3,8 +3,8 @@
 > Auto-generated from `supabase/migrations/*.sql` by `node scripts/generate-canonical-rpc-index.mjs`.
 > Use this index to locate the **latest active definition** of any RPC or trigger function without grepping across all migrations.
 
-- **Total migrations scanned:** 87
-- **Active `public.*` functions:** 149
+- **Total migrations scanned:** 89
+- **Active `public.*` functions:** 151
 - **SECURITY DEFINER functions:** 115
 
 ## Most Frequently Redefined Functions (High-Churn Reference)
@@ -110,7 +110,7 @@
 | `public.get_user_role` | 3 | `20260822194312_remote_schema.sql` | `supabase/migrations/20261224010000_suspension_enforcement_and_privacy_hardening.sql` | SECURITY DEFINER |
 | `public.get_work_editions_for_comparison` | 3 | `20261215015000_fix_rls_visibility_and_unlimited_profiles.sql` | `supabase/migrations/20261216060000_phase3_unproduced_scripts_and_contact_relay.sql` | SECURITY DEFINER |
 | `public.guard_shared_work_year` | 1 | `20261222010000_audit_security_and_relay_hardening.sql` | `supabase/migrations/20261222010000_audit_security_and_relay_hardening.sql` | SECURITY DEFINER |
-| `public.handle_new_user` | 2 | `20260822194312_remote_schema.sql` | `supabase/migrations/20261212030000_sprint3_phase2_productions_and_trust.sql` | SECURITY DEFINER |
+| `public.handle_new_user` | 3 | `20260822194312_remote_schema.sql` | `supabase/migrations/20261226060000_fail_closed_invites_column_grants_and_rls_initplan.sql` | SECURITY DEFINER |
 | `public.immutable_array_to_string` | 1 | `20260822194312_remote_schema.sql` | `supabase/migrations/20260822194312_remote_schema.sql` | INVOKER |
 | `public.is_edition_publicly_visible` | 3 | `20261215015000_fix_rls_visibility_and_unlimited_profiles.sql` | `supabase/migrations/20261217030000_security_audit_hardening.sql` | SECURITY DEFINER |
 | `public.is_email_confirmed` | 1 | `20261212030000_sprint3_phase2_productions_and_trust.sql` | `supabase/migrations/20261212030000_sprint3_phase2_productions_and_trust.sql` | SECURITY DEFINER |
@@ -164,6 +164,8 @@
 | `public.touch_curated_lists_updated_at` | 1 | `20261218020000_curated_lists.sql` | `supabase/migrations/20261218020000_curated_lists.sql` | INVOKER |
 | `public.trg_auto_fill_translator_latin` | 2 | `20261213010000_auto_link_person_latin_names.sql` | `supabase/migrations/20261213030000_enrich_missing_latin_and_known_names.sql` | INVOKER |
 | `public.trg_cleanup_orphan_book` | 1 | `20261207030000_audit_fixes_books_sync_security.sql` | `supabase/migrations/20261207030000_audit_fixes_books_sync_security.sql` | SECURITY DEFINER |
+| `public.trg_enrichment_manual_reviews_append_only` | 1 | `20261226050000_enrichment_review_audit_log.sql` | `supabase/migrations/20261226050000_enrichment_review_audit_log.sql` | INVOKER |
+| `public.trg_enrichment_manual_reviews_stamp_actor` | 1 | `20261226050000_enrichment_review_audit_log.sql` | `supabase/migrations/20261226050000_enrichment_review_audit_log.sql` | INVOKER |
 | `public.trg_normalize_books` | 2 | `20261207000000_books_and_page_count_separation.sql` | `supabase/migrations/20261209020000_canonicalize_publishers.sql` | INVOKER |
 | `public.trg_normalize_farsi_editions` | 3 | `20260822194312_remote_schema.sql` | `supabase/migrations/20261209020000_canonicalize_publishers.sql` | INVOKER |
 | `public.trg_normalize_publisher_profiles` | 1 | `20261209020000_canonicalize_publishers.sql` | `supabase/migrations/20261209020000_canonicalize_publishers.sql` | INVOKER |

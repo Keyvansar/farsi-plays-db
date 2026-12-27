@@ -25,10 +25,14 @@ function collectFiles(dir, results = []) {
       continue;
     }
     const fullPath = path.join(dir, entry.name);
+    const relPath = path.relative(ROOT_DIR, fullPath).replace(/\\/g, '/');
+    if (relPath === 'public/assets/aistudio') {
+      continue;
+    }
     if (entry.isDirectory()) {
       collectFiles(fullPath, results);
     } else {
-      results.push(path.relative(ROOT_DIR, fullPath).replace(/\\/g, '/'));
+      results.push(relPath);
     }
   }
   return results;
@@ -108,5 +112,15 @@ describe('repository data hygiene', () => {
     for (const ref of ANONYMIZED_EXTERNAL_REFERENCES) {
       expect(ref.url.startsWith('https://example.com/')).toBe(true);
     }
+  });
+
+  it('keeps native <select> chevron strokes synced with tokens.dtcg.json muted-ink tokens', () => {
+    const tokens = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'tokens.dtcg.json'), 'utf8'));
+    const css = fs.readFileSync(path.join(ROOT_DIR, 'src/index.css'), 'utf8');
+    const lightMuted = tokens.primitive.color.neutral['light-ink-secondary'].$value;
+    const darkMuted = tokens.primitive.color.neutral['dark-ink-secondary'].$value;
+
+    expect(css).toContain(`stroke='${lightMuted}'`);
+    expect(css).toContain(`stroke='${darkMuted}'`);
   });
 });

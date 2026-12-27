@@ -467,7 +467,7 @@ async function main() {
     fs.mkdirSync(path.dirname(args.sql), { recursive: true });
     fs.writeFileSync(args.sql, result.sql, 'utf8');
     console.log(
-      `Generated ${args.sql}: ${result.statementCount} statements (${result.castUpdates} cast updates, ${result.durationUpdates} duration updates, ${result.externalRefsInserts} refs, ${result.manualApprovedCount} manual-review, ${result.skippedUnverifiedCount} skipped-unverified)`
+      `Generated ${args.sql}: ${result.statementCount} statements (${result.castUpdates} cast updates, ${result.durationUpdates} duration updates, ${result.externalRefsInserts} refs, ${result.manualReviewAuditInserts} review-audit, ${result.manualApprovedCount} manual-review, ${result.skippedUnverifiedCount} skipped-unverified)`
     );
     return;
   }
@@ -565,7 +565,7 @@ async function main() {
   console.log(`Saved report to ${args.out}`);
   console.log('Summary:', JSON.stringify(summary, null, 2));
   console.log(
-    `SQL: ${args.sql} (${sqlRes.statementCount} statements: ${sqlRes.castUpdates} cast updates, ${sqlRes.durationUpdates} duration updates, ${sqlRes.externalRefsInserts} refs, ${sqlRes.manualApprovedCount} manual-review, ${sqlRes.skippedUnverifiedCount} skipped-unverified)`
+    `SQL: ${args.sql} (${sqlRes.statementCount} statements: ${sqlRes.castUpdates} cast updates, ${sqlRes.durationUpdates} duration updates, ${sqlRes.externalRefsInserts} refs, ${sqlRes.manualReviewAuditInserts} review-audit, ${sqlRes.manualApprovedCount} manual-review, ${sqlRes.skippedUnverifiedCount} skipped-unverified)`
   );
 }
 

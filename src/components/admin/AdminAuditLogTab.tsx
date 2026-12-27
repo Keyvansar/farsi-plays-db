@@ -68,6 +68,11 @@ function describeAction(entry: AdminAuditLogEntry): string {
     const invitedRole = ROLE_LABELS_FA[String(details.role || 'moderator')] || 'ناظر';
     return `دعوت مستقیم با نقش «${invitedRole}»`;
   }
+  if (entry.source === 'admin' && entry.action_code === 'sessions_revoked') {
+    return String(details.ban_duration || '') === 'none'
+      ? 'رفع مسدودسازی نشست‌های کاربر'
+      : 'لغو سراسری نشست‌های فعال کاربر';
+  }
   if (entry.source === 'admin' && entry.action_code === 'setting_updated') {
     return `به‌روزرسانی تنظیم سامانه (${String(details.setting_key || entry.target_id || '—')})`;
   }

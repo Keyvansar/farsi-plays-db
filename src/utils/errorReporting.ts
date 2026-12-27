@@ -50,12 +50,44 @@ export function classifyError(error: Error | null): ErrorCategory {
   return 'runtime';
 }
 
+const SENSITIVE_AUTH_QUERY_PARAMS = new Set([
+  'code',
+  'token',
+  'token_hash',
+  'access_token',
+  'refresh_token',
+  'id_token',
+  'provider_token',
+  'provider_refresh_token',
+  'type',
+]);
+
+export function sanitizeUrlForErrorReport(rawUrl: string): string {
+  if (!rawUrl || typeof rawUrl !== 'string') return '';
+  try {
+    const parsed = new URL(rawUrl);
+    const keysToDelete: string[] = [];
+    parsed.searchParams.forEach((_value, key) => {
+      if (SENSITIVE_AUTH_QUERY_PARAMS.has(key.toLowerCase())) {
+        keysToDelete.push(key);
+      }
+    });
+    for (const key of keysToDelete) {
+      parsed.searchParams.delete(key);
+    }
+    const cleanSearch = parsed.searchParams.toString();
+    return `${parsed.origin}${parsed.pathname}${cleanSearch ? `?${cleanSearch}` : ''}`;
+  } catch {
+    return '';
+  }
+}
+
 export function getSanitizedCurrentUrl(): string {
   if (typeof window === 'undefined' || !window.location) return '';
   try {
     const { origin, pathname, search } = window.location;
-    // Strip hash fragments so OAuth/password-recovery tokens are never logged.
-    return `${origin}${pathname}${search}`;
+    // Strip hash fragments and sensitive OAuth/PKCE/recovery query params.
+    return sanitizeUrlForErrorReport(`${origin}${pathname}${search}`);
   } catch {
     return '';
   }

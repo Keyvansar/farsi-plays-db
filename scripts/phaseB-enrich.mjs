@@ -240,7 +240,7 @@ async function main() {
     fs.mkdirSync(path.dirname(args.sql), { recursive: true });
     fs.writeFileSync(args.sql, result.sql, 'utf8');
     console.log(
-      `Generated ${args.sql}: ${result.statementCount} statements (${result.worksUpdates} works, ${result.editionsUpdates} editions, ${result.externalRefsInserts} refs, ${result.manualApprovedCount} manual-review, ${result.skippedUnverifiedCount} skipped-unverified)`
+      `Generated ${args.sql}: ${result.statementCount} statements (${result.worksUpdates} works, ${result.editionsUpdates} editions, ${result.externalRefsInserts} refs, ${result.manualReviewAuditInserts} review-audit, ${result.manualApprovedCount} manual-review, ${result.skippedUnverifiedCount} skipped-unverified)`
     );
     return;
   }
@@ -294,7 +294,7 @@ async function main() {
 
   console.log(`Done. JSON: ${args.out}`);
   console.log(
-    `SQL: ${args.sql} (${sqlRes.statementCount} statements: ${sqlRes.worksUpdates} works, ${sqlRes.editionsUpdates} editions, ${sqlRes.externalRefsInserts} refs, ${sqlRes.manualApprovedCount} manual-review, ${sqlRes.skippedUnverifiedCount} skipped-unverified)`
+    `SQL: ${args.sql} (${sqlRes.statementCount} statements: ${sqlRes.worksUpdates} works, ${sqlRes.editionsUpdates} editions, ${sqlRes.externalRefsInserts} refs, ${sqlRes.manualReviewAuditInserts} review-audit, ${sqlRes.manualApprovedCount} manual-review, ${sqlRes.skippedUnverifiedCount} skipped-unverified)`
   );
 }
 

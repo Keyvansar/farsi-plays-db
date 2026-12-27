@@ -42,6 +42,9 @@ jobs:
         run: bun run test
 
       - name: Build
+        env:
+          VITE_SUPABASE_URL: https://e2e-mock.supabase.co
+          VITE_SUPABASE_ANON_KEY: e2e-mock-anon-key
         run: bun run build
 
       - name: Install Playwright Chromium

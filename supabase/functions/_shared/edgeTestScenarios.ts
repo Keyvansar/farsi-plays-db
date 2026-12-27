@@ -669,7 +669,7 @@ function makeAdminOpsHarness(options?: {
 }) {
   const invitedRoles: Array<{ userId: string; role: string; grantedBy: string }> = [];
   const signedOutUsers: Array<{ userId: string; banDuration: string }> = [];
-  const auditLogs: Array<{ action: string; targetId: string; details: Record<string, unknown> }> = [];
+  const auditLogs: Array<{ action: string; targetId: string; reason: string | null; details: Record<string, unknown> }> = [];
   const callerId = options?.callerUserId === undefined ? CALLER_ID : options.callerUserId;
 
   const adminClient: AdminUserOpsAdminClient = {
@@ -709,7 +709,12 @@ function makeAdminOpsHarness(options?: {
       return { error: null };
     },
     async writeAuditLog(params) {
-      auditLogs.push({ action: params.action, targetId: params.targetId, details: params.details });
+      auditLogs.push({
+        action: params.action,
+        targetId: params.targetId,
+        reason: params.reason,
+        details: params.details,
+      });
     },
   };
 
@@ -853,11 +858,17 @@ export const ADMIN_USER_OPS_TESTS: EdgeTestCase[] = [
         action: 'revoke_sessions',
         target_user_id: TARGET_ID,
         ban_duration: '168h',
+        reason: 'تعلیق موقت به دلیل نقض قوانین',
       });
       assertEqual(rOk.status, 200, 'Valid target revocation must return 200');
       assertEqual(harness.signedOutUsers.length, 1, 'Target user must be banned/signed out');
       assertEqual(harness.signedOutUsers[0].userId, TARGET_ID, 'Signed out user ID must match target');
       assertEqual(harness.signedOutUsers[0].banDuration, '168h', 'Ban duration must match requested window');
+      assertEqual(harness.auditLogs.length, 1, 'Successful session revocation must write an audit log entry');
+      assertEqual(harness.auditLogs[0].action, 'sessions_revoked', 'Audit action must be sessions_revoked');
+      assertEqual(harness.auditLogs[0].targetId, TARGET_ID, 'Audit targetId must match revoked user');
+      assertEqual(harness.auditLogs[0].reason, 'تعلیق موقت به دلیل نقض قوانین', 'Audit reason must be recorded');
+      assertEqual(harness.auditLogs[0].details.ban_duration, '168h', 'Audit details must record ban_duration');
 
       const rUnban = await harness.post({
         action: 'revoke_sessions',
@@ -866,6 +877,8 @@ export const ADMIN_USER_OPS_TESTS: EdgeTestCase[] = [
       });
       assertEqual(rUnban.status, 200, 'Unbanning with ban_duration=none must return 200');
       assertEqual(harness.signedOutUsers[1].banDuration, 'none', 'Unban must pass none to Auth Admin API');
+      assertEqual(harness.auditLogs.length, 2, 'Unbanning must also write a sessions_revoked audit entry');
+      assertEqual(harness.auditLogs[1].details.ban_duration, 'none', 'Audit details must record ban_duration=none');
 
       const otherAdminHarness = makeAdminOpsHarness({ callerUserId: CALLER_ID, targetIsAdmin: true });
       const rOtherAdmin = await otherAdminHarness.post({
@@ -874,6 +887,7 @@ export const ADMIN_USER_OPS_TESTS: EdgeTestCase[] = [
       });
       assertEqual(rOtherAdmin.status, 400, 'Banning another admin must return 400');
       assertEqual(otherAdminHarness.signedOutUsers.length, 0, 'Other admin must never be banned directly');
+      assertEqual(otherAdminHarness.auditLogs.length, 0, 'Blocked revocation must not write an audit entry');
     },
   },
 ];
@@ -934,13 +948,17 @@ function makeGuestIntakeHarness(options?: {
     },
   };
 
+  const errorLogs: string[] = [];
+
   const handler = createSubmitGuestIntakeHandler({
     getEnv: makeEnv({
       GUEST_RATE_LIMIT_SALT: 'test-salt-value',
       ...options?.envOverrides,
     }),
     createAdminClient: () => adminClient,
-    logError: () => {},
+    logError: (msg) => {
+      errorLogs.push(msg);
+    },
   });
 
   const post = (
@@ -960,7 +978,7 @@ function makeGuestIntakeHarness(options?: {
       remoteAddr ? { remoteAddr: { hostname: remoteAddr } } : undefined,
     );
 
-  return { handler, post, insertedRows, checkedBucketKeys, buckets };
+  return { handler, post, insertedRows, checkedBucketKeys, buckets, errorLogs };
 }
 
 export const SUBMIT_GUEST_INTAKE_TESTS: EdgeTestCase[] = [
@@ -1276,6 +1294,31 @@ export const SUBMIT_GUEST_INTAKE_TESTS: EdgeTestCase[] = [
       const rSecond = await harness.post(dupPayload, { 'cf-connecting-ip': '203.0.113.8' });
       assertEqual(rSecond.status, 409, 'Identical submission within 60s must be rejected with 409');
       assertEqual(harness.insertedRows.length, 1, 'Duplicate submission must not be inserted twice');
+    },
+  },
+  {
+    name: 'warns once when GUEST_RATE_LIMIT_SALT is unset and falls back to SUPABASE_SERVICE_ROLE_KEY',
+    async run() {
+      const harness = makeGuestIntakeHarness({
+        envOverrides: { GUEST_RATE_LIMIT_SALT: '' },
+      });
+
+      const r1 = await harness.post(
+        { action_type: 'new_submission', payload: { title_fa: 'اثر اول' } },
+        { 'cf-connecting-ip': '203.0.113.21' },
+      );
+      assertEqual(r1.status, 200, 'Fallback salt must still allow valid guest submission');
+
+      const r2 = await harness.post(
+        { action_type: 'new_submission', payload: { title_fa: 'اثر دوم' } },
+        { 'cf-connecting-ip': '203.0.113.22' },
+      );
+      assertEqual(r2.status, 200, 'Second submission with fallback salt must also succeed');
+
+      const saltWarnings = harness.errorLogs.filter((entry) =>
+        entry.includes('guest_rate_limit_salt_fallback'),
+      );
+      assertEqual(saltWarnings.length, 1, 'Missing GUEST_RATE_LIMIT_SALT must emit exactly one structured warning');
     },
   },
 ];

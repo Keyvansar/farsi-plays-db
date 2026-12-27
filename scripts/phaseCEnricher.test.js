@@ -308,7 +308,7 @@ describe('phaseCEnricher', () => {
     expect(sql).toContain('COMMIT;');
   });
 
-  it('requires author verification or complete manual_review audit metadata in buildPhaseCSql', () => {
+  it('requires author verification or complete manual_review audit metadata and persists audit rows in buildPhaseCSql', () => {
     const res = buildPhaseCSql([
       {
         // Manually flipped approved: true on title_only with NO manual_review -> MUST be rejected
@@ -319,40 +319,70 @@ describe('phaseCEnricher', () => {
         cast_total: 6,
       },
       {
-        // Incomplete manual_review (reason too short) -> MUST be rejected
+        // Invalid calendar date (non-leap Feb 29) -> MUST be rejected
         approved: true,
         verification: 'title_only',
-        manual_review: { reviewer: 'Keyvan', reviewed_at: '2026-12-26', reason: 'ok' },
+        manual_review: {
+          reviewer: 'Keyvan',
+          reviewed_at: '2026-02-29T12:00:00Z',
+          reason: 'Matched Concord catalog page against Persian colophon',
+        },
         work_id: '33333333-3333-4333-8333-333333333333',
         edition_ids: ['44444444-4444-4444-8444-444444444444'],
         cast_total: 4,
       },
       {
-        // Valid auditable manual_review -> MUST emit SQL with sanitized comment
+        // Invalid timezone offset (+25:00) -> MUST be rejected
+        approved: true,
+        verification: 'title_only',
+        manual_review: {
+          reviewer: 'Keyvan',
+          reviewed_at: '2026-12-26T10:00:00+25:00',
+          reason: 'Matched Concord catalog page against Persian colophon',
+        },
+        work_id: '77777777-7777-4777-8777-777777777777',
+        edition_ids: ['88888888-8888-4888-8888-888888888888'],
+        cast_total: 4,
+      },
+      {
+        // Valid auditable manual_review -> MUST emit sanitized comment + persistent audit INSERT
         approved: true,
         verification: 'title_only',
         needs_review: true,
         manual_review: {
           reviewer: 'Keyvan',
-          reviewed_at: '2026-12-26',
+          reviewed_at: '2026-12-26T15:30:00+03:30',
           reason: 'Matched Concord catalog page against Persian colophon',
         },
         work_id: '55555555-5555-4555-8555-555555555555',
         edition_ids: ['66666666-6666-4666-8666-666666666666'],
         cast_total: 7,
         duration_minutes: 105,
+        references: [
+          {
+            ref_type: 'article',
+            title: 'Antigone (Concord Theatricals)',
+            url: 'https://www.concordtheatricals.com/p/1000/antigone',
+          },
+        ],
       },
     ]);
 
-    expect(res.skippedUnverifiedCount).toBe(2);
+    expect(res.skippedUnverifiedCount).toBe(3);
     expect(res.manualApprovedCount).toBe(1);
+    expect(res.manualReviewAuditInserts).toBe(1);
     expect(res.castUpdates).toBe(1);
     expect(res.durationUpdates).toBe(1);
-    expect(res.statementCount).toBe(2);
+    expect(res.externalRefsInserts).toBe(1);
+    expect(res.statementCount).toBe(4);
     expect(res.sql).not.toContain('11111111-1111-4111-8111-111111111111');
     expect(res.sql).not.toContain('33333333-3333-4333-8333-333333333333');
+    expect(res.sql).not.toContain('77777777-7777-4777-8777-777777777777');
     expect(res.sql).toContain(
-      '-- MANUAL REVIEW: work_id=55555555-5555-4555-8555-555555555555 reviewer=Keyvan reviewed_at=2026-12-26 reason=Matched Concord catalog page against Persian colophon'
+      '-- MANUAL REVIEW: work_id=55555555-5555-4555-8555-555555555555 reviewer=Keyvan reviewed_at=2026-12-26T15:30:00+03:30 reason=Matched Concord catalog page against Persian colophon'
+    );
+    expect(res.sql).toContain(
+      "INSERT INTO public.enrichment_manual_reviews (work_id, phase, verification, reviewer, reviewer_user_id, reviewed_at, reason, source_url) SELECT '55555555-5555-4555-8555-555555555555', 'phase_c', 'title_only', 'Keyvan', NULL, '2026-12-26T15:30:00+03:30'::timestamptz, 'Matched Concord catalog page against Persian colophon', 'https://www.concordtheatricals.com/p/1000/antigone' WHERE EXISTS (SELECT 1 FROM public.works WHERE id = '55555555-5555-4555-8555-555555555555') ON CONFLICT DO NOTHING;"
     );
   });
 

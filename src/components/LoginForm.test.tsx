@@ -22,11 +22,19 @@ vi.mock('sonner', () => ({
 }));
 
 const mockNavigate = vi.fn();
+let mockLocation: { pathname: string; search: string; hash: string; state: unknown; key: string } = {
+  pathname: '/login',
+  search: '',
+  hash: '',
+  state: null,
+  key: 'default',
+};
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
   return {
     ...actual,
     useNavigate: () => mockNavigate,
+    useLocation: () => mockLocation,
   };
 });
 
@@ -43,11 +51,23 @@ const authMocks = supabase!.auth as unknown as {
 describe('LoginForm', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockLocation = {
+      pathname: '/login',
+      search: '',
+      hash: '',
+      state: null,
+      key: 'default',
+    };
   });
 
-  it('renders heading, inputs and submit button', () => {
+  it('renders heading, ARIA tabpanel wiring, inputs and submit button', () => {
     render(<LoginForm />);
     expect(screen.getByText('ورود به حساب کاربری')).toBeInTheDocument();
+
+    const loginTab = screen.getByRole('tab', { name: 'ورود' });
+    const panel = screen.getByRole('tabpanel');
+    expect(loginTab).toHaveAttribute('aria-controls', panel.id);
+    expect(panel).toHaveAttribute('aria-labelledby', loginTab.id);
 
     expect(screen.getByLabelText('ایمیل')).toBeInTheDocument();
     expect(screen.getByLabelText('رمز عبور')).toBeInTheDocument();
@@ -72,7 +92,7 @@ describe('LoginForm', () => {
     });
   });
 
-  it('navigates to /submit on successful login', async () => {
+  it('navigates to /submit by default on successful login', async () => {
     authMocks.signInWithPassword.mockResolvedValue({ data: {}, error: null });
     render(<LoginForm />);
 
@@ -82,7 +102,47 @@ describe('LoginForm', () => {
     await userEvent.click(screen.getByRole('button', { name: 'ورود' }));
 
     await waitFor(() => {
-      expect(mockNavigate).toHaveBeenCalledWith('/submit');
+      expect(mockNavigate).toHaveBeenCalledWith('/submit', { replace: true });
+    });
+  });
+
+  it('returns to intended internal destination from router state or ?next= and rejects external URLs', async () => {
+    authMocks.signInWithPassword.mockResolvedValue({ data: {}, error: null });
+    mockLocation = {
+      pathname: '/login',
+      search: '',
+      hash: '',
+      state: { from: { pathname: '/library', search: '?tab=borrowed', hash: '' } },
+      key: 'from-library',
+    };
+    const { unmount } = render(<LoginForm />);
+
+    await userEvent.type(screen.getByLabelText('ایمیل'), 'reader@example.com');
+    await userEvent.type(screen.getByLabelText('رمز عبور'), 'password123');
+    await userEvent.click(screen.getByRole('button', { name: 'ورود' }));
+
+    await waitFor(() => {
+      expect(mockNavigate).toHaveBeenCalledWith('/library?tab=borrowed', { replace: true });
+    });
+    unmount();
+
+    // Unsafe protocol-relative ?next= must fall back to /submit
+    vi.clearAllMocks();
+    mockLocation = {
+      pathname: '/login',
+      search: '?next=//evil.example/phish',
+      hash: '',
+      state: null,
+      key: 'unsafe-next',
+    };
+    render(<LoginForm />);
+
+    await userEvent.type(screen.getByLabelText('ایمیل'), 'reader@example.com');
+    await userEvent.type(screen.getByLabelText('رمز عبور'), 'password123');
+    await userEvent.click(screen.getByRole('button', { name: 'ورود' }));
+
+    await waitFor(() => {
+      expect(mockNavigate).toHaveBeenCalledWith('/submit', { replace: true });
     });
   });
 
@@ -141,9 +201,9 @@ describe('LoginForm', () => {
     expect(screen.getByText('ورود به حساب کاربری')).toBeInTheDocument();
   });
 
-  it('switches to contributor signup mode and shows email confirmation screen after signUp', async () => {
+  it('switches to contributor signup mode and shows neutral email confirmation screen for both new and existing emails', async () => {
     authMocks.signUp.mockResolvedValue({ data: { user: { id: 'u-1' }, session: null }, error: null });
-    render(<LoginForm />);
+    const { unmount } = render(<LoginForm />);
 
     await userEvent.click(screen.getByRole('tab', { name: 'ثبت‌نام مشارکت‌کننده' }));
     expect(screen.getByText('ساخت حساب مشارکت‌کننده')).toBeInTheDocument();
@@ -165,6 +225,28 @@ describe('LoginForm', () => {
         },
       });
       expect(screen.getByText('تأیید نشانی ایمیل')).toBeInTheDocument();
+    });
+    unmount();
+
+    // Existing email must yield the exact same neutral confirmation screen (anti-enumeration)
+    vi.clearAllMocks();
+    authMocks.signUp.mockResolvedValue({
+      data: { user: null, session: null },
+      error: { message: 'User already registered' },
+    });
+    render(<LoginForm />);
+
+    await userEvent.click(screen.getByRole('tab', { name: 'ثبت‌نام مشارکت‌کننده' }));
+    await userEvent.type(screen.getByLabelText(/نام و نام خانوادگی/), 'سارا محمدی');
+    await userEvent.type(screen.getByLabelText(/ایمیل/), 'existing@example.com');
+    await userEvent.type(screen.getByLabelText(/^رمز عبور/), 'secret123');
+    await userEvent.type(screen.getByLabelText(/تکرار رمز عبور/), 'secret123');
+    await userEvent.click(screen.getByRole('button', { name: 'ثبت‌نام و ارسال ایمیل تأیید' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('تأیید نشانی ایمیل')).toBeInTheDocument();
+      expect(toast.error).not.toHaveBeenCalled();
+      expect(toast.success).toHaveBeenCalled();
     });
   });
 });

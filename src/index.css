@@ -423,7 +423,7 @@ summary,
 
   .catalog-card-item {
     content-visibility: auto;
-    contain-intrinsic-size: auto 220px;
+    contain-intrinsic-block-size: auto 260px;
   }
 
   /* Smooth staggered entrance on pagination, view-mode, and category transitions */
@@ -556,24 +556,31 @@ summary,
   }
 }
 
-/* Polished RTL/LTR chevron styling for native <select> controls */
+/* Polished RTL/LTR chevron styling for native <select> controls (synced with tokens.dtcg.json ink-muted OKLCH tokens) */
+:root {
+  --select-chevron-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='oklch(0.43 0.012 225)' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+:root[data-theme="dark"] {
+  --select-chevron-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='oklch(0.76 0.010 225)' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
 select:not([multiple]) {
   appearance: none;
   -webkit-appearance: none;
   padding-inline-end: 2.15rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23505f6c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: var(--select-chevron-svg);
   background-repeat: no-repeat;
   background-position: left 0.65rem center;
   background-size: 0.95rem 0.95rem;
 }
 
-:root:dir(ltr) select:not([multiple]),
-select:not([multiple])[dir="ltr"] {
+select:not([multiple]):dir(ltr) {
   background-position: right 0.65rem center;
 }
 
-:root[data-theme="dark"] select:not([multiple]) {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23a8b6c2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+select:not([multiple]):dir(rtl) {
+  background-position: left 0.65rem center;
 }
 
 /* Dark mode recessed form fields & elevated chrome */

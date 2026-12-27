@@ -366,13 +366,13 @@ export default function HomePage() {
                     inputRef.current?.focus();
                   }}
                   aria-label="پاک کردن عبارت جست‌وجو"
-                  className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-subtle transition-colors cursor-pointer shrink-0"
+                  className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-subtle transition-colors cursor-pointer shrink-0"
                 >
                   <X className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
                 </button>
                 <button
                   type="submit"
-                  className="m-1.5 min-h-[38px] px-4 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer"
+                  className="m-1.5 min-h-[40px] px-4 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer"
                 >
                   جست‌وجو
                 </button>
@@ -471,7 +471,7 @@ export default function HomePage() {
                   markGuideWelcomeSeen();
                   setGuideWelcomeDismissed(true);
                 }}
-                className="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold transition-colors whitespace-nowrap"
               >
                 <span>شروع راهنما</span>
                 <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.9} aria-hidden="true" />
@@ -483,9 +483,9 @@ export default function HomePage() {
                   setGuideWelcomeDismissed(true);
                 }}
                 aria-label="بستن پیام راهنما"
-                className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-surface/80 transition-colors cursor-pointer"
+                className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-surface/80 transition-colors cursor-pointer"
               >
-                <X className="w-3.5 h-3.5" strokeWidth={1.8} aria-hidden="true" />
+                <X className="w-4 h-4" strokeWidth={1.8} aria-hidden="true" />
               </button>
             </div>
           </aside>
