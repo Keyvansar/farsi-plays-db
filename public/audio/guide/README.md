@@ -43,3 +43,9 @@ npm run guide:audio:manifest
 ```
 
 This scans the folder, measures clip durations, and updates `manifest.json` automatically without needing any API key.
+
+## Provenance, Licensing & External CDN Hosting
+
+- **Committed clips:** The 15 tracked `.mp3` clips in this directory were generated via `scripts/generate-guide-audio.mjs` (Gemini TTS) for open-source distribution with this repository.
+- **Third-party voiceover/TTS replacements:** Do not commit third-party synthetic voice recordings (such as local ElevenLabs scratch exports) without verifying commercial and MIT-repository redistribution rights first.
+- **External audio CDN (`VITE_GUIDE_AUDIO_BASE_URL`):** If guide narration clips are hosted on an external HTTPS CDN instead of `public/audio/guide/`, set `VITE_GUIDE_AUDIO_BASE_URL` at build time so `vite.config.js` automatically pins that origin in the Netlify `_headers` `media-src` and `connect-src` CSP directives.

@@ -287,11 +287,27 @@ export function createAdminUserOpsHandler(deps: AdminUserOpsDeps) {
         return jsonResponse({ ok: false, error: 'مدت تعلیق نامعتبر است.' }, 400, corsHeaders);
       }
 
+      const reason =
+        typeof body.reason === 'string' && body.reason.trim()
+          ? body.reason.trim().slice(0, 500)
+          : null;
+
       const { error: signOutErr } = await adminClient.signOutUserGlobally(targetUserId, rawBanDuration);
       if (signOutErr) {
         logError('Failed revoking user sessions:', signOutErr.message);
         return jsonResponse({ ok: false, error: 'لغو نشست‌های فعال کاربر ناموفق بود.' }, 502, corsHeaders);
       }
+
+      await adminClient.writeAuditLog({
+        actorId: caller.id,
+        action: 'sessions_revoked',
+        targetType: 'user',
+        targetId: targetUserId,
+        reason,
+        details: {
+          ban_duration: rawBanDuration,
+        },
+      });
 
       return jsonResponse(
         { ok: true, revoked: true, target_user_id: targetUserId, ban_duration: rawBanDuration },

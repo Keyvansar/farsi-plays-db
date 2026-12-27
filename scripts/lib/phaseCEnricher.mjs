@@ -10,10 +10,15 @@
 
 import {
   authorMatchesTarget,
+  buildManualReviewAuditInsertSql,
   normalizeLatinKey,
+  parseIsoDateOrDateTime,
   parseTheatricalMetricsFromText,
   titleMatchesTarget,
+  validateManualReview,
 } from './phaseBEnricher.mjs';
+
+export { parseIsoDateOrDateTime, validateManualReview };
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const HTTP_URL_REGEX = /^https?:\/\/.+/i;
@@ -717,15 +722,6 @@ function sqlLiteral(value) {
 }
 
 const AUTHOR_VERIFIED_STATES = new Set(['author_verified', 'author_text_verified']);
-const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
-
-function sanitizeSqlComment(value, maxLen = 160) {
-  return String(value ?? '')
-    .replace(/[\r\n\t]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, maxLen);
-}
 
 function normalizeWorkAuthorsList(authors) {
   const arr = Array.isArray(authors) ? authors : authors ? [authors] : [];
@@ -764,21 +760,6 @@ export function canReusePhaseCCacheEntry(cachedRec, work, { noCache = false, for
 }
 
 /**
- * Validates explicit manual-review audit metadata required when approving a record
- * that was NOT automatically author-verified.
- */
-export function validateManualReview(review) {
-  if (!review || typeof review !== 'object' || Array.isArray(review)) return null;
-  const reviewer = sanitizeSqlComment(review.reviewer, 80);
-  const reviewed_at = sanitizeSqlComment(review.reviewed_at, 40);
-  const reason = sanitizeSqlComment(review.reason, 200);
-  if (reviewer.length < 2) return null;
-  if (!ISO_DATE_RE.test(reviewed_at)) return null;
-  if (reason.length < 5) return null;
-  return { reviewer, reviewed_at, reason };
-}
-
-/**
  * Determines whether a Phase C enrichment record may emit SQL:
  *   - Must have approved === true and a valid UUID work_id.
  *   - Must EITHER be automatically author-verified (without needs_review)
@@ -803,6 +784,8 @@ export function evaluatePhaseCApproval(rec) {
  * Safety invariants:
  *   - Only records that are automatically author-verified OR carry valid auditable
  *     `manual_review` metadata (`reviewer`, `reviewed_at`, `reason`) emit SQL.
+ *   - Manual approvals emit both a sanitized SQL comment and an idempotent INSERT
+ *     into the append-only `public.enrichment_manual_reviews` audit table.
  *   - Cast fields (cast_men, cast_women, cast_nonspecific, cast_total) are updated only when
  *     ALL FOUR columns are currently NULL so sums can never become inconsistent.
  *   - duration_minutes is updated only when currently NULL and within 10..480.
@@ -814,6 +797,7 @@ export function buildPhaseCSql(records) {
   let castUpdates = 0;
   let durationUpdates = 0;
   let externalRefsInserts = 0;
+  let manualReviewAuditInserts = 0;
   let skippedUnverifiedCount = 0;
   let manualApprovedCount = 0;
 
@@ -882,8 +866,20 @@ export function buildPhaseCSql(records) {
     if (recordStatements.length > 0) {
       if (decision.mode === 'manual_review' && decision.review) {
         manualApprovedCount += 1;
+        manualReviewAuditInserts += 1;
+        const fallbackSourceUrl =
+          refs.find((r) => r && typeof r.url === 'string' && HTTP_URL_REGEX.test(r.url))?.url || null;
         statements.push(
           `-- MANUAL REVIEW: work_id=${rec.work_id} reviewer=${decision.review.reviewer} reviewed_at=${decision.review.reviewed_at} reason=${decision.review.reason}`
+        );
+        statements.push(
+          buildManualReviewAuditInsertSql({
+            workId: rec.work_id,
+            phase: 'phase_c',
+            verification: typeof rec.verification === 'string' ? rec.verification : null,
+            review: decision.review,
+            fallbackSourceUrl,
+          })
         );
       }
       statements.push(...recordStatements);
@@ -900,10 +896,11 @@ export function buildPhaseCSql(records) {
 
   return {
     sql,
-    statementCount: castUpdates + durationUpdates + externalRefsInserts,
+    statementCount: castUpdates + durationUpdates + externalRefsInserts + manualReviewAuditInserts,
     castUpdates,
     durationUpdates,
     externalRefsInserts,
+    manualReviewAuditInserts,
     skippedUnverifiedCount,
     manualApprovedCount,
   };

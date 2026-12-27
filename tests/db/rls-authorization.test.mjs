@@ -222,16 +222,15 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
       );
     }
 
-    // Non-admin authenticated users also cannot read app_settings.updated_by directly
-    const { error: contribUpdatedByErr } = await contributor.client
-      .from('app_settings')
-      .select('key, updated_by')
-      .eq('key', 'guest_submissions_enabled');
-    assert.notEqual(
-      contribUpdatedByErr,
-      null,
-      'Authenticated direct SELECT on app_settings.updated_by MUST be denied by column grants',
-    );
+    // Non-admin authenticated users also cannot read internal actor UUID columns directly
+    for (const [table, col] of hiddenAnonColumns) {
+      const { error: authColErr } = await contributor.client.from(table).select(col).limit(1);
+      assert.notEqual(
+        authColErr,
+        null,
+        `Authenticated direct SELECT on ${table}.${col} MUST be denied by column grants`,
+      );
+    }
   });
 
   await t.test('3. HIGH #1 Regression: direct anon pending_submissions blocked, 64 KB cap enforced, and per-IP throttle isolated', async () => {
@@ -1878,5 +1877,158 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
       }
     }
   });
+
+  await t.test('18. Append-only enrichment_manual_reviews audit log: RLS, actor stamping & immutability', async () => {
+    const reviewedAt = new Date().toISOString();
+    const sourceUrl = 'https://www.concordtheatricals.com/p/1000/antigone';
+
+    // Service role inserts a manual-review audit row; attempt to spoof applied_by_db_role must be overwritten
+    const { data: inserted, error: insertErr } = await adminClient
+      .from('enrichment_manual_reviews')
+      .insert({
+        work_id: sharedWork.id,
+        phase: 'phase_c',
+        verification: 'title_only',
+        reviewer: 'Keyvan Test Reviewer',
+        reviewer_user_id: moderator.userId,
+        reviewed_at: reviewedAt,
+        reason: 'Verified Concord entry against printed Farsi bibliography',
+        source_url: sourceUrl,
+        applied_by_db_role: 'spoofed_role',
+      })
+      .select('*')
+      .single();
+
+    assert.equal(insertErr, null, `Service role insert into enrichment_manual_reviews failed: ${insertErr?.message}`);
+    assert.equal(inserted.work_id, sharedWork.id);
+    assert.equal(inserted.phase, 'phase_c');
+    assert.equal(inserted.source_url, sourceUrl);
+    assert.notEqual(
+      inserted.applied_by_db_role,
+      'spoofed_role',
+      'BEFORE INSERT trigger must stamp real PostgreSQL current_user instead of caller-supplied value',
+    );
+    assert.ok(inserted.applied_at, 'applied_at must be stamped by server');
+
+    // Duplicate insert with identical (work_id, phase, reviewer, reviewed_at, source_url) must be blocked by unique index
+    const { error: dupErr } = await adminClient.from('enrichment_manual_reviews').insert({
+      work_id: sharedWork.id,
+      phase: 'phase_c',
+      verification: 'title_only',
+      reviewer: 'Keyvan Test Reviewer',
+      reviewed_at: reviewedAt,
+      reason: 'Duplicate retry',
+      source_url: sourceUrl,
+    });
+    assert.notEqual(dupErr, null, 'Duplicate enrichment_manual_reviews entry must violate idempotency unique index');
+
+    // CHECK constraints reject invalid phase and non-http source_url
+    const { error: badPhaseErr } = await adminClient.from('enrichment_manual_reviews').insert({
+      work_id: sharedWork.id,
+      phase: 'phase_z',
+      reviewer: 'Keyvan',
+      reviewed_at: reviewedAt,
+      reason: 'Invalid phase test',
+    });
+    assert.notEqual(badPhaseErr, null, 'Invalid phase must be rejected by CHECK constraint');
+
+    const { error: badUrlErr } = await adminClient.from('enrichment_manual_reviews').insert({
+      work_id: sharedWork.id,
+      phase: 'phase_b',
+      reviewer: 'Keyvan',
+      reviewed_at: reviewedAt,
+      reason: 'Invalid URL test',
+      source_url: 'javascript:alert(1)',
+    });
+    assert.notEqual(badUrlErr, null, 'Non-http(s) source_url must be rejected by CHECK constraint');
+
+    // Anon and contributor cannot read or insert into enrichment_manual_reviews
+    const { data: anonRows, error: anonReadErr } = await guest
+      .from('enrichment_manual_reviews')
+      .select('id')
+      .eq('id', inserted.id);
+    assert.ok(anonReadErr !== null || (anonRows || []).length === 0, 'Anon must not read enrichment_manual_reviews');
+
+    const { data: contribRows, error: contribReadErr } = await contributor.client
+      .from('enrichment_manual_reviews')
+      .select('id')
+      .eq('id', inserted.id);
+    assert.equal(contribReadErr, null);
+    assert.deepEqual(contribRows || [], [], 'Contributor must not read enrichment_manual_reviews');
+
+    const { error: contribInsertErr } = await contributor.client.from('enrichment_manual_reviews').insert({
+      work_id: sharedWork.id,
+      phase: 'phase_b',
+      reviewer: 'Contrib',
+      reviewed_at: reviewedAt,
+      reason: 'Unauthorized insert attempt',
+    });
+    assert.notEqual(contribInsertErr, null, 'Contributor must not insert into enrichment_manual_reviews');
+
+    // Moderator and admin CAN read enrichment_manual_reviews, but CANNOT insert directly
+    const { data: modRows, error: modReadErr } = await moderator.client
+      .from('enrichment_manual_reviews')
+      .select('id, work_id, phase, reviewer, source_url')
+      .eq('id', inserted.id);
+    assert.equal(modReadErr, null, `Moderator select failed: ${modReadErr?.message}`);
+    assert.equal(modRows?.length, 1, 'Moderator must be able to read enrichment_manual_reviews');
+
+    const { data: adminRows, error: adminReadErr } = await admin.client
+      .from('enrichment_manual_reviews')
+      .select('id')
+      .eq('id', inserted.id);
+    assert.equal(adminReadErr, null, `Admin select failed: ${adminReadErr?.message}`);
+    assert.equal(adminRows?.length, 1, 'Admin must be able to read enrichment_manual_reviews');
+
+    const { error: modInsertErr } = await moderator.client.from('enrichment_manual_reviews').insert({
+      work_id: sharedWork.id,
+      phase: 'phase_b',
+      reviewer: 'Mod',
+      reviewed_at: reviewedAt,
+      reason: 'Direct client insert attempt',
+    });
+    assert.notEqual(modInsertErr, null, 'Moderator must not insert directly into enrichment_manual_reviews');
+
+    // Append-only enforcement: even service_role cannot UPDATE or DELETE audit rows
+    const { error: updateErr } = await adminClient
+      .from('enrichment_manual_reviews')
+      .update({ reason: 'Tampered reason' })
+      .eq('id', inserted.id);
+    assert.notEqual(updateErr, null, 'UPDATE on enrichment_manual_reviews must be blocked (append-only)');
+
+    const { error: deleteErr } = await adminClient
+      .from('enrichment_manual_reviews')
+      .delete()
+      .eq('id', inserted.id);
+    assert.notEqual(deleteErr, null, 'DELETE on enrichment_manual_reviews must be blocked (append-only)');
+  });
+
+  await t.test('19. S3 Regression: invited users fail closed to contributor role until explicitly promoted', async () => {
+    const inviteEmail = `rls-invited-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.test`;
+    const { data: linkData, error: linkErr } = await adminClient.auth.admin.generateLink({
+      type: 'invite',
+      email: inviteEmail,
+    });
+    assert.equal(linkErr, null, `Failed generating invite link: ${linkErr?.message}`);
+    const invitedUserId = linkData?.user?.id;
+    assert.ok(invitedUserId, 'Invite link generation must create a user');
+
+    try {
+      const { data: roleRow, error: roleErr } = await adminClient
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', invitedUserId)
+        .single();
+      assert.equal(roleErr, null, `Failed querying invited user role: ${roleErr?.message}`);
+      assert.equal(
+        roleRow?.role,
+        'contributor',
+        'Invited user must fail closed to contributor role (never auto-promoted to moderator by handle_new_user)',
+      );
+    } finally {
+      await adminClient.auth.admin.deleteUser(invitedUserId).catch(() => {});
+    }
+  });
 });
+
 

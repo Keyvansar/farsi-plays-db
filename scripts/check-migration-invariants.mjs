@@ -663,8 +663,10 @@ const RPC_INVARIANTS = [
     fn: 'handle_new_user',
     rules: [
       { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
-      { label: 'invited moderator role assignment', pattern: /invited_at\s+IS\s+NOT\s+NULL[\s\S]*?'moderator'/i },
-      { label: 'open self-signup contributor role assignment', pattern: /'contributor'::public\.user_role_enum/i },
+      {
+        label: 'fail-closed contributor role assignment (no automatic moderator elevation)',
+        pattern: /^(?![\s\S]*'moderator')[\s\S]*'contributor'::public\.user_role_enum/i,
+      },
     ],
   },
   {
@@ -1262,6 +1264,22 @@ const RPC_INVARIANTS = [
       { label: 'advisory-lock rate limiting', pattern: /pg_advisory_xact_lock\(/i },
     ],
   },
+  {
+    fn: 'trg_enrichment_manual_reviews_stamp_actor',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'server-stamped current_user', pattern: /NEW\.applied_by_db_role\s*:=\s*current_user/i },
+      { label: 'server-stamped auth.uid()', pattern: /NEW\.applied_by_user_id\s*:=\s*auth\.uid\(\)/i },
+      { label: 'server-stamped applied_at', pattern: /NEW\.applied_at\s*:=\s*now\(\)/i },
+    ],
+  },
+  {
+    fn: 'trg_enrichment_manual_reviews_append_only',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'append-only SQLSTATE 42501 exception', pattern: /RAISE\s+EXCEPTION[\s\S]*?ERRCODE\s*=\s*'42501'/i },
+    ],
+  },
 ];
 
 const REQUIRED_INDEXES = [
@@ -1292,6 +1310,7 @@ const REQUIRED_INDEXES = [
   'idx_taxonomy_approved_category',
   'idx_edition_interaction_throttle_window',
   'idx_user_suspensions_expires_at',
+  'idx_enrichment_manual_reviews_idempotent',
 ];
 
 const REQUIRED_RLS_TABLES = [
@@ -1316,6 +1335,7 @@ const REQUIRED_RLS_TABLES = [
   'public.books',
   'public.person_profiles',
   'public.publisher_profiles',
+  'public.enrichment_manual_reviews',
 ];
 
 function extractLatestPolicy(allSql, policyName, tableName) {

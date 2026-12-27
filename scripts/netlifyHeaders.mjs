@@ -1,33 +1,53 @@
 /**
  * Builds a strict single-host Content-Security-Policy header value from
- * VITE_SUPABASE_URL so production deploys pin only the configured Supabase
- * origin (both HTTPS and WSS) without hardcoding a project ref in netlify.toml.
+ * VITE_SUPABASE_URL (and optional VITE_GUIDE_AUDIO_BASE_URL) so production
+ * deploys pin only configured origins without hardcoding project refs in netlify.toml.
  */
-export function resolveSupabaseConnectSources(supabaseUrl) {
-  if (typeof supabaseUrl !== 'string' || !supabaseUrl.trim()) {
-    return [];
+export function resolveHttpOrigin(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) {
+    return null;
   }
 
   try {
-    const parsed = new URL(supabaseUrl.trim());
+    const parsed = new URL(rawUrl.trim());
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-      return [];
+      return null;
     }
-    const httpOrigin = parsed.origin;
-    const wsProtocol = parsed.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsOrigin = `${wsProtocol}//${parsed.host}`;
-    return [httpOrigin, wsOrigin];
+    return parsed.origin;
   } catch {
-    return [];
+    return null;
   }
 }
 
-export function buildContentSecurityPolicy(supabaseUrl) {
+export function resolveSupabaseConnectSources(supabaseUrl) {
+  const httpOrigin = resolveHttpOrigin(supabaseUrl);
+  if (!httpOrigin) {
+    return [];
+  }
+
+  const parsed = new URL(httpOrigin);
+  const wsProtocol = parsed.protocol === 'https:' ? 'wss:' : 'ws:';
+  const wsOrigin = `${wsProtocol}//${parsed.host}`;
+  return [httpOrigin, wsOrigin];
+}
+
+export function buildContentSecurityPolicy(supabaseUrl, options = {}) {
   const supabaseSources = resolveSupabaseConnectSources(supabaseUrl);
+  const guideAudioOrigin = resolveHttpOrigin(options?.guideAudioBaseUrl);
+
   const connectSources = ["'self'", ...supabaseSources];
+  if (guideAudioOrigin && !connectSources.includes(guideAudioOrigin)) {
+    connectSources.push(guideAudioOrigin);
+  }
+
   const imgSources = ["'self'", 'data:', 'blob:'];
   if (supabaseSources[0]) {
     imgSources.push(supabaseSources[0]);
+  }
+
+  const mediaSources = ["'self'", 'blob:'];
+  if (guideAudioOrigin && !mediaSources.includes(guideAudioOrigin)) {
+    mediaSources.push(guideAudioOrigin);
   }
 
   // Note: Static SPA deploys on Netlify cannot emit per-request CSP nonces for
@@ -38,6 +58,7 @@ export function buildContentSecurityPolicy(supabaseUrl) {
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     `img-src ${imgSources.join(' ')}`,
+    `media-src ${mediaSources.join(' ')}`,
     "font-src 'self' data:",
     `connect-src ${connectSources.join(' ')}`,
     "base-uri 'self'",
@@ -48,8 +69,8 @@ export function buildContentSecurityPolicy(supabaseUrl) {
   ].join('; ');
 }
 
-export function buildNetlifyHeadersContent(supabaseUrl) {
-  const csp = buildContentSecurityPolicy(supabaseUrl);
+export function buildNetlifyHeadersContent(supabaseUrl, options = {}) {
+  const csp = buildContentSecurityPolicy(supabaseUrl, options);
   return [
     '# Auto-generated at build time from VITE_SUPABASE_URL by vite.config.js',
     '/*',

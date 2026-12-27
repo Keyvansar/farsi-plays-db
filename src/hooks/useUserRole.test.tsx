@@ -5,15 +5,19 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { User } from '@supabase/supabase-js';
 import { useUserRole } from './useUserRole';
 
-vi.mock('../lib/supabase', () => ({
-  supabase: {
-    rpc: vi.fn(),
-    auth: {
-      refreshSession: vi.fn(),
-      signOut: vi.fn(),
+vi.mock('../lib/supabase', async () => {
+  const actual = await vi.importActual<typeof import('../lib/supabase')>('../lib/supabase');
+  return {
+    ...actual,
+    supabase: {
+      rpc: vi.fn(),
+      auth: {
+        refreshSession: vi.fn(),
+        signOut: vi.fn(),
+      },
     },
-  },
-}));
+  };
+});
 
 import { supabase } from '../lib/supabase';
 

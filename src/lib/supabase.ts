@@ -8,12 +8,22 @@ const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
 const CLOCK_SKEW_RETRY_DELAYS_MS = [1200, 2200, 3500];
 
-export function isJwtFutureSkewPayload(payload: unknown): boolean {
-  if (!payload || typeof payload !== 'object') return false;
+function getPostgrestErrorCodeAndMessage(payload: unknown): { code: string; message: string } {
+  if (!payload || typeof payload !== 'object') return { code: '', message: '' };
   const record = payload as { code?: unknown; message?: unknown };
   const code = typeof record.code === 'string' ? record.code : '';
   const message = typeof record.message === 'string' ? record.message.toLowerCase() : '';
+  return { code, message };
+}
+
+export function isJwtFutureSkewPayload(payload: unknown): boolean {
+  const { code, message } = getPostgrestErrorCodeAndMessage(payload);
   return code === 'PGRST303' && message.includes('future');
+}
+
+export function isJwtExpiredPayload(payload: unknown): boolean {
+  const { code, message } = getPostgrestErrorCodeAndMessage(payload);
+  return code === 'PGRST303' && message.includes('expired');
 }
 
 function waitWithAbort(ms: number, signal?: AbortSignal | null): Promise<void> {

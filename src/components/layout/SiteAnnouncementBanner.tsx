@@ -101,7 +101,7 @@ export function SiteBannerStrip({
             type="button"
             onClick={onDismiss}
             aria-label="بستن اعلان سراسری"
-            className="min-w-[32px] min-h-[32px] inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-surface/60 transition-colors cursor-pointer shrink-0"
+            className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-surface/60 transition-colors cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" strokeWidth={1.8} aria-hidden="true" />
           </button>

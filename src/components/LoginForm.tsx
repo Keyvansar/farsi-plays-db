@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { MailCheck, RefreshCw } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { normalizeFarsi } from '../utils/textUtils';
+import { resolveSafeRedirectTarget } from '../utils/authRedirect';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { toast } from 'sonner';
 
@@ -36,6 +37,10 @@ function LoginForm() {
   const [resetSent, setResetSent] = useState(false);
   const [signupConfirmationEmail, setSignupConfirmationEmail] = useState('');
   const navigate = useNavigate();
+  const location = useLocation();
+  const loginTabRef = useRef<HTMLButtonElement>(null);
+  const signupTabRef = useRef<HTMLButtonElement>(null);
+  const redirectTarget = resolveSafeRedirectTarget(location.state, location.search, '/submit');
 
   usePageMeta({
     title: mode === 'signup' ? 'ثبت‌نام' : mode === 'reset' ? 'بازیابی رمز عبور' : 'ورود به حساب کاربری',
@@ -61,7 +66,7 @@ function LoginForm() {
         toast.error(mapAuthError(error.message, 'خطا در ورود به سامانه. لطفاً دوباره تلاش کنید.'));
       } else {
         toast.success('ورود موفقیت‌آمیز بود!');
-        navigate('/submit');
+        navigate(redirectTarget, { replace: true });
       }
     } catch (err) {
       console.error('Login error:', err);
@@ -112,7 +117,11 @@ function LoginForm() {
 
       if (error) {
         if (/already registered/i.test(error.message)) {
-          toast.error('ثبت‌نام با این نشانی ایمیل انجام نشد. اگر قبلاً حساب ساخته‌اید، از بخش ورود یا بازیابی رمز عبور استفاده کنید.');
+          // Neutral anti-enumeration response matching fresh-signup confirmation UX
+          setSignupConfirmationEmail(trimmedEmail);
+          toast.success(
+            'اگر این نشانی ایمیل جدید باشد، لینک تأیید حساب ارسال شد؛ در غیر این صورت می‌توانید وارد شوید یا رمز عبور را بازیابی کنید.',
+          );
         } else {
           toast.error(mapAuthError(error.message, 'خطا در ثبت‌نام. لطفاً دوباره تلاش کنید.'));
         }
@@ -121,10 +130,12 @@ function LoginForm() {
 
       if (data?.session) {
         toast.success('ثبت‌نام موفقیت‌آمیز بود! خوش آمدید.');
-        navigate('/submit');
+        navigate(redirectTarget, { replace: true });
       } else {
         setSignupConfirmationEmail(trimmedEmail);
-        toast.success('ایمیل تأیید حساب برای شما ارسال شد.');
+        toast.success(
+          'اگر این نشانی ایمیل جدید باشد، لینک تأیید حساب ارسال شد؛ در غیر این صورت می‌توانید وارد شوید یا رمز عبور را بازیابی کنید.',
+        );
       }
     } catch (err) {
       console.error('Signup error:', err);
@@ -199,11 +210,11 @@ function LoginForm() {
         </div>
         <h1 className="text-xl font-bold text-ink">تأیید نشانی ایمیل</h1>
         <p className="text-sm text-ink-muted leading-relaxed">
-          لینک فعال‌سازی حساب مشارکت‌کننده به نشانی{' '}
+          در صورتی که نشانی{' '}
           <strong className="text-ink" dir="ltr">
             {signupConfirmationEmail}
           </strong>{' '}
-          ارسال شد. پس از تأیید ایمیل، می‌توانید نمایشنامه‌های اجراشدهٔ چاپ‌نشده را مستقیماً ثبت کنید و اجراهای جدید بیفزایید.
+          پیش‌تر ثبت نشده باشد، لینک فعال‌سازی حساب ارسال شد. اگر قبلاً با این ایمیل حساب ساخته‌اید، از بخش ورود یا بازیابی رمز عبور استفاده کنید.
         </p>
         <div className="pt-2 space-y-2.5">
           <button
@@ -303,6 +314,25 @@ function LoginForm() {
   }
 
   const isSignup = mode === 'signup';
+  const activeTabId = isSignup ? 'auth-tab-signup' : 'auth-tab-login';
+  const activePanelId = isSignup ? 'auth-panel-signup' : 'auth-panel-login';
+
+  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      const nextMode: AuthMode = isSignup ? 'login' : 'signup';
+      setMode(nextMode);
+      (nextMode === 'signup' ? signupTabRef : loginTabRef).current?.focus();
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      setMode('login');
+      loginTabRef.current?.focus();
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      setMode('signup');
+      signupTabRef.current?.focus();
+    }
+  };
 
   return (
     <main className="max-w-md mx-auto surface-card p-6 sm:p-8 rounded-2xl" dir="rtl">
@@ -312,10 +342,15 @@ function LoginForm() {
         className="grid grid-cols-2 gap-1.5 p-1 bg-subtle rounded-xl border border-border mb-6"
       >
         <button
+          ref={loginTabRef}
+          id="auth-tab-login"
           type="button"
           role="tab"
           aria-selected={!isSignup}
+          aria-controls="auth-panel-login"
+          tabIndex={!isSignup ? 0 : -1}
           onClick={() => setMode('login')}
+          onKeyDown={handleTabKeyDown}
           className={`min-h-[40px] rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
             !isSignup ? 'bg-surface text-accent shadow-sm' : 'text-ink-muted hover:text-ink'
           }`}
@@ -323,10 +358,15 @@ function LoginForm() {
           ورود
         </button>
         <button
+          ref={signupTabRef}
+          id="auth-tab-signup"
           type="button"
           role="tab"
           aria-selected={isSignup}
+          aria-controls="auth-panel-signup"
+          tabIndex={isSignup ? 0 : -1}
           onClick={() => setMode('signup')}
+          onKeyDown={handleTabKeyDown}
           className={`min-h-[40px] rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
             isSignup ? 'bg-surface text-accent shadow-sm' : 'text-ink-muted hover:text-ink'
           }`}
@@ -335,24 +375,25 @@ function LoginForm() {
         </button>
       </div>
 
-      <h1 className="text-xl font-bold text-ink mb-2 text-center">
-        {isSignup ? 'ساخت حساب مشارکت‌کننده' : 'ورود به حساب کاربری'}
-      </h1>
-      <p className="text-sm text-ink-muted mb-6 text-center leading-relaxed">
-        {isSignup ? (
-          <>
-            با تأیید ایمیل می‌توانید نمایشنامه‌های اجراشدهٔ چاپ‌نشده را مستقیماً ثبت کنید و تاریخچهٔ اجراها را تکمیل نمایید.
-          </>
-        ) : (
-          <>
-            برای ثبت آثار یا ورود به کارتابل ویراستاران وارد شوید.
-            <br />
-            بدون حساب کاربری نیز می‌توانید اثر پیشنهاد دهید.
-          </>
-        )}
-      </p>
+      <div id={activePanelId} role="tabpanel" aria-labelledby={activeTabId}>
+        <h1 className="text-xl font-bold text-ink mb-2 text-center">
+          {isSignup ? 'ساخت حساب مشارکت‌کننده' : 'ورود به حساب کاربری'}
+        </h1>
+        <p className="text-sm text-ink-muted mb-6 text-center leading-relaxed">
+          {isSignup ? (
+            <>
+              با تأیید ایمیل می‌توانید نمایشنامه‌های اجراشدهٔ چاپ‌نشده را مستقیماً ثبت کنید و تاریخچهٔ اجراها را تکمیل نمایید.
+            </>
+          ) : (
+            <>
+              برای ثبت آثار یا ورود به کارتابل ویراستاران وارد شوید.
+              <br />
+              بدون حساب کاربری نیز می‌توانید اثر پیشنهاد دهید.
+            </>
+          )}
+        </p>
 
-      <form onSubmit={isSignup ? handleSignup : handleLogin} className="space-y-4">
+        <form onSubmit={isSignup ? handleSignup : handleLogin} className="space-y-4">
         {isSignup && (
           <div>
             <label htmlFor="signup-name" className="block text-sm font-semibold text-ink mb-1.5">
@@ -400,7 +441,7 @@ function LoginForm() {
                   setMode('reset');
                   setResetSent(false);
                 }}
-                className="text-xs font-medium text-accent hover:underline cursor-pointer"
+                className="min-h-[40px] px-1.5 inline-flex items-center text-xs font-medium text-accent hover:underline cursor-pointer"
               >
                 فراموشی رمز عبور؟
               </button>
@@ -454,7 +495,8 @@ function LoginForm() {
               ? 'ثبت‌نام و ارسال ایمیل تأیید'
               : 'ورود'}
         </button>
-      </form>
+        </form>
+      </div>
     </main>
   );
 }

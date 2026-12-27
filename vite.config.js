@@ -26,7 +26,7 @@ function excludeTemporaryChatAssetsPlugin() {
   };
 }
 
-function netlifyDynamicCspPlugin(supabaseUrl) {
+function netlifyDynamicCspPlugin(supabaseUrl, options = {}) {
   return {
     name: 'netlify-dynamic-csp-headers',
     apply: 'build',
@@ -34,7 +34,7 @@ function netlifyDynamicCspPlugin(supabaseUrl) {
       this.emitFile({
         type: 'asset',
         fileName: '_headers',
-        source: buildNetlifyHeadersContent(supabaseUrl),
+        source: buildNetlifyHeadersContent(supabaseUrl, options),
       });
     },
   };
@@ -103,12 +103,14 @@ function htmlPerformanceHintsPlugin(supabaseUrl) {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   const supabaseUrl = env.VITE_SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
+  const guideAudioBaseUrl =
+    env.VITE_GUIDE_AUDIO_BASE_URL || process.env.VITE_GUIDE_AUDIO_BASE_URL || '';
 
   return {
     plugins: [
       react(),
       tailwindcss(),
-      netlifyDynamicCspPlugin(supabaseUrl),
+      netlifyDynamicCspPlugin(supabaseUrl, { guideAudioBaseUrl }),
       htmlPerformanceHintsPlugin(supabaseUrl),
       excludeTemporaryChatAssetsPlugin(),
     ],

@@ -215,7 +215,7 @@ export default function PersonProfileHeader({
             <button
               type="button"
               onClick={onOpenLinkWorkModal}
-              className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg border border-border bg-subtle hover:bg-accent-soft text-ink font-semibold transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-lg border border-border bg-subtle hover:bg-accent-soft text-ink font-semibold transition-colors cursor-pointer"
             >
               <Link2 className="w-3.5 h-3.5 text-accent" strokeWidth={1.75} aria-hidden="true" />
               <span>الحاق اثر موجود</span>
@@ -223,7 +223,7 @@ export default function PersonProfileHeader({
             <button
               type="button"
               onClick={onOpenMergeModal}
-              className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg border border-border bg-subtle hover:bg-accent-soft text-ink font-semibold transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-lg border border-border bg-subtle hover:bg-accent-soft text-ink font-semibold transition-colors cursor-pointer"
             >
               <GitMerge className="w-3.5 h-3.5 text-accent" strokeWidth={1.75} aria-hidden="true" />
               <span>تغییر نام / ادغام پدیدآورنده</span>
@@ -363,7 +363,7 @@ export default function PersonProfileHeader({
 
           <Link
             to={`/reader/${publicReadingSummary.userId}`}
-            className="self-start sm:self-center inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-xl bg-accent-soft text-accent hover:opacity-90 text-xs font-bold whitespace-nowrap shrink-0 transition-opacity"
+            className="self-start sm:self-center inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-1.5 rounded-xl bg-accent-soft text-accent hover:opacity-90 text-xs font-bold whitespace-nowrap shrink-0 transition-opacity"
           >
             <span>مشاهدهٔ گزارش کامل مطالعه</span>
             <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />

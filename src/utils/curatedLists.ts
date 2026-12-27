@@ -671,6 +671,9 @@ export interface UpsertCuratedListInput {
   display_order?: number;
 }
 
+const CURATED_LIST_RETURNING_COLUMNS =
+  'id, slug, title, subtitle, description, category, list_type, owner_type, filter_params, is_published, is_featured, display_order, created_at, updated_at';
+
 export async function createCuratedList(
   input: UpsertCuratedListInput,
   userId?: string | null
@@ -696,7 +699,7 @@ export async function createCuratedList(
       display_order: input.display_order ?? 100,
       created_by: userId || null,
     })
-    .select('*')
+    .select(CURATED_LIST_RETURNING_COLUMNS)
     .single();
 
   if (error) throw error;
@@ -727,7 +730,7 @@ export async function updateCuratedList(
     .from('curated_lists')
     .update(updatePayload)
     .eq('id', id)
-    .select('*')
+    .select(CURATED_LIST_RETURNING_COLUMNS)
     .single();
 
   if (error) throw error;

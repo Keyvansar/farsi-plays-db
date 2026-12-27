@@ -1,58 +1,41 @@
 # Handoff — Persian Plays Database (بانک اطلاعات نمایشنامه‌های فارسی)
-*Updated: 2026-12-23 01:41*
+*Updated: 2026-12-27*
 
 ## 1. Current Goal
-CI fixes, accessibility/focus-trap hardening, SHA-pinned GitHub Actions, and the `books` RLS initPlan forward migration are complete, verified, pushed to `origin/main`, and applied to remote Supabase (`https://farsiplays.netlify.app`).
+Staged remediation of agreed Security (S1–S8), UX/Accessibility (V1–V6), and Code Hygiene/Documentation (C1, C4–C5) audit findings is complete and verified locally.
 
 ## 2. Completed & Verified
-- **Recent Repo Milestones (`18b507e` → `main`)**:
-  - Data enrichment: Phases A (Wikidata), B (Open Library/Wikipedia EN), C (Concord/DPS), and Gisoom/first-print workflows merged.
-  - Features shipped: Lending & ownership tracking (`20261221010000`), Interactive Guide with audio narration (`GuideView`, `generate-guide-audio.mjs`), SEO metadata hooks, dark mode polish, and automated WCAG 2.2 AA audits (`e2e/a11y.spec.ts`).
-  - Security & CI hardening: Migrations `20261222010000`–`20261222030000` (already applied on remote; `script_sample_path` strict UUID CHECK validated cleanly against prod) + forward migration `20261223010000_books_rls_initplan.sql` (pushed to remote), Deno Edge Function tests, PostgreSQL RLS matrix (`tests/db/rls-authorization.test.mjs`), `.github/CODEOWNERS`, and `docs/github-history-purge-runbook.md`.
-- **CI, A11y & DB Fixes Shipped This Session**:
-  - `tests/db/rls-authorization.test.mjs` — Fixed Test 13 mistyped column names (`email_notification_*`) and added setup/claim error assertions (committed in prior push).
-  - `package-lock.json` — Removed via `git rm`; `scripts/repoHygiene.test.js` switched to `git ls-files -z` for ignored artifacts; `scripts/generate-canonical-rpc-index.mjs` normalized `\r\n`; `vite.config.js` set `testTimeout: 15_000` (committed in prior push).
-  - `src/index.css` & `e2e/a11y.spec.ts` — Fixed mid-fade-in contrast flakiness (`animation-delay: 0ms !important` under reduced motion + animation/skeleton waits), expanded audits to 10 public routes × 2 themes (`/`, `/works`, `/lists`, `/guide`, `/stats`, `/submit`, `/about`, `/people`, `/publishers`, `/login`), and added real-browser focus-trap tests for `QuickSearchModal` and `#mobile-nav-drawer`.
-  - `src/components/stats/StatsView.tsx` & `StatsView.test.tsx` — Removed overriding `aria-label={displayLabel}` on `BarListCard` links (added space before count) to fix WCAG 2.5.3 `label-content-name-mismatch`.
-  - `src/components/search/QuickSearchModal.tsx` — Wired `getFocusableElements` + `trapTabKeyInElements` from `menuKeyboard` for Tab/Shift+Tab trapping.
-  - `.github/workflows/ci.yml` — SHA-pinned `denoland/setup-deno` (`v2.0.5`) and `supabase/setup-cli` (`v3.2.0`) so all CI actions are SHA-pinned.
-  - `src/utils/menuKeyboard.ts` & `menuKeyboard.test.ts` — Hardened `isElementInteractive()` to walk ancestors for `hidden` / `display: none` and use `checkVisibility({ visibilityProperty: true })` in browsers (fixing P2 tablet focus-trap escape with `sm:hidden` drawer footer); added ancestor-hidden unit test.
-  - `e2e/a11y.spec.ts` — Added `768×1024` tablet `#mobile-nav-drawer` focus-trap E2E test confirming `a[href="/login"]` is hidden and Tab/Shift+Tab stays contained.
-  - `tests/db/rls-authorization.test.mjs` — Added Test 14 verifying 7 parallel `submit_person_contact_request` calls across distinct recipients enforce the 5/24h cap (`5` succeed, `2` rejected).
-  - `supabase/migrations/20261223010000_books_rls_initplan.sql` — Forward migration wrapping `public.get_user_role()` in `(SELECT public.get_user_role())` (initPlan caching) in `"Books are publicly viewable"` (applied cleanly via `supabase db push`).
-- **Verified Passing in This Session**:
-  - `bun run check:migrations` (79 migrations, 67 RPCs, 26 required indexes OK)
-  - `node scripts/generate-canonical-rpc-index.mjs --check` (124 active functions, 79 migrations)
-  - `bun run lint` (0 warnings, 0 errors, 354 files) & `bun run typecheck` (`tsc --noEmit && tsc -p tsconfig.e2e.json --noEmit`)
-  - `bunx vitest run src/components/stats/StatsView.test.tsx` (2/2 passed); full suite passed prior to `StatsView` edit (75/75 files, 412/412 tests)
-  - `bun run build` (clean production build)
-  - `bun run test:e2e` (**32/32 Playwright tests passed**, including 20 route/theme WCAG 2.2 AA audits and 3 real-browser focus-trap tests: `QuickSearchModal`, mobile 390px, tablet 768px)
-  - `bunx vitest run src/utils/menuKeyboard.test.ts src/components/keyboardNavigation.test.tsx` (2/2 files, 12/12 tests passed)
-  - `node --check tests/db/rls-authorization.test.mjs` (syntax OK; Test 14 awaits CI / local Docker run)
-  - `supabase db push --yes` & `supabase migration list` (`20261223010000` present on both `local` and `remote`)
+- **Security & Database Hardening (Stage 1)**:
+  - `scripts/netlifyHeaders.mjs` & `vite.config.js` — Added explicit `media-src 'self' blob:` CSP directive and optional `VITE_GUIDE_AUDIO_BASE_URL` origin pinning in `media-src` and deduplicated `connect-src`.
+  - `src/utils/errorReporting.ts` & `errorReporting.test.ts` — Scrubbed OAuth/recovery query params (`code`, `token`, `token_hash`, `access_token`, `refresh_token`, `id_token`, `provider_token`, `provider_refresh_token`, `type`) and URL fragments from error reports.
+  - `supabase/functions/admin-user-ops/handler.ts` & `src/components/admin/AdminAuditLogTab.tsx` — Added durable `sessions_revoked` entries to `admin_audit_log` (with optional `reason` and `ban_duration`) and Persian audit-log labels.
+  - `supabase/functions/submit-guest-intake/handler.ts` & `.env.example` — Added once-per-instance structured warning (`guest_rate_limit_salt_fallback`) when `GUEST_RATE_LIMIT_SALT` is unset and documented the dedicated 32+ byte secret.
+  - `supabase/migrations/20261226060000_fail_closed_invites_column_grants_and_rls_initplan.sql` — Made `handle_new_user()` fail-closed to `'contributor'`, scoped `authenticated` `SELECT` column grants to hide internal `submitted_by`/`updated_by`/`created_by`/`added_by` UUIDs (with `src/utils/curatedLists.ts` returning explicit columns), and wrapped remaining `public.get_user_role()` RLS calls in `(SELECT public.get_user_role())` for `initPlan` caching.
+  - `scripts/check-migration-invariants.mjs` & `tests/db/rls-authorization.test.mjs` — Enforced fail-closed invite trigger invariants, column-grant assertions for `authenticated`, and Test 19 verifying invited users receive `'contributor'`.
+- **UX, Touch Targets, Accessibility & Styling (Stage 2)**:
+  - Upgraded sub-40px interactive touch targets to `>= 40px` (`SiteAnnouncementBanner`, `PersonProfileHeader`, `HomePage`, `LoginForm`).
+  - `src/components/LoginForm.tsx` & `src/utils/authRedirect.ts` — Wired ARIA `tablist`/`tab`/`tabpanel` attributes & arrow/Home/End keyboard navigation, anti-enumeration neutral duplicate-signup response, and safe post-login redirect handling (honoring `location.state.from` and safe `?next=`).
+  - `src/index.css` & `scripts/repoHygiene.test.js` — Synced `<select>` chevron SVG strokes with `tokens.dtcg.json` OKLCH muted-ink tokens via `--select-chevron-svg` and `:dir(rtl)`/`:dir(ltr)` selectors, and improved catalog scroll anchoring with `contain-intrinsic-block-size: auto 260px`.
+  - `package.json` — Declared explicit `browserslist` floor (`Chrome >= 120`, `Edge >= 120`, `Safari >= 16.4`, `iOS >= 16.4`, `Firefox >= 120`).
+  - `e2e/a11y.spec.ts` & `.github/workflows/ci.yml` — Expanded Playwright `axe-core` WCAG 2.2 AA audits to authenticated routes (`/account`, `/library`, `/moderate`, `/admin`) across light & dark themes with stress fixtures (long bilingual titles, missing optional fields).
+- **Code Hygiene & Living Docs (Stage 3)**:
+  - `src/App.tsx` — Replaced `window.location.pathname` inside `onAuthStateChange` with `pathnameRef` synced to `location.pathname`.
+  - `src/lib/supabase.ts` & `src/hooks/useUserRole.ts` — Deduplicated PostgREST `PGRST303` clock-skew and expired-JWT payload detection into shared helpers.
+  - Updated `PROJECT_STATE.md`, `HANDOFF.md`, `public/audio/guide/README.md`, and `docs/canonical-rpcs.md` (**89 migrations**, **151 active public functions**, **86 verified RPCs**, **28 required indexes**).
 
-## 3. Key Files & Symbols
-- `.github/workflows/ci.yml` — All 5 GitHub Actions SHA-pinned.
-- `e2e/a11y.spec.ts` — 10 public routes × 2 themes `axe-core` audits + `QuickSearchModal` & `#mobile-nav-drawer` focus-trap E2E tests.
-- `src/components/stats/StatsView.tsx` & `StatsView.test.tsx` — WCAG 2.5.3 accessible name fix.
-- `src/components/search/QuickSearchModal.tsx` — Native `<dialog>` Tab/Shift+Tab focus trap.
-- `supabase/migrations/20261223010000_books_rls_initplan.sql` — Latest applied migration (initPlan role caching on `public.books`).
-- `docs/canonical-rpcs.md` — Auto-generated RPC index (79 migrations, 124 active functions).
+## 3. Operational Follow-Ups & Deferred Items
+- **Deploy DB & Edge Functions**: Apply `20261226060000_fail_closed_invites_column_grants_and_rls_initplan.sql` via `supabase db push` and redeploy `admin-user-ops` and `submit-guest-intake`.
+- **Set Dedicated Rate-Limit Salt**: Provision a random 32+ byte `GUEST_RATE_LIMIT_SALT` secret in Supabase Edge Function secrets so `submit-guest-intake` stops emitting `guest_rate_limit_salt_fallback`.
+- **Verify `pg_cron` & Warning Logs**: Confirm hosted `pg_cron` retention schedules (`SELECT jobname, schedule, active FROM cron.job;`) and monitor Postgres/Edge `WARNING` logs.
+- **Manual Accessibility Check**: Run a manual 200% browser zoom pass and Persian screen-reader verification (NVDA/VoiceOver) on core flows.
+- **Branch & Local Hygiene**: Delete stale local branch `fix/flag-type-enum` (`git branch -D fix/flag-type-enum`) and remove or archive any untracked local ElevenLabs scratch MP3s outside the 15 committed Gemini-TTS clips in `public/audio/guide/`.
+- **Deferred Refactors**: Splitting the 6 large components (`C3`), migration squashing (`C2`), and extra TS strictness flags (`C6`) were intentionally deferred.
 
-## 4. Open Issues / Blockers
-- **Untracked local audio files**: 15 `public/audio/guide/ElevenLabs_*.mp3` files left untracked/untouched (not staged in this commit).
-- **Authenticated a11y pass**: `e2e/a11y.spec.ts` covers public routes only; authenticated surfaces (`/account`, `/library`, `/moderate`, `/admin`) still need a local-Supabase or manual a11y/focus-trap pass.
-- **Query-plan monitoring**: Monitor `books` RLS `EXPLAIN ANALYZE` plans as catalog size grows.
-- **Stale local branch**: `fix/flag-type-enum` (`86e93da`, ahead 40 / behind 40 vs origin).
-
-## 5. Run / Test Commands
+## 4. Run / Test Commands
 - `bun install --frozen-lockfile` — install dependencies (canonical lockfile: `bun.lock`)
-- `bun run dev` — start local dev server
 - `bun run lint` / `bun run typecheck` / `bun run build` — lint, TS check (app + e2e), production build
 - `bun run check:migrations` / `node scripts/generate-canonical-rpc-index.mjs --check` — migration invariants & RPC index
 - `bun run test` — run Vitest unit suite
-- `bun run test:e2e` — run Playwright smoke, guide, workflow, WCAG 2.2 AA & focus-trap suites
+- `bun run test:e2e` — run Playwright smoke, guide, workflow, public & authenticated WCAG 2.2 AA & focus-trap suites
+- `deno test --frozen --config supabase/functions/deno.json supabase/functions/edge_functions.deno.test.ts` — Edge Function tests
 - `node --test tests/db/rls-authorization.test.mjs` — runtime RLS suite (requires local Supabase/Docker; see `tests/db/README.md`)
-
-## 6. Immediate Next Step
-Verify all 4 GitHub Actions checks (`lint-and-build`, `db-authorization`, `edge-functions`, `secret-scan`) pass on `main`, and decide whether to rename/wire/remove the 15 untracked `public/audio/guide/ElevenLabs_*.mp3` files.

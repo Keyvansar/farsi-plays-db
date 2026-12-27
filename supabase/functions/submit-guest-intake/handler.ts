@@ -153,6 +153,7 @@ export function createSubmitGuestIntakeHandler(deps: SubmitGuestIntakeDeps) {
       console.error(msg);
     }
   });
+  let warnedSaltFallback = false;
 
   return async (req: Request, connInfo?: GuestIntakeConnInfo): Promise<Response> => {
     const corsHeaders = getCorsHeaders(req, getEnv);
@@ -285,7 +286,19 @@ export function createSubmitGuestIntakeHandler(deps: SubmitGuestIntakeDeps) {
     const scope = actionType === 'flag' ? 'flag' : 'submission';
     const limits = GUEST_RATE_LIMITS[scope];
     const clientIp = extractClientIp(req, connInfo?.remoteAddr?.hostname ?? null);
-    const salt = (getEnv('GUEST_RATE_LIMIT_SALT') || '').trim() || serviceRoleKey;
+    const configuredSalt = (getEnv('GUEST_RATE_LIMIT_SALT') || '').trim();
+    if (!configuredSalt && !warnedSaltFallback) {
+      warnedSaltFallback = true;
+      logError(
+        JSON.stringify({
+          event: 'guest_rate_limit_salt_fallback',
+          severity: 'warning',
+          message:
+            'GUEST_RATE_LIMIT_SALT is unset; falling back to SUPABASE_SERVICE_ROLE_KEY for IP hashing. Set a dedicated secret via supabase secrets set GUEST_RATE_LIMIT_SALT=...',
+        }),
+      );
+    }
+    const salt = configuredSalt || serviceRoleKey;
 
     let perIpBucketKey: string;
     let perIpRule: { maxHits: number; windowSeconds: number };

@@ -1,29 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { supabase } from '../lib/supabase';
+import { isJwtExpiredPayload, isJwtFutureSkewPayload, supabase } from '../lib/supabase';
 import type { UserRole } from '../types';
 
 const USER_ROLE_QUERY_KEY = (userId?: string | null) => ['user_role', userId] as const;
 
 const VALID_ROLES: readonly UserRole[] = ['guest', 'contributor', 'moderator', 'admin'];
 const ROLE_CLOCK_SKEW_RETRY_DELAYS_MS = [1200, 2200];
-
-function getErrorCodeAndMessage(error: unknown): { code: string; message: string } {
-  if (!error || typeof error !== 'object') return { code: '', message: '' };
-  const record = error as { code?: unknown; message?: unknown };
-  const code = typeof record.code === 'string' ? record.code : '';
-  const message = typeof record.message === 'string' ? record.message.toLowerCase() : '';
-  return { code, message };
-}
-
-function isJwtFutureSkewError(error: unknown): boolean {
-  const { code, message } = getErrorCodeAndMessage(error);
-  return code === 'PGRST303' && message.includes('future');
-}
-
-function isJwtExpiredError(error: unknown): boolean {
-  const { code, message } = getErrorCodeAndMessage(error);
-  return code === 'PGRST303' && message.includes('expired');
-}
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -43,7 +25,7 @@ async function fetchUserRoleFromRpc(userId?: string | null): Promise<UserRole> {
       return 'guest';
     }
 
-    if (isJwtExpiredError(error)) {
+    if (isJwtExpiredPayload(error)) {
       if (!hasAttemptedRefresh && typeof supabase.auth?.refreshSession === 'function') {
         hasAttemptedRefresh = true;
         try {
@@ -62,7 +44,7 @@ async function fetchUserRoleFromRpc(userId?: string | null): Promise<UserRole> {
       return 'guest';
     }
 
-    if (isJwtFutureSkewError(error)) {
+    if (isJwtFutureSkewPayload(error)) {
       if (attempt < ROLE_CLOCK_SKEW_RETRY_DELAYS_MS.length) {
         await sleep(ROLE_CLOCK_SKEW_RETRY_DELAYS_MS[attempt]);
         continue;

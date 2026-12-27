@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
   createClockSkewRetryFetch,
+  isJwtExpiredPayload,
   isJwtFutureSkewPayload,
   SUPABASE_AUTH_OPTIONS,
 } from './supabase';
@@ -34,6 +35,25 @@ describe('supabase clock-skew retry fetch', () => {
 
     expect(isJwtFutureSkewPayload({ code: '42501', message: 'permission denied' })).toBe(false);
     expect(isJwtFutureSkewPayload(null)).toBe(false);
+  });
+
+  it('identifies PostgREST PGRST303 JWT expired payloads only', () => {
+    expect(
+      isJwtExpiredPayload({
+        code: 'PGRST303',
+        message: 'JWT expired',
+      })
+    ).toBe(true);
+
+    expect(
+      isJwtExpiredPayload({
+        code: 'PGRST303',
+        message: 'JWT issued at future',
+      })
+    ).toBe(false);
+
+    expect(isJwtExpiredPayload({ code: '42501', message: 'JWT expired' })).toBe(false);
+    expect(isJwtExpiredPayload(undefined)).toBe(false);
   });
 
   it('retries 401 PGRST303 JWT issued at future and returns subsequent 200 response', async () => {
