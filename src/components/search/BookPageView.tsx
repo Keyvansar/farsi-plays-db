@@ -254,14 +254,14 @@ export default function BookPageView({ user = null, canModerate = false }: BookP
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex items-start gap-2">
-                      <span className="text-xs font-bold text-ink-muted tabular-nums shrink-0 pt-0.5">
+                      <span className="text-xs font-bold text-ink-muted shrink-0 pt-0.5">
                         {formatPersianNumber(play.position_in_book ?? idx + 1)}.
                       </span>
                       <span className="text-sm font-bold text-ink leading-snug break-words">
                         <bdi>{play.title_fa}</bdi>
                       </span>
                     </div>
-                    <p className="text-xs text-ink-muted tabular-nums leading-relaxed">
+                    <p className="text-xs text-ink-muted leading-relaxed">
                       {[
                         play.playwright_fa?.length ? joinNamesFromArray(play.playwright_fa) : null,
                         play.translator_fa?.length ? `ترجمهٔ ${joinNamesFromArray(play.translator_fa)}` : null,

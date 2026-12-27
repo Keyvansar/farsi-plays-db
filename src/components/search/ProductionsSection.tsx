@@ -209,7 +209,7 @@ export default function ProductionsSection({
           <Theater className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
           <span>تاریخچهٔ اجراها</span>
           {productions.length > 0 && (
-            <span className="text-xs font-normal text-ink-muted tabular-nums">
+            <span className="text-xs font-normal text-ink-muted">
               ({formatPersianNumber(productions.length)} اجرا)
             </span>
           )}

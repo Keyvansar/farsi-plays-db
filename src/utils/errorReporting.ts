@@ -161,7 +161,86 @@ export function logErrorReport(
   }
 }
 
-export function formatReportForClipboard(report: ErrorLogReport): string {
+export function shouldExposeTechnicalDetails(override?: boolean): boolean {
+  if (typeof override === 'boolean') return override;
+  const env = (import.meta as ImportMeta & { env?: Record<string, unknown> }).env;
+  if (!env) return false;
+  if (env.VITE_SHOW_ERROR_DETAILS === 'true') return true;
+  if (env.VITE_SHOW_ERROR_DETAILS === 'false') return false;
+  return Boolean(env.DEV);
+}
+
+export function isAllowedTelemetryEndpoint(rawUrl: string): boolean {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+    return true;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+export function sendErrorTelemetry(
+  report: ErrorLogReport,
+  endpointOverride?: string,
+): boolean {
+  const env = (import.meta as ImportMeta & { env?: Record<string, unknown> }).env;
+  const rawEndpoint =
+    typeof endpointOverride === 'string'
+      ? endpointOverride
+      : typeof env?.VITE_ERROR_TELEMETRY_URL === 'string'
+        ? env.VITE_ERROR_TELEMETRY_URL
+        : '';
+
+  if (!isAllowedTelemetryEndpoint(rawEndpoint)) {
+    return false;
+  }
+
+  const endpoint = rawEndpoint.trim();
+  const payload = JSON.stringify({
+    errorId: report.errorId,
+    boundary: report.boundary,
+    category: report.category,
+    timestamp: report.timestamp,
+    name: report.name,
+    message: report.message.slice(0, 240),
+    url: report.url,
+    online: report.online,
+    viewport: report.viewport,
+  });
+
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+      const blob = new Blob([payload], { type: 'application/json' });
+      const queued = navigator.sendBeacon(endpoint, blob);
+      if (queued) return true;
+    }
+    if (typeof fetch === 'function') {
+      void fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: payload,
+        keepalive: true,
+      }).catch(() => {});
+      return true;
+    }
+  } catch {
+    // Telemetry must never crash error recovery UI.
+  }
+  return false;
+}
+
+export function formatReportForClipboard(
+  report: ErrorLogReport,
+  options?: { includeTechnicalDetails?: boolean },
+): string {
+  const includeTechnicalDetails = shouldExposeTechnicalDetails(
+    options?.includeTechnicalDetails,
+  );
   const lines = [
     `Error ID: ${report.errorId}`,
     `Boundary: ${report.boundary}`,
@@ -170,10 +249,12 @@ export function formatReportForClipboard(report: ErrorLogReport): string {
     `URL: ${report.url || 'N/A'}`,
     `Online: ${report.online ? 'yes' : 'no'}`,
     `Viewport: ${report.viewport}`,
-    `Error: ${report.name}: ${report.message}`,
   ];
-  if (report.componentStack) {
-    lines.push('', 'Component Stack:', report.componentStack);
+  if (includeTechnicalDetails) {
+    lines.push(`Error: ${report.name}: ${report.message}`);
+    if (report.componentStack) {
+      lines.push('', 'Component Stack:', report.componentStack);
+    }
   }
   return lines.join('\n');
 }

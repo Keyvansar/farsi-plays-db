@@ -114,7 +114,7 @@ export default function PlayVersionsDrawer({
                     : 'border-border bg-subtle/50 hover:bg-subtle text-ink'
                 }`}
               >
-                <div className="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
+                <div className="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                   <span className="font-bold"><bdi>{ed.title_fa}</bdi></span>
                   {ed.translator_fa && ed.translator_fa.length > 0 && (
                     <span className="text-ink-muted">

@@ -279,7 +279,7 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
       <section className="pt-5 border-t border-border">
         <div className="flex items-baseline justify-between gap-2 mb-3">
           <h2 className="text-sm font-bold text-ink">نسخه‌های دیگر این اثر</h2>
-          <span className="text-xs text-ink-muted tabular-nums">
+          <span className="text-xs text-ink-muted">
             {formatPersianNumber(otherEditions.length)} نسخه
           </span>
         </div>
@@ -304,7 +304,7 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
                     </span>
                   )}
                 </p>
-                <p className="text-xs text-ink-muted mt-1 tabular-nums leading-relaxed">
+                <p className="text-xs text-ink-muted mt-1 leading-relaxed">
                   {[
                     ed.translator_fa?.length ? `ترجمهٔ ${joinNamesFromArray(ed.translator_fa)}` : null,
                     ed.publisher,
@@ -509,7 +509,7 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
               {heroFacts.map((fact) => (
                 <div key={fact.label} className="min-w-0">
                   <dt className="text-xs text-ink-muted">{fact.label}</dt>
-                  <dd className="text-sm font-semibold text-ink tabular-nums mt-0.5 truncate">
+                  <dd className="text-sm font-semibold text-ink mt-0.5 truncate">
                     {fact.value}
                   </dd>
                 </div>

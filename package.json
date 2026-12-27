@@ -12,6 +12,8 @@
     "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.e2e.json --noEmit",
     "check:migrations": "node scripts/check-migration-invariants.mjs",
+    "check:unused": "node scripts/check-unused-deps-and-exports.mjs",
+    "verify:restore": "node scripts/verify-backup-restore.mjs",
     "db:types": "supabase gen types typescript --local > src/types/database.ts",
     "mrc:scan": "node scripts/mrc-enrich.mjs scan",
     "mrc:match": "node scripts/mrc-enrich.mjs match",

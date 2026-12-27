@@ -77,9 +77,30 @@ function generateUuidV4(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
+function isEdgeFunctionUnavailableError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const err = error as { name?: string; message?: string; context?: { status?: number } };
+  const status = err.context?.status;
+  if (status === 404) return true;
+  if (typeof status === 'number' && status >= 400 && status < 500) return false;
+  const name = (err.name || '').toLowerCase();
+  const msg = (err.message || '').toLowerCase();
+  return (
+    name === 'functionsfetcherror' ||
+    msg.includes('failed to send a request to the edge function') ||
+    msg.includes('function not found') ||
+    msg.includes('not found')
+  );
+}
+
 /**
  * Upload a validated PDF script sample to owner-scoped Supabase Storage path:
  * `{userId}/{uuid}.pdf`.
+ *
+ * Prefers the authenticated `upload-script-sample` Edge Function so `%PDF-`
+ * magic bytes and size limits are enforced server-side before hitting Storage.
+ * Falls back to direct owner-scoped Storage upload ONLY if the Edge Function
+ * has not been deployed to the target environment yet.
  */
 export async function uploadScriptSamplePdf(file: File, userId: string): Promise<string> {
   if (!supabase) {
@@ -92,6 +113,31 @@ export async function uploadScriptSamplePdf(file: File, userId: string): Promise
   const validation = await validateScriptSampleFile(file);
   if (!validation.valid) {
     throw new Error(validation.error || 'فایل PDF نامعتبر است.');
+  }
+
+  if (typeof supabase.functions?.invoke === 'function') {
+    const formData = new FormData();
+    formData.append('file', file, file.name || 'sample.pdf');
+
+    const { data, error: fnError } = await supabase.functions.invoke('upload-script-sample', {
+      body: formData,
+    });
+
+    if (!fnError) {
+      const payload = data as { ok?: boolean; path?: string; error?: string } | null;
+      if (payload?.ok && payload.path && SCRIPT_SAMPLE_PATH_REGEX.test(payload.path)) {
+        return payload.path;
+      }
+      throw new Error(payload?.error || 'بارگذاری فایل نمونهٔ متن با خطا مواجه شد.');
+    }
+
+    if (!isEdgeFunctionUnavailableError(fnError)) {
+      const serverMsg =
+        typeof (data as { error?: unknown } | null)?.error === 'string'
+          ? (data as { error: string }).error
+          : fnError.message;
+      throw new Error(serverMsg || 'بارگذاری فایل نمونهٔ متن با خطا مواجه شد.');
+    }
   }
 
   const objectPath = `${userId.toLowerCase()}/${generateUuidV4()}.pdf`;

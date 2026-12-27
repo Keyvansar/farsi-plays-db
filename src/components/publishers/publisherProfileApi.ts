@@ -1,5 +1,6 @@
 import { supabase } from '../../lib/supabase';
 import { matchesFarsiSearch, normalizeFarsi, normalizePublisherKey } from '../../utils/textUtils';
+import { callJsonSearchRpc } from '../../utils/searchRpc';
 import type { Edition, PublisherProfile, SortOption } from '../../types';
 import type { GetPublisherEditionRpcRow, SearchEditionRpcRow } from '../../types/database';
 
@@ -149,14 +150,20 @@ export async function fetchPublisherEditions(
   const SEARCH_PAGE_SIZE = 100;
   const MAX_SEARCH_PAGES = 100;
 
+  const client = supabase;
   for (let pageNumber = 1; pageNumber <= MAX_SEARCH_PAGES; pageNumber++) {
-    const { data: fbData, error: fbErr } = await supabase.rpc('search_editions', {
+    const fallbackArgs = {
       search_term: publisherName,
       search_scope: 'publisher',
       page_number: pageNumber,
       page_size: SEARCH_PAGE_SIZE,
       sort_by: 'newest',
-    });
+    };
+    const { data: fbData, error: fbErr } = await callJsonSearchRpc(
+      'search_editions_json',
+      () => client.rpc('search_editions_json', { p_filters: fallbackArgs }),
+      () => client.rpc('search_editions', fallbackArgs)
+    );
     if (fbErr) {
       if (collected.length > 0) break;
       throw fbErr;

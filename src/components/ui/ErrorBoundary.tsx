@@ -15,6 +15,8 @@ import {
   formatReportForClipboard,
   logErrorReport,
   persistErrorReport,
+  sendErrorTelemetry,
+  shouldExposeTechnicalDetails,
   type ErrorCategory,
   type ErrorLogReport,
 } from '../../utils/errorReporting';
@@ -25,6 +27,8 @@ export interface ErrorBoundaryProps {
   resetKeys?: ReadonlyArray<unknown>;
   onReset?: () => void;
   onError?: (report: ErrorLogReport) => void;
+  /** Override whether raw error messages & component stacks are visible (defaults to DEV or VITE_SHOW_ERROR_DETAILS=true). */
+  showTechnicalDetails?: boolean;
 }
 
 interface ErrorBoundaryState {
@@ -105,6 +109,7 @@ export default class ErrorBoundary extends React.Component<
 
     logErrorReport(report, error, errorInfo);
     persistErrorReport(report);
+    sendErrorTelemetry(report);
     this.props.onError?.(report);
   }
 
@@ -162,7 +167,12 @@ export default class ErrorBoundary extends React.Component<
         : null);
     if (!effectiveReport) return;
 
-    const payload = formatReportForClipboard(effectiveReport);
+    const includeTechnicalDetails = shouldExposeTechnicalDetails(
+      this.props.showTechnicalDetails,
+    );
+    const payload = formatReportForClipboard(effectiveReport, {
+      includeTechnicalDetails,
+    });
     try {
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(payload);
@@ -189,6 +199,9 @@ export default class ErrorBoundary extends React.Component<
     const isChunkError = category === 'chunk';
     const isRepeatedFailure = retryCount > 0;
     const errorId = report?.errorId;
+    const showTechnicalDetails = shouldExposeTechnicalDetails(
+      this.props.showTechnicalDetails,
+    );
 
     return (
       <div
@@ -302,44 +315,46 @@ export default class ErrorBoundary extends React.Component<
               </button>
             </div>
 
-            <details
-              open={detailsOpen}
-              onToggle={(event) =>
-                this.setState({ detailsOpen: event.currentTarget.open })
-              }
-              className="mt-3"
-            >
-              <summary className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink cursor-pointer select-none list-none">
-                <ChevronDown
-                  className={`w-3.5 h-3.5 transition-transform ${detailsOpen ? 'rotate-180' : ''}`}
-                  strokeWidth={2}
-                  aria-hidden="true"
-                />
-                <span>مشاهدهٔ جزئیات فنی</span>
-              </summary>
-              <div
-                dir="ltr"
-                className="mt-2 p-3 rounded-lg bg-subtle border border-border text-left text-xs font-mono text-ink-muted space-y-1.5 max-h-48 overflow-auto"
+            {showTechnicalDetails && (
+              <details
+                open={detailsOpen}
+                onToggle={(event) =>
+                  this.setState({ detailsOpen: event.currentTarget.open })
+                }
+                className="mt-3"
               >
-                <div className="text-ink font-semibold break-words">
-                  {error?.name || 'Error'}: {error?.message || 'Unknown error'}
-                </div>
-                {report && (
-                  <div className="opacity-80 break-all">
-                    Boundary: {report.boundary} | Category: {report.category} | Time:{' '}
-                    {report.timestamp}
+                <summary className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink cursor-pointer select-none list-none">
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 transition-transform ${detailsOpen ? 'rotate-180' : ''}`}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                  <span>مشاهدهٔ جزئیات فنی</span>
+                </summary>
+                <div
+                  dir="ltr"
+                  className="mt-2 p-3 rounded-lg bg-subtle border border-border text-left text-xs font-mono text-ink-muted space-y-1.5 max-h-48 overflow-auto"
+                >
+                  <div className="text-ink font-semibold break-words">
+                    {error?.name || 'Error'}: {error?.message || 'Unknown error'}
                   </div>
-                )}
-                {report?.url && (
-                  <div className="opacity-80 break-all">URL: {report.url}</div>
-                )}
-                {report?.componentStack && (
-                  <pre className="whitespace-pre-wrap break-words opacity-75 pt-1 border-t border-border/60">
-                    {report.componentStack}
-                  </pre>
-                )}
-              </div>
-            </details>
+                  {report && (
+                    <div className="opacity-80 break-all">
+                      Boundary: {report.boundary} | Category: {report.category} | Time:{' '}
+                      {report.timestamp}
+                    </div>
+                  )}
+                  {report?.url && (
+                    <div className="opacity-80 break-all">URL: {report.url}</div>
+                  )}
+                  {report?.componentStack && (
+                    <pre className="whitespace-pre-wrap break-words opacity-75 pt-1 border-t border-border/60">
+                      {report.componentStack}
+                    </pre>
+                  )}
+                </div>
+              </details>
+            )}
           </div>
         </div>
       </div>

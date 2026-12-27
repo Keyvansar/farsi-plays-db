@@ -14,7 +14,8 @@ dist-ssr
 
 # Local & environment files
 .env
-.env.local
+.env.*
+!.env.example
 *.local
 
 # Editor & OS files
@@ -40,8 +41,10 @@ backups/**
 *_js_shell.html
 supabase/snippets/*.sql
 
-# AI Studio artifacts & temporary chat uploads
+# AI Studio artifacts, local AI assistant state & temporary chat uploads
 .aistudio/
+.claude/
+.cursor/
 public/assets/aistudio/
 
 # Playwright & Supabase CLI temporary artifacts

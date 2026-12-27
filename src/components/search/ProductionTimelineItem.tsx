@@ -164,7 +164,7 @@ export default function ProductionTimelineItem({
 
         <div className="flex items-center gap-2">
           {(prod.year_solar || prod.year_gregorian) && (
-            <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink-muted tabular-nums">
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink-muted">
               <Calendar className="w-3.5 h-3.5 text-accent" strokeWidth={1.75} aria-hidden="true" />
               {prod.year_solar ? formatPersianYear(prod.year_solar) : ''}
               {prod.year_solar && prod.year_gregorian ? ' / ' : ''}

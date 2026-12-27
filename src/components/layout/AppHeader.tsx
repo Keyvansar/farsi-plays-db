@@ -138,7 +138,7 @@ export default function AppHeader({
           {/* Brand */}
           <Link
             to="/"
-            className="inline-flex items-center text-ink hover:text-accent transition-colors duration-150 shrink-0 min-w-0"
+            className="inline-flex items-center min-h-[40px] py-1.5 text-ink hover:text-accent transition-colors duration-150 shrink-0 min-w-0"
           >
             <span className="font-bold text-sm sm:text-base tracking-normal truncate sm:hidden lg:inline xl:hidden">
               نمایشنامه‌های فارسی

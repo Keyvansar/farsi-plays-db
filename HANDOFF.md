@@ -1,12 +1,12 @@
 # Handoff — Persian Plays Database (بانک اطلاعات نمایشنامه‌های فارسی)
-*Updated: 2026-12-27 20:21*
+*Updated: 2026-12-27 20:29*
 
 ## 1. Current Goal
 Stages 0, 1, 2, and Stage 3 catalog expansion (Tracks 3A, 3B, 3D, Wave 3D-2, 44-play homonym import, and Track 3C duplicate/typo cleanup) are applied and verified on live Supabase (`fznjnpbomymaufuskeyt`). Remaining work is the **Track 3C enrichment backlog** in [`docs/stage3-catalog-expansion-plan.md`](docs/stage3-catalog-expansion-plan.md): `1,453` missing synopses, `1,165` Persian works missing `written_year`, remaining `person_profiles` bios (`529 / 657` have bios), `1` unprofiled publisher (`انتشارات اشرافی`), `10` Stage 2A micro-tail tag links, and the open `اولئانا` / `مرگ و استعاره` ISBN collision.
 
 ## 2. Completed & Verified
 - **Stage 0 (Applied unapplied local backups):** `cast_total`: `558` → **835** · `duration_minutes`: `101` → **262** · `publication_year_solar`: `1,182` → **1,544** · `books.publication_year_solar`: `905` → **1,182** · `external_references`: `2,297` → **2,647**.
-- **Stage 1 (`scripts/imports/` Bulk Data-Import Pipeline):** Contract-compliant harness per `docs/data-import-pipeline.md`: `--dry-run` default, normalized-key matching (zero hardcoded UUIDs), PII guard, `pg_trgm >= 0.7` ambiguous routing, `COALESCE` fill-empty-only + `--overwrite-fields` allowlist/audit, auto-chunking (>150 KB), `--farsi-only-productions`, `--accept-distinct`, and reports in gitignored `backups/imports/<batch-id>/`.
+- **Stage 1 (`scripts/imports/` Bulk Data-Import Pipeline):** Contract-compliant harness per `docs/data-import-pipeline.md`: `--dry-run` default, normalized-key matching (zero hardcoded UUIDs), PII guard, `pg_trgm >= 0.7` ambiguous routing, `COALESCE` fill-empty-only + `--overwrite-fields` allowlist/audit, auto-chunking (>150 KB), `--farsi-only-productions`, `--accept-distinct`, `--allow-production` (production write guard via `origin/main`), and reports in gitignored `backups/imports/<batch-id>/`.
 - **Stage 2 (Parallel `flash` Enrichment):** Wave 2A `edition_tags`: `8` → **5,434** (`1,492 / 1,704`, `87.6%`) · Wave 2B `publisher_profiles`: `26` → **54 / 55**, `person_profiles`: `555` → **657** (**529** w/ bio) · Wave 2C translated missing `original_title`: `73` → **25**, `works.written_year`: `754` → **800**, `external_references`: **2,672**.
 - **Stage 3 Track 3B (Original Farsi + Persian Adaptations, Unpublished Stage Productions):** 10/10 `flash` shards across 100 creators (`include_persian_adaptations: true`; straight translations excluded) → `289` works/books/editions (`staged_unpublished`), `1,126` tags, `356` `productions` (`2` → **358**). Policy assertions all `0`; both batches re-ran as `statements=0`. Saved `301` published-play leads (`wave-3b-published-spillover.json`) and `10` homonyms.
 - **Stage 3 Track 3D (55 Existing Publishers Audit):** 12/12 `flash` shards → `343` new editions, `259` planned new works, `1,507` tags (`12/12` ISBN spot-checks OK), `15` deferred homonyms. Exported & hardened `sqlWorkLocator()` in `scripts/imports/planner.mjs` with `playwright_latin` fallback and cross-field/exact `lower(btrim(...))` matching (2 targeted tests).
@@ -20,7 +20,7 @@ Stages 0, 1, 2, and Stage 3 catalog expansion (Tracks 3A, 3B, 3D, Wave 3D-2, 44-
   - `person_profiles`: **657** (**529** w/ bio) · `publisher_profiles`: **67 / 68** (unprofiled: `انتشارات اشرافی`)
   - `missing_synopses`: **1,453** · `persian_missing_written_year`: **1,165**
   - Hygiene: `bad_ext_urls=0` · `bad_pub_urls=0` · `bad_prod_urls=0` · only bad ISBN: `اولئانا`
-- **Repo checks:** `oxlint` (`0` warnings/`0` errors) and `vitest scripts/imports` (`16` tests) pass after `--accept-distinct`. Full `tsc`, `check:migrations` (`89` migrations, `86` RPCs, `28` indexes), and full `vitest` (`84` files / `505` tests) last passed before `--accept-distinct` — re-run before committing.
+- **Repo checks:** `oxlint` (`0` warnings/`0` errors), `typecheck`, `check:migrations` (`91` migrations, `86` RPCs, `28` indexes), and full `vitest` (`89` files / `543` tests, including `scripts/imports`: `17` tests) all pass after merging `origin/main` (`651605d`) with `04bd0b8`.
 
 ## 3. Key Files & Symbols
 - `docs/stage3-catalog-expansion-plan.md` — Stage 3 blueprint (Tracks 3A–3D & checklist).
@@ -34,7 +34,7 @@ Stages 0, 1, 2, and Stage 3 catalog expansion (Tracks 3A, 3B, 3D, Wave 3D-2, 44-
 
 ## 4. Open Issues / Blockers
 - **`اولئانا` / `مرگ و استعاره` ISBN collision:** edition `c65e8748-d42d-451a-9d22-059095238dd3` (`اولئانا`, نشر بیدگل ۱۳۸۸) has invalid ISBN `978-600-5193-01-05`. Web sources give Olyana as `9786005193015`, but that ISBN is stored on `مرگ و استعاره` (`4baa7068-8f74-41d6-8f81-5450480c1b43`, بیدگل ۱۳۸۹). Verify `مرگ و استعاره`'s real ISBN before updating either.
-- **Uncommitted working tree (0 untracked files):** `HANDOFF.md`, `scripts/imports/catalog-import.mjs`, `scripts/imports/planner.mjs`, `scripts/imports/importPipeline.test.js` (`sqlWorkLocator` fix + opt-in `--accept-distinct`).
+- **Git state:** `04bd0b8` (`data fill 3`) merged with `origin/main` (`651605d`), conflict in `scripts/imports/catalog-import.mjs` resolved (retaining both `--accept-distinct` and `--allow-production`).
 - **`--accept-distinct` caution:** treats every `pg_trgm` near-match in the batch as a distinct work — use only on human-reviewed batches.
 - **Minor in-batch planner note:** if two editions of one new work appear in the same batch and only the second carries `original_title`/`title_en`, `planner.mjs` does not backfill them until a second run (seen once on `هنر` / `'Art'`, fixed).
 - **Track 3B `source_url`:** `0/366` productions carry direct URLs because `search_web` returns grounding proxy URLs only.
@@ -43,7 +43,7 @@ Stages 0, 1, 2, and Stage 3 catalog expansion (Tracks 3A, 3B, 3D, Wave 3D-2, 44-
 
 ## 5. Run / Test Commands
 - `bun run import:snapshot` — refresh `backups/imports/catalog-snapshot.json` (0 PII)
-- `bun run import:catalog -- --in <batch.json> --snapshot backups/imports/catalog-snapshot.json [--farsi-only-productions] [--accept-distinct] [--apply]`
+- `bun run import:catalog -- --in <batch.json> --snapshot backups/imports/catalog-snapshot.json [--farsi-only-productions] [--accept-distinct] [--allow-production] [--apply]`
 - `bun run lint` / `bun run typecheck` / `bun run check:migrations` / `bun run test` / `bun run build`
 - `bunx supabase db query --linked "<sql>"` — verify remote DB state (`fznjnpbomymaufuskeyt`)
 
@@ -55,4 +55,3 @@ Stages 0, 1, 2, and Stage 3 catalog expansion (Tracks 3A, 3B, 3D, Wave 3D-2, 44-
 ## 7. Immediate Next Step
 1. Run **Track 3C Synopsis Enrichment** (`1,453` missing synopses) via sharded `flash` workers (`10–20` `search_web` calls each) emitting `edition_enrichments` (`COALESCE` fill-empty-only); dry-run, spot-check, apply, refresh snapshot, and confirm `statements=0`.
 2. Then: profile `انتشارات اشرافی`, resolve the `اولئانا` / `مرگ و استعاره` ISBN collision, fill the `1,165` Persian `written_year` values, remaining `person_profiles` bios, and `10` Stage 2A micro-tail tag links.
-3. Run full `lint` / `typecheck` / `check:migrations` / `test` and commit the `scripts/imports/` pipeline changes.

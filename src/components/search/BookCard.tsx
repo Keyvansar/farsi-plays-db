@@ -108,7 +108,7 @@ function BookCard({
   return (
     <article className="catalog-card-item catalog-stagger-item group relative surface-card surface-card-interactive rounded-xl p-4 sm:p-5 has-[h3_button:focus-visible]:ring-2 has-[h3_button:focus-visible]:ring-accent">
       {/* Quiet Editorial Top Metadata Kicker (Zero-Pill) */}
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-2 text-xs tabular-nums">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2 text-xs">
         {book.is_collection ? (
           <span className="inline-flex items-center gap-1.5 font-semibold text-accent">
             <Library className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -164,7 +164,7 @@ function BookCard({
 
       {/* Clean Typographic Book Bibliographic Strip */}
       {bookMetaItems.length > 0 && (
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted tabular-nums">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
           {bookMetaItems.map((item, idx) => (
             <React.Fragment key={item.key}>
               {idx > 0 && <span aria-hidden="true" className="text-border-strong">·</span>}
@@ -215,7 +215,7 @@ function BookCard({
                   e.stopPropagation();
                   setShowAllChips(true);
                 }}
-                className="min-h-[38px] sm:min-h-[34px] px-2.5 py-1 text-xs font-semibold text-accent hover:underline cursor-pointer tabular-nums"
+                className="min-h-[38px] sm:min-h-[34px] px-2.5 py-1 text-xs font-semibold text-accent hover:underline cursor-pointer"
               >
                 +{formatPersianNumber(hiddenCount)} نمایشنامهٔ دیگر
               </button>
@@ -253,7 +253,7 @@ function BookCard({
                 </button>
               </div>
 
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-ink-muted tabular-nums">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-ink-muted">
                 {showExpandedAuthor && (
                   <span className="inline-flex items-center gap-1 text-ink font-medium">
                     <Feather className="w-3 h-3 shrink-0 text-ink-muted" strokeWidth={1.75} aria-hidden="true" />
@@ -288,7 +288,7 @@ function BookCard({
                   >
                     <bdi>{expandedPlay.tags.slice(0, 3).join(' · ')}</bdi>
                     {expandedPlay.tags.length > 3 && (
-                      <span className="ms-1 tabular-nums">
+                      <span className="ms-1">
                         (+{formatPersianNumber(expandedPlay.tags.length - 3)})
                       </span>
                     )}

@@ -140,7 +140,7 @@ export default function PersonWorksFilterBar({
       </div>
 
       <div className="flex items-center justify-between gap-3 flex-wrap pt-2 border-t border-border/60">
-        <p role="status" aria-live="polite" className="text-xs text-ink-muted tabular-nums">
+        <p role="status" aria-live="polite" className="text-xs text-ink-muted">
           {isLoading
             ? 'در حال بارگذاری آثار…'
             : effectiveRoleTab === 'director'

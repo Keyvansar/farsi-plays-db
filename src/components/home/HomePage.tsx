@@ -494,7 +494,7 @@ export default function HomePage() {
         {/* Quiet Metadata Footer Below Hairline Divider */}
         <footer className="mt-12 sm:mt-16 pt-7 border-t border-border/70 text-center space-y-2.5">
           {formattedLatestDate && (
-            <p className="text-xs text-ink-muted tabular-nums leading-relaxed flex flex-col sm:flex-row items-center justify-center gap-y-1 sm:gap-x-1.5">
+            <p className="text-xs text-ink-muted leading-relaxed flex flex-col sm:flex-row items-center justify-center gap-y-1 sm:gap-x-1.5">
               <span className="whitespace-nowrap">
                 <span>آخرین به‌روزرسانی: </span>
                 <time dateTime={latestUpdate?.latestCreatedAt || undefined} className="text-ink font-medium">
@@ -519,7 +519,7 @@ export default function HomePage() {
                 className="h-3.5 w-52 rounded bg-subtle animate-pulse"
               />
             ) : totals ? (
-              <p className="text-xs text-ink-muted tabular-nums flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
+              <p className="text-xs text-ink-muted flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
                 <span className="whitespace-nowrap">{formatPersianNumber(totals.editions)} نمایشنامه</span>
                 <span aria-hidden="true" className="text-border-strong">·</span>
                 <span className="whitespace-nowrap">{formatPersianNumber(creatorsCount)} پدیدآورنده</span>

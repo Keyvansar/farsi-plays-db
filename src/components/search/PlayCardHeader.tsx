@@ -74,7 +74,7 @@ export default function PlayCardHeader({ edition, work, onClick }: PlayCardHeade
         </div>
 
         {hasTopEndMeta && (
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs tabular-nums shrink-0 text-ink-muted">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs shrink-0 text-ink-muted">
             {work.source_language &&
               (isTranslated ? (
                 <span

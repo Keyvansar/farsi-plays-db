@@ -26,6 +26,23 @@ export function isJwtExpiredPayload(payload: unknown): boolean {
   return code === 'PGRST303' && message.includes('expired');
 }
 
+export function isTransientNetworkErrorPayload(payload: unknown): boolean {
+  if (payload instanceof DOMException && payload.name === 'AbortError') {
+    return true;
+  }
+  const { code, message } = getPostgrestErrorCodeAndMessage(payload);
+  if (code) return false;
+  return (
+    message.includes('failed to fetch') ||
+    message.includes('networkerror') ||
+    message.includes('network request failed') ||
+    message.includes('load failed') ||
+    message.includes('fetch failed') ||
+    message.includes('the operation was aborted') ||
+    message.includes('signal is aborted')
+  );
+}
+
 function waitWithAbort(ms: number, signal?: AbortSignal | null): Promise<void> {
   if (signal?.aborted) {
     return Promise.reject(signal.reason ?? new DOMException('Aborted', 'AbortError'));

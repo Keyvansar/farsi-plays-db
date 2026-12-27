@@ -1,4 +1,5 @@
 import React, { useId } from 'react';
+import { Check } from 'lucide-react';
 import { SOURCE_LANGUAGE_OPTIONS } from '../../constants/editionConstants';
 import type { SearchFilters } from '../../types';
 
@@ -186,13 +187,23 @@ export function FilterSourceLanguageSection({
           </select>
         </div>
 
-        <label className="flex items-center gap-2.5 min-h-[36px] py-1 cursor-pointer text-sm text-ink">
+        <label className="relative flex items-center gap-2.5 min-h-[36px] py-1 px-1.5 -mx-1.5 rounded-lg cursor-pointer text-sm text-ink hover:bg-subtle/60 transition-colors">
           <input
             type="checkbox"
             checked={Boolean(filters.relayTranslationOnly)}
             onChange={(e) => handleRelayToggle(e.target.checked)}
-            className="w-4 h-4 rounded accent-accent cursor-pointer shrink-0"
+            className="peer absolute inset-0 w-full h-full opacity-0 cursor-pointer m-0"
           />
+          <span
+            aria-hidden="true"
+            className={`w-4 h-4 rounded border inline-flex items-center justify-center shrink-0 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-accent/40 peer-focus-visible:ring-offset-1 ${
+              filters.relayTranslationOnly
+                ? 'bg-accent border-accent text-accent-fg'
+                : 'bg-surface border-border-strong text-transparent'
+            }`}
+          >
+            <Check className="w-3 h-3" strokeWidth={2.5} />
+          </span>
           <span>ترجمه از زبان غیراصلی</span>
         </label>
 

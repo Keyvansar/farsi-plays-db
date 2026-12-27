@@ -53,7 +53,7 @@ export default function PlayScriptAndContactSection({
                 <FileText className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 <span>نمونهٔ متن نمایشنامه (PDF)</span>
                 {edition.script_sample_page_count ? (
-                  <span className="text-xs font-medium text-ink-muted tabular-nums">
+                  <span className="text-xs font-medium text-ink-muted">
                     · {formatPersianNumber(edition.script_sample_page_count)} صفحه
                   </span>
                 ) : null}

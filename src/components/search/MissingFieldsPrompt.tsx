@@ -49,7 +49,7 @@ export default function MissingFieldsPrompt({
         >
           <FilePlus2 className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
           <span>تکمیل اطلاعات</span>
-          <span className="text-xs font-medium text-ink-muted tabular-nums">
+          <span className="text-xs font-medium text-ink-muted">
             ({formatPersianNumber(missingFields.length)} مورد خالی)
           </span>
           <ChevronDown

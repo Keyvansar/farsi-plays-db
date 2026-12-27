@@ -351,7 +351,7 @@ export default function PeopleDirectoryView() {
       </div>
 
       {/* Results Count */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-ink-muted tabular-nums">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-ink-muted">
         <p role="status" aria-live="polite">
           {isLoading
             ? 'در حال بارگذاری فهرست…'
@@ -360,7 +360,7 @@ export default function PeopleDirectoryView() {
               : `${formatPersianNumber(totalCount)} ${countEntityLabel}`}
         </p>
         {!isLoading && totalPages > 1 && people.length > 0 && (
-          <p className="text-xs text-ink-muted tabular-nums">
+          <p className="text-xs text-ink-muted">
             نمایش {formatPersianNumber(rangeStart)} تا {formatPersianNumber(rangeEnd)} از{' '}
             {formatPersianNumber(totalCount)}
           </p>
@@ -492,7 +492,7 @@ export default function PeopleDirectoryView() {
                       </p>
                     )}
                     {countParts.length > 0 && (
-                      <p className="text-xs text-ink-muted tabular-nums">
+                      <p className="text-xs text-ink-muted">
                         {countParts.join(' · ')}
                       </p>
                     )}

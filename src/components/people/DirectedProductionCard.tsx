@@ -79,7 +79,7 @@ export default function DirectedProductionCard({
 
         <div className="flex items-center gap-2 shrink-0">
           {yearText && (
-            <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink-muted tabular-nums">
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink-muted">
               <Calendar className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
               <span>{yearText}</span>
             </span>

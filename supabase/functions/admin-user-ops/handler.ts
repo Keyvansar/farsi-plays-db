@@ -10,8 +10,16 @@
 //   - Invite role restricted to 'moderator' | 'contributor' (never 'admin' via email invite)
 //   - Self-revocation blocked
 
-import { defaultGetEnv, getCorsHeaders, jsonResponse, UUID_RE, type EnvGetter } from '../_shared/http.ts';
+import {
+  defaultGetEnv,
+  getCorsHeaders,
+  jsonResponse,
+  readJsonObjectWithLimit,
+  UUID_RE,
+  type EnvGetter,
+} from '../_shared/http.ts';
 
+export const MAX_ADMIN_OPS_BODY_BYTES = 8_192;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export type InviteRole = 'moderator' | 'contributor';
@@ -125,16 +133,11 @@ export function createAdminUserOpsHandler(deps: AdminUserOpsDeps) {
       return jsonResponse({ ok: false, error: 'حساب کاربری شما موقتاً معلق شده است.' }, 403, corsHeaders);
     }
 
-    let body: Record<string, unknown>;
-    try {
-      const parsed = await req.json();
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        return jsonResponse({ ok: false, error: 'Invalid JSON body' }, 400, corsHeaders);
-      }
-      body = parsed as Record<string, unknown>;
-    } catch {
-      return jsonResponse({ ok: false, error: 'Invalid JSON body' }, 400, corsHeaders);
+    const bodyRes = await readJsonObjectWithLimit(req, MAX_ADMIN_OPS_BODY_BYTES, corsHeaders);
+    if (!bodyRes.ok) {
+      return bodyRes.response;
     }
+    const body = bodyRes.data;
 
     const action = typeof body.action === 'string' ? body.action.trim() : '';
 

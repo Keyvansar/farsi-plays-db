@@ -139,7 +139,7 @@ export default function PersonProfileHeader({
             )}
 
             {!isLoading && headerStats.length > 0 && (
-              <p className="text-sm font-medium text-ink-muted tabular-nums pt-1">
+              <p className="text-sm font-medium text-ink-muted pt-1">
                 {headerStats.join(' · ')}
               </p>
             )}
@@ -238,7 +238,7 @@ export default function PersonProfileHeader({
             safeWikiUrl !== 'about:blank' ||
             safeWebsiteUrl !== 'about:blank' ||
             safeSocialLinks.length > 0) && (
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-ink-muted tabular-nums">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-ink-muted">
               {lifespanText && (
                 <span className="inline-flex items-center gap-1.5 text-ink font-medium">
                   <Calendar className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -336,7 +336,7 @@ export default function PersonProfileHeader({
               <BarChart3 className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
               <span>کارنامهٔ مطالعهٔ عضو در سامانه</span>
             </h2>
-            <p className="text-xs text-ink-muted tabular-nums">
+            <p className="text-xs text-ink-muted">
               <strong className="font-bold text-ink">
                 {formatPersianNumber(publicReadingSummary.allTime.totals.playsRead)} نمایشنامه
               </strong>{' '}

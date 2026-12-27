@@ -144,9 +144,13 @@ function setupMockRpc() {
     if (fnName === 'get_person_unified_profile') {
       return Promise.resolve({ data: MOCK_UNIFIED_PROFILE, error: null });
     }
-    if (fnName === 'search_editions') {
-      const playwrights = Array.isArray(params?.playwrights) ? params.playwrights : [];
-      const translators = Array.isArray(params?.translators) ? params.translators : [];
+    if (fnName === 'search_editions_json' || fnName === 'search_editions') {
+      const filters =
+        fnName === 'search_editions_json'
+          ? (params?.p_filters as Record<string, unknown> | undefined)
+          : params;
+      const playwrights = Array.isArray(filters?.playwrights) ? filters.playwrights : [];
+      const translators = Array.isArray(filters?.translators) ? filters.translators : [];
       if (playwrights.length > 0) {
         return Promise.resolve({ data: [MOCK_WRITTEN_EDITION], error: null });
       }
@@ -277,8 +281,12 @@ describe('PersonProfileView unified multi-role profile', () => {
           error: null,
         });
       }
-      if (fnName === 'search_editions') {
-        const playwrights = Array.isArray(params?.playwrights) ? params.playwrights : [];
+      if (fnName === 'search_editions_json' || fnName === 'search_editions') {
+        const filters =
+          fnName === 'search_editions_json'
+            ? (params?.p_filters as Record<string, unknown> | undefined)
+            : params;
+        const playwrights = Array.isArray(filters?.playwrights) ? filters.playwrights : [];
         if (playwrights.length > 0) return Promise.resolve({ data: [MOCK_WRITTEN_EDITION], error: null });
         return Promise.resolve({ data: [], error: null });
       }

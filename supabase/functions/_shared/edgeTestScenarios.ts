@@ -20,8 +20,17 @@ import {
 import {
   createSubmitGuestIntakeHandler,
   GUEST_RATE_LIMITS,
+  MAX_GUEST_REQUEST_BYTES,
   type GuestIntakeAdminClient,
 } from '../submit-guest-intake/handler.ts';
+import {
+  createUploadScriptSampleHandler,
+  MAX_SCRIPT_SAMPLE_BYTES,
+  type UploadScriptSampleAdminClient,
+} from '../upload-script-sample/handler.ts';
+import { MAX_NOTIFY_BODY_BYTES } from '../notify-contact-request/handler.ts';
+import { MAX_SCRIPT_SAMPLE_URL_BODY_BYTES } from '../get-script-sample-url/handler.ts';
+import { MAX_ADMIN_OPS_BODY_BYTES } from '../admin-user-ops/handler.ts';
 
 export interface EdgeTestCase {
   name: string;
@@ -1321,6 +1330,269 @@ export const SUBMIT_GUEST_INTAKE_TESTS: EdgeTestCase[] = [
       assertEqual(saltWarnings.length, 1, 'Missing GUEST_RATE_LIMIT_SALT must emit exactly one structured warning');
     },
   },
+  {
+    name: 'rejects oversized request bodies BEFORE JSON parsing (both declared Content-Length and chunked streams)',
+    async run() {
+      const harness = makeGuestIntakeHarness();
+      // 1. Declared Content-Length exceeding MAX_GUEST_REQUEST_BYTES -> 413 immediately
+      const headerTooLargeReq = new Request('https://example.supabase.co/functions/v1/submit-guest-intake', {
+        method: 'POST',
+        headers: {
+          Origin: 'https://farsiplays.ir',
+          'Content-Type': 'application/json',
+          'Content-Length': String(MAX_GUEST_REQUEST_BYTES + 1024),
+        },
+        body: '{}',
+      });
+      const rHeader = await harness.handler(headerTooLargeReq);
+      assertEqual(rHeader.status, 413, 'Oversized declared Content-Length must return 413');
+      assertEqual(harness.insertedRows.length, 0, 'Oversized request must not reach DB');
+
+      // 2. Chunked stream exceeding MAX_GUEST_REQUEST_BYTES (not even valid JSON) -> 413 before JSON.parse
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          const chunk = new Uint8Array(16_384).fill(0x61); // 'a'
+          controller.enqueue(chunk);
+          controller.enqueue(chunk);
+          controller.enqueue(chunk); // 48 KB > 40 KB
+          controller.close();
+        },
+      });
+      const streamedReq = new Request('https://example.supabase.co/functions/v1/submit-guest-intake', {
+        method: 'POST',
+        headers: {
+          Origin: 'https://farsiplays.ir',
+          'Content-Type': 'application/json',
+        },
+        body: stream,
+        duplex: 'half',
+      } as RequestInit);
+      const rStream = await harness.handler(streamedReq);
+      assertEqual(rStream.status, 413, 'Oversized streamed body must return 413 prior to JSON parsing');
+    },
+  },
+  {
+    name: 'enforces streaming body-size limits on admin-user-ops, get-script-sample-url, and notify-contact-request',
+    async run() {
+      const notifyHarness = makeInMemoryNotifyHarness();
+      const bigNotifyBody = JSON.stringify({ request_id: REQ_ID, pad: 'x'.repeat(MAX_NOTIFY_BODY_BYTES + 256) });
+      const rNotify = await notifyHarness.handler(
+        new Request('https://example.supabase.co/functions/v1/notify-contact-request', {
+          method: 'POST',
+          headers: {
+            Origin: 'https://farsiplays.ir',
+            Authorization: 'Bearer valid-jwt',
+            'Content-Type': 'application/json',
+          },
+          body: bigNotifyBody,
+        }),
+      );
+      assertEqual(rNotify.status, 413, 'notify-contact-request must reject oversized JSON body with 413');
+
+      const sampleHarness = makeSignedUrlHarness({ publiclyVisible: true });
+      const bigSampleBody = JSON.stringify({
+        edition_id: EDITION_ID,
+        pad: 'x'.repeat(MAX_SCRIPT_SAMPLE_URL_BODY_BYTES + 256),
+      });
+      const rSample = await sampleHarness.handler(
+        new Request('https://example.supabase.co/functions/v1/get-script-sample-url', {
+          method: 'POST',
+          headers: {
+            Origin: 'https://farsiplays.ir',
+            'Content-Type': 'application/json',
+          },
+          body: bigSampleBody,
+        }),
+      );
+      assertEqual(rSample.status, 413, 'get-script-sample-url must reject oversized JSON body with 413');
+
+      const adminHarness = makeAdminOpsHarness({});
+      const bigAdminBody = JSON.stringify({
+        action: 'revoke_sessions',
+        target_user_id: TARGET_ID,
+        pad: 'x'.repeat(MAX_ADMIN_OPS_BODY_BYTES + 256),
+      });
+      const rAdmin = await adminHarness.handler(
+        new Request('https://example.supabase.co/functions/v1/admin-user-ops', {
+          method: 'POST',
+          headers: {
+            Origin: 'https://farsiplays.ir',
+            Authorization: 'Bearer valid-jwt',
+            'Content-Type': 'application/json',
+          },
+          body: bigAdminBody,
+        }),
+      );
+      assertEqual(rAdmin.status, 413, 'admin-user-ops must reject oversized JSON body with 413');
+    },
+  },
 ];
+
+function makeUploadSampleHarness(options?: {
+  callerUserId?: string | null;
+  suspended?: boolean;
+  uploadError?: { message?: string } | null;
+}) {
+  const uploaded: Array<{ path: string; bytes: Uint8Array }> = [];
+  const adminClient: UploadScriptSampleAdminClient = {
+    async isUserSuspended() {
+      return { suspended: options?.suspended ?? false, error: null };
+    },
+    async uploadPdf(objectPath, bytes) {
+      if (options?.uploadError) {
+        return { error: options.uploadError };
+      }
+      uploaded.push({ path: objectPath, bytes });
+      return { error: null };
+    },
+  };
+
+  const handler = createUploadScriptSampleHandler({
+    getEnv: makeEnv(),
+    createCallerClient: () => ({
+      auth: {
+        async getUser() {
+          if (options && 'callerUserId' in options && options.callerUserId === null) {
+            return { data: { user: null }, error: { message: 'Invalid JWT' } };
+          }
+          return { data: { user: { id: options?.callerUserId ?? CALLER_ID } }, error: null };
+        },
+      },
+    }),
+    createAdminClient: () => adminClient,
+    generateUuid: () => '77777777-7777-4777-8777-777777777777',
+    logError: () => {},
+  });
+
+  return { handler, uploaded };
+}
+
+export const UPLOAD_SCRIPT_SAMPLE_TESTS: EdgeTestCase[] = [
+  {
+    name: 'rejects unauthenticated and suspended uploaders',
+    async run() {
+      const h1 = makeUploadSampleHarness();
+      const rNoAuth = await h1.handler(
+        new Request('https://example.supabase.co/functions/v1/upload-script-sample', {
+          method: 'POST',
+          headers: { Origin: 'https://farsiplays.ir', 'Content-Type': 'application/pdf' },
+          body: new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]),
+        }),
+      );
+      assertEqual(rNoAuth.status, 401, 'Missing Authorization header must return 401');
+
+      const hSusp = makeUploadSampleHarness({ suspended: true });
+      const rSusp = await hSusp.handler(
+        new Request('https://example.supabase.co/functions/v1/upload-script-sample', {
+          method: 'POST',
+          headers: {
+            Origin: 'https://farsiplays.ir',
+            Authorization: 'Bearer valid-jwt',
+            'Content-Type': 'application/pdf',
+          },
+          body: new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]),
+        }),
+      );
+      assertEqual(rSusp.status, 403, 'Suspended user must be blocked with 403');
+      assertEqual(hSusp.uploaded.length, 0, 'Suspended user must never write to storage');
+    },
+  },
+  {
+    name: 'rejects spoofed non-PDF bytes even when declared as application/pdf with .pdf filename',
+    async run() {
+      const h = makeUploadSampleHarness();
+      const spoofed = new TextEncoder().encode('<html><script>alert(1)</script></html>');
+      const rSpoofed = await h.handler(
+        new Request('https://example.supabase.co/functions/v1/upload-script-sample', {
+          method: 'POST',
+          headers: {
+            Origin: 'https://farsiplays.ir',
+            Authorization: 'Bearer valid-jwt',
+            'Content-Type': 'application/pdf',
+            'X-File-Name': 'spoofed.pdf',
+          },
+          body: spoofed,
+        }),
+      );
+      assertEqual(rSpoofed.status, 415, 'Non-%PDF- bytes must be rejected server-side with 415');
+      assertEqual(h.uploaded.length, 0, 'Spoofed file must not be stored');
+    },
+  },
+  {
+    name: 'rejects oversized PDF payloads above 5 MB before storage write',
+    async run() {
+      const h = makeUploadSampleHarness();
+      const rLarge = await h.handler(
+        new Request('https://example.supabase.co/functions/v1/upload-script-sample', {
+          method: 'POST',
+          headers: {
+            Origin: 'https://farsiplays.ir',
+            Authorization: 'Bearer valid-jwt',
+            'Content-Type': 'application/pdf',
+            'Content-Length': String(MAX_SCRIPT_SAMPLE_BYTES + 1),
+          },
+          body: new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]),
+        }),
+      );
+      assertEqual(rLarge.status, 413, 'Payload > 5 MB must return 413');
+      assertEqual(h.uploaded.length, 0, 'Oversized payload must not be stored');
+    },
+  },
+  {
+    name: 'stores verified %PDF- file under canonical caller-scoped path',
+    async run() {
+      const h = makeUploadSampleHarness();
+      const boundary = '----farsiplaysBoundary777';
+      const encoder = new TextEncoder();
+      const headerPrefix = encoder.encode(
+        [
+          `--${boundary}`,
+          'Content-Disposition: form-data; name="file"; filename="act1.pdf"',
+          'Content-Type: application/pdf',
+          '',
+          '',
+        ].join('\r\n'),
+      );
+      const validPdfBytes = new Uint8Array([
+        0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37, 0x0a, 0xff, 0x00, 0x80,
+      ]);
+      const closingSuffix = encoder.encode(`\r\n--${boundary}--\r\n`);
+      const multipartBytes = new Uint8Array(
+        headerPrefix.byteLength + validPdfBytes.byteLength + closingSuffix.byteLength,
+      );
+      multipartBytes.set(headerPrefix, 0);
+      multipartBytes.set(validPdfBytes, headerPrefix.byteLength);
+      multipartBytes.set(closingSuffix, headerPrefix.byteLength + validPdfBytes.byteLength);
+
+      const res = await h.handler(
+        new Request('https://example.supabase.co/functions/v1/upload-script-sample', {
+          method: 'POST',
+          headers: {
+            Origin: 'https://farsiplays.ir',
+            Authorization: 'Bearer valid-jwt',
+            'Content-Type': `multipart/form-data; boundary=${boundary}`,
+          },
+          body: multipartBytes,
+        }),
+      );
+      assertEqual(res.status, 200, 'Valid multipart %PDF- upload must succeed');
+      const json = (await res.json()) as { ok: boolean; path: string; size: number };
+      assertEqual(json.ok, true, 'Response must report ok=true');
+      assertEqual(
+        json.path,
+        `${CALLER_ID}/77777777-7777-4777-8777-777777777777.pdf`,
+        'Path must be canonical server-generated {callerId}/{uuid}.pdf',
+      );
+      assertEqual(json.size, validPdfBytes.byteLength, 'Response must include exact byte size');
+      assertEqual(h.uploaded.length, 1, 'Storage upload must be invoked once');
+      assertEqual(
+        Array.from(h.uploaded[0].bytes).join(','),
+        Array.from(validPdfBytes).join(','),
+        'Binary PDF bytes must be preserved identically without UTF-8 corruption',
+      );
+    },
+  },
+];
+
 
 

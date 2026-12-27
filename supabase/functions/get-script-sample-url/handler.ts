@@ -1,11 +1,19 @@
 // Pure, runtime-agnostic request handler for get-script-sample-url Edge Function.
 // Tested natively under Deno in CI and under Vitest locally.
 
-import { defaultGetEnv, getCorsHeaders, jsonResponse, UUID_RE, type EnvGetter } from '../_shared/http.ts';
+import {
+  defaultGetEnv,
+  getCorsHeaders,
+  jsonResponse,
+  readJsonObjectWithLimit,
+  UUID_RE,
+  type EnvGetter,
+} from '../_shared/http.ts';
 
 export const SAMPLE_PATH_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.pdf$/i;
 export const SIGNED_URL_TTL_SECONDS = 300; // 5 minutes
+export const MAX_SCRIPT_SAMPLE_URL_BODY_BYTES = 4_096;
 
 export interface ScriptSampleEditionRow {
   id: string;
@@ -69,15 +77,15 @@ export function createGetScriptSampleUrlHandler(deps: GetScriptSampleUrlDeps) {
       return jsonResponse({ ok: false, error: 'Server environment misconfigured' }, 500, corsHeaders);
     }
 
-    let editionId = '';
-    try {
-      const body = (await req.json()) as { edition_id?: unknown };
-      if (typeof body?.edition_id === 'string') {
-        editionId = body.edition_id.trim();
-      }
-    } catch {
-      return jsonResponse({ ok: false, error: 'Invalid JSON body' }, 400, corsHeaders);
+    const bodyRes = await readJsonObjectWithLimit(
+      req,
+      MAX_SCRIPT_SAMPLE_URL_BODY_BYTES,
+      corsHeaders,
+    );
+    if (!bodyRes.ok) {
+      return bodyRes.response;
     }
+    const editionId = typeof bodyRes.data.edition_id === 'string' ? bodyRes.data.edition_id.trim() : '';
 
     if (!UUID_RE.test(editionId)) {
       return jsonResponse({ ok: false, error: 'Invalid edition_id' }, 400, corsHeaders);

@@ -185,7 +185,7 @@ export default function LinkWorkToPersonModal({
                           )}
                           {item.publisher && <span> · {item.publisher}</span>}
                           {item.publication_year_solar && (
-                            <span className="tabular-nums"> · {formatPersianYear(item.publication_year_solar)}</span>
+                            <span> · {formatPersianYear(item.publication_year_solar)}</span>
                           )}
                         </p>
                       </div>

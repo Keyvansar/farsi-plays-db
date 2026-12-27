@@ -85,7 +85,7 @@ export function BookBibliographicSection({
         {showBookType && <Library className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />}
         <span>شناسنامهٔ کتاب</span>
       </Heading>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm tabular-nums">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
         {showBookType && (
           <div>
             <span className="text-ink-muted">نوع کتاب:</span>{' '}

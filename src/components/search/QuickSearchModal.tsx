@@ -20,6 +20,7 @@ import { formatPersianNumber, formatPersianYear } from '../../utils/bilingual';
 import { encodePlaceholderTiers } from '../../utils/responsivePlaceholders';
 import { getFocusableElements, trapTabKeyInElements } from '../../utils/menuKeyboard';
 import { joinNamesFromArray, normalizeFarsi } from '../../utils/textUtils';
+import { callJsonSearchRpc } from '../../utils/searchRpc';
 import type { PersonRole } from '../../types';
 
 interface QuickPlayItem {
@@ -94,13 +95,20 @@ async function fetchQuickSearch(term: string): Promise<QuickSearchResults> {
     return { plays: [], people: [], publishers: [], allFailed: false };
   }
 
+  const client = supabase;
+  const quickSearchArgs = {
+    search_term: cleanTerm,
+    page_number: 1,
+    page_size: 4,
+    group_by_work: true,
+  };
+
   const [playsRes, peopleRes, publishersRes] = await Promise.allSettled([
-    supabase.rpc('search_editions', {
-      search_term: cleanTerm,
-      page_number: 1,
-      page_size: 4,
-      group_by_work: true,
-    }),
+    callJsonSearchRpc(
+      'search_editions_json',
+      () => client.rpc('search_editions_json', { p_filters: quickSearchArgs }),
+      () => client.rpc('search_editions', quickSearchArgs)
+    ),
     supabase.rpc('list_people_directory', {
       p_role: 'all',
       p_search: cleanTerm,
@@ -351,7 +359,7 @@ export default function QuickSearchModal({ onClose }: QuickSearchModalProps) {
                       <bdi>{item.title}</bdi>
                     </p>
                     {item.subtitle && (
-                      <p className="text-xs text-ink-muted truncate tabular-nums">
+                      <p className="text-xs text-ink-muted truncate">
                         <bdi>{item.subtitle}</bdi>
                       </p>
                     )}
@@ -359,7 +367,7 @@ export default function QuickSearchModal({ onClose }: QuickSearchModalProps) {
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   {item.kind === 'play' && item.badge && (
-                    <span className="text-xs text-ink-muted tabular-nums">{item.badge}</span>
+                    <span className="text-xs text-ink-muted">{item.badge}</span>
                   )}
                   <ChevronLeft
                     className={`w-4 h-4 shrink-0 ${active ? 'text-accent' : 'text-ink-muted/60'}`}
@@ -576,7 +584,7 @@ export default function QuickSearchModal({ onClose }: QuickSearchModalProps) {
         {/* Subtle Keyboard Footer */}
         <div className="px-4 py-2 border-t border-border bg-subtle/40 flex items-center justify-between gap-3 text-xs text-ink-muted">
           <span>برای جست‌وجو از هر صفحه، کلید «/» را بزنید</span>
-          <span className="hidden sm:inline tabular-nums">↑↓ جابه‌جایی · Enter انتخاب · Esc بستن</span>
+          <span className="hidden sm:inline">↑↓ جابه‌جایی · Enter انتخاب · Esc بستن</span>
         </div>
       </div>
     </dialog>

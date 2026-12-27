@@ -5,6 +5,7 @@ import {
   GET_SCRIPT_SAMPLE_URL_TESTS,
   NOTIFY_CONTACT_REQUEST_TESTS,
   SUBMIT_GUEST_INTAKE_TESTS,
+  UPLOAD_SCRIPT_SAMPLE_TESTS,
 } from './_shared/edgeTestScenarios.ts';
 
 for (const tc of NOTIFY_CONTACT_REQUEST_TESTS) {
@@ -27,6 +28,12 @@ for (const tc of ADMIN_USER_OPS_TESTS) {
 
 for (const tc of SUBMIT_GUEST_INTAKE_TESTS) {
   Deno.test(`submit-guest-intake: ${tc.name}`, async () => {
+    await tc.run();
+  });
+}
+
+for (const tc of UPLOAD_SCRIPT_SAMPLE_TESTS) {
+  Deno.test(`upload-script-sample: ${tc.name}`, async () => {
     await tc.run();
   });
 }

@@ -46,6 +46,7 @@ Commands / Flags:
   --near-match-threshold <0..1>  pg_trgm threshold for flagging ambiguous near-matches (default 0.7)
   --farsi-only-productions       Reject translated/non-Farsi entries in staged_unpublished & productions
   --accept-distinct              Treat pg_trgm near-matches as human-verified distinct works (insert instead of flagging)
+  --allow-production             Required safety confirmation when applying writes to the live production project
   --out-dir <dir>                Output directory (default backups/imports/<batch-id>)
   --help, -h                     Show this help message
 `.trim());
@@ -66,6 +67,7 @@ function parseArgs(argv) {
     nearMatchThreshold: 0.7,
     farsiOnlyProductions: false,
     acceptDistinct: false,
+    allowProduction: false,
     outDir: '',
     help: false,
   };
@@ -92,6 +94,10 @@ function parseArgs(argv) {
     }
     if (arg === '--accept-distinct') {
       opts.acceptDistinct = true;
+      continue;
+    }
+    if (arg === '--allow-production') {
+      opts.allowProduction = true;
       continue;
     }
     const next = () => {
@@ -126,6 +132,49 @@ function parseArgs(argv) {
   }
 
   return opts;
+}
+
+export const KNOWN_PRODUCTION_PROJECT_REF = 'fznjnpbomymaufuskeyt';
+
+/**
+ * Resolve the currently linked Supabase project ref (if any) from
+ * `supabase/.temp/project-ref` or environment variables.
+ */
+export function detectLinkedProjectRef(cwd = process.cwd(), env = process.env) {
+  const fromEnv = (env.SUPABASE_PROJECT_REF || '').trim();
+  if (fromEnv) return fromEnv;
+
+  const refPath = path.resolve(cwd, 'supabase', '.temp', 'project-ref');
+  if (fs.existsSync(refPath)) {
+    const ref = fs.readFileSync(refPath, 'utf8').trim();
+    if (ref) return ref;
+  }
+
+  const supaUrl = (env.VITE_SUPABASE_URL || env.SUPABASE_URL || '').trim();
+  const match = supaUrl.match(/^https:\/\/([a-z0-9]{10,})\.supabase\.co\b/i);
+  return match ? match[1] : '';
+}
+
+/**
+ * Safety rail: blocks accidental `--apply` writes against the production
+ * Supabase project unless explicitly confirmed with `--allow-production` or
+ * `ALLOW_PRODUCTION_WRITES=true`. Automated agents should target staging/local
+ * databases only.
+ */
+export function assertSafeApplyTarget({
+  allowProduction = false,
+  linkedRef = detectLinkedProjectRef(),
+  productionRef = (process.env.PRODUCTION_SUPABASE_REF || KNOWN_PRODUCTION_PROJECT_REF).trim(),
+  env = process.env,
+} = {}) {
+  const envConfirmed = String(env.ALLOW_PRODUCTION_WRITES || '').toLowerCase() === 'true';
+  if (allowProduction || envConfirmed) return;
+  if (linkedRef && productionRef && linkedRef === productionRef) {
+    throw new Error(
+      `Refusing to --apply against production Supabase project "${linkedRef}" without explicit confirmation. ` +
+        `Target a staging/local DB or pass --allow-production (or ALLOW_PRODUCTION_WRITES=true) after reviewing the dry-run report.`,
+    );
+  }
 }
 
 /**
@@ -346,6 +395,8 @@ function main() {
     console.log('\nNothing to apply (0 SQL statements — idempotent no-op).');
     return;
   }
+
+  assertSafeApplyTarget({ allowProduction: opts.allowProduction });
 
   const chunkCount = executePlanSql(plan.statements, outDir, batch.batch_id);
   plan.manifest.applied_at = new Date().toISOString();

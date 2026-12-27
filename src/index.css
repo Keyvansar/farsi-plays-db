@@ -633,11 +633,6 @@ dialog.app-dialog::backdrop {
   backdrop-filter: blur(4px);
 }
 
-/* Tabular figures helper */
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
-}
-
 /* Smooth, GPU-composited mobile navigation drawer & collapsible panels */
 @layer components {
   /* Inline collapsible accordion panel (e.g., mobile filter drawer) */

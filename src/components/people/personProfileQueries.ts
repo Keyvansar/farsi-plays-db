@@ -1,6 +1,7 @@
 import { supabase } from '../../lib/supabase';
 import { isAccountMigrationMissingError } from '../account/accountActions';
 import { normalizeFarsi } from '../../utils/textUtils';
+import { callJsonSearchRpc } from '../../utils/searchRpc';
 import type {
   Edition,
   PersonProfile,
@@ -24,8 +25,9 @@ export async function fetchPersonEditions(
   const allRows: SearchEditionRpcRow[] = [];
   let reportedTotalCount = 0;
 
+  const client = supabase;
   for (let pageNumber = 1; pageNumber <= MAX_PAGES; pageNumber++) {
-    const { data, error } = await supabase.rpc('search_editions', {
+    const rpcArgs = {
       search_term: '',
       search_scope: 'all',
       playwrights: role === 'playwright' ? [targetName] : [],
@@ -33,7 +35,12 @@ export async function fetchPersonEditions(
       page_number: pageNumber,
       page_size: PAGE_SIZE,
       sort_by: sortBy,
-    });
+    };
+    const { data, error } = await callJsonSearchRpc(
+      'search_editions_json',
+      () => client.rpc('search_editions_json', { p_filters: rpcArgs }),
+      () => client.rpc('search_editions', rpcArgs)
+    );
 
     if (error) throw error;
 

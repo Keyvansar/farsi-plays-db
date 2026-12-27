@@ -152,7 +152,7 @@ export default function EditHistorySection({
             <History className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span>تاریخ ثبت اولیه</span>
           </span>
-          <time dateTime={createdAt || undefined} className="font-medium text-ink tabular-nums">
+          <time dateTime={createdAt || undefined} className="font-medium text-ink">
             {formattedCreatedAt}
           </time>
         </div>
@@ -172,14 +172,14 @@ export default function EditHistorySection({
           <History className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
           <span>تاریخچهٔ تغییرات</span>
           {expanded && !isLoading && !isError && history.length > 0 && (
-            <span className="text-xs font-normal text-ink-muted tabular-nums">
+            <span className="text-xs font-normal text-ink-muted">
               ({formatPersianNumber(history.length)})
             </span>
           )}
         </span>
         <span className="inline-flex items-center gap-2 shrink-0">
           {formattedCreatedAt && (
-            <span className="text-xs font-normal text-ink-muted tabular-nums">
+            <span className="text-xs font-normal text-ink-muted">
               ثبت اولیه:{' '}
               <time dateTime={createdAt || undefined} className="font-medium text-ink">
                 {formattedCreatedAt}
@@ -236,7 +236,7 @@ export default function EditHistorySection({
                           {FIELD_LABELS[item.field_name] || item.field_name}
                         </span>
                         {formattedTs && (
-                          <time dateTime={ts || undefined} className="text-ink-muted tabular-nums">
+                          <time dateTime={ts || undefined} className="text-ink-muted">
                             {formattedTs}
                           </time>
                         )}
@@ -261,7 +261,7 @@ export default function EditHistorySection({
                         <Calendar className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
                         <span>ثبت اولیه در پایگاه</span>
                       </span>
-                      <time dateTime={createdAt || undefined} className="text-ink-muted tabular-nums">
+                      <time dateTime={createdAt || undefined} className="text-ink-muted">
                         {formattedCreatedAt}
                       </time>
                     </div>
