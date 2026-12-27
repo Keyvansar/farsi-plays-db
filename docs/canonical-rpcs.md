@@ -3,7 +3,7 @@
 > Auto-generated from `supabase/migrations/*.sql` by `node scripts/generate-canonical-rpc-index.mjs`.
 > Use this index to locate the **latest active definition** of any RPC or trigger function without grepping across all migrations.
 
-- **Total migrations scanned:** 89
+- **Total migrations scanned:** 91
 - **Active `public.*` functions:** 151
 - **SECURITY DEFINER functions:** 115
 
@@ -41,7 +41,7 @@
 | Function | Definitions | First Defined | Canonical (Latest) Migration | Security |
 | :--- | ---: | :--- | :--- | :--- |
 | `public._admin_escape_like` | 1 | `20261218030000_admin_console_rpcs.sql` | `supabase/migrations/20261218030000_admin_console_rpcs.sql` | INVOKER |
-| `public._approve_edition_field_edit` | 1 | `20261226030000_refactor_search_and_moderation_rpcs.sql` | `supabase/migrations/20261226030000_refactor_search_and_moderation_rpcs.sql` | INVOKER |
+| `public._approve_edition_field_edit` | 2 | `20261226030000_refactor_search_and_moderation_rpcs.sql` | `supabase/migrations/20261227020000_approve_cast_breakdown_suggestion.sql` | INVOKER |
 | `public._approve_new_edition_submission` | 1 | `20261226030000_refactor_search_and_moderation_rpcs.sql` | `supabase/migrations/20261226030000_refactor_search_and_moderation_rpcs.sql` | INVOKER |
 | `public._get_app_setting_bool` | 1 | `20261223020000_admin_controls_and_settings.sql` | `supabase/migrations/20261223020000_admin_controls_and_settings.sql` | SECURITY DEFINER |
 | `public._get_app_setting_int` | 1 | `20261223020000_admin_controls_and_settings.sql` | `supabase/migrations/20261223020000_admin_controls_and_settings.sql` | SECURITY DEFINER |
@@ -143,7 +143,7 @@
 | `public.search_duplicates` | 9 | `20260822194312_remote_schema.sql` | `supabase/migrations/20261217030000_security_audit_hardening.sql` | SECURITY DEFINER |
 | `public.search_editions` | 27 | `20260822194312_remote_schema.sql` | `supabase/migrations/20261226030000_refactor_search_and_moderation_rpcs.sql` | SECURITY DEFINER |
 | `public.search_editions_for_linking` | 4 | `20260822194312_remote_schema.sql` | `supabase/migrations/20261212000000_pillar1_security_hardening.sql` | SECURITY DEFINER |
-| `public.search_editions_json` | 1 | `20261226030000_refactor_search_and_moderation_rpcs.sql` | `supabase/migrations/20261226030000_refactor_search_and_moderation_rpcs.sql` | SECURITY DEFINER |
+| `public.search_editions_json` | 2 | `20261226030000_refactor_search_and_moderation_rpcs.sql` | `supabase/migrations/20261227010000_search_editions_unpublished_only.sql` | SECURITY DEFINER |
 | `public.search_playwrights` | 7 | `20260822194312_remote_schema.sql` | `supabase/migrations/20261213040000_fix_collections_and_fuzzy_search.sql` | SECURITY DEFINER |
 | `public.search_productions` | 9 | `20261212030000_sprint3_phase2_productions_and_trust.sql` | `supabase/migrations/20261226030000_refactor_search_and_moderation_rpcs.sql` | SECURITY DEFINER |
 | `public.search_productions_json` | 1 | `20261226030000_refactor_search_and_moderation_rpcs.sql` | `supabase/migrations/20261226030000_refactor_search_and_moderation_rpcs.sql` | SECURITY DEFINER |
