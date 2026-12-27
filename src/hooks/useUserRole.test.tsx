@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { User } from '@supabase/supabase-js';
-import { useUserRole } from './useUserRole';
+import { fetchUserRoleFromRpc, useUserRole } from './useUserRole';
 
 vi.mock('../lib/supabase', async () => {
   const actual = await vi.importActual<typeof import('../lib/supabase')>('../lib/supabase');
@@ -205,6 +205,51 @@ describe('useUserRole', () => {
     expect(mockRefreshSession).toHaveBeenCalledTimes(1);
     expect(mockSignOut).toHaveBeenCalledWith({ scope: 'local' });
     expect(result.current.role).toBe('guest');
+    expect(consoleSpy).not.toHaveBeenCalled();
+    consoleSpy.mockRestore();
+  });
+
+  it('retries transient Failed to fetch network errors and resolves the real role without console.error', async () => {
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockRpc
+      .mockResolvedValueOnce({
+        data: null,
+        error: {
+          message: 'TypeError: Failed to fetch',
+          details: 'TypeError: Failed to fetch',
+          hint: '',
+          code: '',
+        },
+      } as never)
+      .mockResolvedValueOnce({ data: 'moderator', error: null } as never);
+
+    const role = await fetchUserRoleFromRpc('user-net', {
+      networkRetryDelaysMs: [1, 1],
+    });
+
+    expect(mockRpc).toHaveBeenCalledTimes(2);
+    expect(role).toBe('moderator');
+    expect(consoleSpy).not.toHaveBeenCalled();
+    consoleSpy.mockRestore();
+  });
+
+  it('throws on persistent Failed to fetch errors instead of caching guest or logging console.error', async () => {
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockRpc.mockResolvedValue({
+      data: null,
+      error: {
+        message: 'TypeError: Failed to fetch',
+        details: 'TypeError: Failed to fetch',
+        hint: '',
+        code: '',
+      },
+    } as never);
+
+    await expect(
+      fetchUserRoleFromRpc('user-offline', { networkRetryDelaysMs: [1, 1] })
+    ).rejects.toMatchObject({ message: 'TypeError: Failed to fetch' });
+
+    expect(mockRpc).toHaveBeenCalledTimes(3);
     expect(consoleSpy).not.toHaveBeenCalled();
     consoleSpy.mockRestore();
   });

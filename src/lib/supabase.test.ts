@@ -3,6 +3,7 @@ import {
   createClockSkewRetryFetch,
   isJwtExpiredPayload,
   isJwtFutureSkewPayload,
+  isTransientNetworkErrorPayload,
   SUPABASE_AUTH_OPTIONS,
 } from './supabase';
 
@@ -54,6 +55,21 @@ describe('supabase clock-skew retry fetch', () => {
 
     expect(isJwtExpiredPayload({ code: '42501', message: 'JWT expired' })).toBe(false);
     expect(isJwtExpiredPayload(undefined)).toBe(false);
+  });
+
+  it('identifies transient network fetch errors without matching PostgREST server error codes', () => {
+    expect(
+      isTransientNetworkErrorPayload({
+        message: 'TypeError: Failed to fetch',
+        details: 'TypeError: Failed to fetch',
+        hint: '',
+        code: '',
+      })
+    ).toBe(true);
+    expect(isTransientNetworkErrorPayload(new TypeError('Failed to fetch'))).toBe(true);
+    expect(isTransientNetworkErrorPayload(new DOMException('Aborted', 'AbortError'))).toBe(true);
+    expect(isTransientNetworkErrorPayload({ code: '42501', message: 'Failed to fetch' })).toBe(false);
+    expect(isTransientNetworkErrorPayload(new Error('RPC failure'))).toBe(false);
   });
 
   it('retries 401 PGRST303 JWT issued at future and returns subsequent 200 response', async () => {
