@@ -1724,11 +1724,9 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
       assert.equal(prodHidErr, null, `Failed seeding prodHidden: ${prodHidErr?.message}`);
 
       const assertSearchRpcParity = async (client, legacyFn, jsonFn, params, label) => {
-        const [{ data: legacyRows, error: legacyErr }, { data: jsonRows, error: jsonErr }] = await Promise.all([
-          client.rpc(legacyFn, params),
-          client.rpc(jsonFn, { p_filters: params }),
-        ]);
+        const { data: legacyRows, error: legacyErr } = await client.rpc(legacyFn, params);
         assert.equal(legacyErr, null, `${label}: legacy ${legacyFn} failed: ${legacyErr?.message}`);
+        const { data: jsonRows, error: jsonErr } = await client.rpc(jsonFn, { p_filters: params });
         assert.equal(jsonErr, null, `${label}: json ${jsonFn} failed: ${jsonErr?.message}`);
         assert.deepEqual(
           jsonRows || [],
@@ -2005,6 +2003,7 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
         ['_search_normalize_text_array', { p_items: ['تست'] }],
         ['_search_parse_term', { p_raw_term: 'تست' }],
         ['_search_parse_common_filters', { p_filters: {} }],
+        ['_search_filter_editions', { p_mode: 'editions', p_filters: {}, p_is_mod: false }],
         [
           '_search_is_edition_visible',
           {
