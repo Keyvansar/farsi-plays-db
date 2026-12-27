@@ -578,6 +578,7 @@ const RPC_INVARIANTS = [
       { label: 'shared work filter helper', pattern: /public\._search_matches_work_filters\(/i },
       { label: 'optional server-side work grouping', pattern: /v_group_by_work[\s\S]*?matched_edition_count/i },
       { label: 'popularity-aware and oldest-first representative edition selection', pattern: /edition_popularity_metrics[\s\S]*?user_library_entries[\s\S]*?ASC\s+NULLS\s+LAST/i },
+      { label: 'unpublished_only combined status filter', pattern: /v_status\s*=\s*'unpublished_only'[\s\S]*?'staged_unpublished'[\s\S]*?'unproduced'/i },
     ],
   },
   {

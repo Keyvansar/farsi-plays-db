@@ -4,9 +4,10 @@ import AutocompleteSelect from '../ui/AutocompleteSelect';
 import { supabase } from '../../lib/supabase';
 import { formatPersianNumber, parseFlexibleDigits } from '../../utils/bilingual';
 import {
-  CATALOG_PHASE_OPTIONS,
+  BOOK_PUBLICATION_STATUS_OPTIONS,
   PUBLICATION_STATUS_OPTIONS,
 } from '../../constants/editionConstants';
+import { normalizeStatusForBooksView } from './playCategoryFilter';
 import {
   FilterSourceLanguageSection,
   FilterStageProductionInputs,
@@ -91,33 +92,6 @@ export default function FilterSidebar({
           </button>
         )}
       </div>
-
-      {/* Catalog Phase Filter — Editions unified view */}
-      {!isBooksView && !isProductionsView && (
-        <fieldset className="space-y-1.5">
-          <legend className="block text-sm font-semibold text-ink mb-1.5">دستهٔ نمایشنامه</legend>
-          <div className="grid grid-cols-2 gap-1.5">
-            {CATALOG_PHASE_OPTIONS.map((opt) => {
-              const active = filters.status === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => updateFilter('status', opt.value)}
-                  className={`min-h-[36px] px-1.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
-                    active
-                      ? 'bg-accent text-accent-fg border-accent'
-                      : 'bg-surface text-ink-muted border-border hover:border-border-strong hover:text-ink'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-        </fieldset>
-      )}
 
       {/* Stage Production Filters — Productions tab */}
       {isProductionsView && (
@@ -228,13 +202,18 @@ export default function FilterSidebar({
           </label>
           <select
             id={pubStatusId}
-            value={filters.status}
+            value={isBooksView ? normalizeStatusForBooksView(filters.status) : filters.status}
             onChange={(e) => updateFilter('status', e.target.value)}
             className="w-full min-h-[40px] px-3 py-2 border border-border-strong rounded-lg text-sm bg-surface text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           >
             <option value="all">همه</option>
-            {!isBooksView && <option value="published_only">فقط آثار منتشرشده / چاپی</option>}
-            {PUBLICATION_STATUS_OPTIONS.map((opt) => (
+            {!isBooksView && (
+              <>
+                <option value="published_only">فقط آثار منتشرشده / چاپی</option>
+                <option value="unpublished_only">فقط آثار منتشرنشده (اجراشده و اجرانشده)</option>
+              </>
+            )}
+            {(isBooksView ? BOOK_PUBLICATION_STATUS_OPTIONS : PUBLICATION_STATUS_OPTIONS).map((opt) => (
               <option key={opt.value} value={opt.value}>
                 {opt.label}
               </option>

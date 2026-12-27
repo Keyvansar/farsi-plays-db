@@ -1,5 +1,5 @@
 // ===== IMPORTS & DEPENDENCIES =====
-import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
@@ -7,6 +7,7 @@ import type { User as SupabaseUser } from '@supabase/supabase-js';
 import { supabase, initializationError } from './lib/supabase';
 import { clearAuthDependentQueries } from './utils/cacheInvalidation';
 import { resolveSafeRedirectTarget } from './utils/authRedirect';
+import { lazyWithRetry } from './utils/lazyWithRetry';
 import { applyTheme, getPreferredTheme, subscribeToSystemTheme, syncThemeColorMeta } from './utils/theme';
 import { installResponsivePlaceholders } from './utils/responsivePlaceholders';
 import { useUserRole } from './hooks/useUserRole';
@@ -17,29 +18,29 @@ import AppFooter from './components/layout/AppFooter';
 import ProfileSetupGate from './components/layout/ProfileSetupGate';
 import HomePage from './components/home/HomePage';
 
-// ===== LAZY IMPORTS (loaded on demand) =====
-const SearchView = lazy(() => import('./components/search/SearchView'));
-const CuratedListsView = lazy(() => import('./components/lists/CuratedListsView'));
-const CuratedListDetailView = lazy(() => import('./components/lists/CuratedListDetailView'));
-const AboutView = lazy(() => import('./components/about/AboutView'));
-const GuideView = lazy(() => import('./components/guide/GuideView'));
-const PeopleDirectoryView = lazy(() => import('./components/people/PeopleDirectoryView'));
-const PersonProfileView = lazy(() => import('./components/people/PersonProfileView'));
-const PublishersDirectoryView = lazy(() => import('./components/publishers/PublishersDirectoryView'));
-const PublisherProfileView = lazy(() => import('./components/publishers/PublisherProfileView'));
-const PlayPageView = lazy(() => import('./components/search/PlayPageView'));
-const BookPageView = lazy(() => import('./components/search/BookPageView'));
-const StatsView = lazy(() => import('./components/stats/StatsView'));
-const SubmitView = lazy(() => import('./components/SubmitView'));
-const ModerationView = lazy(() => import('./components/ModerationView'));
-const AdminView = lazy(() => import('./components/AdminView'));
-const AccountView = lazy(() => import('./components/AccountView'));
-const LibraryPageView = lazy(() => import('./components/account/LibraryPageView'));
-const PublicReaderProfileView = lazy(() => import('./components/account/PublicReaderProfileView'));
-const ResetPasswordView = lazy(() => import('./components/ResetPasswordView'));
-const LoginForm = lazy(() => import('./components/LoginForm'));
-const QuickSearchModal = lazy(() => import('./components/search/QuickSearchModal'));
-const FirstPrintReviewTab = lazy(() => import('./components/moderation/FirstPrintReviewTab'));
+// ===== LAZY IMPORTS (loaded on demand with chunk-failure retry & recovery) =====
+const SearchView = lazyWithRetry(() => import('./components/search/SearchView'), 'SearchView');
+const CuratedListsView = lazyWithRetry(() => import('./components/lists/CuratedListsView'), 'CuratedListsView');
+const CuratedListDetailView = lazyWithRetry(() => import('./components/lists/CuratedListDetailView'), 'CuratedListDetailView');
+const AboutView = lazyWithRetry(() => import('./components/about/AboutView'), 'AboutView');
+const GuideView = lazyWithRetry(() => import('./components/guide/GuideView'), 'GuideView');
+const PeopleDirectoryView = lazyWithRetry(() => import('./components/people/PeopleDirectoryView'), 'PeopleDirectoryView');
+const PersonProfileView = lazyWithRetry(() => import('./components/people/PersonProfileView'), 'PersonProfileView');
+const PublishersDirectoryView = lazyWithRetry(() => import('./components/publishers/PublishersDirectoryView'), 'PublishersDirectoryView');
+const PublisherProfileView = lazyWithRetry(() => import('./components/publishers/PublisherProfileView'), 'PublisherProfileView');
+const PlayPageView = lazyWithRetry(() => import('./components/search/PlayPageView'), 'PlayPageView');
+const BookPageView = lazyWithRetry(() => import('./components/search/BookPageView'), 'BookPageView');
+const StatsView = lazyWithRetry(() => import('./components/stats/StatsView'), 'StatsView');
+const SubmitView = lazyWithRetry(() => import('./components/SubmitView'), 'SubmitView');
+const ModerationView = lazyWithRetry(() => import('./components/ModerationView'), 'ModerationView');
+const AdminView = lazyWithRetry(() => import('./components/AdminView'), 'AdminView');
+const AccountView = lazyWithRetry(() => import('./components/AccountView'), 'AccountView');
+const LibraryPageView = lazyWithRetry(() => import('./components/account/LibraryPageView'), 'LibraryPageView');
+const PublicReaderProfileView = lazyWithRetry(() => import('./components/account/PublicReaderProfileView'), 'PublicReaderProfileView');
+const ResetPasswordView = lazyWithRetry(() => import('./components/ResetPasswordView'), 'ResetPasswordView');
+const LoginForm = lazyWithRetry(() => import('./components/LoginForm'), 'LoginForm');
+const QuickSearchModal = lazyWithRetry(() => import('./components/search/QuickSearchModal'), 'QuickSearchModal');
+const FirstPrintReviewTab = lazyWithRetry(() => import('./components/moderation/FirstPrintReviewTab'), 'FirstPrintReviewTab');
 
 // ===== ROUTE LOADING FALLBACK =====
 function RouteLoader() {

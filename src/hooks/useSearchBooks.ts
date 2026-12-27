@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase';
 import { useDebouncedValue } from './useDebouncedValue';
 import { normalizeFarsi } from '../utils/textUtils';
 import { callJsonSearchRpc } from '../utils/searchRpc';
+import { normalizeStatusForBooksView } from '../components/search/playCategoryFilter';
 import type { Book, SearchFilters, SearchScope } from '../types';
 import type { SearchBooksArgs } from '../types/database';
 
@@ -93,7 +94,7 @@ export async function fetchBooksPage({
     source_type: filters.sourceType,
     year_min: parseOptionalInt(filters.yearMin),
     year_max: parseOptionalInt(filters.yearMax),
-    status: filters.status,
+    status: normalizeStatusForBooksView(filters.status),
     collection_only: filters.inCollection,
     verified_only: filters.verifiedOnly,
     page_number: page,
@@ -186,7 +187,7 @@ export function useSearchBooks({
         writtenYearCalendar: debouncedFilters.writtenYearCalendar,
         pageCountMin: debouncedFilters.pageCountMin,
         pageCountMax: debouncedFilters.pageCountMax,
-        status: debouncedFilters.status,
+        status: normalizeStatusForBooksView(debouncedFilters.status),
         inCollection: debouncedFilters.inCollection,
         verifiedOnly: debouncedFilters.verifiedOnly,
         page: targetPage,

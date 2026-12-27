@@ -30,10 +30,11 @@ export const BOOK_PUBLICATION_STATUS_OPTIONS: SelectOption<PublicationStatus>[] 
   );
 
 export const CATALOG_PHASE_OPTIONS: SelectOption<
-  'all' | 'published_only' | 'staged_unpublished' | 'unproduced'
+  'all' | 'published_only' | 'unpublished_only' | 'staged_unpublished' | 'unproduced'
 >[] = [
   { value: 'all', label: 'همه' },
   { value: 'published_only', label: 'منتشرشده' },
+  { value: 'unpublished_only', label: 'منتشرنشده' },
   { value: 'staged_unpublished', label: 'اجراشده' },
   { value: 'unproduced', label: 'اجرانشده' },
 ];
