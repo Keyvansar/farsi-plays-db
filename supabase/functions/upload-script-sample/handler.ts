@@ -59,6 +59,153 @@ export function hasPdfMagicHeader(bytes: Uint8Array): boolean {
   return true;
 }
 
+const CRLF_CRLF = new Uint8Array([0x0d, 0x0a, 0x0d, 0x0a]);
+const LF_LF = new Uint8Array([0x0a, 0x0a]);
+
+function indexOfBytes(haystack: Uint8Array, needle: Uint8Array, fromIndex = 0): number {
+  if (needle.byteLength === 0 || haystack.byteLength < needle.byteLength) return -1;
+  const maxStart = haystack.byteLength - needle.byteLength;
+  outer: for (let i = Math.max(0, fromIndex); i <= maxStart; i += 1) {
+    for (let j = 0; j < needle.byteLength; j += 1) {
+      if (haystack[i + j] !== needle[j]) continue outer;
+    }
+    return i;
+  }
+  return -1;
+}
+
+export interface ParsedMultipartFile {
+  fileName: string;
+  mimeType: string;
+  bytes: Uint8Array;
+}
+
+/**
+ * Binary-safe, runtime-agnostic RFC 2046/7578 multipart/form-data extractor.
+ * Extracts the first part matching `fieldName` directly from bounded raw bytes
+ * without relying on runtime-specific `Request.formData()` / `jsdom` interop.
+ */
+export function parseMultipartFile(
+  bodyBytes: Uint8Array,
+  contentTypeHeader: string,
+  fieldName = 'file',
+): { ok: true; file: ParsedMultipartFile } | { ok: false; reason: 'invalid_multipart' | 'missing_file' } {
+  const boundaryMatch = contentTypeHeader.match(/boundary=(?:"([^"]+)"|([^;\s]+))/i);
+  const boundary = (boundaryMatch?.[1] || boundaryMatch?.[2] || '').trim();
+  if (!boundary) {
+    return { ok: false, reason: 'invalid_multipart' };
+  }
+
+  const encoder = new TextEncoder();
+  const decoder = new TextDecoder('utf-8', { fatal: false });
+  const delimiter = encoder.encode(`--${boundary}`);
+
+  let pos = indexOfBytes(bodyBytes, delimiter, 0);
+  if (pos === -1) {
+    return { ok: false, reason: 'invalid_multipart' };
+  }
+
+  let sawPart = false;
+  while (pos !== -1) {
+    let partStart = pos + delimiter.byteLength;
+    // Closing delimiter `--boundary--`
+    if (
+      partStart + 1 < bodyBytes.byteLength &&
+      bodyBytes[partStart] === 0x2d &&
+      bodyBytes[partStart + 1] === 0x2d
+    ) {
+      break;
+    }
+
+    // Skip single CRLF or LF after boundary line
+    if (
+      partStart + 1 < bodyBytes.byteLength &&
+      bodyBytes[partStart] === 0x0d &&
+      bodyBytes[partStart + 1] === 0x0a
+    ) {
+      partStart += 2;
+    } else if (partStart < bodyBytes.byteLength && bodyBytes[partStart] === 0x0a) {
+      partStart += 1;
+    } else {
+      return { ok: false, reason: 'invalid_multipart' };
+    }
+
+    const nextPos = indexOfBytes(bodyBytes, delimiter, partStart);
+    if (nextPos === -1) {
+      return { ok: false, reason: 'invalid_multipart' };
+    }
+
+    sawPart = true;
+
+    // Locate header/body separator within this part
+    let sepLen = 4;
+    let sepIndex = indexOfBytes(bodyBytes, CRLF_CRLF, partStart);
+    if (sepIndex === -1 || sepIndex >= nextPos) {
+      sepLen = 2;
+      sepIndex = indexOfBytes(bodyBytes, LF_LF, partStart);
+    }
+    if (sepIndex === -1 || sepIndex >= nextPos) {
+      return { ok: false, reason: 'invalid_multipart' };
+    }
+
+    const headerText = decoder.decode(bodyBytes.subarray(partStart, sepIndex));
+    const headerLines = headerText.split(/\r?\n/);
+
+    let disposition = '';
+    let partMime = '';
+    for (const line of headerLines) {
+      const colonIdx = line.indexOf(':');
+      if (colonIdx === -1) continue;
+      const key = line.slice(0, colonIdx).trim().toLowerCase();
+      const value = line.slice(colonIdx + 1).trim();
+      if (key === 'content-disposition') disposition = value;
+      else if (key === 'content-type') partMime = value.split(';')[0].trim().toLowerCase();
+    }
+
+    const nameMatch = disposition.match(/\bname=(?:"([^"]*)"|([^;\s]+))/i);
+    const partName = nameMatch?.[1] ?? nameMatch?.[2] ?? '';
+
+    if (partName === fieldName) {
+      const extFilenameMatch = disposition.match(/\bfilename\*=UTF-8''([^;\s]+)/i);
+      const plainFilenameMatch = disposition.match(/\bfilename=(?:"([^"]*)"|([^;\s]+))/i);
+      let decodedName = plainFilenameMatch?.[1] ?? plainFilenameMatch?.[2] ?? '';
+      if (extFilenameMatch?.[1]) {
+        try {
+          decodedName = decodeURIComponent(extFilenameMatch[1]);
+        } catch {
+          // Keep fallback plain filename if percent-encoding is malformed
+        }
+      }
+
+      const bodyStart = sepIndex + sepLen;
+      let bodyEnd = nextPos;
+      // Strip the single boundary-preceding CRLF or LF per RFC 2046
+      if (
+        bodyEnd - bodyStart >= 2 &&
+        bodyBytes[bodyEnd - 2] === 0x0d &&
+        bodyBytes[bodyEnd - 1] === 0x0a
+      ) {
+        bodyEnd -= 2;
+      } else if (bodyEnd - bodyStart >= 1 && bodyBytes[bodyEnd - 1] === 0x0a) {
+        bodyEnd -= 1;
+      }
+
+      return {
+        ok: true,
+        file: {
+          fileName: decodedName.trim(),
+          mimeType: partMime,
+          bytes: bodyBytes.subarray(bodyStart, bodyEnd),
+        },
+      };
+    }
+
+    pos = nextPos;
+  }
+
+  return { ok: false, reason: sawPart ? 'missing_file' : 'invalid_multipart' };
+}
+
 function defaultGenerateUuid(): string {
   return crypto.randomUUID().toLowerCase();
 }
@@ -123,7 +270,8 @@ export function createUploadScriptSampleHandler(deps: UploadScriptSampleDeps) {
       );
     }
 
-    const contentType = (req.headers.get('content-type') || '').toLowerCase();
+    const rawContentType = req.headers.get('content-type') || '';
+    const contentType = rawContentType.toLowerCase();
     const isMultipart = contentType.includes('multipart/form-data');
     const isRawPdf = contentType.includes('application/pdf');
 
@@ -156,27 +304,23 @@ export function createUploadScriptSampleHandler(deps: UploadScriptSampleDeps) {
     let declaredMime = '';
 
     if (isMultipart) {
-      try {
-        const syntheticReq = new Request(req.url, {
-          method: 'POST',
-          headers: { 'content-type': req.headers.get('content-type') || '' },
-          body: rawResult.bytes.slice(),
-        });
-        const formData = await syntheticReq.formData();
-        const entry = formData.get('file');
-        if (!entry || typeof entry === 'string') {
-          return jsonResponse({ ok: false, error: 'فایلی انتخاب نشده است.' }, 400, corsHeaders);
-        }
-        fileName = (entry.name || '').trim();
-        declaredMime = (entry.type || '').trim().toLowerCase();
-        pdfBytes = new Uint8Array(await entry.arrayBuffer());
-      } catch {
+      const parsed = parseMultipartFile(rawResult.bytes, rawContentType, 'file');
+      if (!parsed.ok) {
         return jsonResponse(
-          { ok: false, error: 'ساختار درخواست بارگذاری نامعتبر است.' },
+          {
+            ok: false,
+            error:
+              parsed.reason === 'missing_file'
+                ? 'فایلی انتخاب نشده است.'
+                : 'ساختار درخواست بارگذاری نامعتبر است.',
+          },
           400,
           corsHeaders,
         );
       }
+      fileName = parsed.file.fileName;
+      declaredMime = parsed.file.mimeType;
+      pdfBytes = parsed.file.bytes;
     } else {
       pdfBytes = rawResult.bytes;
       fileName = (req.headers.get('x-file-name') || 'sample.pdf').trim();

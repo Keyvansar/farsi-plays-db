@@ -1543,16 +1543,26 @@ export const UPLOAD_SCRIPT_SAMPLE_TESTS: EdgeTestCase[] = [
     async run() {
       const h = makeUploadSampleHarness();
       const boundary = '----farsiplaysBoundary777';
-      const validPdfText = '%PDF-1.7\n';
-      const multipartBody = [
-        `--${boundary}`,
-        'Content-Disposition: form-data; name="file"; filename="act1.pdf"',
-        'Content-Type: application/pdf',
-        '',
-        validPdfText,
-        `--${boundary}--`,
-        '',
-      ].join('\r\n');
+      const encoder = new TextEncoder();
+      const headerPrefix = encoder.encode(
+        [
+          `--${boundary}`,
+          'Content-Disposition: form-data; name="file"; filename="act1.pdf"',
+          'Content-Type: application/pdf',
+          '',
+          '',
+        ].join('\r\n'),
+      );
+      const validPdfBytes = new Uint8Array([
+        0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37, 0x0a, 0xff, 0x00, 0x80,
+      ]);
+      const closingSuffix = encoder.encode(`\r\n--${boundary}--\r\n`);
+      const multipartBytes = new Uint8Array(
+        headerPrefix.byteLength + validPdfBytes.byteLength + closingSuffix.byteLength,
+      );
+      multipartBytes.set(headerPrefix, 0);
+      multipartBytes.set(validPdfBytes, headerPrefix.byteLength);
+      multipartBytes.set(closingSuffix, headerPrefix.byteLength + validPdfBytes.byteLength);
 
       const res = await h.handler(
         new Request('https://example.supabase.co/functions/v1/upload-script-sample', {
@@ -1562,7 +1572,7 @@ export const UPLOAD_SCRIPT_SAMPLE_TESTS: EdgeTestCase[] = [
             Authorization: 'Bearer valid-jwt',
             'Content-Type': `multipart/form-data; boundary=${boundary}`,
           },
-          body: new TextEncoder().encode(multipartBody),
+          body: multipartBytes,
         }),
       );
       assertEqual(res.status, 200, 'Valid multipart %PDF- upload must succeed');
@@ -1573,8 +1583,13 @@ export const UPLOAD_SCRIPT_SAMPLE_TESTS: EdgeTestCase[] = [
         `${CALLER_ID}/77777777-7777-4777-8777-777777777777.pdf`,
         'Path must be canonical server-generated {callerId}/{uuid}.pdf',
       );
-      assertEqual(json.size, validPdfText.length, 'Response must include exact byte size');
+      assertEqual(json.size, validPdfBytes.byteLength, 'Response must include exact byte size');
       assertEqual(h.uploaded.length, 1, 'Storage upload must be invoked once');
+      assertEqual(
+        Array.from(h.uploaded[0].bytes).join(','),
+        Array.from(validPdfBytes).join(','),
+        'Binary PDF bytes must be preserved identically without UTF-8 corruption',
+      );
     },
   },
 ];
