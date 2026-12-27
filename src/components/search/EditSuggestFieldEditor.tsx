@@ -1,12 +1,19 @@
 import type React from 'react';
-import { Plus, Trash2, X } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import {
   CAST_AGE_GROUP_OPTIONS,
   PUBLICATION_STATUS_OPTIONS,
   SOURCE_LANGUAGE_OPTIONS,
 } from '../../constants/editionConstants';
-import { standardizePersianSpelling } from '../../utils/textUtils';
-import { REF_TYPE_OPTIONS, type YearCalendarSelection } from './editSuggestHelpers';
+import { formatPersianNumber } from '../../utils/bilingual';
+import {
+  FIELD_INPUT_META,
+  REF_TYPE_OPTIONS,
+  type CastBreakdownDraft,
+  type YearCalendarSelection,
+} from './editSuggestHelpers';
+import CastSuggestEditor from './CastSuggestEditor';
+import SuggestTagsEditor from './SuggestTagsEditor';
 
 const FIELD_CONTROL_CLASS =
   'w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 bg-surface text-ink placeholder:text-ink-muted transition-colors';
@@ -22,6 +29,8 @@ interface EditSuggestFieldEditorProps {
   selectedField: string;
   newValue: string;
   onNewValueChange: (value: string) => void;
+  castBreakdown: CastBreakdownDraft;
+  onCastBreakdownChange: (next: CastBreakdownDraft) => void;
   yearCalendar: YearCalendarSelection;
   onYearCalendarChange: (value: YearCalendarSelection) => void;
   selectedAgeGroups: string[];
@@ -39,6 +48,8 @@ export default function EditSuggestFieldEditor({
   selectedField,
   newValue,
   onNewValueChange,
+  castBreakdown,
+  onCastBreakdownChange,
   yearCalendar,
   onYearCalendarChange,
   selectedAgeGroups,
@@ -50,24 +61,35 @@ export default function EditSuggestFieldEditor({
   suggestedRefs,
   setSuggestedRefs,
 }: EditSuggestFieldEditorProps) {
-  const addTagDraft = () => {
-    const clean = standardizePersianSpelling(tagDraft);
-    if (clean && !suggestedTags.includes(clean)) {
-      setSuggestedTags((prev) => [...prev, clean]);
-    }
-    onTagDraftChange('');
-  };
+  if (selectedField === 'cast_total') {
+    return (
+      <CastSuggestEditor
+        baseId={baseId}
+        draft={castBreakdown}
+        onChange={onCastBreakdownChange}
+      />
+    );
+  }
 
   if (selectedField === 'synopsis') {
+    const charCount = newValue.trim().length;
     return (
-      <textarea
-        id={`${baseId}-new-value`}
-        value={newValue}
-        onChange={(e) => onNewValueChange(e.target.value)}
-        rows={4}
-        className="w-full px-3.5 py-2.5 border border-border-strong rounded-xl focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 bg-surface text-ink placeholder:text-ink-muted transition-colors"
-        placeholder="مقدار جدید را وارد کنید..."
-      />
+      <div className="space-y-1.5">
+        <textarea
+          id={`${baseId}-new-value`}
+          value={newValue}
+          onChange={(e) => onNewValueChange(e.target.value)}
+          rows={4}
+          className="w-full px-3.5 py-2.5 border border-border-strong rounded-xl focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 bg-surface text-ink placeholder:text-ink-muted transition-colors leading-relaxed"
+          placeholder={FIELD_INPUT_META.synopsis.placeholder}
+        />
+        <div className="flex items-center justify-between text-xs text-ink-muted">
+          <span>توضیح مختصر و بی‌طرفانه از داستان و فضای نمایشنامه.</span>
+          {charCount > 0 && (
+            <span className="tabular-nums shrink-0">{formatPersianNumber(charCount)} نویسه</span>
+          )}
+        </div>
+      </div>
     );
   }
 
@@ -79,7 +101,7 @@ export default function EditSuggestFieldEditor({
         onChange={(e) => onNewValueChange(e.target.value)}
         className={FIELD_CONTROL_CLASS}
       >
-        <option value="">انتخاب زبان اصلی...</option>
+        <option value="">انتخاب زبان اصلی…</option>
         {SOURCE_LANGUAGE_OPTIONS.map((opt) => (
           <option key={opt.value} value={opt.value}>
             {opt.label}
@@ -97,7 +119,7 @@ export default function EditSuggestFieldEditor({
         onChange={(e) => onNewValueChange(e.target.value)}
         className={FIELD_CONTROL_CLASS}
       >
-        <option value="">انتخاب وضعیت انتشار...</option>
+        <option value="">انتخاب وضعیت انتشار…</option>
         {PUBLICATION_STATUS_OPTIONS.map((opt) => (
           <option key={opt.value} value={opt.value}>
             {opt.label}
@@ -109,86 +131,53 @@ export default function EditSuggestFieldEditor({
 
   if (selectedField === 'cast_age_groups') {
     return (
-      <div className="flex flex-wrap gap-2">
-        {CAST_AGE_GROUP_OPTIONS.map((opt) => {
-          const checked = selectedAgeGroups.includes(opt.value);
-          return (
-            <label
-              key={opt.value}
-              className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
-                checked
-                  ? 'bg-accent-soft text-accent border-accent'
-                  : 'bg-surface text-ink border-border-strong hover:border-accent/50'
-              }`}
-            >
-              <input
-                type="checkbox"
-                checked={checked}
-                onChange={(e) => {
-                  setSelectedAgeGroups((prev) =>
-                    e.target.checked
-                      ? [...prev, opt.value]
-                      : prev.filter((v) => v !== opt.value)
-                  );
-                }}
-                className="w-3.5 h-3.5 rounded accent-accent"
-              />
-              <span>{opt.label}</span>
-            </label>
-          );
-        })}
-      </div>
+      <fieldset className="space-y-2">
+        <legend className="sr-only">رده‌های سنی شخصیت‌ها</legend>
+        <div className="flex flex-wrap gap-2">
+          {CAST_AGE_GROUP_OPTIONS.map((opt) => {
+            const checked = selectedAgeGroups.includes(opt.value);
+            return (
+              <label
+                key={opt.value}
+                className={`inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-xl border text-xs font-medium cursor-pointer transition-colors ${
+                  checked
+                    ? 'bg-accent-soft text-accent border-accent font-semibold'
+                    : 'bg-surface text-ink border-border-strong hover:border-accent/50'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={(e) => {
+                    setSelectedAgeGroups((prev) =>
+                      e.target.checked
+                        ? [...prev, opt.value]
+                        : prev.filter((v) => v !== opt.value)
+                    );
+                  }}
+                  className="w-3.5 h-3.5 rounded accent-accent"
+                />
+                <span>{opt.label}</span>
+              </label>
+            );
+          })}
+        </div>
+        <p className="text-xs text-ink-muted">
+          می‌توانید چند ردهٔ سنی را هم‌زمان برای شخصیت‌های نمایشنامه انتخاب کنید.
+        </p>
+      </fieldset>
     );
   }
 
   if (selectedField === 'tags') {
     return (
-      <div className="space-y-2.5">
-        <div className="flex gap-2">
-          <input
-            id={`${baseId}-tag-draft`}
-            type="text"
-            value={tagDraft}
-            onChange={(e) => onTagDraftChange(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                addTagDraft();
-              }
-            }}
-            placeholder="نام برچسب را وارد و Enter بزنید..."
-            className="flex-1 min-h-[40px] px-3 py-1.5 border border-border-strong rounded-xl bg-surface text-ink text-sm focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
-          />
-          <button
-            type="button"
-            onClick={addTagDraft}
-            className="inline-flex items-center gap-1 min-h-[40px] px-3 py-1.5 rounded-xl bg-subtle hover:bg-accent-soft border border-border text-xs font-semibold text-ink hover:text-accent cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
-            <span>افزودن</span>
-          </button>
-        </div>
-        {suggestedTags.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {suggestedTags.map((tag) => (
-              <span
-                key={tag}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-subtle border border-border text-xs text-ink"
-              >
-                <bdi>{tag}</bdi>
-                <button
-                  type="button"
-                  onClick={() => setSuggestedTags((prev) => prev.filter((t) => t !== tag))}
-                  aria-label={`حذف برچسب ${tag}`}
-                  className="text-ink-muted hover:text-danger cursor-pointer"
-                >
-                  <X className="w-3 h-3" strokeWidth={2} aria-hidden="true" />
-                </button>
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
+      <SuggestTagsEditor
+        baseId={baseId}
+        suggestedTags={suggestedTags}
+        setSuggestedTags={setSuggestedTags}
+        tagDraft={tagDraft}
+        onTagDraftChange={onTagDraftChange}
+      />
     );
   }
 
@@ -201,21 +190,22 @@ export default function EditSuggestFieldEditor({
               <input
                 type="url"
                 dir="ltr"
+                aria-label={`نشانی لینک ${formatPersianNumber(idx + 1)}`}
                 value={ref.url}
                 onChange={(e) => {
                   const next = [...suggestedRefs];
                   next[idx] = { ...next[idx], url: e.target.value };
                   setSuggestedRefs(next);
                 }}
-                placeholder="https://..."
-                className="flex-1 min-h-[38px] px-3 py-1.5 border border-border-strong rounded-lg bg-surface text-ink text-xs focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+                placeholder="https://example.com/..."
+                className="flex-1 min-h-[40px] px-3 py-1.5 border border-border-strong rounded-lg bg-surface text-ink text-xs focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
               />
               {suggestedRefs.length > 1 && (
                 <button
                   type="button"
                   onClick={() => setSuggestedRefs((prev) => prev.filter((_, i) => i !== idx))}
-                  aria-label="حذف لینک"
-                  className="p-2 rounded-lg text-ink-muted hover:text-danger hover:bg-danger-soft cursor-pointer"
+                  aria-label={`حذف لینک ${formatPersianNumber(idx + 1)}`}
+                  className="p-2 min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-danger hover:bg-danger-soft cursor-pointer"
                 >
                   <Trash2 className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
                 </button>
@@ -223,13 +213,14 @@ export default function EditSuggestFieldEditor({
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <select
+                aria-label={`نوع منبع ${formatPersianNumber(idx + 1)}`}
                 value={ref.ref_type}
                 onChange={(e) => {
                   const next = [...suggestedRefs];
                   next[idx] = { ...next[idx], ref_type: e.target.value };
                   setSuggestedRefs(next);
                 }}
-                className="min-h-[36px] px-2.5 py-1 border border-border-strong rounded-lg bg-surface text-ink text-xs focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+                className="min-h-[38px] px-2.5 py-1 border border-border-strong rounded-lg bg-surface text-ink text-xs focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
               >
                 {REF_TYPE_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -239,28 +230,34 @@ export default function EditSuggestFieldEditor({
               </select>
               <input
                 type="text"
+                aria-label={`عنوان لینک ${formatPersianNumber(idx + 1)}`}
                 value={ref.title}
                 onChange={(e) => {
                   const next = [...suggestedRefs];
                   next[idx] = { ...next[idx], title: e.target.value };
                   setSuggestedRefs(next);
                 }}
-                placeholder="عنوان لینک (اختیاری)"
-                className="min-h-[36px] px-2.5 py-1 border border-border-strong rounded-lg bg-surface text-ink text-xs focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+                placeholder="عنوان کوتاه لینک (اختیاری)"
+                className="min-h-[38px] px-2.5 py-1 border border-border-strong rounded-lg bg-surface text-ink text-xs focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
               />
             </div>
           </div>
         ))}
-        <button
-          type="button"
-          onClick={() =>
-            setSuggestedRefs((prev) => [...prev, { url: '', ref_type: 'other', title: '' }])
-          }
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline cursor-pointer"
-        >
-          <Plus className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
-          <span>افزودن لینک دیگر</span>
-        </button>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              setSuggestedRefs((prev) => [...prev, { url: '', ref_type: 'other', title: '' }])
+            }
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
+            <span>افزودن لینک دیگر</span>
+          </button>
+          <span className="text-xs text-ink-muted">
+            نشانی صفحهٔ ناشر، مقاله، نقد، ویدیوی اجرا یا نسخهٔ دیجیتال معتبر
+          </span>
+        </div>
       </div>
     );
   }
@@ -305,21 +302,38 @@ export default function EditSuggestFieldEditor({
     );
   }
 
+  const meta = FIELD_INPUT_META[selectedField];
+  const isNumeric = meta?.inputMode === 'numeric';
+  const useTabular = isNumeric || selectedField === 'isbn';
+  const dir = meta?.dir ?? (isNumeric ? 'rtl' : undefined);
+
   return (
-    <input
-      id={`${baseId}-new-value`}
-      type="text"
-      dir={
-        selectedField === 'translator_latin' ||
-        selectedField === 'playwright_latin' ||
-        selectedField === 'title_en'
-          ? 'ltr'
-          : undefined
-      }
-      value={newValue}
-      onChange={(e) => onNewValueChange(e.target.value)}
-      className={FIELD_CONTROL_CLASS}
-      placeholder="مقدار جدید را وارد کنید..."
-    />
+    <div className="space-y-1.5">
+      <div className="relative">
+        <input
+          id={`${baseId}-new-value`}
+          type="text"
+          inputMode={meta?.inputMode}
+          dir={dir}
+          value={newValue}
+          onChange={(e) => onNewValueChange(e.target.value)}
+          className={`${FIELD_CONTROL_CLASS} ${useTabular ? 'tabular-nums' : ''} ${
+            meta?.unit ? 'pe-16' : ''
+          }`}
+          placeholder={meta?.placeholder || 'مقدار جدید را وارد کنید…'}
+        />
+        {meta?.unit && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 end-3.5 flex items-center text-xs font-medium text-ink-muted"
+          >
+            {meta.unit}
+          </span>
+        )}
+      </div>
+      {meta?.helperText && (
+        <p className="text-xs text-ink-muted leading-relaxed">{meta.helperText}</p>
+      )}
+    </div>
   );
 }

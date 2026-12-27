@@ -36,7 +36,10 @@ export function getMissingPlayFields(edition: Edition | null | undefined): Missi
     missing.push({ key: 'duration_minutes', label: 'مدت زمان اجرا' });
   }
 
-  if (!Array.isArray(edition.cast_age_groups) || edition.cast_age_groups.length === 0) {
+  if (
+    edition.publication_status !== 'staged_unpublished' &&
+    (!Array.isArray(edition.cast_age_groups) || edition.cast_age_groups.length === 0)
+  ) {
     missing.push({ key: 'cast_age_groups', label: 'ردهٔ سنی شخصیت‌ها' });
   }
 

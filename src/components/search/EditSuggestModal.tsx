@@ -22,6 +22,11 @@ import {
   SUGGESTABLE_FIELD_GROUPS,
   getDefaultYearCalendar,
   getEditionCurrentFieldValue,
+  initCastBreakdownDraft,
+  resolveCastBreakdown,
+  validateSuggestFieldValue,
+  type CastBreakdownDraft,
+  type CastBreakdownPayload,
   type YearCalendarSelection,
 } from './editSuggestHelpers';
 import EditSuggestFieldEditor, { type SuggestedRefDraft } from './EditSuggestFieldEditor';
@@ -56,6 +61,11 @@ export default function EditSuggestModal({
   const [selectedField, setSelectedField] = useState(resolvedInitialField);
   const [showFieldPicker, setShowFieldPicker] = useState(!resolvedInitialField);
   const [newValue, setNewValue] = useState('');
+  const [castBreakdown, setCastBreakdown] = useState<CastBreakdownDraft>(() =>
+    resolvedInitialField === 'cast_total'
+      ? initCastBreakdownDraft(edition)
+      : { men: '', women: '', nonspecific: '', total: '', totalManuallyEdited: false }
+  );
   const [yearCalendar, setYearCalendar] = useState<YearCalendarSelection>(() =>
     getDefaultYearCalendar(edition)
   );
@@ -97,6 +107,8 @@ export default function EditSuggestModal({
 
   const isFlag = mode === 'flag';
   const validFilledRefs = suggestedRefs.filter((r) => r.url.trim().length > 0);
+  const castResolution =
+    selectedField === 'cast_total' ? resolveCastBreakdown(castBreakdown) : null;
 
   const effectiveNewValue =
     selectedField === 'cast_age_groups'
@@ -108,17 +120,24 @@ export default function EditSuggestModal({
   const canSubmit = isFlag
     ? description.trim().length >= 3
     : Boolean(selectedField) &&
-      (selectedField === 'cast_age_groups'
-        ? selectedAgeGroups.length > 0
-        : selectedField === 'tags'
-          ? suggestedTags.length > 0
-          : selectedField === 'external_references'
-            ? validFilledRefs.length > 0
-            : effectiveNewValue.length > 0);
+      (selectedField === 'cast_total'
+        ? Boolean(castResolution?.valid)
+        : selectedField === 'cast_age_groups'
+          ? selectedAgeGroups.length > 0
+          : selectedField === 'tags'
+            ? suggestedTags.length > 0
+            : selectedField === 'external_references'
+              ? validFilledRefs.length > 0
+              : effectiveNewValue.length > 0);
 
   const handleFieldSelectionChange = (nextField: string) => {
     setSelectedField(nextField);
     setNewValue('');
+    setCastBreakdown(
+      nextField === 'cast_total'
+        ? initCastBreakdownDraft(edition)
+        : { men: '', women: '', nonspecific: '', total: '', totalManuallyEdited: false }
+    );
     setYearCalendar(getDefaultYearCalendar(edition));
     setSelectedAgeGroups(
       nextField === 'cast_age_groups' && Array.isArray(edition?.cast_age_groups)
@@ -164,8 +183,17 @@ export default function EditSuggestModal({
 
     let submittedValue: string | string[] | ExternalReferenceInput[] = effectiveNewValue;
     let submittedYearCalendar: 'solar' | 'gregorian' | null = null;
+    let submittedCastBreakdown: CastBreakdownPayload | null = null;
 
-    if (!isFlag && selectedField === 'tags') {
+    if (!isFlag && selectedField === 'cast_total') {
+      const resolved = resolveCastBreakdown(castBreakdown);
+      if (!resolved.valid || !resolved.payload) {
+        toast.error(resolved.error || 'لطفاً تعداد بازیگران را به‌درستی وارد کنید.');
+        return;
+      }
+      submittedValue = String(resolved.payload.cast_total);
+      submittedCastBreakdown = resolved.payload;
+    } else if (!isFlag && selectedField === 'tags') {
       const cleanTags = Array.from(
         new Set(suggestedTags.map((t) => standardizePersianSpelling(t)).filter(Boolean))
       );
@@ -191,22 +219,15 @@ export default function EditSuggestModal({
         ref_type: r.ref_type || 'other',
         title: standardizePersianSpelling(r.title) || undefined,
       }));
-    } else if (!isFlag && INT_SUGGEST_FIELDS.has(selectedField)) {
-      const pattern = selectedField === 'original_year' ? /^-?\d+$/ : /^\d+$/;
-      const parsed = parseInt(effectiveNewValue, 10);
-      if (!pattern.test(effectiveNewValue) || Number.isNaN(parsed)) {
-        toast.error('لطفاً یک عدد صحیح معتبر وارد کنید.');
+    } else if (!isFlag && (INT_SUGGEST_FIELDS.has(selectedField) || selectedField === 'isbn')) {
+      const validation = validateSuggestFieldValue(selectedField, effectiveNewValue, yearCalendar);
+      if (!validation.valid || !validation.normalizedValue) {
+        toast.error(validation.error || 'مقدار واردشده معتبر نیست.');
         return;
       }
-
-      if (selectedField === 'original_year') {
-        const normalizedYear = yearCalendar === 'bce' ? -Math.abs(parsed) : parsed;
-        if (normalizedYear === 0 || normalizedYear < -1000 || normalizedYear > 2200) {
-          toast.error('لطفاً یک سال نگارش معتبر وارد کنید.');
-          return;
-        }
-        submittedValue = String(normalizedYear);
-        submittedYearCalendar = normalizedYear < 0 || yearCalendar === 'bce' ? 'gregorian' : yearCalendar;
+      submittedValue = validation.normalizedValue;
+      if (selectedField === 'original_year' && validation.normalizedCalendar) {
+        submittedYearCalendar = validation.normalizedCalendar;
       }
     } else if (!isFlag && selectedField === 'publisher') {
       submittedValue = canonicalizePublisher(effectiveNewValue) || standardizePersianSpelling(effectiveNewValue);
@@ -264,6 +285,9 @@ export default function EditSuggestModal({
         if (selectedField === 'original_year' && submittedYearCalendar) {
           payload.original_year_calendar = submittedYearCalendar;
         }
+        if (selectedField === 'cast_total' && submittedCastBreakdown) {
+          payload.cast_breakdown = submittedCastBreakdown;
+        }
         await submitPendingSubmission(supabase, {
           action_type: 'edit_suggestion',
           edition_id: edition.id,
@@ -301,12 +325,23 @@ export default function EditSuggestModal({
         : `اصلاح ${selectedFieldMeta.label}`
       : 'اصلاح اطلاعات اثر';
 
+  const useWideModal =
+    selectedField === 'external_references' ||
+    selectedField === 'tags' ||
+    selectedField === 'cast_total';
+
+  const hasSingleNamedInput =
+    selectedField !== 'cast_total' &&
+    selectedField !== 'cast_age_groups' &&
+    selectedField !== 'tags' &&
+    selectedField !== 'external_references';
+
   return (
     <Modal
       onClose={onClose}
       title={modalTitle}
       subtitle={edition?.title_fa}
-      maxWidth={selectedField === 'external_references' ? 'max-w-lg' : 'max-w-md'}
+      maxWidth={useWideModal ? 'max-w-lg' : 'max-w-md'}
     >
       <div className="p-6 space-y-4">
         {isFlag ? (
@@ -414,27 +449,32 @@ export default function EditSuggestModal({
             {selectedField && (
               <>
                 <div>
-                  <label
-                    htmlFor={
-                      selectedField !== 'cast_age_groups' &&
-                      selectedField !== 'tags' &&
-                      selectedField !== 'external_references'
-                        ? `${baseId}-new-value`
-                        : undefined
-                    }
-                    className="block text-sm font-semibold text-ink mb-1.5"
-                  >
-                    {isCompletingEmptyField
-                      ? selectedFieldMeta?.label || 'مقدار جدید'
-                      : 'مقدار درست / جایگزین'}{' '}
-                    <span className="text-danger">*</span>
-                  </label>
+                  {hasSingleNamedInput ? (
+                    <label
+                      htmlFor={`${baseId}-new-value`}
+                      className="block text-sm font-semibold text-ink mb-1.5"
+                    >
+                      {isCompletingEmptyField
+                        ? selectedFieldMeta?.label || 'مقدار جدید'
+                        : 'مقدار درست / جایگزین'}{' '}
+                      <span className="text-danger">*</span>
+                    </label>
+                  ) : (
+                    <p className="block text-sm font-semibold text-ink mb-1.5">
+                      {isCompletingEmptyField
+                        ? selectedFieldMeta?.label || 'مقدار جدید'
+                        : 'مقدار درست / جایگزین'}{' '}
+                      <span className="text-danger">*</span>
+                    </p>
+                  )}
 
                   <EditSuggestFieldEditor
                     baseId={baseId}
                     selectedField={selectedField}
                     newValue={newValue}
                     onNewValueChange={setNewValue}
+                    castBreakdown={castBreakdown}
+                    onCastBreakdownChange={setCastBreakdown}
                     yearCalendar={yearCalendar}
                     onYearCalendarChange={setYearCalendar}
                     selectedAgeGroups={selectedAgeGroups}

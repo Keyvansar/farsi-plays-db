@@ -546,6 +546,7 @@ const RPC_INVARIANTS = [
       { label: 'edit_history audit logging', pattern: /INSERT\s+INTO\s+public\.edit_history/i },
       { label: 'is_approved = true on moderator tags', pattern: /is_approved\s*=\s*true/i },
       { label: 'original_year_calendar persistence on original_year edits', pattern: /v_field_name\s*=\s*'original_year'[\s\S]*?original_year_calendar/i },
+      { label: 'atomic cast_breakdown persistence on cast_total edits', pattern: /v_field_name\s*=\s*'cast_total'[\s\S]*?'cast_breakdown'[\s\S]*?cast_men\s*=\s*v_cast_men[\s\S]*?cast_women\s*=\s*v_cast_women[\s\S]*?cast_nonspecific\s*=\s*v_cast_nonspecific/i },
     ],
   },
   {
