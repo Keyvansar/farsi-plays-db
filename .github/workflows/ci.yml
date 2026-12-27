@@ -26,10 +26,27 @@ jobs:
       - name: Dependency security audit (blocking on high/critical)
         run: bun audit --audit-level=high
 
-      - name: Dependency security audit (moderate advisory report)
-        run: bun audit --audit-level=moderate || echo "::warning::Moderate-severity advisories detected; review output above."
+      - name: Dependency security audit (moderate advisory visibility)
+        run: |
+          set +e
+          ERR_FILE=$(mktemp)
+          AUDIT_JSON=$(bun audit --audit-level=moderate --json 2>"$ERR_FILE")
+          STATUS=$?
+          AUDIT_ERR=$(cat "$ERR_FILE")
+          rm -f "$ERR_FILE"
+          set -e
+          if [ "$STATUS" -eq 0 ]; then
+            echo "No moderate-or-higher dependency advisories detected."
+          elif printf '%s' "$AUDIT_JSON" | bun -e "const fs=require('fs'); const raw=fs.readFileSync(0,'utf8').trim(); if(!raw) process.exit(1); const data=JSON.parse(raw); const count=Object.keys(data||{}).length; if(count>0){ console.log('::warning::Moderate-severity dependency advisories found in '+count+' package(s). Run bun audit --audit-level=moderate locally for details.'); process.exit(0); } process.exit(1);"; then
+            echo "$AUDIT_JSON"
+          else
+            echo "::error::bun audit failed unexpectedly (network or tool error, not advisory output):"
+            echo "$AUDIT_JSON"
+            echo "$AUDIT_ERR"
+            exit "$STATUS"
+          fi
 
-      - name: Unused dependency & export hygiene
+      - name: Unused dependency & architectural boundary hygiene
         run: bun run check:unused
 
       - name: Lint (Oxlint)

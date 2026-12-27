@@ -3,7 +3,7 @@
 > Auto-generated from `supabase/migrations/*.sql` by `node scripts/generate-canonical-rpc-index.mjs`.
 > Use this index to locate the **latest active definition** of any RPC or trigger function without grepping across all migrations.
 
-- **Total migrations scanned:** 91
+- **Total migrations scanned:** 92
 - **Active `public.*` functions:** 151
 - **SECURITY DEFINER functions:** 115
 

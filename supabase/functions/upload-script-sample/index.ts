@@ -1,6 +1,7 @@
 // Supabase Edge Function: upload-script-sample
-// Authenticates the uploader, enforces a strict 5 MB streaming body cap and
-// server-side `%PDF-` magic-byte check, then writes the file into the private
+// Authenticates the uploader, verifies confirmed email (or moderator/admin role)
+// and non-suspended status, enforces a strict 5 MB streaming body cap and
+// server-side PDF header + trailer check, then writes the file into the private
 // `script-samples` bucket under the caller's canonical `{userId}/{uuid}.pdf` path.
 
 import { createClient } from 'npm:@supabase/supabase-js@2.112.0';
@@ -26,6 +27,16 @@ function buildAdminClient(
         suspended: data === true,
         error,
       };
+    },
+
+    async getUserRole(userId) {
+      const { data, error } = await client
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', userId)
+        .maybeSingle();
+      const role = typeof data?.role === 'string' ? data.role : 'contributor';
+      return { role, error };
     },
 
     async uploadPdf(objectPath, bytes) {

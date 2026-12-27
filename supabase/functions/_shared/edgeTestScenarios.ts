@@ -1426,10 +1426,60 @@ export const SUBMIT_GUEST_INTAKE_TESTS: EdgeTestCase[] = [
       assertEqual(rAdmin.status, 413, 'admin-user-ops must reject oversized JSON body with 413');
     },
   },
+  {
+    name: 'groups IPv6 client addresses by canonical /64 prefix so interface-ID rotation shares one rate-limit bucket',
+    async run() {
+      const harness = makeGuestIntakeHarness();
+      // Exhaust per-IP flag limit (10) using rotating IPv6 interface IDs in the same /64 subnet
+      for (let i = 0; i < 10; i += 1) {
+        const res = await harness.post(
+          {
+            action_type: 'flag',
+            edition_id: EDITION_ID,
+            payload: { flag_type: 'other', description: `ipv6-same-subnet-${i}` },
+          },
+          { 'cf-connecting-ip': `2001:db8:abcd:0012::${(i + 1).toString(16)}` },
+        );
+        assertEqual(res.status, 200, `Flag ${i + 1} within /64 quota should succeed`);
+      }
+
+      // 11th request from a brand-new host ID in the SAME /64 subnet must be throttled (429)
+      const sameSubnetBlocked = await harness.post(
+        {
+          action_type: 'flag',
+          edition_id: EDITION_ID,
+          payload: { flag_type: 'other', description: 'ipv6-same-subnet-11' },
+        },
+        { 'cf-connecting-ip': '2001:0db8:abcd:12:cafe:babe:1234:5678' },
+      );
+      assertEqual(
+        sameSubnetBlocked.status,
+        429,
+        'Different host IDs in the same IPv6 /64 subnet must share one rate-limit bucket',
+      );
+
+      // A visitor in a different /64 subnet must still succeed
+      const otherSubnetAllowed = await harness.post(
+        {
+          action_type: 'flag',
+          edition_id: EDITION_ID,
+          payload: { flag_type: 'other', description: 'ipv6-other-subnet' },
+        },
+        { 'cf-connecting-ip': '2001:db8:abcd:0013::1' },
+      );
+      assertEqual(
+        otherSubnetAllowed.status,
+        200,
+        'A distinct IPv6 /64 subnet must have an isolated rate-limit bucket',
+      );
+    },
+  },
 ];
 
 function makeUploadSampleHarness(options?: {
   callerUserId?: string | null;
+  emailConfirmed?: boolean;
+  callerRole?: string;
   suspended?: boolean;
   uploadError?: { message?: string } | null;
 }) {
@@ -1437,6 +1487,9 @@ function makeUploadSampleHarness(options?: {
   const adminClient: UploadScriptSampleAdminClient = {
     async isUserSuspended() {
       return { suspended: options?.suspended ?? false, error: null };
+    },
+    async getUserRole() {
+      return { role: options?.callerRole ?? 'contributor', error: null };
     },
     async uploadPdf(objectPath, bytes) {
       if (options?.uploadError) {
@@ -1455,7 +1508,16 @@ function makeUploadSampleHarness(options?: {
           if (options && 'callerUserId' in options && options.callerUserId === null) {
             return { data: { user: null }, error: { message: 'Invalid JWT' } };
           }
-          return { data: { user: { id: options?.callerUserId ?? CALLER_ID } }, error: null };
+          const confirmed = options?.emailConfirmed ?? true;
+          return {
+            data: {
+              user: {
+                id: options?.callerUserId ?? CALLER_ID,
+                email_confirmed_at: confirmed ? '2026-01-01T00:00:00Z' : null,
+              },
+            },
+            error: null,
+          };
         },
       },
     }),
@@ -1467,16 +1529,18 @@ function makeUploadSampleHarness(options?: {
   return { handler, uploaded };
 }
 
+const VALID_TEST_PDF_BYTES = new TextEncoder().encode('%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF\n');
+
 export const UPLOAD_SCRIPT_SAMPLE_TESTS: EdgeTestCase[] = [
   {
-    name: 'rejects unauthenticated and suspended uploaders',
+    name: 'rejects unauthenticated, unconfirmed non-staff, and suspended uploaders (allows unconfirmed moderator)',
     async run() {
       const h1 = makeUploadSampleHarness();
       const rNoAuth = await h1.handler(
         new Request('https://example.supabase.co/functions/v1/upload-script-sample', {
           method: 'POST',
           headers: { Origin: 'https://farsiplays.ir', 'Content-Type': 'application/pdf' },
-          body: new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]),
+          body: VALID_TEST_PDF_BYTES,
         }),
       );
       assertEqual(rNoAuth.status, 401, 'Missing Authorization header must return 401');
@@ -1490,15 +1554,44 @@ export const UPLOAD_SCRIPT_SAMPLE_TESTS: EdgeTestCase[] = [
             Authorization: 'Bearer valid-jwt',
             'Content-Type': 'application/pdf',
           },
-          body: new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]),
+          body: VALID_TEST_PDF_BYTES,
         }),
       );
       assertEqual(rSusp.status, 403, 'Suspended user must be blocked with 403');
       assertEqual(hSusp.uploaded.length, 0, 'Suspended user must never write to storage');
+
+      const hUnconfirmed = makeUploadSampleHarness({ emailConfirmed: false, callerRole: 'contributor' });
+      const rUnconfirmed = await hUnconfirmed.handler(
+        new Request('https://example.supabase.co/functions/v1/upload-script-sample', {
+          method: 'POST',
+          headers: {
+            Origin: 'https://farsiplays.ir',
+            Authorization: 'Bearer valid-jwt',
+            'Content-Type': 'application/pdf',
+          },
+          body: VALID_TEST_PDF_BYTES,
+        }),
+      );
+      assertEqual(rUnconfirmed.status, 403, 'Unconfirmed contributor must be blocked with 403');
+      assertEqual(hUnconfirmed.uploaded.length, 0, 'Unconfirmed contributor must not write to storage');
+
+      const hUnconfirmedMod = makeUploadSampleHarness({ emailConfirmed: false, callerRole: 'moderator' });
+      const rUnconfirmedMod = await hUnconfirmedMod.handler(
+        new Request('https://example.supabase.co/functions/v1/upload-script-sample', {
+          method: 'POST',
+          headers: {
+            Origin: 'https://farsiplays.ir',
+            Authorization: 'Bearer valid-jwt',
+            'Content-Type': 'application/pdf',
+          },
+          body: VALID_TEST_PDF_BYTES,
+        }),
+      );
+      assertEqual(rUnconfirmedMod.status, 200, 'Moderator should remain permitted matching storage policy');
     },
   },
   {
-    name: 'rejects spoofed non-PDF bytes even when declared as application/pdf with .pdf filename',
+    name: 'rejects spoofed or truncated non-PDF bytes even when declared as application/pdf with .pdf filename',
     async run() {
       const h = makeUploadSampleHarness();
       const spoofed = new TextEncoder().encode('<html><script>alert(1)</script></html>');
@@ -1516,6 +1609,22 @@ export const UPLOAD_SCRIPT_SAMPLE_TESTS: EdgeTestCase[] = [
       );
       assertEqual(rSpoofed.status, 415, 'Non-%PDF- bytes must be rejected server-side with 415');
       assertEqual(h.uploaded.length, 0, 'Spoofed file must not be stored');
+
+      const truncated = new TextEncoder().encode('%PDF-1.7\n<html>truncated without eof');
+      const rTrunc = await h.handler(
+        new Request('https://example.supabase.co/functions/v1/upload-script-sample', {
+          method: 'POST',
+          headers: {
+            Origin: 'https://farsiplays.ir',
+            Authorization: 'Bearer valid-jwt',
+            'Content-Type': 'application/pdf',
+            'X-File-Name': 'truncated.pdf',
+          },
+          body: truncated,
+        }),
+      );
+      assertEqual(rTrunc.status, 415, 'Truncated PDF lacking %%EOF must be rejected with 415');
+      assertEqual(h.uploaded.length, 0, 'Truncated PDF must not be stored');
     },
   },
   {
@@ -1531,7 +1640,7 @@ export const UPLOAD_SCRIPT_SAMPLE_TESTS: EdgeTestCase[] = [
             'Content-Type': 'application/pdf',
             'Content-Length': String(MAX_SCRIPT_SAMPLE_BYTES + 1),
           },
-          body: new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]),
+          body: VALID_TEST_PDF_BYTES,
         }),
       );
       assertEqual(rLarge.status, 413, 'Payload > 5 MB must return 413');
@@ -1539,7 +1648,7 @@ export const UPLOAD_SCRIPT_SAMPLE_TESTS: EdgeTestCase[] = [
     },
   },
   {
-    name: 'stores verified %PDF- file under canonical caller-scoped path',
+    name: 'stores verified %PDF- file under canonical caller-scoped path and ignores mid-line boundary sequences in PDF bytes',
     async run() {
       const h = makeUploadSampleHarness();
       const boundary = '----farsiplaysBoundary777';
@@ -1553,9 +1662,15 @@ export const UPLOAD_SCRIPT_SAMPLE_TESTS: EdgeTestCase[] = [
           '',
         ].join('\r\n'),
       );
-      const validPdfBytes = new Uint8Array([
+      // Include raw binary bytes AND an embedded mid-line `--boundary` sequence inside the PDF payload
+      const pdfHead = new Uint8Array([
         0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37, 0x0a, 0xff, 0x00, 0x80,
       ]);
+      const pdfMidAndTail = encoder.encode(`data--${boundary}inline\n%%EOF\n`);
+      const validPdfBytes = new Uint8Array(pdfHead.byteLength + pdfMidAndTail.byteLength);
+      validPdfBytes.set(pdfHead, 0);
+      validPdfBytes.set(pdfMidAndTail, pdfHead.byteLength);
+
       const closingSuffix = encoder.encode(`\r\n--${boundary}--\r\n`);
       const multipartBytes = new Uint8Array(
         headerPrefix.byteLength + validPdfBytes.byteLength + closingSuffix.byteLength,
@@ -1588,7 +1703,7 @@ export const UPLOAD_SCRIPT_SAMPLE_TESTS: EdgeTestCase[] = [
       assertEqual(
         Array.from(h.uploaded[0].bytes).join(','),
         Array.from(validPdfBytes).join(','),
-        'Binary PDF bytes must be preserved identically without UTF-8 corruption',
+        'Binary PDF bytes and embedded mid-line boundary sequences must be preserved identically',
       );
     },
   },

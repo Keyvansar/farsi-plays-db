@@ -156,10 +156,14 @@ export function detectLinkedProjectRef(cwd = process.cwd(), env = process.env) {
 }
 
 /**
- * Safety rail: blocks accidental `--apply` writes against the production
- * Supabase project unless explicitly confirmed with `--allow-production` or
- * `ALLOW_PRODUCTION_WRITES=true`. Automated agents should target staging/local
- * databases only.
+ * Safety rail (fail-closed): blocks `--apply` writes when:
+ *   1. The target Supabase project ref cannot be verified (fail-closed instead of
+ *      silently proceeding against an unknown linked database), OR
+ *   2. The detected project ref matches the live production project.
+ *
+ * Pass `--allow-production` (or `ALLOW_PRODUCTION_WRITES=true`) only after
+ * human review of the `--dry-run` report. Automated agents should target
+ * explicitly identified local/staging databases only.
  */
 export function assertSafeApplyTarget({
   allowProduction = false,
@@ -169,9 +173,19 @@ export function assertSafeApplyTarget({
 } = {}) {
   const envConfirmed = String(env.ALLOW_PRODUCTION_WRITES || '').toLowerCase() === 'true';
   if (allowProduction || envConfirmed) return;
-  if (linkedRef && productionRef && linkedRef === productionRef) {
+
+  const cleanRef = String(linkedRef || '').trim();
+  if (!cleanRef) {
     throw new Error(
-      `Refusing to --apply against production Supabase project "${linkedRef}" without explicit confirmation. ` +
+      'Refusing to --apply because the target Supabase project ref could not be verified ' +
+        '(neither SUPABASE_PROJECT_REF, supabase/.temp/project-ref, nor SUPABASE_URL was detected). ' +
+        'Link a staging/local project explicitly or pass --allow-production after reviewing the dry-run report.',
+    );
+  }
+
+  if (productionRef && cleanRef === productionRef) {
+    throw new Error(
+      `Refusing to --apply against production Supabase project "${cleanRef}" without explicit confirmation. ` +
         `Target a staging/local DB or pass --allow-production (or ALLOW_PRODUCTION_WRITES=true) after reviewing the dry-run report.`,
     );
   }

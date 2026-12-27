@@ -485,19 +485,29 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
     assert.equal((ownerRead || []).length, 1, 'Target recipient must be able to read their contact request');
   });
 
-  await t.test('9. Private storage script-samples isolation (real object upload, cross-user download/overwrite/delete blocked)', async () => {
-    const fakePdf = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a]); // %PDF-1.4\n
+  await t.test('9. Private storage script-samples isolation (direct client uploads blocked; cross-user download/overwrite/delete blocked)', async () => {
+    const fakePdf = new TextEncoder().encode('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF\n');
     const ownerPath = `${owner.userId}/11111111-1111-4111-8111-111111111111.pdf`;
     const foreignNewPath = `${owner.userId}/22222222-2222-4222-8222-222222222222.pdf`;
 
-    // 1. Positive setup: Owner uploads a real PDF object into their own private prefix
-    const { error: ownerUploadErr } = await owner.client.storage
+    // 1. Direct client INSERT must be blocked even for the owner (must go through upload-script-sample Edge Function)
+    const { error: directOwnerInsertErr } = await owner.client.storage
+      .from('script-samples')
+      .upload(ownerPath, fakePdf, { contentType: 'application/pdf', upsert: false });
+    assert.notEqual(
+      directOwnerInsertErr,
+      null,
+      'Direct client Storage INSERT on script-samples must be blocked so server-side PDF verification cannot be bypassed',
+    );
+
+    // 2. Seed a real verified PDF object via service_role (simulating upload-script-sample Edge Function)
+    const { error: adminSeedErr } = await adminClient.storage
       .from('script-samples')
       .upload(ownerPath, fakePdf, { contentType: 'application/pdf', upsert: true });
     assert.equal(
-      ownerUploadErr,
+      adminSeedErr,
       null,
-      `Owner must be able to upload into their own script-samples prefix, got: ${ownerUploadErr?.message}`,
+      `Service-role upload into script-samples must succeed, got: ${adminSeedErr?.message}`,
     );
 
     try {
@@ -508,7 +518,7 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
       assert.equal(ownerDlErr, null, `Owner must be able to download own sample: ${ownerDlErr?.message}`);
       assert.ok(ownerBlob && ownerBlob.size === fakePdf.byteLength, 'Owner download size must match uploaded bytes');
 
-      // 2. Contributor (User B) tries uploading a new file into owner's folder -> MUST fail
+      // 3. Contributor (User B) tries uploading a new file into owner's folder -> MUST fail
       const { error: crossInsertErr } = await contributor.client.storage
         .from('script-samples')
         .upload(foreignNewPath, fakePdf, { contentType: 'application/pdf', upsert: false });
@@ -518,8 +528,8 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
         'Contributor must NOT insert a new file into another user’s script-samples prefix',
       );
 
-      // 3. Contributor (User B) tries overwriting owner's existing file -> MUST fail
-      const spoofedBytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x39, 0x2e, 0x39]);
+      // 4. Contributor (User B) tries overwriting owner's existing file -> MUST fail
+      const spoofedBytes = new TextEncoder().encode('%PDF-1.4\nspoof\n%%EOF\n');
       const { error: crossOverwriteErr } = await contributor.client.storage
         .from('script-samples')
         .upload(ownerPath, spoofedBytes, { contentType: 'application/pdf', upsert: true });
@@ -529,7 +539,7 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
         'Contributor must NOT overwrite another user’s existing script-samples object',
       );
 
-      // 4. Contributor (User B) tries downloading owner's existing file -> MUST fail
+      // 5. Contributor (User B) tries downloading owner's existing file -> MUST fail
       const { data: contribDlData, error: contribDlErr } = await contributor.client.storage
         .from('script-samples')
         .download(ownerPath);
@@ -538,7 +548,7 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
         'Contributor must NOT download another user’s private script-samples object',
       );
 
-      // 5. Signed-out guest tries downloading owner's existing file -> MUST fail
+      // 6. Signed-out guest tries downloading owner's existing file -> MUST fail
       const { data: guestDlData, error: guestDlErr } = await guest.storage
         .from('script-samples')
         .download(ownerPath);
@@ -547,7 +557,7 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
         'Guest must NOT download an existing object from private script-samples bucket',
       );
 
-      // 6. Contributor (User B) tries deleting owner's existing file -> MUST fail or delete 0 rows
+      // 7. Contributor (User B) tries deleting owner's existing file -> MUST fail or delete 0 rows
       const { data: contribRemoveData, error: contribRemoveErr } = await contributor.client.storage
         .from('script-samples')
         .remove([ownerPath]);
@@ -556,7 +566,7 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
         'Contributor must NOT delete another user’s script-samples object',
       );
 
-      // 7. Integrity check: Owner's object still exists untouched with original bytes
+      // 8. Integrity check: Owner's object still exists untouched with original bytes
       const { data: afterAttackBlob, error: afterAttackErr } = await owner.client.storage
         .from('script-samples')
         .download(ownerPath);

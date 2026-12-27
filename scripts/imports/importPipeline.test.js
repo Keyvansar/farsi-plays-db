@@ -795,6 +795,15 @@ describe('catalog-import CLI helpers', () => {
       }),
     ).toThrow(/Refusing to --apply against production/);
 
+    // Fail-closed: undetectable/empty project ref must ALSO be blocked unless explicitly confirmed
+    expect(() =>
+      assertSafeApplyTarget({
+        allowProduction: false,
+        linkedRef: '',
+        env: {},
+      }),
+    ).toThrow(/could not be verified/);
+
     // Explicit flag or env confirmation permits production apply
     expect(() =>
       assertSafeApplyTarget({

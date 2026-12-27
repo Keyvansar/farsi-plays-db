@@ -1,13 +1,19 @@
 #!/usr/bin/env node
 /**
- * Zero-dependency unused runtime dependency & dead-export check
- * (`scripts/check-unused-deps-and-exports.mjs`).
+ * Zero-dependency unused runtime dependency, architectural boundary, and
+ * dead-export hygiene checker (`scripts/check-unused-deps-and-exports.mjs`).
  *
- * 1. Verifies every package listed in `package.json#dependencies` is imported
- *    or referenced in application source/config files.
- * 2. Verifies value exports in `src/utils/` and `src/constants/` (non-test files)
- *    are referenced by at least one other production file (preventing silent
- *    dead-code accumulation).
+ * Blocking checks:
+ *   1. Every package in `package.json#dependencies` is referenced in production source/config.
+ *   2. Architectural security & data-access boundaries hold across `src/`:
+ *        - No `SUPABASE_SERVICE_ROLE_KEY` references in client `src/`
+ *        - No direct client Storage `.upload(...)` on `script-samples` (must use `upload-script-sample`)
+ *        - No direct legacy `rpc('search_editions', ...)` outside `src/utils/searchRpc.ts`
+ *        - No `dangerouslySetInnerHTML` in production `src/`
+ *
+ * Advisory check (blocking when `--strict-exports` is passed):
+ *   3. Value exports in `src/utils/`, `src/constants/`, `src/lib/`, and `src/schemas/`
+ *      are referenced by at least one other production file.
  *
  * Usage:
  *   node scripts/check-unused-deps-and-exports.mjs [--strict-exports]
@@ -20,7 +26,6 @@ import { pathToFileURL } from 'node:url';
 const SOURCE_EXTS = new Set(['.ts', '.tsx', '.js', '.mjs', '.cjs', '.css', '.html']);
 const IGNORE_DIRS = new Set(['node_modules', 'dist', '.git', 'backups', 'playwright-report', 'test-results']);
 
-// Legitimate barrel/helper exports intentionally kept for tests or public API ergonomics.
 const EXPORT_ALLOWLIST = new Set([
   // Add `"relative/path.ts:symbolName"` entries only when intentionally exported for external/test use.
 ]);
@@ -56,13 +61,13 @@ export function findUnusedRuntimeDependencies(rootDir) {
     ...walkFiles(path.join(rootDir, 'src')),
     path.join(rootDir, 'index.html'),
     path.join(rootDir, 'vite.config.ts'),
+    path.join(rootDir, 'vite.config.js'),
   ].filter((f) => fs.existsSync(f) && !isTestFile(f));
 
   const corpus = candidateFiles.map((f) => fs.readFileSync(f, 'utf8')).join('\n');
   const unused = [];
 
   for (const dep of deps) {
-    // Match ES import/export, dynamic import(), CSS @import, or require()
     const pattern = new RegExp(`['"\`]${escapeRegExp(dep)}(?:/[^'"\`]*)?['"\`]`);
     if (!pattern.test(corpus)) {
       unused.push(dep);
@@ -81,11 +86,67 @@ export function extractExportedValueSymbols(sourceText) {
   return Array.from(symbols);
 }
 
+export function findArchitecturalBoundaryViolations(rootDir) {
+  const srcFiles = walkFiles(path.join(rootDir, 'src')).filter((f) => !isTestFile(f));
+  const violations = [];
+
+  for (const filePath of srcFiles) {
+    const relPath = path.relative(rootDir, filePath).split(path.sep).join('/');
+    const text = fs.readFileSync(filePath, 'utf8');
+
+    if (/\b(?:VITE_)?SUPABASE_SERVICE_ROLE(?:_KEY)?\b/.test(text)) {
+      violations.push({
+        file: relPath,
+        rule: 'no-service-role-in-client',
+        message: 'Client source must never reference SUPABASE_SERVICE_ROLE_KEY',
+      });
+    }
+
+    if (
+      /\.from\(\s*(?:['"`]script-samples['"`]|SCRIPT_SAMPLES_BUCKET)\s*\)\s*\.upload\s*\(/.test(text)
+    ) {
+      violations.push({
+        file: relPath,
+        rule: 'no-direct-script-sample-upload',
+        message: 'Script sample uploads must invoke the upload-script-sample Edge Function, not direct Storage .upload()',
+      });
+    }
+
+    if (relPath !== 'src/utils/searchRpc.ts') {
+      const legacySearchCalls = (text.match(/\.rpc\(\s*['"`]search_editions['"`]/g) || []).length;
+      const jsonSearchCalls = (text.match(/\.rpc\(\s*['"`]search_editions_json['"`]/g) || []).length;
+      if (
+        legacySearchCalls > 0 &&
+        (!text.includes('callJsonSearchRpc') || jsonSearchCalls < legacySearchCalls)
+      ) {
+        violations.push({
+          file: relPath,
+          rule: 'use-json-search-rpc',
+          message:
+            'Wrap search_editions with callJsonSearchRpc("search_editions_json", ...) instead of calling legacy search_editions directly',
+        });
+      }
+    }
+
+    if (/\bdangerouslySetInnerHTML\b/.test(text)) {
+      violations.push({
+        file: relPath,
+        rule: 'no-dangerously-set-inner-html',
+        message: 'Avoid dangerouslySetInnerHTML in React components',
+      });
+    }
+  }
+
+  return violations;
+}
+
 export function findUnusedUtilityExports(rootDir, options = {}) {
   const allowlist = options.allowlist ?? EXPORT_ALLOWLIST;
   const targetDirs = [
     path.join(rootDir, 'src', 'utils'),
     path.join(rootDir, 'src', 'constants'),
+    path.join(rootDir, 'src', 'lib'),
+    path.join(rootDir, 'src', 'schemas'),
   ];
 
   const allProdFiles = [
@@ -130,6 +191,7 @@ function main() {
   const strictExports = process.argv.includes('--strict-exports');
 
   const unusedDeps = findUnusedRuntimeDependencies(rootDir);
+  const boundaryViolations = findArchitecturalBoundaryViolations(rootDir);
   const unusedExports = findUnusedUtilityExports(rootDir);
 
   if (unusedDeps.length > 0) {
@@ -141,19 +203,32 @@ function main() {
     console.log('✅ All runtime dependencies in package.json are referenced in production source.');
   }
 
+  if (boundaryViolations.length > 0) {
+    console.error('❌ Architectural boundary violations detected:');
+    for (const v of boundaryViolations) {
+      console.error(`  - [${v.rule}] ${v.file}: ${v.message}`);
+    }
+  } else {
+    console.log('✅ All architectural security & data-access boundary checks passed.');
+  }
+
   if (unusedExports.length > 0) {
     const prefix = strictExports ? '❌' : '⚠️';
     console.log(
-      `${prefix} Found ${unusedExports.length} unreferenced utility/constant export(s) outside test files:`,
+      `${prefix} Found ${unusedExports.length} unreferenced export(s) in utils/constants/lib/schemas outside test files:`,
     );
     for (const item of unusedExports) {
       console.log(`  - ${item.file}:${item.symbol}`);
     }
   } else {
-    console.log('✅ All utility and constant exports are referenced across production code.');
+    console.log('✅ All utils/constants/lib/schemas exports are referenced across production code.');
   }
 
-  if (unusedDeps.length > 0 || (strictExports && unusedExports.length > 0)) {
+  if (
+    unusedDeps.length > 0 ||
+    boundaryViolations.length > 0 ||
+    (strictExports && unusedExports.length > 0)
+  ) {
     process.exit(1);
   }
 }

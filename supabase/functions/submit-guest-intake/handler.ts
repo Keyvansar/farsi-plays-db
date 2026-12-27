@@ -74,6 +74,49 @@ export interface SubmitGuestIntakeDeps {
 const IPV4_RE = /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)$/;
 const IPV6_RE = /^[0-9a-f:]{2,45}$/i;
 
+/**
+ * Expands a valid IPv6 literal into its canonical `/64` network prefix
+ * (`hhhh:hhhh:hhhh:hhhh::/64`) so rotating host/interface IDs within a single
+ * residential or mobile `/64` allocation cannot bypass per-IP rate limits.
+ */
+export function normalizeIpv6ToPrefix64(rawIpv6: string): string | null {
+  const addr = rawIpv6.trim().toLowerCase();
+  if (!addr || !addr.includes(':') || !IPV6_RE.test(addr)) return null;
+
+  const doubleColonParts = addr.split('::');
+  if (doubleColonParts.length > 2) return null;
+
+  const parseGroups = (part: string): number[] | null => {
+    if (!part) return [];
+    const tokens = part.split(':');
+    const out: number[] = [];
+    for (const tok of tokens) {
+      if (!/^[0-9a-f]{1,4}$/.test(tok)) return null;
+      out.push(parseInt(tok, 16));
+    }
+    return out;
+  };
+
+  let hextets: number[];
+  if (doubleColonParts.length === 2) {
+    const left = parseGroups(doubleColonParts[0]);
+    const right = parseGroups(doubleColonParts[1]);
+    if (!left || !right) return null;
+    const missing = 8 - (left.length + right.length);
+    if (missing < 1) return null;
+    hextets = [...left, ...new Array<number>(missing).fill(0), ...right];
+  } else {
+    const groups = parseGroups(addr);
+    if (!groups || groups.length !== 8) return null;
+    hextets = groups;
+  }
+
+  return `${hextets
+    .slice(0, 4)
+    .map((n) => n.toString(16).padStart(4, '0'))
+    .join(':')}::/64`;
+}
+
 function normalizeIpCandidate(raw: string): string | null {
   let candidate = raw.trim();
   if (!candidate) return null;
@@ -94,9 +137,17 @@ function normalizeIpCandidate(raw: string): string | null {
     }
   }
 
+  // Strip optional IPv6 zone identifier (%eth0)
+  const zoneIdx = candidate.indexOf('%');
+  if (zoneIdx > 0) {
+    candidate = candidate.slice(0, zoneIdx);
+  }
+
   candidate = candidate.trim().toLowerCase();
   if (IPV4_RE.test(candidate)) return candidate;
-  if (candidate.includes(':') && IPV6_RE.test(candidate)) return candidate;
+  if (candidate.includes(':')) {
+    return normalizeIpv6ToPrefix64(candidate);
+  }
   return null;
 }
 

@@ -1,6 +1,6 @@
 # Pre-Launch Operator & Security Gate Checklist
 
-This checklist tracks all remote/operator-only controls that cannot be executed or verified from a local workspace, alongside the exact commands to verify them before production launch.
+This checklist tracks all remote/operator-only controls that cannot be executed or verified from a local workspace, alongside the exact commands and deployment order to verify them before production launch.
 
 ---
 
@@ -9,51 +9,57 @@ This checklist tracks all remote/operator-only controls that cannot be executed 
 - [ ] **Step 4:** Submitted GitHub Support request to purge cached commits/raw views for the removed backup CSV paths.
 - [ ] **Step 5:** Verified that every previously committed raw URL returns **HTTP 404** (run from an unauthenticated shell):
   ```bash
-  curl -s -o /dev/null -w "%{http_code}\n" "https://raw.githubusercontent.com/<owner>/<repo>/<OLD_COMMIT_SHA>/backups/<filename>.csv"
+  curl -s -o /dev/null -w "%{http_code}\n" "https://raw.githubusercontent.com/Keyvansar/farsi-plays-db/<OLD_COMMIT_SHA>/backups/<filename>.csv"
   ```
 - [ ] Recorded completion date & operator initials in internal release log (do not commit raw PII or old commit contents).
 
 ---
 
-## 2. P2 — Hosted Supabase Secrets, Cron & Deploy Sync
+## 2. P1 / P2 — Hosted Supabase Secrets, Deploy Order & Cron Verification
 - [ ] **Provision `GUEST_RATE_LIMIT_SALT`** (eliminates service-role-key fallback in `submit-guest-intake`):
   ```bash
-  supabase secrets set GUEST_RATE_LIMIT_SALT="$(openssl rand -hex 32)"
+  supabase secrets set --project-ref fznjnpbomymaufuskeyt GUEST_RATE_LIMIT_SALT="$(openssl rand -hex 32)"
   ```
-- [ ] **Push pending migrations & deploy all Edge Functions** (eliminates deploy drift):
+- [ ] **Deploy Edge Functions FIRST (important before pushing migration `20261227030000`):**
+  Migration `20261227030000_lock_direct_script_samples_uploads.sql` revokes direct client `INSERT`/`UPDATE` on `script-samples`. Deploy `upload-script-sample` (and all updated Edge Functions) **before** running `supabase db push` so uploads stay uninterrupted:
   ```bash
-  supabase db push
+  supabase functions deploy upload-script-sample
   supabase functions deploy submit-guest-intake
   supabase functions deploy admin-user-ops
   supabase functions deploy get-script-sample-url
   supabase functions deploy notify-contact-request
-  supabase functions deploy upload-script-sample
   ```
-- [ ] **Verify `pg_cron` retention schedules** on hosted Supabase:
+- [ ] **Push pending database migrations:**
+  ```bash
+  supabase db push
+  ```
+- [ ] **Verify `pg_cron` retention schedules** on hosted Supabase SQL Editor:
   ```sql
   SELECT jobid, jobname, schedule, active FROM cron.job ORDER BY jobname;
   ```
-- [ ] **Optional post-deploy Storage lock-down**: Once `upload-script-sample` is deployed and verified live, optionally restrict direct client `INSERT` on `storage.objects` for `script-samples` so all uploads flow exclusively through the server-side `%PDF-` verifier.
+  Confirm `cleanup_edition_interaction_throttle` (`17 3 * * *`) is active.
+- [ ] **Optional CAPTCHA hardening (post-launch / if guest spam increases):** IPv6 `/64` prefix grouping and per-IP + global DB throttles are active in `submit-guest-intake`; adding Cloudflare Turnstile or hCaptcha requires provisioning hosted site/secret keys.
 
 ---
 
-## 3. P2 — GitHub Repository Branch Protection
-- [ ] Verified `@ksarreshteh` (or current owner handle) in `.github/CODEOWNERS`.
-- [ ] Enabled branch protection / ruleset on `main`:
-  - Require pull requests before merging (minimum 1 approval).
-  - Require Code Owner review for migrations, Edge Functions, CI workflows, and RLS tests.
+## 3. P1 / P2 — GitHub Repository Ruleset & CODEOWNERS Enforcement
+- [ ] Confirmed `.github/CODEOWNERS` references `@Keyvansar` (repository owner) on all security-sensitive paths.
+- [ ] Updated the active GitHub ruleset on `main`:
+  - Require pull requests before merging with **minimum 1 approval** (or sole-maintainer explicit policy documented if solo).
+  - Enable **Require review from Code Owners**.
+  - Enable **Dismiss stale pull request approvals when new commits are pushed**.
   - Require passing CI status checks (`lint-and-build`, `edge-functions`, `db-authorization`, `secret-scan`).
-  - Removed unnecessary bypass actors; restricted deploy keys to deployment-only workflows.
+  - **Reduce bypass actors**: remove unnecessary `always-bypass` actors and scope any automation bypass strictly to deploy workflows.
 
 ---
 
-## 4. P2 — Backup Restoration Drill
-- [ ] Executed `docs/backup-restore-drill-runbook.md` against an isolated scratch database.
-- [ ] Ran `node scripts/verify-backup-restore.mjs` against the restored scratch DB and archived the timing/integrity result.
+## 4. P2 — Backup Restoration Drill (Public DB, Auth & Storage)
+- [ ] Executed `docs/backup-restore-drill-runbook.md` against an isolated scratch database (covering `public`, `auth`, and `script-samples` Storage objects).
+- [ ] Ran `node scripts/verify-backup-restore.mjs --min-editions 2000 --require-rls-proof` against the restored scratch DB and logged the RTO & result in the runbook table.
 
 ---
 
 ## 5. Agent & CLI Environment Safety Rules
 - **Staging-only default for AI agents:** Automated agents and local experiments must point `.env.local` and `supabase link` at local Supabase or a dedicated staging project—never production credentials.
-- **Production write guard:** `scripts/imports/catalog-import.mjs --apply` refuses to write against the production project ref (`fznjnpbomymaufuskeyt`) unless `--allow-production` or `ALLOW_PRODUCTION_WRITES=true` is passed explicitly after human review of the `--dry-run` report.
+- **Fail-closed production write guard:** `scripts/imports/catalog-import.mjs --apply` refuses to write both when the target project ref matches production (`fznjnpbomymaufuskeyt`) **and** when the linked project ref cannot be verified, unless `--allow-production` or `ALLOW_PRODUCTION_WRITES=true` is passed explicitly after human review of the `--dry-run` report. (Note: direct `supabase db query --linked` or manual SQL bypasses this CLI rail and must follow the same staging-first discipline.)
 - **Local assistant configs:** `.aistudio/`, `.claude/`, `.cursor/`, `.env`, and `.env.*` (except `.env.example`) are ignored by Git; `.agents/skills/` remains shared and credential-free.

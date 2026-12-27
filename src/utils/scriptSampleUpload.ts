@@ -6,17 +6,39 @@ export const MAX_SCRIPT_SAMPLE_BYTES = 5 * 1024 * 1024; // 5 MB
 export const SCRIPT_SAMPLE_PATH_REGEX = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.pdf$/i;
 
 const PDF_MAGIC_HEADER = [0x25, 0x50, 0x44, 0x46, 0x2d]; // "%PDF-"
+const PDF_EOF_MARKER = [0x25, 0x25, 0x45, 0x4f, 0x46]; // "%%EOF"
+const PDF_EOF_TAIL_BYTES = 2048;
 
 export interface ScriptSampleValidationResult {
   valid: boolean;
   error?: string;
 }
 
+async function readBlobBytes(blob: Blob): Promise<Uint8Array> {
+  const buffer =
+    typeof blob.arrayBuffer === 'function'
+      ? await blob.arrayBuffer()
+      : await new Response(blob).arrayBuffer();
+  return new Uint8Array(buffer);
+}
+
+function containsMarker(haystack: Uint8Array, needle: readonly number[]): boolean {
+  const maxStart = haystack.byteLength - needle.length;
+  outer: for (let i = 0; i <= maxStart; i += 1) {
+    for (let j = 0; j < needle.length; j += 1) {
+      if (haystack[i + j] !== needle[j]) continue outer;
+    }
+    return true;
+  }
+  return false;
+}
+
 /**
  * Validate a candidate PDF script sample on the client before upload:
  * - Non-empty file <= 5 MB
  * - `.pdf` extension and `application/pdf` MIME type
- * - Magic-byte `%PDF-` signature at offset 0 (blocks spoofed extensions/MIME)
+ * - `%PDF-1.x` / `%PDF-2.x` header at offset 0 and `%%EOF` trailer near end
+ *   (mirrored server-side by the `upload-script-sample` Edge Function)
  */
 export async function validateScriptSampleFile(file: File): Promise<ScriptSampleValidationResult> {
   if (!file) {
@@ -41,19 +63,26 @@ export async function validateScriptSampleFile(file: File): Promise<ScriptSample
   }
 
   try {
-    const headerSlice = file.slice(0, 5);
-    const buffer =
-      typeof headerSlice.arrayBuffer === 'function'
-        ? await headerSlice.arrayBuffer()
-        : await new Response(headerSlice).arrayBuffer();
-    const bytes = new Uint8Array(buffer);
-    if (bytes.length < PDF_MAGIC_HEADER.length) {
+    const headerBytes = await readBlobBytes(file.slice(0, 8));
+    if (headerBytes.length < 8) {
       return { valid: false, error: 'فایل انتخاب‌شده ساختار PDF معتبر ندارد.' };
     }
     for (let i = 0; i < PDF_MAGIC_HEADER.length; i += 1) {
-      if (bytes[i] !== PDF_MAGIC_HEADER[i]) {
+      if (headerBytes[i] !== PDF_MAGIC_HEADER[i]) {
         return { valid: false, error: 'محتوای فایل با استاندارد PDF مطابقت ندارد.' };
       }
+    }
+    const major = headerBytes[5];
+    const dot = headerBytes[6];
+    const minor = headerBytes[7];
+    if ((major !== 0x31 && major !== 0x32) || dot !== 0x2e || minor < 0x30 || minor > 0x39) {
+      return { valid: false, error: 'محتوای فایل با استاندارد PDF مطابقت ندارد.' };
+    }
+
+    const tailStart = Math.max(0, file.size - PDF_EOF_TAIL_BYTES);
+    const tailBytes = await readBlobBytes(file.slice(tailStart, file.size));
+    if (!containsMarker(tailBytes, PDF_EOF_MARKER)) {
+      return { valid: false, error: 'فایل انتخاب‌شده ساختار PDF معتبر ندارد.' };
     }
   } catch {
     return { valid: false, error: 'خواندن و بررسی فایل PDF ممکن نشد.' };
@@ -62,45 +91,14 @@ export async function validateScriptSampleFile(file: File): Promise<ScriptSample
   return { valid: true };
 }
 
-function generateUuidV4(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID().toLowerCase();
-  }
-  if (typeof crypto === 'undefined' || typeof crypto.getRandomValues !== 'function') {
-    throw new Error('مرورگر از تولید شناسهٔ امن پشتیبانی نمی‌کند.');
-  }
-  const bytes = new Uint8Array(16);
-  crypto.getRandomValues(bytes);
-  bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
-
-function isEdgeFunctionUnavailableError(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false;
-  const err = error as { name?: string; message?: string; context?: { status?: number } };
-  const status = err.context?.status;
-  if (status === 404) return true;
-  if (typeof status === 'number' && status >= 400 && status < 500) return false;
-  const name = (err.name || '').toLowerCase();
-  const msg = (err.message || '').toLowerCase();
-  return (
-    name === 'functionsfetcherror' ||
-    msg.includes('failed to send a request to the edge function') ||
-    msg.includes('function not found') ||
-    msg.includes('not found')
-  );
-}
-
 /**
- * Upload a validated PDF script sample to owner-scoped Supabase Storage path:
- * `{userId}/{uuid}.pdf`.
+ * Upload a validated PDF script sample exclusively through the authenticated
+ * `upload-script-sample` Edge Function, which enforces confirmed email / staff
+ * role, suspension status, 5 MB streaming cap, and server-side PDF verification
+ * before writing `{userId}/{uuid}.pdf` to private Storage.
  *
- * Prefers the authenticated `upload-script-sample` Edge Function so `%PDF-`
- * magic bytes and size limits are enforced server-side before hitting Storage.
- * Falls back to direct owner-scoped Storage upload ONLY if the Edge Function
- * has not been deployed to the target environment yet.
+ * Direct client Storage uploads are intentionally disabled so server-side PDF
+ * validation cannot be bypassed.
  */
 export async function uploadScriptSamplePdf(file: File, userId: string): Promise<string> {
   if (!supabase) {
@@ -115,45 +113,31 @@ export async function uploadScriptSamplePdf(file: File, userId: string): Promise
     throw new Error(validation.error || 'فایل PDF نامعتبر است.');
   }
 
-  if (typeof supabase.functions?.invoke === 'function') {
-    const formData = new FormData();
-    formData.append('file', file, file.name || 'sample.pdf');
-
-    const { data, error: fnError } = await supabase.functions.invoke('upload-script-sample', {
-      body: formData,
-    });
-
-    if (!fnError) {
-      const payload = data as { ok?: boolean; path?: string; error?: string } | null;
-      if (payload?.ok && payload.path && SCRIPT_SAMPLE_PATH_REGEX.test(payload.path)) {
-        return payload.path;
-      }
-      throw new Error(payload?.error || 'بارگذاری فایل نمونهٔ متن با خطا مواجه شد.');
-    }
-
-    if (!isEdgeFunctionUnavailableError(fnError)) {
-      const serverMsg =
-        typeof (data as { error?: unknown } | null)?.error === 'string'
-          ? (data as { error: string }).error
-          : fnError.message;
-      throw new Error(serverMsg || 'بارگذاری فایل نمونهٔ متن با خطا مواجه شد.');
-    }
+  if (typeof supabase.functions?.invoke !== 'function') {
+    throw new Error('سرویس بارگذاری فایل نمونهٔ متن در دسترس نیست.');
   }
 
-  const objectPath = `${userId.toLowerCase()}/${generateUuidV4()}.pdf`;
-  const { error } = await supabase.storage
-    .from(SCRIPT_SAMPLES_BUCKET)
-    .upload(objectPath, file, {
-      contentType: 'application/pdf',
-      cacheControl: '3600',
-      upsert: false,
-    });
+  const formData = new FormData();
+  formData.append('file', file, file.name || 'sample.pdf');
 
-  if (error) {
-    throw new Error(error.message || 'بارگذاری فایل نمونهٔ متن با خطا مواجه شد.');
+  const { data, error: fnError } = await supabase.functions.invoke('upload-script-sample', {
+    body: formData,
+  });
+
+  if (fnError) {
+    const serverMsg =
+      typeof (data as { error?: unknown } | null)?.error === 'string'
+        ? (data as { error: string }).error
+        : fnError.message;
+    throw new Error(serverMsg || 'بارگذاری فایل نمونهٔ متن با خطا مواجه شد.');
   }
 
-  return objectPath;
+  const payload = data as { ok?: boolean; path?: string; error?: string } | null;
+  if (payload?.ok && payload.path && SCRIPT_SAMPLE_PATH_REGEX.test(payload.path)) {
+    return payload.path;
+  }
+
+  throw new Error(payload?.error || 'بارگذاری فایل نمونهٔ متن با خطا مواجه شد.');
 }
 
 /**

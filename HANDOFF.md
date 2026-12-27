@@ -20,7 +20,7 @@ Stages 0, 1, 2, and Stage 3 catalog expansion (Tracks 3A, 3B, 3D, Wave 3D-2, 44-
   - `person_profiles`: **657** (**529** w/ bio) · `publisher_profiles`: **67 / 68** (unprofiled: `انتشارات اشرافی`)
   - `missing_synopses`: **1,453** · `persian_missing_written_year`: **1,165**
   - Hygiene: `bad_ext_urls=0` · `bad_pub_urls=0` · `bad_prod_urls=0` · only bad ISBN: `اولئانا`
-- **Repo checks:** `oxlint` (`0` warnings/`0` errors), `typecheck`, `check:migrations` (`91` migrations, `86` RPCs, `28` indexes), and full `vitest` (`89` files / `543` tests, including `scripts/imports`: `17` tests) all pass after merging `origin/main` (`651605d`) with `04bd0b8`.
+- **Repo checks:** `oxlint` (`0` warnings/`0` errors), `typecheck`, `check:migrations` (`92` migrations, `86` RPCs, `28` indexes), `check:unused` (incl. architectural boundary checks), canonical RPC index, and full `vitest` (`89` files / `545` tests, including `scripts/imports`: `17` tests) all pass after merging `origin/main` (`0764e03`) with the post-review security hardening pass.
 
 ## 3. Key Files & Symbols
 - `docs/stage3-catalog-expansion-plan.md` — Stage 3 blueprint (Tracks 3A–3D & checklist).

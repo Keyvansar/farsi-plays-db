@@ -26,41 +26,45 @@ import {
   validateScriptSampleFile,
 } from './scriptSampleUpload';
 
+const VALID_PDF_BYTES = new TextEncoder().encode('%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF\n');
+
 describe('scriptSampleUpload', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('accepts a valid PDF file with %PDF- magic bytes under 5 MB', async () => {
-    const pdfBytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37, 0x0a]);
-    const file = new File([pdfBytes], 'sample-act1.pdf', { type: 'application/pdf' });
+  it('accepts a valid PDF file with %PDF-1.x header and %%EOF trailer under 5 MB', async () => {
+    const file = new File([VALID_PDF_BYTES], 'sample-act1.pdf', { type: 'application/pdf' });
 
     const res = await validateScriptSampleFile(file);
     expect(res.valid).toBe(true);
     expect(res.error).toBeUndefined();
   });
 
-  it('rejects a spoofed .pdf file that lacks %PDF- magic bytes', async () => {
+  it('rejects a spoofed or truncated .pdf file lacking valid header or %%EOF trailer', async () => {
     const htmlBytes = new TextEncoder().encode('<html><body><script>alert(1)</script></body></html>');
-    const file = new File([htmlBytes], 'fake.pdf', { type: 'application/pdf' });
+    const fakeFile = new File([htmlBytes], 'fake.pdf', { type: 'application/pdf' });
+    const fakeRes = await validateScriptSampleFile(fakeFile);
+    expect(fakeRes.valid).toBe(false);
+    expect(fakeRes.error).toContain('PDF');
 
-    const res = await validateScriptSampleFile(file);
-    expect(res.valid).toBe(false);
-    expect(res.error).toContain('PDF');
+    const truncatedBytes = new TextEncoder().encode('%PDF-1.7\n<html>not a real pdf');
+    const truncatedFile = new File([truncatedBytes], 'truncated.pdf', { type: 'application/pdf' });
+    const truncatedRes = await validateScriptSampleFile(truncatedFile);
+    expect(truncatedRes.valid).toBe(false);
   });
 
   it('rejects non-PDF extensions and wrong MIME types', async () => {
-    const pdfBytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]);
-    const wrongExt = new File([pdfBytes], 'script.docx', { type: 'application/pdf' });
+    const wrongExt = new File([VALID_PDF_BYTES], 'script.docx', { type: 'application/pdf' });
     expect((await validateScriptSampleFile(wrongExt)).valid).toBe(false);
 
-    const wrongMime = new File([pdfBytes], 'script.pdf', { type: 'text/html' });
+    const wrongMime = new File([VALID_PDF_BYTES], 'script.pdf', { type: 'text/html' });
     expect((await validateScriptSampleFile(wrongMime)).valid).toBe(false);
   });
 
   it('rejects files larger than 5 MB', async () => {
     const oversized = new Uint8Array(MAX_SCRIPT_SAMPLE_BYTES + 10);
-    oversized.set([0x25, 0x50, 0x44, 0x46, 0x2d], 0);
+    oversized.set(VALID_PDF_BYTES, 0);
     const file = new File([oversized], 'huge.pdf', { type: 'application/pdf' });
 
     const res = await validateScriptSampleFile(file);
@@ -112,14 +116,13 @@ describe('scriptSampleUpload', () => {
     expect(formatFileSizeKb(2 * 1024 * 1024)).toContain('مگابایت');
   });
 
-  it('uploads via upload-script-sample Edge Function first and never falls back on 4xx validation rejections', async () => {
+  it('uploads strictly through upload-script-sample Edge Function and NEVER falls back to direct Storage upload', async () => {
     const userId = '11111111-1111-4111-8111-111111111111';
     const expectedPath = `${userId}/22222222-2222-4222-8222-222222222222.pdf`;
-    const pdfBytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37]);
-    const file = new File([pdfBytes], 'sample.pdf', { type: 'application/pdf' });
+    const file = new File([VALID_PDF_BYTES], 'sample.pdf', { type: 'application/pdf' });
 
     mockInvoke.mockResolvedValueOnce({
-      data: { ok: true, path: expectedPath, size: pdfBytes.byteLength },
+      data: { ok: true, path: expectedPath, size: VALID_PDF_BYTES.byteLength },
       error: null,
     });
     const uploadedPath = await uploadScriptSamplePdf(file, userId);
@@ -130,7 +133,7 @@ describe('scriptSampleUpload', () => {
     );
     expect(mockStorageUpload).not.toHaveBeenCalled();
 
-    // Server-side 415 rejection must surface immediately without falling back to Storage
+    // Server-side 415 rejection must surface immediately without touching Storage
     mockInvoke.mockResolvedValueOnce({
       data: { ok: false, error: 'محتوای فایل با استاندارد PDF مطابقت ندارد.' },
       error: { name: 'FunctionsHttpError', message: 'Edge Function returned 415', context: { status: 415 } },
@@ -138,15 +141,12 @@ describe('scriptSampleUpload', () => {
     await expect(uploadScriptSamplePdf(file, userId)).rejects.toThrow('PDF');
     expect(mockStorageUpload).not.toHaveBeenCalled();
 
-    // Missing/undeployed 404 Edge Function transparently falls back to owner-scoped Storage upload
+    // Even on 404 (Edge Function unavailable), client must NOT bypass to direct Storage upload
     mockInvoke.mockResolvedValueOnce({
       data: null,
       error: { name: 'FunctionsHttpError', message: 'Not Found', context: { status: 404 } },
     });
-    mockStorageUpload.mockResolvedValueOnce({ error: null });
-    const fallbackPath = await uploadScriptSamplePdf(file, userId);
-    expect(SCRIPT_SAMPLE_PATH_REGEX.test(fallbackPath)).toBe(true);
-    expect(fallbackPath.startsWith(`${userId}/`)).toBe(true);
-    expect(mockStorageUpload).toHaveBeenCalledTimes(1);
+    await expect(uploadScriptSamplePdf(file, userId)).rejects.toThrow('Not Found');
+    expect(mockStorageUpload).not.toHaveBeenCalled();
   });
 });
