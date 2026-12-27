@@ -276,7 +276,7 @@ export default function PublishersDirectoryView() {
       </div>
 
       {/* Count */}
-      <p className="text-sm text-ink-muted tabular-nums" role="status" aria-live="polite">
+      <p className="text-sm text-ink-muted" role="status" aria-live="polite">
         {isLoading
           ? 'در حال بارگذاری فهرست ناشران…'
           : totalPages > 1
@@ -369,7 +369,7 @@ export default function PublishersDirectoryView() {
                   {pub.description && (
                     <p className="text-xs text-ink-muted line-clamp-2">{pub.description}</p>
                   )}
-                  <div className="flex flex-wrap items-center gap-2 pt-1 text-xs tabular-nums">
+                  <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
                     <span className="px-2 py-0.5 bg-accent-soft text-accent rounded-full font-semibold">
                       {formatPersianNumber(pub.edition_count)} نمایشنامه
                     </span>

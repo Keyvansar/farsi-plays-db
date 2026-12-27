@@ -327,7 +327,7 @@ export default function PersonProfileView({
             <h2 className="text-base font-bold text-ink flex items-center gap-2">
               <Feather className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
               <span>نمایشنامه‌ها و ترجمه‌ها</span>
-              <span className="text-xs font-medium text-ink-muted tabular-nums">
+              <span className="text-xs font-medium text-ink-muted">
                 ({formatPersianNumber(filteredEditions.length)})
               </span>
             </h2>
@@ -371,7 +371,7 @@ export default function PersonProfileView({
               aria-hidden="true"
             />
             <span>اجراهای کارگردانی‌شده</span>
-            <span className="text-xs font-medium text-ink-muted tabular-nums">
+            <span className="text-xs font-medium text-ink-muted">
               ({formatPersianNumber(filteredDirectedProductions.length)})
             </span>
           </h2>

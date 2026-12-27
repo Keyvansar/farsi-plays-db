@@ -326,7 +326,7 @@ export default function BookDetailModal({
                           className="w-full min-h-[44px] text-start p-3 flex items-start justify-between gap-2.5 cursor-pointer"
                         >
                           <div className="min-w-0 flex items-start gap-2">
-                            <span className="text-xs font-bold text-ink-muted tabular-nums shrink-0 pt-0.5">
+                            <span className="text-xs font-bold text-ink-muted shrink-0 pt-0.5">
                               {formatPersianNumber(play.position_in_book || idx + 1)}.
                             </span>
                             <span
@@ -348,7 +348,7 @@ export default function BookDetailModal({
 
                         {isExpanded && (
                           <div className="px-3 pb-3 pt-2.5 border-t border-border/70 space-y-3">
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-ink-muted tabular-nums">
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-ink-muted">
                               {showPlayAuthor && (
                                 <span className="inline-flex items-center gap-1 text-ink font-medium">
                                   <Feather className="w-3 h-3 shrink-0 text-ink-muted" strokeWidth={1.75} aria-hidden="true" />

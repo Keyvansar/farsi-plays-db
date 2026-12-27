@@ -165,7 +165,7 @@ function ProductionCard({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-start sm:justify-end gap-1.5 shrink-0 tabular-nums">
+        <div className="flex flex-wrap items-center justify-start sm:justify-end gap-1.5 shrink-0">
           {work.source_language &&
             (isTranslated ? (
               <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-accent-soft text-accent">
@@ -224,7 +224,7 @@ function ProductionCard({
 
       {/* Unboxed Stage Credits Strip */}
       {stageMetaItems.length > 0 && (
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted tabular-nums">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
           {stageMetaItems.map((item, idx) => (
             <React.Fragment key={idx}>
               {idx > 0 && (
@@ -241,7 +241,7 @@ function ProductionCard({
       {/* Footer Row */}
       {hasFooterRow && (
         <div className="flex flex-wrap items-center justify-between gap-2 mt-3.5 pt-3 border-t border-border">
-          <div className="flex flex-wrap items-center gap-2 tabular-nums">
+          <div className="flex flex-wrap items-center gap-2">
             {castLabel && (
               <span className="inline-flex items-center gap-1.5 min-h-[32px] px-2.5 py-1 bg-accent-soft text-accent rounded-lg text-xs font-semibold">
                 <Users className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -283,7 +283,7 @@ function ProductionCard({
                 <bdi>{tags.slice(0, 3).join('، ')}</bdi>
               </span>
               {tags.length > 3 && (
-                <span className="shrink-0 tabular-nums">
+                <span className="shrink-0">
                   (+{formatPersianNumber(tags.length - 3)})
                 </span>
               )}

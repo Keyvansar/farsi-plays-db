@@ -106,7 +106,7 @@ export default function PersonRoleTabs({
             tabIndex={active ? 0 : -1}
             onClick={() => onSelectTab(id)}
             onKeyDown={(e) => handleRoleTabKeyDown(e, idx)}
-            className={`inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-lg text-sm font-semibold whitespace-nowrap shrink-0 tabular-nums transition-colors duration-150 cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-lg text-sm font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer ${
               active ? 'bg-accent text-accent-fg' : 'text-ink-muted hover:text-ink'
             }`}
           >

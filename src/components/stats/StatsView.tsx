@@ -357,7 +357,7 @@ export default function StatsView() {
                 writtenSummary && writtenSummary.works_with_year > 0 ? (
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted bg-subtle/60 rounded-lg px-3 py-2">
                     <span>
-                      <strong className="font-bold text-ink tabular-nums">
+                      <strong className="font-bold text-ink">
                         {formatPersianNumber(writtenSummary.works_with_year)}
                       </strong>{' '}
                       از {formatPersianNumber(writtenSummary.total_works)} اثر دارای سال نگارش
@@ -367,7 +367,7 @@ export default function StatsView() {
                     </span>
                     {writtenSummary.earliest_year_greg !== null &&
                       writtenSummary.latest_year_greg !== null && (
-                        <span className="tabular-nums">
+                        <span>
                           بازه: {formatWrittenYear(writtenSummary.earliest_year_greg, null, 'gregorian')} تا{' '}
                           {formatWrittenYear(writtenSummary.latest_year_greg, null, 'gregorian')}
                         </span>

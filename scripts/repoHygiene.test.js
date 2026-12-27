@@ -74,6 +74,9 @@ describe('repository data hygiene', () => {
     const gitignore = fs.readFileSync(path.join(ROOT_DIR, '.gitignore'), 'utf8');
     const lines = gitignore.split(/\r?\n/).map((line) => line.trim());
 
+    expect(lines).toContain('.env');
+    expect(lines).toContain('.env.*');
+    expect(lines).toContain('!.env.example');
     expect(lines).toContain('backups/');
     expect(lines).toContain('*.csv');
     expect(lines).toContain('*-debug.html');
@@ -81,6 +84,8 @@ describe('repository data hygiene', () => {
     expect(lines).toContain('*_0_cards.html');
     expect(lines).toContain('*_js_shell.html');
     expect(lines).toContain('public/assets/aistudio/');
+    expect(lines).toContain('.claude/');
+    expect(lines).toContain('.cursor/');
     expect(lines).toContain('supabase/.temp/');
   });
 

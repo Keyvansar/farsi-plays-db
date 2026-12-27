@@ -133,7 +133,7 @@ export default function CuratedListsView({ user, canModerate }: CuratedListsView
         >
           <span>همه</span>
           <span
-            className={`text-xs tabular-nums ${
+            className={`text-xs ${
               selectedCategory === 'all' ? 'text-accent-fg/85' : 'text-ink-muted'
             }`}
           >
@@ -159,7 +159,7 @@ export default function CuratedListsView({ user, canModerate }: CuratedListsView
             >
               <span>{cat.label}</span>
               <span
-                className={`text-xs tabular-nums ${
+                className={`text-xs ${
                   active ? 'text-accent-fg/85' : 'text-ink-muted'
                 }`}
               >
@@ -281,7 +281,7 @@ export default function CuratedListsView({ user, canModerate }: CuratedListsView
                     ))}
                     {filterCriteria.length > 3 && (
                       <span
-                        className="inline-flex items-center px-2 py-0.5 rounded-md bg-subtle text-xs font-medium text-ink-muted tabular-nums shrink-0"
+                        className="inline-flex items-center px-2 py-0.5 rounded-md bg-subtle text-xs font-medium text-ink-muted shrink-0"
                         title={filterCriteria.slice(3).join(' · ')}
                       >
                         +{formatPersianNumber(filterCriteria.length - 3)}

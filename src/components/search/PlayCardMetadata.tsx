@@ -124,7 +124,7 @@ export default function PlayCardMetadata({ edition }: PlayCardMetadataProps) {
 
   return (
     /* Tier 2 Secondary: Restrained bibliographic metadata strip */
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted tabular-nums">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
       {metaItems.map((item, idx) => (
         <React.Fragment key={item.key}>
           {idx > 0 && <span aria-hidden="true" className="text-border-strong">·</span>}

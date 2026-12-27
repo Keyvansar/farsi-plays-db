@@ -269,7 +269,7 @@ export default function PlayDetailModal({
         <div className="flex items-baseline justify-between gap-2 mb-3">
           <h3 className="text-sm font-bold text-ink">نسخه‌های دیگر این اثر</h3>
           {otherEditions.length > 0 && (
-            <span className="text-xs text-ink-muted tabular-nums">
+            <span className="text-xs text-ink-muted">
               {formatPersianNumber(otherEditions.length)} نسخه
             </span>
           )}
@@ -312,7 +312,7 @@ export default function PlayDetailModal({
                       </span>
                     )}
                   </p>
-                  <p className="text-xs text-ink-muted mt-1 leading-relaxed tabular-nums">
+                  <p className="text-xs text-ink-muted mt-1 leading-relaxed">
                     {[
                       ed.translator_fa && ed.translator_fa.length > 0
                         ? `ترجمهٔ ${joinNamesFromArray(ed.translator_fa)}`

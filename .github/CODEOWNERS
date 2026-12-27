@@ -1,7 +1,12 @@
-# Security-critical infrastructure, database migrations, CI workflows, and headers
-/supabase/** @Keyvansar
-/.github/** @Keyvansar
-/scripts/netlifyHeaders.mjs @Keyvansar
-/scripts/check-migration-invariants.mjs @Keyvansar
-/tests/db/** @Keyvansar
-/SECURITY.md @Keyvansar
+# Require explicit owner review on security-sensitive infrastructure,
+# database migrations, Edge Functions, CI workflows, and RLS tests.
+# Replace `@ksarreshteh` with the repository owner's exact GitHub handle if different.
+
+/supabase/migrations/ @ksarreshteh
+/supabase/functions/ @ksarreshteh
+/supabase/config.toml @ksarreshteh
+/.github/ @ksarreshteh
+/tests/db/ @ksarreshteh
+/scripts/imports/ @ksarreshteh
+/package.json @ksarreshteh
+/bun.lock @ksarreshteh

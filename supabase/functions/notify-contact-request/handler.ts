@@ -1,7 +1,14 @@
 // Pure, runtime-agnostic request handler for notify-contact-request Edge Function.
 // Tested natively under Deno in CI and under Vitest locally.
 
-import { defaultGetEnv, getCorsHeaders, jsonResponse, UUID_RE, type EnvGetter } from '../_shared/http.ts';
+import {
+  defaultGetEnv,
+  getCorsHeaders,
+  jsonResponse,
+  readJsonObjectWithLimit,
+  UUID_RE,
+  type EnvGetter,
+} from '../_shared/http.ts';
 
 export const SUBJECT_LABELS: Record<string, string> = {
   read_script: 'درخواست مطالعهٔ متن نمایشنامه',
@@ -13,6 +20,7 @@ export const SUBJECT_LABELS: Record<string, string> = {
 
 export const MAX_RECONCILE_ATTEMPTS = 5;
 export const STALE_SENDING_RETRY_MS = 2 * 60 * 1000;
+export const MAX_NOTIFY_BODY_BYTES = 4_096;
 
 export interface ContactRequestRow {
   id: string;
@@ -162,15 +170,11 @@ export function createNotifyContactRequestHandler(deps: NotifyContactRequestDeps
       return jsonResponse({ ok: false, error: 'Invalid or expired session' }, 401, corsHeaders);
     }
 
-    let requestId = '';
-    try {
-      const body = (await req.json()) as { request_id?: unknown };
-      if (typeof body?.request_id === 'string') {
-        requestId = body.request_id.trim();
-      }
-    } catch {
-      return jsonResponse({ ok: false, error: 'Invalid JSON body' }, 400, corsHeaders);
+    const bodyRes = await readJsonObjectWithLimit(req, MAX_NOTIFY_BODY_BYTES, corsHeaders);
+    if (!bodyRes.ok) {
+      return bodyRes.response;
     }
+    const requestId = typeof bodyRes.data.request_id === 'string' ? bodyRes.data.request_id.trim() : '';
 
     if (!UUID_RE.test(requestId)) {
       return jsonResponse({ ok: false, error: 'Invalid request_id' }, 400, corsHeaders);

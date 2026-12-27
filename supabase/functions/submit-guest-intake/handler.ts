@@ -4,7 +4,14 @@
 // shared global bucket for legitimate guests.
 // Tested natively under Deno in CI and under Vitest locally.
 
-import { defaultGetEnv, getCorsHeaders, jsonResponse, UUID_RE, type EnvGetter } from '../_shared/http.ts';
+import {
+  defaultGetEnv,
+  getCorsHeaders,
+  jsonResponse,
+  readJsonObjectWithLimit,
+  UUID_RE,
+  type EnvGetter,
+} from '../_shared/http.ts';
 
 export const ALLOWED_GUEST_ACTION_TYPES = [
   'new_submission',
@@ -16,6 +23,7 @@ export const ALLOWED_GUEST_ACTION_TYPES = [
 export type GuestActionType = (typeof ALLOWED_GUEST_ACTION_TYPES)[number];
 
 export const MAX_GUEST_PAYLOAD_BYTES = 32_768;
+export const MAX_GUEST_REQUEST_BYTES = 40_960;
 export const DUPLICATE_WINDOW_SECONDS = 60;
 
 export const GUEST_RATE_LIMITS = {
@@ -176,16 +184,14 @@ export function createSubmitGuestIntakeHandler(deps: SubmitGuestIntakeDeps) {
       );
     }
 
-    let rawBody: unknown;
-    try {
-      rawBody = await req.json();
-    } catch {
-      return jsonResponse({ ok: false, error: 'بدنهٔ درخواست نامعتبر است.' }, 400, corsHeaders);
+    const bodyRes = await readJsonObjectWithLimit(req, MAX_GUEST_REQUEST_BYTES, corsHeaders, {
+      tooLargeError: 'حجم اطلاعات ارسالی بیش از حد مجاز (۳۲ کیلوبایت) است.',
+      invalidJsonError: 'بدنهٔ درخواست نامعتبر است.',
+    });
+    if (!bodyRes.ok) {
+      return bodyRes.response;
     }
-
-    if (!isPlainObject(rawBody)) {
-      return jsonResponse({ ok: false, error: 'بدنهٔ درخواست نامعتبر است.' }, 400, corsHeaders);
-    }
+    const rawBody = bodyRes.data;
 
     const actionType = rawBody.action_type;
     if (!isAllowedActionType(actionType)) {

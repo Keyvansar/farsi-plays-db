@@ -9,7 +9,12 @@ import {
   normalizePublisherKey as tsNormalizePublisherKey,
   standardizePersianSpelling as tsStandardizePersianSpelling,
 } from '../../src/utils/textUtils';
-import { parseSupabaseCliJson } from './catalog-import.mjs';
+import {
+  assertSafeApplyTarget,
+  detectLinkedProjectRef,
+  KNOWN_PRODUCTION_PROJECT_REF,
+  parseSupabaseCliJson,
+} from './catalog-import.mjs';
 import {
   canonicalizePublisher,
   normalizeFarsi,
@@ -708,5 +713,51 @@ describe('catalog-import CLI helpers', () => {
       'A new version of Supabase CLI is available: v3.8.0',
     ].join('\n');
     expect(parseSupabaseCliJson(noisyStdout)).toEqual([{ id: 1, title: 'test' }]);
+  });
+
+  it('blocks --apply against production unless --allow-production or ALLOW_PRODUCTION_WRITES=true is set', () => {
+    expect(() =>
+      assertSafeApplyTarget({
+        allowProduction: false,
+        linkedRef: KNOWN_PRODUCTION_PROJECT_REF,
+        env: {},
+      }),
+    ).toThrow(/Refusing to --apply against production/);
+
+    // Explicit flag or env confirmation permits production apply
+    expect(() =>
+      assertSafeApplyTarget({
+        allowProduction: true,
+        linkedRef: KNOWN_PRODUCTION_PROJECT_REF,
+        env: {},
+      }),
+    ).not.toThrow();
+
+    expect(() =>
+      assertSafeApplyTarget({
+        allowProduction: false,
+        linkedRef: KNOWN_PRODUCTION_PROJECT_REF,
+        env: { ALLOW_PRODUCTION_WRITES: 'true' },
+      }),
+    ).not.toThrow();
+
+    // Non-production staging/local target is allowed without confirmation flag
+    expect(() =>
+      assertSafeApplyTarget({
+        allowProduction: false,
+        linkedRef: 'stagingprojectref1234',
+        env: {},
+      }),
+    ).not.toThrow();
+
+    // detectLinkedProjectRef resolves SUPABASE_PROJECT_REF and VITE_SUPABASE_URL cleanly
+    expect(detectLinkedProjectRef('/nonexistent', { SUPABASE_PROJECT_REF: 'abc123456789' })).toBe(
+      'abc123456789',
+    );
+    expect(
+      detectLinkedProjectRef('/nonexistent', {
+        VITE_SUPABASE_URL: `https://${KNOWN_PRODUCTION_PROJECT_REF}.supabase.co`,
+      }),
+    ).toBe(KNOWN_PRODUCTION_PROJECT_REF);
   });
 });

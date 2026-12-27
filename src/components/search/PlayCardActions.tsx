@@ -64,7 +64,7 @@ export default function PlayCardActions({
     /* Tier 3 Expandable controls & Library action */
     <div className="flex flex-wrap items-center justify-between gap-2.5 mt-4 pt-3 border-t border-border">
       {(castLabel || workEditionCount > 1 || tags.length > 0) && (
-        <div className="relative z-10 flex flex-wrap items-center gap-2 min-w-0 tabular-nums">
+        <div className="relative z-10 flex flex-wrap items-center gap-2 min-w-0">
           {castLabel &&
             (hasCastBreakdown ? (
               <button
@@ -155,7 +155,7 @@ export default function PlayCardActions({
                 <bdi>{tags.slice(0, 3).join(' · ')}</bdi>
               </span>
               {tags.length > 3 && (
-                <span className="shrink-0 tabular-nums" title={tags.slice(3).join(' · ')}>
+                <span className="shrink-0" title={tags.slice(3).join(' · ')}>
                   (+{formatPersianNumber(tags.length - 3)})
                 </span>
               )}

@@ -163,7 +163,7 @@ export function MobileFiltersAccordion({
             <SlidersHorizontal className="w-4 h-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
             <span>فیلترها</span>
             {activeCount > 0 && (
-              <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-accent-soft text-accent tabular-nums">
+              <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-accent-soft text-accent">
                 {formatPersianNumber(activeCount)}
               </span>
             )}

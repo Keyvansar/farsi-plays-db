@@ -65,7 +65,7 @@ export default function PlayHoldersSection({
 
         <div className="rounded-xl border border-border bg-subtle/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1 min-w-0">
-            <p className="text-sm font-semibold text-ink tabular-nums">
+            <p className="text-sm font-semibold text-ink">
               {formatPersianNumber(totalCount)} نسخه از این نمایشنامه برای امانت ثبت شده
               {availableCount > 0
                 ? ` (${formatPersianNumber(availableCount)} نسخه موجود)`
@@ -120,7 +120,7 @@ export default function PlayHoldersSection({
           <span>
             {availableCount > 0 ? 'نسخه‌های در دسترس برای امانت' : 'نسخه‌های ثبت‌شده برای امانت'}
           </span>
-          <span className="text-xs font-medium text-ink-muted tabular-nums">
+          <span className="text-xs font-medium text-ink-muted">
             · {formatPersianNumber(holders.length)} دارنده
             {availableCount > 0 ? ` (${formatPersianNumber(availableCount)} موجود)` : ''}
           </span>

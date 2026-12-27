@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase';
 import { normalizeFarsi } from './textUtils';
+import { callJsonSearchRpc } from './searchRpc';
 import type { Work } from '../types';
 
 export interface ComparisonEditionRow {
@@ -224,8 +225,9 @@ async function fetchViaSearchFallback(
     const PAGE_SIZE = 100;
     const MAX_PAGES = 20;
 
+    const client = supabase;
     for (let page = 1; page <= MAX_PAGES; page++) {
-      const { data, error } = await supabase.rpc('search_editions', {
+      const searchArgs = {
         search_term: cfg.search_term,
         search_scope: cfg.search_scope,
         playwrights: cfg.playwrights,
@@ -233,7 +235,12 @@ async function fetchViaSearchFallback(
         page_size: PAGE_SIZE,
         sort_by: 'newest',
         group_by_work: false,
-      });
+      };
+      const { data, error } = await callJsonSearchRpc(
+        'search_editions_json',
+        () => client.rpc('search_editions_json', { p_filters: searchArgs }),
+        () => client.rpc('search_editions', searchArgs)
+      );
       if (error || !Array.isArray(data)) break;
 
       const rows = data;

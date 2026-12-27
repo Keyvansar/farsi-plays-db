@@ -485,19 +485,91 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
     assert.equal((ownerRead || []).length, 1, 'Target recipient must be able to read their contact request');
   });
 
-  await t.test('9. Private storage script-samples isolation (no cross-user upload/download)', async () => {
-    const fakePdf = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34]); // %PDF-1.4
+  await t.test('9. Private storage script-samples isolation (real object upload, cross-user download/overwrite/delete blocked)', async () => {
+    const fakePdf = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a]); // %PDF-1.4\n
     const ownerPath = `${owner.userId}/11111111-1111-4111-8111-111111111111.pdf`;
+    const foreignNewPath = `${owner.userId}/22222222-2222-4222-8222-222222222222.pdf`;
 
-    // Contributor tries uploading into owner's folder -> MUST fail
-    const { error: crossUploadErr } = await contributor.client.storage
+    // 1. Positive setup: Owner uploads a real PDF object into their own private prefix
+    const { error: ownerUploadErr } = await owner.client.storage
       .from('script-samples')
       .upload(ownerPath, fakePdf, { contentType: 'application/pdf', upsert: true });
-    assert.notEqual(crossUploadErr, null, 'Contributor must NOT upload into another user’s script-samples path');
+    assert.equal(
+      ownerUploadErr,
+      null,
+      `Owner must be able to upload into their own script-samples prefix, got: ${ownerUploadErr?.message}`,
+    );
 
-    // Guest tries downloading directly -> MUST fail
-    const { error: guestDlErr } = await guest.storage.from('script-samples').download(ownerPath);
-    assert.notEqual(guestDlErr, null, 'Guest must NOT download from private script-samples bucket');
+    try {
+      // Owner can read back their own object
+      const { data: ownerBlob, error: ownerDlErr } = await owner.client.storage
+        .from('script-samples')
+        .download(ownerPath);
+      assert.equal(ownerDlErr, null, `Owner must be able to download own sample: ${ownerDlErr?.message}`);
+      assert.ok(ownerBlob && ownerBlob.size === fakePdf.byteLength, 'Owner download size must match uploaded bytes');
+
+      // 2. Contributor (User B) tries uploading a new file into owner's folder -> MUST fail
+      const { error: crossInsertErr } = await contributor.client.storage
+        .from('script-samples')
+        .upload(foreignNewPath, fakePdf, { contentType: 'application/pdf', upsert: false });
+      assert.notEqual(
+        crossInsertErr,
+        null,
+        'Contributor must NOT insert a new file into another user’s script-samples prefix',
+      );
+
+      // 3. Contributor (User B) tries overwriting owner's existing file -> MUST fail
+      const spoofedBytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x39, 0x2e, 0x39]);
+      const { error: crossOverwriteErr } = await contributor.client.storage
+        .from('script-samples')
+        .upload(ownerPath, spoofedBytes, { contentType: 'application/pdf', upsert: true });
+      assert.notEqual(
+        crossOverwriteErr,
+        null,
+        'Contributor must NOT overwrite another user’s existing script-samples object',
+      );
+
+      // 4. Contributor (User B) tries downloading owner's existing file -> MUST fail
+      const { data: contribDlData, error: contribDlErr } = await contributor.client.storage
+        .from('script-samples')
+        .download(ownerPath);
+      assert.ok(
+        contribDlErr !== null || contribDlData === null,
+        'Contributor must NOT download another user’s private script-samples object',
+      );
+
+      // 5. Signed-out guest tries downloading owner's existing file -> MUST fail
+      const { data: guestDlData, error: guestDlErr } = await guest.storage
+        .from('script-samples')
+        .download(ownerPath);
+      assert.ok(
+        guestDlErr !== null || guestDlData === null,
+        'Guest must NOT download an existing object from private script-samples bucket',
+      );
+
+      // 6. Contributor (User B) tries deleting owner's existing file -> MUST fail or delete 0 rows
+      const { data: contribRemoveData, error: contribRemoveErr } = await contributor.client.storage
+        .from('script-samples')
+        .remove([ownerPath]);
+      assert.ok(
+        contribRemoveErr !== null || (contribRemoveData || []).length === 0,
+        'Contributor must NOT delete another user’s script-samples object',
+      );
+
+      // 7. Integrity check: Owner's object still exists untouched with original bytes
+      const { data: afterAttackBlob, error: afterAttackErr } = await owner.client.storage
+        .from('script-samples')
+        .download(ownerPath);
+      assert.equal(afterAttackErr, null, 'Owner object must still exist after unauthorized delete/overwrite attempts');
+      const afterBytes = new Uint8Array(await afterAttackBlob.arrayBuffer());
+      assert.deepEqual(
+        Array.from(afterBytes),
+        Array.from(fakePdf),
+        'Owner object bytes must remain completely unmodified after cross-user attack attempts',
+      );
+    } finally {
+      await adminClient.storage.from('script-samples').remove([ownerPath, foreignNewPath]).catch(() => {});
+    }
   });
 
   await t.test('10. P2 Concurrency Regression: parallel burst cannot bypass per-user submission rate limit', async () => {

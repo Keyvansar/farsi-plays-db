@@ -132,7 +132,7 @@ export function SearchCatalogControls({
 
         <div className="flex items-center gap-2.5 flex-wrap sm:pt-1.5 shrink-0">
           <p
-            className="text-xs sm:text-sm font-medium text-ink-muted tabular-nums whitespace-nowrap"
+            className="text-xs sm:text-sm font-medium text-ink-muted whitespace-nowrap"
             role="status"
             aria-live="polite"
           >
@@ -256,7 +256,7 @@ export function SearchResultsFooter({
           id="page-size-select"
           value={pageSize}
           onChange={(e) => onPageSizeChange(Number(e.target.value))}
-          className="min-h-[36px] px-2.5 py-1 border border-border rounded-lg text-xs font-semibold bg-surface text-ink tabular-nums focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 cursor-pointer"
+          className="min-h-[36px] px-2.5 py-1 border border-border rounded-lg text-xs font-semibold bg-surface text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 cursor-pointer"
         >
           {PAGE_SIZE_OPTIONS.map((opt) => (
             <option key={opt} value={opt}>

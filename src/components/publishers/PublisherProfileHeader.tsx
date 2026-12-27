@@ -97,7 +97,7 @@ export default function PublisherProfileHeader({
               <bdi>{displayPublisherName}</bdi>
             </h1>
             {!isLoading && (
-              <div className="flex flex-wrap items-center gap-2.5 mt-3 text-sm tabular-nums">
+              <div className="flex flex-wrap items-center gap-2.5 mt-3 text-sm">
                 <span className="px-3 py-1 bg-accent-soft text-accent rounded-lg font-semibold">
                   {formatPersianNumber(totalCount)} نمایشنامهٔ ثبت‌شده
                 </span>
@@ -133,7 +133,7 @@ export default function PublisherProfileHeader({
         {/* Publisher Details */}
         <div className="pt-4 border-t border-border space-y-3">
           {(pubProfile?.city || pubProfile?.founded_year || safeWebsiteUrl !== 'about:blank') && (
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-ink-muted tabular-nums">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-ink-muted">
               {pubProfile?.city && (
                 <span className="inline-flex items-center gap-1.5 text-ink font-medium">
                   <MapPin className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -240,7 +240,7 @@ export default function PublisherProfileHeader({
         </div>
 
         <div className="flex items-center justify-between gap-3 flex-wrap pt-2 border-t border-border/60">
-          <p role="status" aria-live="polite" className="text-xs text-ink-muted tabular-nums">
+          <p role="status" aria-live="polite" className="text-xs text-ink-muted">
             {isLoading
               ? 'در حال بارگذاری آثار…'
               : hasActiveFilters
