@@ -1,8 +1,9 @@
 {
   "version": "1.0",
-  "description": "Curated roster of 100 prominent Iranian theater directors and playwrights for Stage 3B original Farsi unpublished stage productions research.",
-  "policy": "original_farsi_unpublished_only",
+  "description": "Curated roster of 100 prominent Iranian theater directors and playwrights for Stage 3B unpublished stage productions research (original Farsi plays and Persian adaptations/rewrites by Iranian playwrights; excludes straight translations).",
+  "policy": "original_farsi_and_persian_adaptations_unpublished_only",
   "exclude_translated_plays": true,
+  "include_persian_adaptations": true,
   "total": 100,
   "creators": [
     { "rank": 1, "name_fa": "بهرام بیضایی", "name_latin": "Bahram Beyzaie", "roles": ["playwright", "director"], "tier": "classic_master" },

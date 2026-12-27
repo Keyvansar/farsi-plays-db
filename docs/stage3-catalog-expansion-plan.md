@@ -47,11 +47,13 @@ Fresh anonymized snapshot: `backups/imports/catalog-snapshot.json` (gitignored, 
 - **Target roster:** [`scripts/imports/iranian-stage-creators-100.json`](../scripts/imports/iranian-stage-creators-100.json) — **100** unique Iranian directors and playwrights (`20` classic masters, `40` contemporary auteurs, `40` active/new-wave stage creators).
 - **Execution shape:** Shard into **10 parallel `flash` agents** (10 creators per shard via `run_workflow`) using `search_web`.
 
-### Mandatory Inclusion & Exclusion Rules (Zero Translated Plays)
+### Mandatory Inclusion & Exclusion Rules (Zero Straight Translations)
 
-1. **Original Farsi text ONLY (`source_language = "fa"`, `translator_fa = []`):**
-   - **STRICTLY EXCLUDE** any translated play, foreign playwright, or direct adaptation of a non-Iranian play (e.g., Shakespeare, Chekhov, Brecht, Beckett, Pinter, Ibsen, McDonagh, etc.).
-   - Enforced **mechanically** in `scripts/imports/catalog-import.mjs` via `--farsi-only-productions` (skips & logs any non-Farsi/translated `staged_unpublished` entry or `productions` target in `rejected_non_farsi`).
+1. **Original Farsi plays & Persian dramatic adaptations ONLY (`source_language = "fa"`, `translator_fa = []`):**
+   - **INCLUDE** Persian dramatic adaptations and rewrites (اقتباس / بازنویسی) of foreign novels, stories, or plays written in Persian by an Iranian playwright/adapter (e.g., Mohammad Charmshir's adaptations of Cervantes, Chekhov, Shakespeare, or Kafka; Reza Servati's or Homayoun Ghanizadeh's adaptations).
+   - Model adaptations consistently with existing Charmshir adaptations in the DB: `source_language: "fa"`, `translator_fa: []`, `playwright_fa: [<Iranian adapter(s)>]`, `original_title: null`, note the source work in `synopsis` / `notes` (e.g., `اقتباس آزاد از رمان «...» اثر ...`), and apply the approved taxonomy tag `اقتباس` (or `اقتباس ادبی` for literary/novel adaptations).
+   - **STRICTLY EXCLUDE** straight translations of foreign plays (foreign playwright as author + Iranian `translator_fa`, e.g., a translated Chekhov, Shakespeare, or Pinter play staged by an Iranian director).
+   - Enforced **mechanically** in `scripts/imports/catalog-import.mjs` via `--farsi-only-productions` (accepts `source_language = "fa"` with `translator_fa = []`; skips & logs any non-Farsi/translated `staged_unpublished` entry or `productions` target in `rejected_non_farsi`).
 2. **Unpublished ONLY (`publication_status = "staged_unpublished"`):**
    - Before emitting a candidate, check both `backups/imports/catalog-snapshot.json` AND web/Ketab.ir/Gisoom searches to verify the script has **not** been published as a print book.
    - If a staged play **is** already published in print: do **not** put it in Track 3B (route it to Track 3A if missing from the DB).
@@ -66,7 +68,7 @@ Fresh anonymized snapshot: `backups/imports/catalog-snapshot.json` (gitignored, 
      ```bash
      bun run import:catalog -- --in backups/imports/wave-3b-staged-plays-batch.json --snapshot backups/imports/catalog-snapshot.json --farsi-only-productions
      ```
-   - Spot-check 10–15 entries (confirming original Farsi authorship AND unpublished status on Ketab.ir/Gisoom), apply `wave-3b-staged-plays-batch.json --apply`, refresh snapshot with `bun run import:snapshot`, then dry-run & apply `wave-3b-productions-batch.json --farsi-only-productions`.
+   - Spot-check 10–15 entries (confirming original Farsi authorship or Iranian dramatic adaptation AND unpublished status on Ketab.ir/Gisoom), apply `wave-3b-staged-plays-batch.json --apply`, refresh snapshot with `bun run import:snapshot`, then dry-run & apply `wave-3b-productions-batch.json --farsi-only-productions`.
 
 ---
 
@@ -80,11 +82,32 @@ Fresh anonymized snapshot: `backups/imports/catalog-snapshot.json` (gitignored, 
 
 ---
 
-## 5. Verification & Hygiene Checklist
+## 5. Track 3D — Existing Publishers Completeness Audit
+
+**Goal:** Systematically audit all **55 existing publishers** currently represented in `farsi_editions` (`1,704` editions total) to uncover missing published plays (both backlist and recent `1395–1405` releases) absent from `backups/imports/catalog-snapshot.json`.
+
+### Baseline Publisher Tiers (from `catalog-snapshot.json`)
+
+- **Tier 1 — Flagship drama lists (check missing backlist & recent `1400–1405` releases):**
+  نشر قطره (`409`), انتشارات نیلا (`306`), نشر نی (`181`), نشر بیدگل (`178`).
+- **Tier 2 — High-gap mid-size catalogs (likely significant missing titles):**
+  نشر چشمه (`65`), انتشارات روشنگران و مطالعات زنان (`60`), انتشارات افراز (`52`), نشر هرمس (`41`), انتشارات خوارزمی (`38`), انتشارات سروش (`38`), انتشارات نمایش (`34`), انتشارات سوره مهر (`31`), انتشارات علمی و فرهنگی (`30`), انتشارات مروارید (`25`), انتشارات نگاه (`23`), نشر نوروز هنر (`22`), نشر ثالث (`15`), انتشارات امیرکبیر (`15`), فرهنگ نشر نو (`14`), نشر ماهی (`13`), نشر اختران (`13`), انتشارات ققنوس (`12`), انتشارات تجربه (`12`), نشر مشکی (`9`), نشر هنوز (`8`), نشر مرکز (`7`).
+- **Tier 3 — Under-sampled existing publishers (`1–5` titles — high upside):**
+  نشر دیگر (`5`), انتشارات مینا (`5`), انتشارات سیامک (`4`), انتشارات نیل (`4`), انتشارات فردا (`2`), نشر فرزان روز (`2`), سازمان جشن هنر شیراز (`2`), انتشارات زوار (`2`), نشر افکار و انتشارات تجربه (`2`), plus 20 single-title houses including نشر فرهنگ جاوید (`1`), انتشارات مکتب تهران (`1`), انتشارات بوتیمار (`1`), نشر دیبایه (`1`), انتشارات آگاه (`1`), انتشارات ماهور (`1`), انتشارات ناهید (`1`), انتشارات به‌نگار (`1`), etc.
+
+### Track 3D Workflow
+
+1. Export per-publisher existing `(title_fa, playwright_fa, isbn)` inventories from `backups/imports/catalog-snapshot.json`.
+2. Shard existing publishers into parallel `flash` audit waves checking `ketab.ir`, `opac.nlai.ir`, `gisoom.com`, and official publisher websites (plus fold in any `published_spillover` discovered during Track 3B).
+3. Deduplicate candidates against `catalog-snapshot.json`, strip any grounding redirect URLs, dry-run validate via `scripts/imports/catalog-import.mjs`, review `ambiguous.json`, spot-check records, and `--apply`.
+
+---
+
+## 6. Verification & Hygiene Checklist
 
 1. Strip temporary grounding redirect URLs (`vertexaisearch.cloud.google.com`, `grounding-api-redirect`) from every web-researched batch before dry-running.
 2. Confirm `0` contributor PII keys (`submitter_name`, `submitter_email`, `submitted_by`) and `overwritten_field_count === 0`.
-3. For Track 3B, confirm `rejected_non_farsi` is reviewed and **0** translated plays exist under `staged_unpublished` or `productions` after `--apply`.
+3. For Track 3B, confirm `rejected_non_farsi` is reviewed and **0** straight translated plays exist under `staged_unpublished` or `productions` after `--apply` (Iranian-authored Persian adaptations with `source_language = 'fa'` and `translator_fa = []` are permitted).
 4. Refresh `backups/imports/catalog-snapshot.json` via `bun run import:snapshot`.
 5. Run idempotency `--dry-run` re-check against the refreshed snapshot (`statementCount === 0`).
 6. Keep all batch JSON/SQL/report artifacts inside gitignored `backups/imports/` — never commit raw dumps or modify `supabase/migrations/` for data imports.

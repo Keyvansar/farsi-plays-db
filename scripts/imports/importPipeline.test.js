@@ -136,6 +136,7 @@ function makeSnapshot() {
       { id: 't-1', label_fa: 'تراژدی', category: 'genre', is_approved: true },
       { id: 't-2', label_fa: 'تاریخی', category: 'theme', is_approved: true },
       { id: 't-3', label_fa: 'برچسب تاییدنشده', category: 'theme', is_approved: false },
+      { id: 't-4', label_fa: 'اقتباس', category: 'user_tag', is_approved: true },
     ],
     edition_tags: [{ farsi_edition_id: 'e-1', taxonomy_id: 't-1' }],
     external_references: [
@@ -607,7 +608,7 @@ describe('planner.mjs planImportBatch', () => {
     expect(plan.sql).toContain("COALESCE(public.normalize_publisher_key(b.publisher), '') = ''");
   });
 
-  it('rejects translated/non-Farsi entries in staged_unpublished & productions when farsiOnlyProductions=true', () => {
+  it('rejects translated/non-Farsi entries while accepting Iranian-authored Persian adaptations when farsiOnlyProductions=true', () => {
     const snapshot = makeSnapshot();
     const parsed = parseBatchInput(
       JSON.stringify({
@@ -627,6 +628,15 @@ describe('planner.mjs planImportBatch', () => {
             source_language: 'fa',
             publication_status: 'staged_unpublished',
           },
+          {
+            title_fa: 'هملت در تهران',
+            playwright_fa: ['محمد چرمشیر'],
+            source_language: 'fa',
+            translator_fa: [],
+            publication_status: 'staged_unpublished',
+            synopsis: 'اقتباس آزاد از نمایشنامه «هملت» اثر ویلیام شکسپیر',
+            tags: ['اقتباس'],
+          },
         ],
         productions: [
           {
@@ -639,6 +649,12 @@ describe('planner.mjs planImportBatch', () => {
             director_fa: ['بهرام بیضایی'],
             year_solar: 1358,
           },
+          {
+            match: { title_fa: 'هملت در تهران', playwright_fa: ['محمد چرمشیر'] },
+            director_fa: ['آتیلا پسیانی'],
+            year_solar: 1392,
+            city: 'تهران',
+          },
         ],
       }),
       'farsi-only.json'
@@ -646,11 +662,12 @@ describe('planner.mjs planImportBatch', () => {
     expect(parsed.ok).toBe(true);
     const plan = planImportBatch(parsed.batch, snapshot, { farsiOnlyProductions: true });
     expect(plan.summary.rejected_non_farsi).toBe(2);
-    expect(plan.summary.inserted_editions).toBe(1);
-    expect(plan.summary.inserted_productions).toBe(1);
+    expect(plan.summary.inserted_editions).toBe(2);
+    expect(plan.summary.inserted_productions).toBe(2);
     expect(plan.markdownReport).toContain('Rejected non-Farsi/translated');
     expect(plan.sql).not.toContain('نمایش ترجمه‌شده');
     expect(plan.sql).toContain('نمایش فارسی اصیل');
+    expect(plan.sql).toContain('هملت در تهران');
   });
 });
 
