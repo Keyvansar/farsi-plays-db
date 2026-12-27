@@ -45,6 +45,7 @@ Commands / Flags:
   --overwrite-fields <a,b,c>     Allowlisted columns permitted to overwrite non-null DB values
   --near-match-threshold <0..1>  pg_trgm threshold for flagging ambiguous near-matches (default 0.7)
   --farsi-only-productions       Reject translated/non-Farsi entries in staged_unpublished & productions
+  --accept-distinct              Treat pg_trgm near-matches as human-verified distinct works (insert instead of flagging)
   --out-dir <dir>                Output directory (default backups/imports/<batch-id>)
   --help, -h                     Show this help message
 `.trim());
@@ -64,6 +65,7 @@ function parseArgs(argv) {
     overwriteFields: [],
     nearMatchThreshold: 0.7,
     farsiOnlyProductions: false,
+    acceptDistinct: false,
     outDir: '',
     help: false,
   };
@@ -86,6 +88,10 @@ function parseArgs(argv) {
     }
     if (arg === '--farsi-only-productions') {
       opts.farsiOnlyProductions = true;
+      continue;
+    }
+    if (arg === '--accept-distinct') {
+      opts.acceptDistinct = true;
       continue;
     }
     const next = () => {
@@ -310,6 +316,7 @@ function main() {
     overwriteFields: opts.overwriteFields,
     nearMatchThreshold: opts.nearMatchThreshold,
     farsiOnlyProductions: opts.farsiOnlyProductions,
+    acceptDistinct: opts.acceptDistinct,
     mode: opts.apply ? 'apply' : 'dry-run',
     inputSha256,
   });

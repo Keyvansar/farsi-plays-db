@@ -670,6 +670,48 @@ describe('planner.mjs planImportBatch', () => {
     expect(plan.sql).toContain('هملت در تهران');
   });
 
+  it('routes cross-playwright homonyms to review by default but inserts them with acceptDistinct=true', () => {
+    const snapshot = makeSnapshot();
+    const entry = {
+      title_fa: 'هملت',
+      playwright_fa: ['مصطفی رحیمی'],
+      source_language: 'fa',
+      publisher: 'نشر قطره',
+      publication_status: 'published',
+      isbn: '9789640000009',
+    };
+    snapshot.works.push({
+      id: 'w-hamlet-shakespeare',
+      original_title: 'Hamlet',
+      title_en: 'Hamlet',
+      source_language: 'en',
+      playwright_fa: ['ویلیام شکسپیر'],
+      playwright_latin: ['William Shakespeare'],
+      alternative_titles: [],
+    });
+    snapshot.farsi_editions.push({
+      id: 'e-hamlet-shakespeare',
+      work_id: 'w-hamlet-shakespeare',
+      book_id: null,
+      title_fa: 'هملت',
+      translator_fa: ['مترجم'],
+      publisher: 'نشر نی',
+      isbn: '9789640000108',
+    });
+    const parsed = parseBatchInput(
+      JSON.stringify({ batch_id: '2026-12-distinct', source_name: 'Distinct Test', catalog_entries: [entry] }),
+      'distinct.json'
+    );
+    expect(parsed.ok).toBe(true);
+    const review = planImportBatch(parsed.batch, snapshot, {});
+    expect(review.summary.flagged_ambiguous).toBe(1);
+    expect(review.summary.inserted_works).toBe(0);
+    const accepted = planImportBatch(parsed.batch, snapshot, { acceptDistinct: true });
+    expect(accepted.summary.flagged_ambiguous).toBe(0);
+    expect(accepted.summary.inserted_works).toBe(1);
+    expect(accepted.summary.inserted_editions).toBe(1);
+  });
+
   it('sqlWorkLocator matches playwright_latin fallback and cross-field/accented titles', () => {
     const sql = sqlWorkLocator({
       title_fa: 'کلبه والدین',

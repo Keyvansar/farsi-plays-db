@@ -264,7 +264,7 @@ function buildSnapshotIndex(snapshot) {
 /**
  * Find exact matching work or return ambiguous near-matches (pg_trgm similarity >= threshold).
  */
-function resolveWork(match, index, nearMatchThreshold) {
+function resolveWork(match, index, nearMatchThreshold, acceptDistinct = false) {
   const titleKey = normalizeFarsiSearchKey(match.title_fa);
   const origKey = normalizeLatinKey(match.original_title);
   const enKey = normalizeLatinKey(match.title_en);
@@ -352,7 +352,9 @@ function resolveWork(match, index, nearMatchThreshold) {
   }
 
   candidates.sort((a, b) => b.similarity - a.similarity);
-  if (candidates.length > 0) {
+  // `acceptDistinct` (CLI --accept-distinct): the batch's near-matches were human-reviewed as
+  // verified-distinct homonyms/sequels, so fall through to insertion instead of routing to review.
+  if (candidates.length > 0 && !acceptDistinct) {
     return { status: 'ambiguous', candidates: candidates.slice(0, 5) };
   }
 
@@ -604,6 +606,7 @@ export function planImportBatch(batch, snapshot, options = {}) {
   const nearMatchThreshold =
     typeof options.nearMatchThreshold === 'number' ? options.nearMatchThreshold : 0.7;
   const farsiOnlyProductions = Boolean(options.farsiOnlyProductions);
+  const acceptDistinct = Boolean(options.acceptDistinct);
   const importedAt = options.importedAt || new Date().toISOString();
   const mode = options.mode || 'dry-run';
 
@@ -803,7 +806,7 @@ export function planImportBatch(batch, snapshot, options = {}) {
 
   // ── 3. Edition Enrichments (existing works/editions) ───────────────────────
   for (const enr of batch.edition_enrichments || []) {
-    const workRes = resolveWork(enr.match, index, nearMatchThreshold);
+    const workRes = resolveWork(enr.match, index, nearMatchThreshold, acceptDistinct);
     if (workRes.status === 'ambiguous') {
       flaggedAmbiguous.push({
         record_type: 'edition_enrichment',
@@ -934,7 +937,7 @@ export function planImportBatch(batch, snapshot, options = {}) {
       title_en: entry.title_en,
     };
 
-    const workRes = resolveWork(match, index, nearMatchThreshold);
+    const workRes = resolveWork(match, index, nearMatchThreshold, acceptDistinct);
     if (workRes.status === 'ambiguous') {
       flaggedAmbiguous.push({
         record_type: 'catalog_entry',
@@ -1154,7 +1157,7 @@ export function planImportBatch(batch, snapshot, options = {}) {
 
   // ── 5. Stage Productions ───────────────────────────────────────────────────
   for (const prod of batch.productions || []) {
-    const workRes = resolveWork(prod.match, index, nearMatchThreshold);
+    const workRes = resolveWork(prod.match, index, nearMatchThreshold, acceptDistinct);
     if (workRes.status === 'ambiguous') {
       flaggedAmbiguous.push({
         record_type: 'production',
