@@ -6,6 +6,7 @@ import type { SearchFilters, SearchScope } from '../../types';
 import SortControl from '../ui/SortControl';
 import ExportMenu from './ExportMenu';
 import Pagination from './Pagination';
+import PlayCategoryShelf from './PlayCategoryShelf';
 
 const VIEW_MODES = [
   { id: 'editions' as const, label: 'نمایشنامه‌ها', Icon: BookOpen },
@@ -24,6 +25,7 @@ interface SearchCatalogControlsProps {
   searchTerm: string;
   searchScope: SearchScope | string;
   filters: SearchFilters;
+  onChangeStatus: (nextStatus: string) => void;
   activeTotalCount: number;
   activeLoading: boolean;
   hasActiveSearchOrFilter: boolean;
@@ -42,6 +44,7 @@ export function SearchCatalogControls({
   searchTerm,
   searchScope,
   filters,
+  onChangeStatus,
   activeTotalCount,
   activeLoading,
   hasActiveSearchOrFilter,
@@ -85,43 +88,49 @@ export function SearchCatalogControls({
 
   return (
     <>
-      {/* Row 1: View Mode Tabs + Result Count & Contextual Search Actions */}
-      <div className="pb-2 sm:pb-3 border-b border-border flex items-center justify-between gap-1.5 sm:gap-3 flex-wrap">
-        <div
-          role="tablist"
-          aria-label="نحوهٔ نمایش نتایج"
-          className="w-full sm:w-auto grid grid-cols-3 sm:inline-flex bg-surface border border-border p-0.5 sm:p-1 rounded-xl gap-1"
-        >
-          {VIEW_MODES.map(({ id, label, Icon }, idx) => {
-            const active = viewMode === id;
-            return (
-              <button
-                key={id}
-                id={`catalog-tab-${id}`}
-                ref={(el) => {
-                  viewTabRefs.current[idx] = el;
-                }}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                aria-controls="catalog-results-panel"
-                tabIndex={active ? 0 : -1}
-                onClick={() => onChangeViewMode(id)}
-                onKeyDown={(e) => handleViewTabKeyDown(e, idx)}
-                className={`inline-flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-[36px] px-2 sm:px-3 py-1 rounded-lg text-xs font-semibold transition-colors duration-150 cursor-pointer ${
-                  active
-                    ? 'bg-accent text-accent-fg'
-                    : 'text-ink-muted hover:text-ink hover:bg-subtle'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                <span>{label}</span>
-              </button>
-            );
-          })}
+      {/* Row 1: View Mode Tabs + Play Categories Shelf (start) and Result Count & Actions (end) */}
+      <div className="pb-2 sm:pb-3 border-b border-border flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 sm:gap-3">
+        <div className="w-full sm:w-auto flex flex-col min-w-0">
+          <div
+            role="tablist"
+            aria-label="نحوهٔ نمایش نتایج"
+            className="w-full sm:w-auto sm:self-start grid grid-cols-3 sm:inline-flex bg-surface border border-border p-0.5 sm:p-1 rounded-xl gap-1"
+          >
+            {VIEW_MODES.map(({ id, label, Icon }, idx) => {
+              const active = viewMode === id;
+              return (
+                <button
+                  key={id}
+                  id={`catalog-tab-${id}`}
+                  ref={(el) => {
+                    viewTabRefs.current[idx] = el;
+                  }}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  aria-controls="catalog-results-panel"
+                  tabIndex={active ? 0 : -1}
+                  onClick={() => onChangeViewMode(id)}
+                  onKeyDown={(e) => handleViewTabKeyDown(e, idx)}
+                  className={`inline-flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-[36px] px-2 sm:px-3 py-1 rounded-lg text-xs font-semibold transition-colors duration-150 cursor-pointer ${
+                    active
+                      ? 'bg-accent text-accent-fg'
+                      : 'text-ink-muted hover:text-ink hover:bg-subtle'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {viewMode === 'editions' && (
+            <PlayCategoryShelf status={filters.status} onChangeStatus={onChangeStatus} />
+          )}
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2.5 flex-wrap sm:pt-1.5 shrink-0">
           <p
             className="text-xs sm:text-sm font-medium text-ink-muted tabular-nums whitespace-nowrap"
             role="status"

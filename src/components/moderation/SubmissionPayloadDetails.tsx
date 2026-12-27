@@ -8,6 +8,7 @@ import {
   getSourceLanguageLabel,
 } from '../../constants/editionConstants';
 import type { PendingSubmission } from '../../types';
+import { formatCastSummary } from '../search/editSuggestHelpers';
 
 function asString(val: unknown): string | null {
   if (typeof val === 'string') {
@@ -46,8 +47,23 @@ function asRefArray(val: unknown): Array<{ url: string; title?: string }> {
 function formatDiffValue(
   fieldName: string | null | undefined,
   val: unknown,
-  extra?: { calendar?: string | null }
+  extra?: { calendar?: string | null; castBreakdown?: unknown }
 ): string {
+  if (
+    fieldName === 'cast_total' &&
+    extra?.castBreakdown &&
+    typeof extra.castBreakdown === 'object'
+  ) {
+    const cb = extra.castBreakdown as Record<string, unknown>;
+    const summary = formatCastSummary({
+      cast_total: asNumber(cb.cast_total) ?? asNumber(val),
+      cast_men: asNumber(cb.cast_men),
+      cast_women: asNumber(cb.cast_women),
+      cast_nonspecific: asNumber(cb.cast_nonspecific),
+    });
+    if (summary) return summary;
+  }
+
   if (val === null || val === undefined || val === '') return '(خالی)';
   if (Array.isArray(val)) {
     if (val.length === 0) return '(خالی)';
@@ -83,6 +99,15 @@ function formatDiffValue(
   if (fieldName === 'original_year_calendar') {
     if (str === 'solar') return 'خورشیدی (ه‍.ش)';
     if (str === 'gregorian') return 'میلادی';
+  }
+  if (fieldName === 'duration_minutes' && /^\d+$/.test(str)) {
+    return `${formatPersianNumber(Number(str))} دقیقه`;
+  }
+  if (fieldName === 'page_count' && /^\d+$/.test(str)) {
+    return `${formatPersianNumber(Number(str))} صفحه`;
+  }
+  if (fieldName === 'cast_total' && /^\d+$/.test(str)) {
+    return `${formatPersianNumber(Number(str))} نفر`;
   }
   if (fieldName === 'cast_age_groups') {
     return str
@@ -235,6 +260,7 @@ export default function SubmissionPayloadDetails({ submission }: { submission: P
             <p className="text-sm text-ink break-words">
               {formatDiffValue(submission.field_name, p.new_value, {
                 calendar: asString(p.original_year_calendar),
+                castBreakdown: p.cast_breakdown,
               })}
             </p>
           </div>

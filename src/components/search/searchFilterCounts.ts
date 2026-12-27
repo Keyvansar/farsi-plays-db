@@ -1,5 +1,6 @@
 import type { CatalogViewMode } from '../../hooks/useSearch';
 import type { SearchFilters } from '../../types';
+import { normalizeStatusForBooksView } from './playCategoryFilter';
 
 export function countActiveFiltersForView(
   filters: SearchFilters,
@@ -25,7 +26,7 @@ export function countActiveFiltersForView(
       Boolean(filters.writtenYearMax),
       Boolean(filters.pageCountMin),
       Boolean(filters.pageCountMax),
-      filters.status !== 'all',
+      normalizeStatusForBooksView(filters.status) !== 'all',
       filters.inCollection,
       filters.verifiedOnly,
     ].filter(Boolean).length;

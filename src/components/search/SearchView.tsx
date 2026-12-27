@@ -182,6 +182,7 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
         translators: filters.translators.length ? filters.translators : undefined,
         publishers: filters.publishers.length ? filters.publishers : undefined,
         tags: filters.tags.length ? filters.tags : undefined,
+        status: filters.status !== 'all' ? filters.status : undefined,
         sourceType: filters.sourceType !== 'all' ? filters.sourceType : undefined,
         monologueOnly: filters.monologueOnly || undefined,
         castMin: filters.castMin || undefined,
@@ -433,6 +434,9 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
           searchTerm={searchTerm}
           searchScope={searchScope}
           filters={filters}
+          onChangeStatus={(nextStatus) =>
+            setFilters((prev) => ({ ...prev, status: nextStatus }))
+          }
           activeTotalCount={activeTotalCount}
           activeLoading={activeLoading}
           hasActiveSearchOrFilter={hasActiveSearchOrFilter}
