@@ -21,7 +21,7 @@ import {
   standardizePersianSpelling,
   trigramSimilarity,
 } from './normalize.mjs';
-import { planImportBatch, sqlLiteral } from './planner.mjs';
+import { planImportBatch, sqlLiteral, sqlWorkLocator } from './planner.mjs';
 import { parseBatchInput } from './schema.mjs';
 
 const NORMALIZE_SAMPLES = [
@@ -668,6 +668,35 @@ describe('planner.mjs planImportBatch', () => {
     expect(plan.sql).not.toContain('نمایش ترجمه‌شده');
     expect(plan.sql).toContain('نمایش فارسی اصیل');
     expect(plan.sql).toContain('هملت در تهران');
+  });
+
+  it('sqlWorkLocator matches playwright_latin fallback and cross-field/accented titles', () => {
+    const sql = sqlWorkLocator({
+      title_fa: 'کلبه والدین',
+      playwright_fa: ['فرانتس کسافر کروتس'],
+      playwright_latin: ['Franz Xaver Kroetz'],
+      original_title: 'Conversations après un enterrement',
+      title_en: 'Conversations After a Burial',
+    });
+    expect(sql).toContain("public.normalize_farsi_search_key(p) IN ('فرانتس کسافر کروتس')");
+    expect(sql).toContain("unnest(COALESCE(w.playwright_latin, ARRAY[]::text[])) p");
+    expect(sql).toContain("'franz xaver kroetz'");
+    expect(sql).toContain("btrim(lower(regexp_replace(COALESCE(w.original_title, ''), '[^a-zA-Z0-9]+', ' ', 'g'))) IN ('conversations apres un enterrement', 'conversations after a burial')");
+    expect(sql).toContain("btrim(lower(regexp_replace(COALESCE(w.title_en, ''), '[^a-zA-Z0-9]+', ' ', 'g'))) IN ('conversations apres un enterrement', 'conversations after a burial')");
+    expect(sql).toContain("lower(btrim(COALESCE(w.original_title, ''))) IN ('conversations après un enterrement', 'conversations after a burial')");
+    expect(sql).toContain("lower(btrim(COALESCE(w.title_en, ''))) IN ('conversations après un enterrement', 'conversations after a burial')");
+  });
+
+  it('sqlWorkLocator preserves non-Latin original_title matching via lower(btrim(...))', () => {
+    const sql = sqlWorkLocator({
+      title_fa: 'سه خواهر',
+      playwright_fa: ['آنتون چخوف'],
+      playwright_latin: ['Sławomir Mrożek'],
+      original_title: 'Три сестры',
+      title_en: 'Three Sisters',
+    });
+    expect(sql).toContain("lower(btrim(COALESCE(w.original_title, ''))) IN ('три сестры', 'three sisters')");
+    expect(sql).toContain("lower(btrim(p)) IN ('sławomir mrożek')");
   });
 });
 

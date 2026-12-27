@@ -392,22 +392,60 @@ function resolveEditionsForWork(work, match, index) {
 }
 
 /** Build a PostgreSQL WHERE predicate locating a work purely by normalized keys. */
-function sqlWorkLocator(match) {
+export function sqlWorkLocator(match) {
   const clauses = [];
   const origKey = normalizeLatinKey(match.original_title);
   const enKey = normalizeLatinKey(match.title_en);
+  const origRaw = String(match.original_title || '').trim().toLowerCase();
+  const enRaw = String(match.title_en || '').trim().toLowerCase();
   const titleKey = normalizeFarsiSearchKey(match.title_fa);
   const pwFaKeys = (match.playwright_fa || []).map(normalizeFarsiSearchKey).filter(Boolean);
-  const pwClause =
-    pwFaKeys.length > 0
-      ? `EXISTS (SELECT 1 FROM unnest(COALESCE(w.playwright_fa, ARRAY[]::text[])) p WHERE public.normalize_farsi_search_key(p) IN (${pwFaKeys.map(sqlLiteral).join(', ')}))`
-      : 'TRUE';
+  const pwLatKeys = (match.playwright_latin || []).map(normalizeLatinKey).filter(Boolean);
+  const pwLatRaw = (match.playwright_latin || [])
+    .map((p) => String(p || '').trim().toLowerCase())
+    .filter(Boolean);
 
-  if (origKey) {
-    clauses.push(`(btrim(lower(regexp_replace(COALESCE(w.original_title, ''), '[^a-zA-Z0-9]+', ' ', 'g'))) = ${sqlLiteral(origKey)} AND ${pwClause})`);
+  const pwParts = [];
+  if (pwFaKeys.length > 0) {
+    pwParts.push(
+      `EXISTS (SELECT 1 FROM unnest(COALESCE(w.playwright_fa, ARRAY[]::text[])) p WHERE public.normalize_farsi_search_key(p) IN (${pwFaKeys.map(sqlLiteral).join(', ')}))`
+    );
   }
-  if (enKey) {
-    clauses.push(`(btrim(lower(regexp_replace(COALESCE(w.title_en, ''), '[^a-zA-Z0-9]+', ' ', 'g'))) = ${sqlLiteral(enKey)} AND ${pwClause})`);
+  if (pwLatKeys.length > 0 || pwLatRaw.length > 0) {
+    const latPreds = [];
+    if (pwLatKeys.length > 0) {
+      latPreds.push(
+        `btrim(lower(regexp_replace(p, '[^a-zA-Z0-9]+', ' ', 'g'))) IN (${pwLatKeys.map(sqlLiteral).join(', ')})`
+      );
+    }
+    if (pwLatRaw.length > 0) {
+      latPreds.push(`lower(btrim(p)) IN (${pwLatRaw.map(sqlLiteral).join(', ')})`);
+    }
+    pwParts.push(
+      `EXISTS (SELECT 1 FROM unnest(COALESCE(w.playwright_latin, ARRAY[]::text[])) p WHERE ${latPreds.join(' OR ')})`
+    );
+  }
+  const pwClause = pwParts.length > 0 ? `(${pwParts.join(' OR ')})` : 'TRUE';
+
+  const latinKeys = [...new Set([origKey, enKey].filter(Boolean))];
+  const latinRaws = [...new Set([origRaw, enRaw].filter(Boolean))];
+  const titlePreds = [];
+  if (latinKeys.length > 0) {
+    const keyList = latinKeys.map(sqlLiteral).join(', ');
+    titlePreds.push(
+      `btrim(lower(regexp_replace(COALESCE(w.original_title, ''), '[^a-zA-Z0-9]+', ' ', 'g'))) IN (${keyList})`,
+      `btrim(lower(regexp_replace(COALESCE(w.title_en, ''), '[^a-zA-Z0-9]+', ' ', 'g'))) IN (${keyList})`
+    );
+  }
+  if (latinRaws.length > 0) {
+    const rawList = latinRaws.map(sqlLiteral).join(', ');
+    titlePreds.push(
+      `lower(btrim(COALESCE(w.original_title, ''))) IN (${rawList})`,
+      `lower(btrim(COALESCE(w.title_en, ''))) IN (${rawList})`
+    );
+  }
+  if (titlePreds.length > 0) {
+    clauses.push(`((${titlePreds.join(' OR ')}) AND ${pwClause})`);
   }
   if (titleKey) {
     clauses.push(
