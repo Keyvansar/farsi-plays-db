@@ -187,7 +187,7 @@ export default function OwnerUnproducedPlayEditModal({
         onSubmit={(e) => {
           void handleSubmit(onSubmit)(e);
         }}
-        className="p-6 space-y-5"
+        className="p-4 sm:p-6 space-y-5"
         dir="rtl"
       >
         <p className="text-xs text-ink-muted leading-relaxed">
@@ -225,7 +225,7 @@ export default function OwnerUnproducedPlayEditModal({
         </div>
 
         {/* PDF Script Sample Management */}
-        <div className="p-4 rounded-xl border border-border bg-subtle/40 space-y-3">
+        <div className="p-4 rounded-xl border border-border bg-subtle/50 dark:bg-canvas/60 space-y-3">
           <h3 className="text-xs font-bold text-ink flex items-center gap-1.5">
             <FileText className="w-4 h-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
             <span>فایل نمونهٔ متن (PDF)</span>
@@ -243,7 +243,7 @@ export default function OwnerUnproducedPlayEditModal({
           />
 
           {newSampleFile ? (
-            <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-accent/30 bg-surface">
+            <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-accent/35 dark:border-accent/45 bg-surface dark:bg-elevated">
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-ink truncate" dir="auto">
                   فایل جدید: {newSampleFile.name}
@@ -258,20 +258,20 @@ export default function OwnerUnproducedPlayEditModal({
                   setNewSampleFile(null);
                   if (fileInputRef.current) fileInputRef.current.value = '';
                 }}
-                className="min-h-[34px] min-w-[34px] inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-danger cursor-pointer"
+                className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-danger cursor-pointer"
                 aria-label="لغو فایل جدید"
               >
                 <X className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
               </button>
             </div>
           ) : hasExistingSample && !clearSample ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg border border-border bg-surface">
+            <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg border border-border bg-surface dark:bg-elevated">
               {existingSampleUrl ? (
                 <a
                   href={existingSampleUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] text-xs font-semibold text-accent hover:underline"
                 >
                   <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                   <span>مشاهدهٔ فایل PDF فعلی</span>
@@ -283,7 +283,7 @@ export default function OwnerUnproducedPlayEditModal({
                     void refetchExistingSampleUrl();
                   }}
                   disabled={isExistingSampleLoading}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-muted hover:text-accent cursor-pointer disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] text-xs font-semibold text-ink-muted hover:text-accent cursor-pointer disabled:opacity-60"
                 >
                   <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                   <span>{isExistingSampleLoading ? 'در حال آماده‌سازی لینک PDF…' : 'دریافت لینک فایل PDF فعلی'}</span>
@@ -292,7 +292,7 @@ export default function OwnerUnproducedPlayEditModal({
               <div className="flex items-center gap-2">
                 <label
                   htmlFor="owner-unp-sample-file"
-                  className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 rounded-lg border border-border-strong text-xs font-semibold text-ink hover:border-accent hover:text-accent cursor-pointer"
+                  className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[36px] px-3 py-1 rounded-lg border border-border-strong text-xs font-semibold text-ink hover:border-accent hover:text-accent cursor-pointer"
                 >
                   <Upload className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                   <span>جایگزینی</span>
@@ -300,7 +300,7 @@ export default function OwnerUnproducedPlayEditModal({
                 <button
                   type="button"
                   onClick={() => setClearSample(true)}
-                  className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 rounded-lg border border-danger/30 text-xs font-semibold text-danger hover:bg-danger-soft cursor-pointer"
+                  className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[36px] px-3 py-1 rounded-lg border border-danger/35 text-xs font-semibold text-danger hover:bg-danger-soft cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                   <span>حذف</span>
@@ -315,7 +315,7 @@ export default function OwnerUnproducedPlayEditModal({
                   <button
                     type="button"
                     onClick={() => setClearSample(false)}
-                    className="text-accent font-semibold hover:underline cursor-pointer"
+                    className="min-h-[44px] sm:min-h-[32px] px-2 text-accent font-semibold hover:underline cursor-pointer shrink-0"
                   >
                     بازگردانی
                   </button>
@@ -323,9 +323,9 @@ export default function OwnerUnproducedPlayEditModal({
               )}
               <label
                 htmlFor="owner-unp-sample-file"
-                className="flex items-center justify-center gap-2 min-h-[42px] px-3 py-2 rounded-xl border border-dashed border-border-strong bg-surface hover:border-accent text-xs font-semibold text-ink cursor-pointer"
+                className="flex items-center justify-center gap-2 min-h-[48px] sm:min-h-[44px] px-3 py-2 rounded-xl border border-dashed border-border-strong bg-surface dark:bg-elevated/70 hover:border-accent hover:bg-accent-soft/30 dark:hover:bg-accent-soft/80 text-xs font-semibold text-ink cursor-pointer transition-colors"
               >
-                <Upload className="w-4 h-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
+                <Upload className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 <span>انتخاب فایل PDF نمونهٔ متن (حداکثر ۵ مگابایت)</span>
               </label>
             </div>
@@ -388,8 +388,8 @@ export default function OwnerUnproducedPlayEditModal({
         />
 
         {/* Contact Relay Toggle */}
-        <div className="p-3.5 rounded-xl border border-border bg-subtle/40">
-          <label className="flex items-start gap-2.5 cursor-pointer">
+        <div className="p-3.5 rounded-xl border border-border bg-subtle/50 dark:bg-canvas/60">
+          <label className="flex items-start gap-2.5 min-h-[44px] cursor-pointer">
             <input
               type="checkbox"
               {...register('allow_contact_requests')}
@@ -404,18 +404,18 @@ export default function OwnerUnproducedPlayEditModal({
         </div>
 
         {/* Footer Actions */}
-        <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 pt-3 border-t border-border">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[40px] px-4 py-2 rounded-xl border border-border-strong bg-surface text-ink-muted hover:text-ink text-sm font-semibold cursor-pointer"
+            className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-xl border border-border-strong bg-surface text-ink-muted hover:text-ink text-sm font-semibold cursor-pointer"
           >
             انصراف
           </button>
           <button
             type="submit"
             disabled={submitting}
-            className="min-h-[40px] px-5 py-2 rounded-xl bg-accent text-accent-fg hover:bg-accent-hover text-sm font-bold disabled:opacity-50 cursor-pointer"
+            className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-5 py-2 rounded-xl bg-accent text-accent-fg hover:bg-accent-hover text-sm font-bold disabled:opacity-50 cursor-pointer"
           >
             {submitting ? 'در حال ذخیره…' : 'ذخیرهٔ تغییرات'}
           </button>

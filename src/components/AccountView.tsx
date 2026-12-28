@@ -163,7 +163,7 @@ export default function AccountView({ user, onThemeApplied }: AccountViewProps) 
 
         <Link
           to="/library"
-          className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-lg border border-border-strong bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3.5 py-1.5 rounded-lg border border-border-strong bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors whitespace-nowrap shrink-0"
         >
           <Library className="w-4 h-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
           <span>صفحهٔ اختصاصی کتابخانه</span>
@@ -188,7 +188,7 @@ export default function AccountView({ user, onThemeApplied }: AccountViewProps) 
         tabIndex={-1}
         aria-label="بخش‌های حساب کاربری"
         onKeyDown={handleTabStripKeyDown}
-        className="lg:hidden flex items-center gap-1.5 p-1 bg-subtle rounded-xl border border-border overflow-x-auto"
+        className="lg:hidden flex items-center gap-1.5 p-1 bg-subtle dark:bg-canvas/75 rounded-xl border border-border overflow-x-auto snap-x snap-mandatory scroll-px-2"
       >
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -200,16 +200,18 @@ export default function AccountView({ user, onThemeApplied }: AccountViewProps) 
               role="tab"
               aria-selected={selected}
               onClick={() => setActiveTab(item.id)}
-              className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
+              className={`snap-start min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
                 selected
-                  ? 'bg-surface text-accent shadow-sm'
+                  ? 'bg-surface dark:bg-elevated text-accent shadow-sm'
                   : 'text-ink-muted hover:text-ink'
               }`}
             >
               <Icon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
               <span>{item.label}</span>
               {typeof item.count === 'number' && item.count > 0 && (
-                <span className="text-xs opacity-80">({formatPersianNumber(item.count)})</span>
+                <span className={selected ? 'text-xs text-accent' : 'text-xs text-ink-muted'}>
+                  ({formatPersianNumber(item.count)})
+                </span>
               )}
             </button>
           );

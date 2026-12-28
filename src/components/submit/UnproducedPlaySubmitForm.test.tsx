@@ -115,6 +115,12 @@ describe('UnproducedPlaySubmitForm', () => {
         expect.stringContaining('تأییدنشده')
       );
     });
+
+    const playLink = await screen.findByRole('link', { name: /مشاهدهٔ صفحهٔ نمایشنامه/ });
+    expect(playLink.getAttribute('href')).toBe('/play/ed-unp-1');
+    expect(
+      screen.getByRole('link', { name: /مدیریت و ویرایش اثر/ }).getAttribute('href')
+    ).toBe('/account?tab=contributions');
   }, 15000);
 
   it('queues submission for moderation when user is a guest', async () => {

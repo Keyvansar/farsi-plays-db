@@ -16,6 +16,8 @@ import { supabase } from '../../lib/supabase';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { formatPersianNumber, formatPersianYear, formatWrittenYear } from '../../utils/bilingual';
 import { getSourceLanguageLabel } from '../../constants/editionConstants';
+import { parseDecadeStartYear } from '../../utils/theaterTimeline';
+import PersianTheaterTimeline from './PersianTheaterTimeline';
 
 export interface StatBucket {
   key?: string;
@@ -96,10 +98,8 @@ function buildPublicationDecadeLink(item: StatBucket): string | null {
   let maxYear = item.max_year;
 
   if (minYear == null || maxYear == null) {
-    const match = item.label.match(/(\d{4})/);
-    if (!match) return null;
-    const dec = parseInt(match[1], 10);
-    if (Number.isNaN(dec)) return null;
+    const dec = parseDecadeStartYear(item);
+    if (dec === null) return null;
     minYear = dec;
     maxYear = dec + 9;
   }
@@ -234,13 +234,13 @@ export default function StatsView() {
 
   return (
     <main className="space-y-6" dir="rtl">
-      <div className="surface-card rounded-xl p-5 sm:p-6">
+      <div className="surface-card rounded-xl p-4 sm:p-6">
         <h1 className="text-xl sm:text-2xl font-bold text-ink flex items-center gap-2">
           <BarChart3 className="w-6 h-6 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
-          <span>آمار و نمودارهای کاتالوگ</span>
+          <span>آمار، گاه‌شمار و نمودارهای کاتالوگ</span>
         </h1>
-        <p className="text-sm text-ink-muted mt-1">
-          نمای کلی از گستردگی بانک اطلاعات نمایشنامه‌های فارسی بر اساس زبان اصلی، زمان نگارش، دههٔ انتشار، ناشران و پدیدآورندگان
+        <p className="text-sm text-ink-muted mt-1 leading-relaxed">
+          نمای کلی از گستردگی بانک اطلاعات نمایشنامه‌های فارسی و گاه‌شمار دوره‌های نمایشنامه‌نویسی، چاپ و اجرا بر اساس زبان اصلی، زمان نگارش، ناشران و پدیدآورندگان
         </p>
       </div>
 
@@ -289,7 +289,7 @@ export default function StatsView() {
                   </div>
                   <p
                     title={formattedValue}
-                    className="text-xl sm:text-2xl font-extrabold text-ink min-w-0 break-words"
+                    className="text-xl sm:text-2xl font-extrabold text-ink tabular-nums min-w-0 break-words"
                   >
                     {formattedValue}
                   </p>
@@ -297,6 +297,12 @@ export default function StatsView() {
               );
             })}
           </div>
+
+          {/* Interactive Visual Timeline of Persian Theater Eras & Stagings */}
+          <PersianTheaterTimeline
+            writtenSolarDecades={writtenSolarDecadeItems}
+            publicationDecades={stats.by_decade}
+          />
 
           {/* Charts Grid */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -325,15 +331,15 @@ export default function StatsView() {
                 <div
                   role="group"
                   aria-label="نحوهٔ نمایش زمان نگارش"
-                  className="inline-flex items-center rounded-lg bg-subtle p-1 text-xs font-semibold gap-0.5"
+                  className="grid grid-cols-2 w-full sm:w-auto sm:inline-flex items-center rounded-lg bg-subtle dark:bg-canvas/75 border border-border p-1 text-xs font-semibold gap-1"
                 >
                   <button
                     type="button"
                     aria-pressed={writtenViewMode === 'historical'}
                     onClick={() => setWrittenViewMode('historical')}
-                    className={`min-h-[40px] px-3 py-1.5 rounded-md transition-colors cursor-pointer ${
+                    className={`min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-md transition-colors cursor-pointer text-center ${
                       writtenViewMode === 'historical'
-                        ? 'bg-surface text-ink shadow-xs'
+                        ? 'bg-surface dark:bg-elevated text-accent shadow-xs'
                         : 'text-ink-muted hover:text-ink'
                     }`}
                   >
@@ -343,9 +349,9 @@ export default function StatsView() {
                     type="button"
                     aria-pressed={writtenViewMode === 'solar'}
                     onClick={() => setWrittenViewMode('solar')}
-                    className={`min-h-[40px] px-3 py-1.5 rounded-md transition-colors cursor-pointer ${
+                    className={`min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-md transition-colors cursor-pointer text-center ${
                       writtenViewMode === 'solar'
-                        ? 'bg-surface text-ink shadow-xs'
+                        ? 'bg-surface dark:bg-elevated text-accent shadow-xs'
                         : 'text-ink-muted hover:text-ink'
                     }`}
                   >
@@ -355,7 +361,7 @@ export default function StatsView() {
               }
               summary={
                 writtenSummary && writtenSummary.works_with_year > 0 ? (
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted bg-subtle/60 rounded-lg px-3 py-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted bg-subtle/60 dark:bg-canvas/55 border border-border/60 rounded-lg px-3 py-2">
                     <span>
                       <strong className="font-bold text-ink">
                         {formatPersianNumber(writtenSummary.works_with_year)}

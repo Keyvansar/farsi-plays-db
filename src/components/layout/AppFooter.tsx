@@ -28,7 +28,7 @@ export default function AppFooter() {
           <Link
             to="/guide"
             aria-current={isGuide ? 'page' : undefined}
-            className={`inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] py-1.5 px-2 rounded-lg whitespace-nowrap transition-colors ${
+            className={`inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] py-1.5 px-2 rounded-lg whitespace-nowrap transition-colors ${
               isGuide ? 'text-accent font-semibold' : 'hover:text-accent'
             }`}
           >
@@ -38,7 +38,7 @@ export default function AppFooter() {
           <button
             type="button"
             onClick={() => setInviteOpen(true)}
-            className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] py-1.5 px-2 rounded-lg whitespace-nowrap hover:text-accent transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] py-1.5 px-2 rounded-lg whitespace-nowrap hover:text-accent transition-colors cursor-pointer"
           >
             <Share2 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span>دعوت دوستان</span>
@@ -46,17 +46,17 @@ export default function AppFooter() {
           <Link
             to="/stats"
             aria-current={isStats ? 'page' : undefined}
-            className={`inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] py-1.5 px-2 rounded-lg whitespace-nowrap transition-colors ${
+            className={`inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] py-1.5 px-2 rounded-lg whitespace-nowrap transition-colors ${
               isStats ? 'text-accent font-semibold' : 'hover:text-accent'
             }`}
           >
             <BarChart3 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            <span>آمار کاتالوگ</span>
+            <span>آمار و گاه‌شمار</span>
           </Link>
           <Link
             to="/about"
             aria-current={isAbout ? 'page' : undefined}
-            className={`inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] py-1.5 px-2 rounded-lg whitespace-nowrap transition-colors ${
+            className={`inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] py-1.5 px-2 rounded-lg whitespace-nowrap transition-colors ${
               isAbout ? 'text-accent font-semibold' : 'hover:text-accent'
             }`}
           >

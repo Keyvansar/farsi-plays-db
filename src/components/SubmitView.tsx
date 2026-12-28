@@ -273,8 +273,8 @@ export default function SubmitView({ user }: SubmitViewProps) {
 
   return (
     <main className="max-w-3xl mx-auto" dir="rtl">
-      <div className="surface-card rounded-2xl p-6 sm:p-8">
-        <h1 className="text-2xl font-bold text-ink mb-2">ثبت اثر جدید</h1>
+      <div className="surface-card rounded-2xl p-4 sm:p-8">
+        <h1 className="text-xl sm:text-2xl font-bold text-ink mb-2">ثبت اثر جدید</h1>
         <p className="text-sm text-ink-muted mb-5">
           {user
             ? 'نوع اثر را انتخاب کنید و اطلاعات را وارد نمایید. فیلدهای ستاره‌دار الزامی هستند.'
@@ -437,18 +437,18 @@ export default function SubmitView({ user }: SubmitViewProps) {
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-border">
+                <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 pt-4 border-t border-border">
                   <button
                     type="button"
                     onClick={handleClearForm}
-                    className="min-h-[44px] px-4 py-2.5 bg-surface hover:bg-subtle border border-border-strong text-ink-muted hover:text-ink rounded-xl text-sm font-semibold transition-colors cursor-pointer"
+                    className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 bg-surface hover:bg-subtle border border-border-strong text-ink-muted hover:text-ink rounded-xl text-sm font-semibold transition-colors cursor-pointer"
                   >
                     پاک کردن فرم
                   </button>
                   <button
                     type="submit"
                     disabled={submitting || dup.isCheckingDuplicate}
-                    className="min-h-[44px] px-7 py-2.5 bg-accent text-accent-fg rounded-xl text-sm font-bold hover:bg-accent-hover disabled:opacity-50 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                    className="w-full sm:w-auto min-h-[46px] sm:min-h-[44px] px-7 py-2.5 bg-accent text-accent-fg rounded-xl text-sm font-bold hover:bg-accent-hover disabled:opacity-50 transition-colors cursor-pointer disabled:cursor-not-allowed"
                   >
                     {submitting
                       ? 'در حال ثبت...'

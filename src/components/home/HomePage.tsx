@@ -532,7 +532,7 @@ export default function HomePage() {
           <div className="pt-1 flex flex-wrap items-center justify-center gap-x-2.5 sm:gap-x-3 gap-y-0.5 text-xs text-ink-muted">
             <Link
               to="/guide"
-              className="inline-flex items-center min-h-[32px] py-1 px-1 hover:text-accent transition-colors whitespace-nowrap"
+              className="inline-flex items-center min-h-[44px] sm:min-h-[32px] py-1 px-1.5 hover:text-accent transition-colors whitespace-nowrap"
             >
               راهنمای استفاده
             </Link>
@@ -540,21 +540,21 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => setInviteOpen(true)}
-              className="inline-flex items-center min-h-[32px] py-1 px-1 hover:text-accent transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center min-h-[44px] sm:min-h-[32px] py-1 px-1.5 hover:text-accent transition-colors whitespace-nowrap cursor-pointer"
             >
               دعوت دوستان
             </button>
             <span aria-hidden="true" className="hidden sm:inline text-border-strong">·</span>
             <Link
               to="/stats"
-              className="inline-flex items-center min-h-[32px] py-1 px-1 hover:text-accent transition-colors whitespace-nowrap"
+              className="inline-flex items-center min-h-[44px] sm:min-h-[32px] py-1 px-1.5 hover:text-accent transition-colors whitespace-nowrap"
             >
-              آمار کاتالوگ
+              آمار و گاه‌شمار
             </Link>
             <span aria-hidden="true" className="hidden sm:inline text-border-strong">·</span>
             <Link
               to="/about"
-              className="inline-flex items-center min-h-[32px] py-1 px-1 hover:text-accent transition-colors whitespace-nowrap"
+              className="inline-flex items-center min-h-[44px] sm:min-h-[32px] py-1 px-1.5 hover:text-accent transition-colors whitespace-nowrap"
             >
               دربارهٔ پایگاه و راهنمای مشارکت
             </Link>

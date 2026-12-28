@@ -1,8 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useForm, FormProvider, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
-import { Mail } from 'lucide-react';
+import {
+  CheckCircle2,
+  Circle,
+  ExternalLink,
+  FileText,
+  Mail,
+  Plus,
+  UserCheck,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import {
   MIN_UNPRODUCED_SYNOPSIS_LENGTH,
@@ -54,6 +63,15 @@ interface UnproducedPlaySubmitFormProps {
   prefillPerson?: { name: string; latin?: string; role: 'playwright' | 'translator' } | null;
 }
 
+interface PublishedResultState {
+  titleFa: string;
+  mode: 'direct' | 'queued';
+  editionId?: string;
+  isVerified?: boolean;
+  hasSamplePdf: boolean;
+  allowContactRequests: boolean;
+}
+
 const EMPTY_UNPRODUCED_VALUES: UnproducedPlayFormData = {
   title_fa: '',
   playwright_fa: '',
@@ -83,7 +101,7 @@ const EMPTY_UNPRODUCED_VALUES: UnproducedPlayFormData = {
 };
 
 const INPUT_CLASS =
-  'w-full min-h-[42px] px-3 py-2 border border-border-strong rounded-xl text-sm bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors';
+  'w-full min-h-[44px] sm:min-h-[42px] px-3 py-2 border border-border-strong rounded-xl text-sm bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors';
 
 function readUnproducedDraft(): { values: UnproducedPlayFormData; restored: boolean } {
   const parsed = readStoredDraft<UnproducedPlayFormData>(UNPRODUCED_DRAFT_KEY);
@@ -117,6 +135,7 @@ export default function UnproducedPlaySubmitForm({
   const [errorFocusTrigger, setErrorFocusTrigger] = useState(0);
   const [sampleFile, setSampleFile] = useState<File | null>(null);
   const [sampleFileError, setSampleFileError] = useState<string | null>(null);
+  const [publishedResult, setPublishedResult] = useState<PublishedResultState | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const skipNextSaveRef = useRef(false);
 
@@ -166,6 +185,7 @@ export default function UnproducedPlaySubmitForm({
   const castUnknown = useWatch({ control, name: 'cast_unknown' });
   const castAgeGroups = useWatch({ control, name: 'cast_age_groups' }) || [];
   const synopsisValue = useWatch({ control, name: 'synopsis' }) || '';
+  const allowContactRequests = useWatch({ control, name: 'allow_contact_requests' }) ?? true;
   const allFormValues = useWatch({ control });
 
   const dup = useDuplicateDetection(watchedTitle);
@@ -221,8 +241,7 @@ export default function UnproducedPlaySubmitForm({
     }
   }, [methods, sourceLanguage, translatorLatinLookup.latinJoined, setValue]);
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const picked = e.target.files?.[0] || null;
+  const validateAndSelectFile = async (picked: File | null) => {
     setSampleFileError(null);
     if (!picked) {
       setSampleFile(null);
@@ -236,6 +255,11 @@ export default function UnproducedPlaySubmitForm({
       return;
     }
     setSampleFile(picked);
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files?.[0] || null;
+    await validateAndSelectFile(picked);
   };
 
   const clearSelectedFile = () => {
@@ -265,11 +289,19 @@ export default function UnproducedPlaySubmitForm({
   const errorSummaryItems = extractFormErrorItems(errors, UNPRODUCED_ERROR_ID_MAP);
   const synopsisTrimmedLength = synopsisValue.trim().length;
   const synopsisReady = synopsisTrimmedLength >= MIN_UNPRODUCED_SYNOPSIS_LENGTH;
+  const identityReady = Boolean(
+    watchedTitle?.trim() &&
+      playwrightFa?.trim() &&
+      (sourceLanguage === 'fa' || translatorFa?.trim())
+  );
 
   const onSubmit = async (formData: UnproducedPlayFormData) => {
     if (submitting) return;
     setSubmitting(true);
     let uploadedSamplePath: string | null = null;
+    const submittedTitle = formData.title_fa.trim();
+    const submittedAllowContact = formData.allow_contact_requests ?? true;
+
     try {
       if (canPublishDirect) {
         if (sampleFile && user?.id) {
@@ -282,10 +314,24 @@ export default function UnproducedPlaySubmitForm({
         } else {
           toast.success('نمایشنامهٔ اجرانشده با برچسب «تأییدنشده» در ویترین منتشر شد.');
         }
+        setPublishedResult({
+          titleFa: submittedTitle,
+          mode: 'direct',
+          editionId: res.edition_id,
+          isVerified: Boolean(res.is_verified),
+          hasSamplePdf: Boolean(uploadedSamplePath),
+          allowContactRequests: submittedAllowContact,
+        });
       } else {
         await queueUnproducedPlay(formData, user);
         invalidateModerationQueries(queryClient);
         toast.success('پیشنهاد نمایشنامهٔ اجرانشده برای بررسی ویراستاران ثبت شد.');
+        setPublishedResult({
+          titleFa: submittedTitle,
+          mode: 'queued',
+          hasSamplePdf: false,
+          allowContactRequests: false,
+        });
       }
 
       resetEntireForm();
@@ -312,6 +358,78 @@ export default function UnproducedPlaySubmitForm({
         }}
         className="space-y-6"
       >
+        {publishedResult && (
+          <section
+            role="status"
+            aria-live="polite"
+            className="p-4 sm:p-5 rounded-xl border border-success/35 dark:border-success/50 bg-success-soft/70 dark:bg-success-soft/90 space-y-3"
+          >
+            <div className="flex items-start gap-2.5">
+              <CheckCircle2 className="w-5 h-5 text-success shrink-0 mt-0.5" strokeWidth={2} aria-hidden="true" />
+              <div className="min-w-0 space-y-1">
+                <h2 className="text-sm sm:text-base font-bold text-ink">
+                  {publishedResult.mode === 'direct'
+                    ? `«${publishedResult.titleFa}» در ویترین آثار اجرانشده منتشر شد`
+                    : `پیشنهاد «${publishedResult.titleFa}» برای بررسی ثبت شد`}
+                </h2>
+                <p className="text-xs text-ink-muted leading-relaxed">
+                  {publishedResult.mode === 'direct' ? (
+                    <>
+                      {publishedResult.isVerified
+                        ? 'اثر با وضعیت تأییدشده در کاتالوگ قابل جست‌وجو است.'
+                        : 'اثر بلافاصله با برچسب «تأییدنشده» در ویترین نمایش داده می‌شود و تا پیش از تأیید نهایی می‌توانید مشخصات یا فایل نمونهٔ آن را ویرایش کنید.'}
+                      {publishedResult.hasSamplePdf ? ' فایل نمونهٔ PDF پیوست شد.' : ''}
+                      {publishedResult.allowContactRequests
+                        ? ' درخواست‌های مطالعهٔ متن و مجوز اجرا در بخش «درخواست‌های تماس و امانت» حساب شما نمایش داده می‌شوند.'
+                        : ''}
+                    </>
+                  ) : (
+                    'پس از بررسی و تأیید ویراستاران، نمایشنامه در ویترین آثار اجرانشده منتشر خواهد شد.'
+                  )}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              {publishedResult.editionId && (
+                <Link
+                  to={`/play/${publishedResult.editionId}`}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold transition-colors"
+                >
+                  <span>مشاهدهٔ صفحهٔ نمایشنامه</span>
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                </Link>
+              )}
+              {publishedResult.mode === 'direct' && (
+                <>
+                  <Link
+                    to="/account?tab=contributions"
+                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-lg border border-border-strong bg-surface dark:bg-elevated hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors"
+                  >
+                    <FileText className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <span>مدیریت و ویرایش اثر</span>
+                  </Link>
+                  <Link
+                    to="/account?tab=profile"
+                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-lg border border-border-strong bg-surface dark:bg-elevated hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors"
+                  >
+                    <UserCheck className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <span>اتصال به صفحهٔ نویسنده</span>
+                  </Link>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={() => setPublishedResult(null)}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-semibold text-ink-muted hover:text-ink hover:bg-surface/70 dark:hover:bg-elevated/70 transition-colors cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>ثبت نمایشنامهٔ دیگر</span>
+              </button>
+            </div>
+          </section>
+        )}
+
         <FormErrorSummary items={errorSummaryItems} focusTrigger={errorFocusTrigger} />
 
         {draftRestored && (
@@ -324,6 +442,63 @@ export default function UnproducedPlaySubmitForm({
           canPublishDirect={canPublishDirect}
           hasUser={Boolean(user)}
         />
+
+        {/* Compact Editorial Readiness Strip (zero pills, hairline borders) */}
+        <div
+          aria-label="وضعیت آمادگی انتشار نمایشنامه"
+          className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3 rounded-xl border border-border bg-subtle/50 dark:bg-canvas/60 text-xs"
+        >
+          <div className="flex items-start sm:items-center gap-1.5 min-w-0">
+            {identityReady ? (
+              <CheckCircle2 className="w-3.5 h-3.5 text-success shrink-0 mt-0.5 sm:mt-0" strokeWidth={2} aria-hidden="true" />
+            ) : (
+              <Circle className="w-3.5 h-3.5 text-ink-muted/70 shrink-0 mt-0.5 sm:mt-0" strokeWidth={1.75} aria-hidden="true" />
+            )}
+            <span className={identityReady ? 'font-semibold text-ink leading-snug' : 'text-ink-muted leading-snug'}>
+              عنوان و نویسنده
+            </span>
+          </div>
+          <div className="flex items-start sm:items-center gap-1.5 min-w-0">
+            {synopsisReady ? (
+              <CheckCircle2 className="w-3.5 h-3.5 text-success shrink-0 mt-0.5 sm:mt-0" strokeWidth={2} aria-hidden="true" />
+            ) : (
+              <Circle className="w-3.5 h-3.5 text-ink-muted/70 shrink-0 mt-0.5 sm:mt-0" strokeWidth={1.75} aria-hidden="true" />
+            )}
+            <span className={synopsisReady ? 'font-semibold text-ink leading-snug' : 'text-ink-muted leading-snug'}>
+              خلاصهٔ ۴۰+ کاراکتر
+            </span>
+          </div>
+          <div className="flex items-start sm:items-center gap-1.5 min-w-0">
+            {sampleFile ? (
+              <CheckCircle2 className="w-3.5 h-3.5 text-success shrink-0 mt-0.5 sm:mt-0" strokeWidth={2} aria-hidden="true" />
+            ) : (
+              <Circle className="w-3.5 h-3.5 text-ink-muted/70 shrink-0 mt-0.5 sm:mt-0" strokeWidth={1.75} aria-hidden="true" />
+            )}
+            <span className={sampleFile ? 'font-semibold text-ink leading-snug' : 'text-ink-muted leading-snug'}>
+              {sampleFile ? 'PDF نمونه پیوست شد' : 'نمونهٔ PDF (اختیاری)'}
+            </span>
+          </div>
+          <div className="flex items-start sm:items-center gap-1.5 min-w-0">
+            {canPublishDirect && allowContactRequests ? (
+              <CheckCircle2 className="w-3.5 h-3.5 text-success shrink-0 mt-0.5 sm:mt-0" strokeWidth={2} aria-hidden="true" />
+            ) : (
+              <Circle className="w-3.5 h-3.5 text-ink-muted/70 shrink-0 mt-0.5 sm:mt-0" strokeWidth={1.75} aria-hidden="true" />
+            )}
+            <span
+              className={
+                canPublishDirect && allowContactRequests
+                  ? 'font-semibold text-ink leading-snug'
+                  : 'text-ink-muted leading-snug'
+              }
+            >
+              {canPublishDirect
+                ? allowContactRequests
+                  ? 'پیام امن فعال'
+                  : 'پیام امن غیرفعال'
+                : 'نیازمند ورود برای پیام امن'}
+            </span>
+          </div>
+        </div>
 
         <PlaySubmitIdentitySection
           idPrefix="unproduced"
@@ -349,6 +524,7 @@ export default function UnproducedPlaySubmitForm({
           sampleFile={sampleFile}
           sampleFileError={sampleFileError}
           onFileChange={handleFileChange}
+          onFileDrop={validateAndSelectFile}
           onClearSelectedFile={clearSelectedFile}
         />
 
@@ -389,7 +565,7 @@ export default function UnproducedPlaySubmitForm({
                       type="button"
                       aria-pressed={active}
                       onClick={() => toggleAgeGroup(opt.value)}
-                      className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                      className={`min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
                         active
                           ? 'bg-accent text-accent-fg border-accent'
                           : 'bg-surface text-ink-muted border-border-strong hover:text-ink hover:border-accent/50'
@@ -407,8 +583,8 @@ export default function UnproducedPlaySubmitForm({
         </section>
 
         {canPublishDirect && (
-          <section className="p-4 rounded-xl border border-border bg-subtle/40">
-            <label className="flex items-start gap-3 cursor-pointer">
+          <section className="p-4 rounded-xl border border-border bg-subtle/50 dark:bg-canvas/60">
+            <label className="flex items-start gap-3 min-h-[44px] cursor-pointer">
               <input
                 type="checkbox"
                 {...register('allow_contact_requests')}
@@ -429,11 +605,11 @@ export default function UnproducedPlaySubmitForm({
 
         {!user && <PlaySubmitGuestAttribution idPrefix="unproduced" />}
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-border">
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 pt-4 border-t border-border">
           <button
             type="button"
             onClick={() => resetEntireForm('فرم پاک شد.')}
-            className="min-h-[44px] px-4 py-2.5 bg-surface hover:bg-subtle border border-border-strong text-ink-muted hover:text-ink rounded-xl text-sm font-semibold transition-colors cursor-pointer"
+            className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 bg-surface hover:bg-subtle border border-border-strong text-ink-muted hover:text-ink rounded-xl text-sm font-semibold transition-colors cursor-pointer"
           >
             پاک کردن فرم
           </button>
@@ -441,7 +617,7 @@ export default function UnproducedPlaySubmitForm({
           <button
             type="submit"
             disabled={submitting}
-            className="min-h-[44px] px-7 py-2.5 bg-accent text-accent-fg rounded-xl text-sm font-bold hover:bg-accent-hover disabled:opacity-50 transition-colors cursor-pointer disabled:cursor-not-allowed"
+            className="w-full sm:w-auto min-h-[46px] sm:min-h-[44px] px-7 py-2.5 bg-accent text-accent-fg rounded-xl text-sm font-bold hover:bg-accent-hover disabled:opacity-50 transition-colors cursor-pointer disabled:cursor-not-allowed"
           >
             {submitting
               ? 'در حال ثبت…'

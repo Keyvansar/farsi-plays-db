@@ -50,7 +50,7 @@ export default function SubmitKindTabs({ value, onChange }: SubmitKindTabsProps)
 
   return (
     <div
-      className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-1 bg-subtle rounded-xl border border-border mb-6"
+      className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 p-1 bg-subtle dark:bg-canvas/75 rounded-xl border border-border mb-6"
       role="tablist"
       aria-label="نوع ثبت اثر"
     >
@@ -71,12 +71,14 @@ export default function SubmitKindTabs({ value, onChange }: SubmitKindTabsProps)
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(tab.key)}
             onKeyDown={handleKeyDown}
-            className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 px-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
-              selected ? 'bg-surface text-accent shadow-sm' : 'text-ink-muted hover:text-ink'
+            className={`min-h-[44px] inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer text-center leading-snug ${
+              selected
+                ? 'bg-surface dark:bg-elevated text-accent shadow-sm'
+                : 'text-ink-muted hover:text-ink'
             }`}
           >
             <Icon className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            <span>{tab.label}</span>
+            <span className="truncate">{tab.label}</span>
           </button>
         );
       })}

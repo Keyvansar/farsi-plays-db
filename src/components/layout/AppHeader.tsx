@@ -138,7 +138,7 @@ export default function AppHeader({
           {/* Brand */}
           <Link
             to="/"
-            className="inline-flex items-center min-h-[40px] py-1.5 text-ink hover:text-accent transition-colors duration-150 shrink-0 min-w-0"
+            className="inline-flex items-center min-h-[44px] sm:min-h-[40px] py-1.5 text-ink hover:text-accent transition-colors duration-150 min-w-0"
           >
             <span className="font-bold text-sm sm:text-base tracking-normal truncate sm:hidden lg:inline xl:hidden">
               نمایشنامه‌های فارسی
@@ -151,14 +151,14 @@ export default function AppHeader({
           <DesktopNavigation pathname={location.pathname} isHomePage={isHomePage} />
 
           {/* End Utilities: Search (hidden on /) -> Library -> Theme -> Profile/Login -> Hamburger (<lg) */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             {!isHomePage && (
               <button
                 type="button"
                 onClick={handleTopBarSearchClick}
                 aria-label="جست‌وجوی سریع"
                 title="جست‌وجوی سریع ( / )"
-                className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-border bg-surface text-ink-muted hover:text-accent hover:border-border-strong transition-colors duration-150 cursor-pointer shrink-0"
+                className="w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-lg border border-border bg-surface text-ink-muted hover:text-accent hover:border-border-strong transition-colors duration-150 cursor-pointer shrink-0"
               >
                 <Search className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
               </button>
@@ -187,7 +187,7 @@ export default function AppHeader({
               onClick={onToggleTheme}
               aria-label={theme === 'dark' ? 'تغییر به حالت روشن' : 'تغییر به حالت تاریک'}
               title={theme === 'dark' ? 'حالت روشن' : 'حالت تاریک'}
-              className={`w-9 h-9 inline-flex items-center justify-center rounded-lg transition-colors duration-150 cursor-pointer shrink-0 ${
+              className={`w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-lg transition-colors duration-150 cursor-pointer shrink-0 ${
                 isHomePage
                   ? 'border border-transparent text-ink-muted hover:text-ink hover:bg-subtle/70'
                   : 'border border-border bg-surface text-ink-muted hover:text-ink hover:border-border-strong'
@@ -240,7 +240,7 @@ export default function AppHeader({
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav-drawer"
               aria-label={mobileMenuOpen ? 'بستن منو' : 'باز کردن منو'}
-              className="lg:hidden w-9 h-9 inline-flex items-center justify-center rounded-lg border border-border bg-surface text-ink hover:border-border-strong active:scale-95 transition-[transform,color,border-color] duration-150 touch-manipulation cursor-pointer"
+              className="lg:hidden w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-lg border border-border bg-surface text-ink hover:border-border-strong active:scale-95 transition-[transform,color,border-color] duration-150 touch-manipulation cursor-pointer"
             >
               <span className="relative w-5 h-5 inline-flex items-center justify-center" aria-hidden="true">
                 <Menu
