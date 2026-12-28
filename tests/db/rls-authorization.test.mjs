@@ -2367,7 +2367,7 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
       const ageGroupRows = await runJsonSearch(
         guest,
         'search_editions_json',
-        { search_term: m17, cast_age_groups: ['young_adult'] },
+        { search_term: m17, age_groups: ['young_adult'] },
         'Age-group filter narrows to young_adult edMono',
       );
       assert.deepEqual(ageGroupRows.map((r) => r.edition_id), [edMono.id]);

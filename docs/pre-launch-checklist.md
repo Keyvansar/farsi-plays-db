@@ -56,7 +56,7 @@ This checklist tracks all remote/operator-only controls that cannot be executed 
 ## 4. P2 — Backup Restoration Drill & Search Performance Verification
 - [ ] Executed `docs/backup-restore-drill-runbook.md` against an isolated scratch database (covering `public`, `auth`, and `script-samples` Storage objects; both `sync-script-samples-backup.mjs --restore` and `verify-backup-restore.mjs` fail closed against production `fznjnpbomymaufuskeyt`).
 - [ ] Ran `node scripts/verify-backup-restore.mjs --min-editions 2000 --require-rls-proof` against the restored scratch DB and logged the RTO & result in the runbook table.
-- [ ] Ran `DATABASE_URL="postgresql://..." node scripts/benchmark-search-rpcs.mjs --runs 3 --max-ms 500` on the restored catalog to record `EXPLAIN (ANALYZE, BUFFERS)` plans, GIN trigram index hits, index disk footprint, and rolled-back write overhead.
+- [ ] Ran `DATABASE_URL="postgresql://..." node scripts/benchmark-search-rpcs.mjs --runs 3 --max-median-ms 250 --max-ms 500` on the restored catalog to verify end-to-end `EXPLAIN (ANALYZE, BUFFERS)` latencies (median + max), nested RPC `auto_explain` GIN trigram index usage, direct index probes, index disk footprint, and rolled-back write overhead.
 
 ---
 

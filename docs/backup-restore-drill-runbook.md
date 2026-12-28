@@ -132,11 +132,11 @@ SUPABASE_SERVICE_ROLE_KEY="<local-service-role-key>" \
 node --test tests/db/rls-authorization.test.mjs
 ```
 
-Capture `EXPLAIN (ANALYZE, BUFFERS)` query plans, GIN trigram index usage, index disk footprint, and rolled-back write-overhead metrics on the restored scratch catalog:
+Capture `EXPLAIN (ANALYZE, BUFFERS)` query plans, nested RPC `auto_explain` GIN trigram index usage, direct index probes, index disk footprint, and rolled-back write-overhead metrics on the restored scratch catalog:
 
 ```bash
 DATABASE_URL="${SCRATCH_DB_URL}" \
-node scripts/benchmark-search-rpcs.mjs --runs 3 --max-ms 500
+node scripts/benchmark-search-rpcs.mjs --runs 3 --max-median-ms 250 --max-ms 500
 ```
 
 ---
