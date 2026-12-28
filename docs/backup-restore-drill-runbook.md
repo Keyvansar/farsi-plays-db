@@ -95,8 +95,13 @@ psql "${SCRATCH_DB_URL}" -v ON_ERROR_STOP=1 -c "SET session_replication_role = '
 psql "${SCRATCH_DB_URL}" -v ON_ERROR_STOP=1 -c "SET session_replication_role = 'replica';" -f "${DRILL_DIR}/public-data.sql"
 psql "${SCRATCH_DB_URL}" -v ON_ERROR_STOP=1 -c "ANALYZE;"
 
-# 3c. Restore Storage PDF binaries via Storage API (recreates `storage.objects`
-# metadata cleanly and verifies SHA-256 checksums before upload AND after download)
+# 3c. Restore Storage PDF binaries via Storage API (run AFTER Step 3b so the
+# utility can cross-check every restored `farsi_editions.script_sample_path`
+# against `storage-manifest.json` before uploading).
+# Destination safety (fail-closed): production (`fznjnpbomymaufuskeyt`) is
+# unconditionally blocked. `localhost`/`127.0.0.1` is permitted by default;
+# for a dedicated staging project, pass `--allow-target-ref <staging-ref>` or
+# `RESTORE_ALLOWED_PROJECT_REFS=<staging-ref>`.
 RESTORE_TARGET_URL="http://127.0.0.1:54321" \
 RESTORE_TARGET_SERVICE_ROLE_KEY="<local-service-role-key>" \
 node scripts/sync-script-samples-backup.mjs --restore --in-dir "${DRILL_DIR}/storage"
@@ -125,6 +130,13 @@ SUPABASE_URL="http://127.0.0.1:54321" \
 SUPABASE_ANON_KEY="<local-anon-key>" \
 SUPABASE_SERVICE_ROLE_KEY="<local-service-role-key>" \
 node --test tests/db/rls-authorization.test.mjs
+```
+
+Capture `EXPLAIN (ANALYZE, BUFFERS)` query plans, GIN trigram index usage, index disk footprint, and rolled-back write-overhead metrics on the restored scratch catalog:
+
+```bash
+DATABASE_URL="${SCRATCH_DB_URL}" \
+node scripts/benchmark-search-rpcs.mjs --runs 3 --max-ms 500
 ```
 
 ---

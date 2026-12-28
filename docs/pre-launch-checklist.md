@@ -49,13 +49,14 @@ This checklist tracks all remote/operator-only controls that cannot be executed 
   - Enable **Require review from Code Owners**.
   - Enable **Dismiss stale pull request approvals when new commits are pushed**.
   - Require passing CI status checks (`lint-and-build`, `edge-functions`, `db-authorization`, `secret-scan`).
-  - **Reduce bypass actors**: remove unnecessary `always-bypass` actors and scope any automation bypass strictly to deploy workflows.
+  - **Reduce bypass actors**: remove unnecessary `always-bypass` actors and confirm any `DeployKey` or automation bypass cannot bypass PR/review protections on `main` unintentionally.
 
 ---
 
-## 4. P2 — Backup Restoration Drill (Public DB, Auth & Storage)
-- [ ] Executed `docs/backup-restore-drill-runbook.md` against an isolated scratch database (covering `public`, `auth`, and `script-samples` Storage objects).
+## 4. P2 — Backup Restoration Drill & Search Performance Verification
+- [ ] Executed `docs/backup-restore-drill-runbook.md` against an isolated scratch database (covering `public`, `auth`, and `script-samples` Storage objects; both `sync-script-samples-backup.mjs --restore` and `verify-backup-restore.mjs` fail closed against production `fznjnpbomymaufuskeyt`).
 - [ ] Ran `node scripts/verify-backup-restore.mjs --min-editions 2000 --require-rls-proof` against the restored scratch DB and logged the RTO & result in the runbook table.
+- [ ] Ran `DATABASE_URL="postgresql://..." node scripts/benchmark-search-rpcs.mjs --runs 3 --max-ms 500` on the restored catalog to record `EXPLAIN (ANALYZE, BUFFERS)` plans, GIN trigram index hits, index disk footprint, and rolled-back write overhead.
 
 ---
 

@@ -271,13 +271,31 @@ describe('verify-backup-restore.mjs', () => {
     expect(report.failures.join(' ')).toContain('RESTORE_TARGET_SERVICE_ROLE_KEY');
   });
 
-  it('parses CLI flags cleanly and rejects invalid --min-editions', () => {
-    expect(parseCliArgs(['--min-editions', '1500', '--require-rls-proof', '--json'])).toEqual({
+  it('parses CLI flags cleanly, rejects invalid --min-editions, and blocks production targets', async () => {
+    expect(
+      parseCliArgs([
+        '--min-editions',
+        '1500',
+        '--require-rls-proof',
+        '--allow-target-ref',
+        'stagingproj123',
+        '--json',
+      ]),
+    ).toEqual({
       help: false,
       minEditions: 1500,
       requireRlsProof: true,
       jsonOnly: true,
+      allowedProjectRefs: ['stagingproj123'],
     });
     expect(() => parseCliArgs(['--min-editions', '-5'])).toThrow(/non-negative/);
+
+    const { anonClient, adminClient } = createMockClients();
+    await expect(
+      verifyRestoredDatabase(anonClient, {
+        adminClient,
+        targetUrl: 'https://fznjnpbomymaufuskeyt.supabase.co',
+      }),
+    ).rejects.toThrow(/live production project/i);
   });
 });

@@ -29,6 +29,10 @@
 import { createClient } from '@supabase/supabase-js';
 import crypto from 'node:crypto';
 import { pathToFileURL } from 'node:url';
+import {
+  assertSafeRestoreTargetUrl,
+  parseAllowedProjectRefs,
+} from './lib/restoreTargetGuard.mjs';
 
 export const CORE_TABLES = [
   'works',
@@ -68,6 +72,7 @@ export function parseCliArgs(argv) {
   let minEditions = 1;
   let jsonOnly = false;
   let requireRlsProof = false;
+  const allowedProjectRefs = [];
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--json') {
@@ -80,13 +85,19 @@ export function parseCliArgs(argv) {
         throw new Error('--min-editions must be a non-negative integer');
       }
       minEditions = Math.floor(val);
+    } else if (arg === '--allow-target-ref') {
+      const ref = argv[++i] || '';
+      if (!ref || ref.startsWith('--')) {
+        throw new Error('Missing value for --allow-target-ref');
+      }
+      allowedProjectRefs.push(ref);
     } else if (arg === '--help' || arg === '-h') {
-      return { help: true, minEditions, jsonOnly, requireRlsProof };
+      return { help: true, minEditions, jsonOnly, requireRlsProof, allowedProjectRefs };
     } else {
       throw new Error(`Unknown flag: ${arg}`);
     }
   }
-  return { help: false, minEditions, jsonOnly, requireRlsProof };
+  return { help: false, minEditions, jsonOnly, requireRlsProof, allowedProjectRefs };
 }
 
 async function queryPrivilegedCount(adminClient, table) {
@@ -107,6 +118,14 @@ export async function verifyRestoredDatabase(anonClient, options = {}) {
   const minEditions = options.minEditions ?? 1;
   const adminClient = options.adminClient ?? null;
   const requireRlsProof = Boolean(options.requireRlsProof);
+  const resolvedTargetUrl = String(
+    options.targetUrl || adminClient?.supabaseUrl || anonClient?.supabaseUrl || '',
+  ).trim();
+  if (resolvedTargetUrl) {
+    assertSafeRestoreTargetUrl(resolvedTargetUrl, {
+      allowedProjectRefs: options.allowedProjectRefs || [],
+    });
+  }
   const startedAt = Date.now();
   const tableCounts = {};
   const failures = [];
@@ -449,7 +468,7 @@ async function main() {
   const opts = parseCliArgs(process.argv.slice(2));
   if (opts.help) {
     console.log(
-      'Usage: RESTORE_TARGET_URL=... RESTORE_TARGET_ANON_KEY=... [RESTORE_TARGET_SERVICE_ROLE_KEY=...] node scripts/verify-backup-restore.mjs [--min-editions N] [--require-rls-proof] [--json]',
+      'Usage: RESTORE_TARGET_URL=... RESTORE_TARGET_ANON_KEY=... [RESTORE_TARGET_SERVICE_ROLE_KEY=...] node scripts/verify-backup-restore.mjs [--min-editions N] [--require-rls-proof] [--allow-target-ref <ref>] [--json]',
     );
     return;
   }
@@ -464,6 +483,12 @@ async function main() {
     process.exit(2);
   }
 
+  const allowedProjectRefs = parseAllowedProjectRefs([
+    ...parseAllowedProjectRefs(process.env.RESTORE_ALLOWED_PROJECT_REFS || ''),
+    ...opts.allowedProjectRefs,
+  ]);
+  assertSafeRestoreTargetUrl(targetUrl, { allowedProjectRefs });
+
   const anonClient = createClient(targetUrl, anonKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
@@ -477,6 +502,8 @@ async function main() {
     minEditions: opts.minEditions,
     adminClient,
     requireRlsProof: opts.requireRlsProof,
+    targetUrl,
+    allowedProjectRefs,
   });
   if (opts.jsonOnly) {
     console.log(JSON.stringify(report, null, 2));

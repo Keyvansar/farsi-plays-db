@@ -1533,6 +1533,7 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
     const marker = 'آزمون‌جستجوی‌هفده';
     let workAId = null;
     let workStagedId = null;
+    let workNormId = null;
     const createdBookIds = [];
 
     try {
@@ -2063,7 +2064,359 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
           );
         }
       }
+
+      // 17e. Independent expected-result regression matrix (scopes, Persian normalization,
+      //      compact matching, publisher/ISBN, year/cast/gender/duration/age filters,
+      //      hidden records & pagination boundaries) — verifies exact expected IDs rather
+      //      than relying only on legacy-wrapper equality.
+      const m17 = 'ماتریس‌هفده';
+      const { data: workNorm, error: workNormErr } = await adminClient
+        .from('works')
+        .insert({
+          original_title: `گفت‌وگو در خانه‌ی آینه ${m17}`,
+          title_en: 'Mirror Dialogue MatrixSeventeen',
+          source_language: 'de',
+          playwright_fa: [`بِرتولت برشت ${m17}`],
+          playwright_latin: ['Bertolt Brecht MatrixSeventeen'],
+          playwright_aliases: [`نام‌مستعار نویسنده ${m17}`],
+          alternative_titles: [`عنوان جایگزین کتابخانه ${m17}`],
+          written_year: 1941,
+          written_year_calendar: 'gregorian',
+        })
+        .select('id')
+        .single();
+      assert.equal(workNormErr, null, `Failed seeding workNorm: ${workNormErr?.message}`);
+      workNormId = workNorm.id;
+
+      const { data: bookNorm, error: bookNormErr } = await adminClient
+        .from('books')
+        .insert({
+          title_fa: `کتاب خانه‌ی شیشه‌ای ${m17}`,
+          publisher: `انتشارات نیلوفر ${m17}`,
+          isbn: '978-600-9917-017-9',
+          publication_year_solar: 1397,
+          total_page_count: 164,
+          is_collection: false,
+          publication_status: 'published',
+        })
+        .select('id')
+        .single();
+      assert.equal(bookNormErr, null, `Failed seeding bookNorm: ${bookNormErr?.message}`);
+      createdBookIds.push(bookNorm.id);
+
+      const { data: edNorm, error: edNormErr } = await adminClient
+        .from('farsi_editions')
+        .insert({
+          work_id: workNorm.id,
+          book_id: bookNorm.id,
+          title_fa: `گفت‌وگوی آینه ${m17}`,
+          translator_fa: [`مترجم یکتای ${m17}`],
+          translator_latin: ['Unique Translator MatrixSeventeen'],
+          publisher: `انتشارات نیلوفر ${m17}`,
+          publication_status: 'published',
+          publication_year_solar: 1397,
+          page_count: 164,
+          synopsis: `خلاصه‌ای درباره سرگذشت تئاتر معاصر در ${m17}`,
+          cast_women: 2,
+          cast_men: 1,
+          cast_nonspecific: 1,
+          cast_total: 4,
+          duration_minutes: 75,
+          cast_age_groups: ['adult'],
+          is_verified: true,
+          is_auto_hidden: false,
+          submitted_by: owner.userId,
+        })
+        .select('id')
+        .single();
+      assert.equal(edNormErr, null, `Failed seeding edNorm: ${edNormErr?.message}`);
+
+      const { data: edMono, error: edMonoErr } = await adminClient
+        .from('farsi_editions')
+        .insert({
+          work_id: workNorm.id,
+          title_fa: `تک‌گویی کوتاه ${m17}`,
+          translator_fa: [`مترجم دوم ${m17}`],
+          publisher: `نشر قطره ${m17}`,
+          publication_status: 'published',
+          publication_year_solar: 1402,
+          page_count: 48,
+          cast_women: 1,
+          cast_men: 0,
+          cast_nonspecific: 0,
+          cast_total: 1,
+          duration_minutes: 35,
+          cast_age_groups: ['young_adult'],
+          is_verified: true,
+          is_auto_hidden: false,
+          submitted_by: owner.userId,
+        })
+        .select('id, book_id')
+        .single();
+      assert.equal(edMonoErr, null, `Failed seeding edMono: ${edMonoErr?.message}`);
+      if (edMono.book_id) createdBookIds.push(edMono.book_id);
+
+      const { data: edHiddenNorm, error: edHiddenNormErr } = await adminClient
+        .from('farsi_editions')
+        .insert({
+          work_id: workNorm.id,
+          title_fa: `چاپ مخفی ${m17}`,
+          publisher: `نشر قطره ${m17}`,
+          publication_status: 'published',
+          publication_year_solar: 1401,
+          cast_total: 2,
+          is_verified: false,
+          is_auto_hidden: true,
+          submitted_by: owner.userId,
+        })
+        .select('id, book_id')
+        .single();
+      assert.equal(edHiddenNormErr, null, `Failed seeding edHiddenNorm: ${edHiddenNormErr?.message}`);
+      if (edHiddenNorm.book_id) createdBookIds.push(edHiddenNorm.book_id);
+
+      const runJsonSearch = async (client, fnName, filters, label) => {
+        const { data, error } = await client.rpc(fnName, { p_filters: filters });
+        assert.equal(error, null, `${label}: ${fnName} failed: ${error?.message}`);
+        return data || [];
+      };
+
+      // Scope isolation: synopsis token matches synopsis & all, NOT title
+      const synMatch = await runJsonSearch(
+        guest,
+        'search_editions_json',
+        { search_term: `سرگذشت تئاتر معاصر در ${m17}`, search_scope: 'synopsis' },
+        'Scope synopsis positive',
+      );
+      assert.deepEqual(synMatch.map((r) => r.edition_id), [edNorm.id]);
+      const synWrongScope = await runJsonSearch(
+        guest,
+        'search_editions_json',
+        { search_term: `سرگذشت تئاتر معاصر در ${m17}`, search_scope: 'title' },
+        'Scope synopsis excluded from title',
+      );
+      assert.deepEqual(synWrongScope, []);
+
+      // Translator scope: both Farsi and Latin translator names match translator scope, NOT author scope
+      const trFaRows = await runJsonSearch(
+        guest,
+        'search_editions_json',
+        { search_term: `مترجم یکتای ${m17}`, search_scope: 'translator' },
+        'Scope translator Farsi',
+      );
+      assert.deepEqual(trFaRows.map((r) => r.edition_id), [edNorm.id]);
+      const trLatRows = await runJsonSearch(
+        guest,
+        'search_editions_json',
+        { search_term: 'Unique Translator MatrixSeventeen', search_scope: 'translator' },
+        'Scope translator Latin',
+      );
+      assert.deepEqual(trLatRows.map((r) => r.edition_id), [edNorm.id]);
+      const trWrongScope = await runJsonSearch(
+        guest,
+        'search_editions_json',
+        { search_term: 'Unique Translator MatrixSeventeen', search_scope: 'author' },
+        'Translator Latin excluded from author scope',
+      );
+      assert.deepEqual(trWrongScope, []);
+
+      // Author scope: Arabic ي/ك + stripped diacritics, Latin author, and playwright_aliases
+      const authorNormRows = await runJsonSearch(
+        guest,
+        'search_editions_json',
+        { search_term: 'برتولت برشت ماتريس هفده', search_scope: 'author' },
+        'Author Arabic yeh + stripped diacritic + ZWNJ tolerance',
+      );
+      assert.deepEqual(authorNormRows.map((r) => r.edition_id).sort(), [edNorm.id, edMono.id].sort());
+      const authorLatRows = await runJsonSearch(
+        guest,
+        'search_editions_json',
+        { search_term: 'Bertolt Brecht MatrixSeventeen', search_scope: 'author' },
+        'Author Latin match',
+      );
+      assert.deepEqual(authorLatRows.map((r) => r.edition_id).sort(), [edNorm.id, edMono.id].sort());
+      const authorAliasRows = await runJsonSearch(
+        guest,
+        'search_editions_json',
+        { search_term: `نام مستعار نویسنده ${m17}`, search_scope: 'author' },
+        'Author alias + ZWNJ tolerance',
+      );
+      assert.deepEqual(authorAliasRows.map((r) => r.edition_id).sort(), [edNorm.id, edMono.id].sort());
+
+      // Persian orthographic normalization + compact matching (no spaces, Arabic ك/ي, no ZWNJ, no ezafe, alef ا vs آ)
+      const normTitleRows = await runJsonSearch(
+        guest,
+        'search_editions_json',
+        { search_term: 'گفتوگو در خانه اينه ماتريسهفده', search_scope: 'title' },
+        'Original title orthographic & compact match',
+      );
+      assert.deepEqual(normTitleRows.map((r) => r.edition_id).sort(), [edNorm.id, edMono.id].sort());
+      const compactBookTitleRows = await runJsonSearch(
+        guest,
+        'search_editions_json',
+        { search_term: 'كتابخانه شيشه اي ماتريس هفده', search_scope: 'title' },
+        'Compact book title match across space + ezafe + Arabic kaf/yeh',
+      );
+      assert.deepEqual(compactBookTitleRows.map((r) => r.edition_id), [edNorm.id]);
+      const altTitleRows = await runJsonSearch(
+        guest,
+        'search_editions_json',
+        { search_term: `عنوان جایگزین کتابخانه ${m17}`, search_scope: 'title' },
+        'Alternative title match in title scope',
+      );
+      assert.deepEqual(altTitleRows.map((r) => r.edition_id).sort(), [edNorm.id, edMono.id].sort());
+      const enTitleRows = await runJsonSearch(
+        guest,
+        'search_editions_json',
+        { search_term: 'Mirror Dialogue MatrixSeventeen', search_scope: 'title' },
+        'English title match in title scope',
+      );
+      assert.deepEqual(enTitleRows.map((r) => r.edition_id).sort(), [edNorm.id, edMono.id].sort());
+
+      // Publisher normalization (searching "نشر نیلوفر ..." matches stored "انتشارات نیلوفر ...") + publishers array filter
+      const pubNormEdRows = await runJsonSearch(
+        guest,
+        'search_editions_json',
+        { search_term: `نشر نیلوفر ${m17}`, search_scope: 'publisher' },
+        'Publisher key normalization in editions',
+      );
+      assert.deepEqual(pubNormEdRows.map((r) => r.edition_id), [edNorm.id]);
+      const pubNormBookRows = await runJsonSearch(
+        guest,
+        'search_books_json',
+        { search_term: `نشر نیلوفر ${m17}`, search_scope: 'publisher' },
+        'Publisher key normalization in books',
+      );
+      assert.deepEqual(pubNormBookRows.map((b) => b.book_id), [bookNorm.id]);
+      const pubArrayFilterRows = await runJsonSearch(
+        guest,
+        'search_editions_json',
+        { search_term: m17, publishers: [`نشر نیلوفر ${m17}`] },
+        'Publishers array filter narrows to edNorm',
+      );
+      assert.deepEqual(pubArrayFilterRows.map((r) => r.edition_id), [edNorm.id]);
+
+      // ISBN search in search_books_json (all vs title isolation) + page_count bounds
+      const isbnBookRows = await runJsonSearch(
+        guest,
+        'search_books_json',
+        { search_term: '978-600-9917-017-9', search_scope: 'all' },
+        'Book ISBN match in all scope',
+      );
+      assert.deepEqual(isbnBookRows.map((b) => b.book_id), [bookNorm.id]);
+      const isbnWrongScope = await runJsonSearch(
+        guest,
+        'search_books_json',
+        { search_term: '978-600-9917-017-9', search_scope: 'title' },
+        'Book ISBN excluded from title scope',
+      );
+      assert.deepEqual(isbnWrongScope, []);
+      const bookPageRangeRows = await runJsonSearch(
+        guest,
+        'search_books_json',
+        { search_term: m17, page_count_min: 150, page_count_max: 200 },
+        'Book page_count_min/max filter',
+      );
+      assert.deepEqual(bookPageRangeRows.map((b) => b.book_id), [bookNorm.id]);
+
+      // Year filters: solar publication year + canonical written_year_ce (Gregorian & Solar calendars)
+      const pubYearMinRows = await runJsonSearch(
+        guest,
+        'search_editions_json',
+        { search_term: m17, year_min: 1400 },
+        'Publication year_min narrows to edMono (1402)',
+      );
+      assert.deepEqual(pubYearMinRows.map((r) => r.edition_id), [edMono.id]);
+      const writtenGregMatch = await runJsonSearch(
+        guest,
+        'search_editions_json',
+        { search_term: m17, written_year_min: 1940, written_year_max: 1945, written_year_calendar: 'gregorian' },
+        'Written year Gregorian range match (1941)',
+      );
+      assert.deepEqual(writtenGregMatch.map((r) => r.edition_id).sort(), [edNorm.id, edMono.id].sort());
+      const writtenGregMiss = await runJsonSearch(
+        guest,
+        'search_editions_json',
+        { search_term: m17, written_year_min: 1950, written_year_calendar: 'gregorian' },
+        'Written year Gregorian exclusion',
+      );
+      assert.deepEqual(writtenGregMiss, []);
+
+      // Cast gender breakdown, monologue_only, duration_min/max, and cast_age_groups
+      const castGenderRows = await runJsonSearch(
+        guest,
+        'search_editions_json',
+        { search_term: m17, cast_women_min: 2, cast_men_min: 1, cast_nonspecific_min: 1 },
+        'Cast gender breakdown filters',
+      );
+      assert.deepEqual(castGenderRows.map((r) => r.edition_id), [edNorm.id]);
+      const monoRows = await runJsonSearch(
+        guest,
+        'search_editions_json',
+        { search_term: m17, monologue_only: true },
+        'Monologue filter narrows to cast_total=1 edMono',
+      );
+      assert.deepEqual(monoRows.map((r) => r.edition_id), [edMono.id]);
+      const durationRows = await runJsonSearch(
+        guest,
+        'search_editions_json',
+        { search_term: m17, duration_min: 60, duration_max: 90 },
+        'Duration filter narrows to 75-minute edNorm',
+      );
+      assert.deepEqual(durationRows.map((r) => r.edition_id), [edNorm.id]);
+      const ageGroupRows = await runJsonSearch(
+        guest,
+        'search_editions_json',
+        { search_term: m17, cast_age_groups: ['young_adult'] },
+        'Age-group filter narrows to young_adult edMono',
+      );
+      assert.deepEqual(ageGroupRows.map((r) => r.edition_id), [edMono.id]);
+
+      // Hidden/unverified records & pagination boundary beyond last page
+      const guestVisibleNorm = await runJsonSearch(
+        guest,
+        'search_editions_json',
+        { search_term: m17, verified_only: false },
+        'Guest excludes auto-hidden unverified edHiddenNorm',
+      );
+      assert.deepEqual(guestVisibleNorm.map((r) => r.edition_id).sort(), [edNorm.id, edMono.id].sort());
+      const modVisibleNorm = await runJsonSearch(
+        moderator.client,
+        'search_editions_json',
+        { search_term: m17, verified_only: false },
+        'Moderator sees edHiddenNorm with verified_only=false',
+      );
+      assert.deepEqual(
+        modVisibleNorm.map((r) => r.edition_id).sort(),
+        [edNorm.id, edMono.id, edHiddenNorm.id].sort(),
+      );
+      const pastEndPage = await runJsonSearch(
+        guest,
+        'search_editions_json',
+        { search_term: m17, page_number: 99, page_size: 1 },
+        'Pagination past last page returns empty array',
+      );
+      assert.deepEqual(pastEndPage, []);
+
+      // Productions hidden-year isolation: prodHidden is in 1403 (auto-hidden), prodVisible is in 1402
+      const guestProd1403 = await runJsonSearch(
+        guest,
+        'search_productions_json',
+        { search_term: marker, year_min: 1403 },
+        'Guest productions year_min=1403 excludes auto-hidden 1403 production',
+      );
+      assert.deepEqual(guestProd1403, []);
+      const modProd1403 = await runJsonSearch(
+        moderator.client,
+        'search_productions_json',
+        { search_term: marker, year_min: 1403, verified_only: false },
+        'Moderator productions year_min=1403 includes auto-hidden 1403 production',
+      );
+      assert.deepEqual(modProd1403.map((r) => r.edition_id), [edStagedVisible.id]);
     } finally {
+      if (workNormId) {
+        await adminClient.from('farsi_editions').delete().eq('work_id', workNormId);
+        await adminClient.from('works').delete().eq('id', workNormId);
+      }
       if (workStagedId) {
         await adminClient.from('productions').delete().eq('work_id', workStagedId);
         await adminClient.from('farsi_editions').delete().eq('work_id', workStagedId);
