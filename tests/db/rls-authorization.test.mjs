@@ -2161,6 +2161,7 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
         .insert({
           work_id: workNorm.id,
           title_fa: `چاپ مخفی ${m17}`,
+          translator_fa: [`مترجم مخفی ${m17}`],
           publisher: `نشر قطره ${m17}`,
           publication_status: 'published',
           publication_year_solar: 1401,
