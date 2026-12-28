@@ -194,7 +194,7 @@ export default function LibraryItemRow({
                       <button
                         type="button"
                         onClick={() => onSelectListId(activeListId === lst.id ? null : lst.id)}
-                        className="hover:text-accent hover:underline cursor-pointer"
+                        className="max-w-full min-w-0 [overflow-wrap:anywhere] text-start hover:text-accent hover:underline cursor-pointer"
                       >
                         <bdi>{lst.name}</bdi>
                       </button>
@@ -212,7 +212,7 @@ export default function LibraryItemRow({
                         key={tg.id}
                         type="button"
                         onClick={() => onSelectTagId(activeTagId === tg.id ? null : tg.id)}
-                        className={`inline-flex items-center gap-1 font-medium hover:underline cursor-pointer ${colorMeta.textClass}`}
+                        className={`inline-flex items-center gap-1 max-w-full min-w-0 [overflow-wrap:anywhere] text-start font-medium hover:underline cursor-pointer ${colorMeta.textClass}`}
                       >
                         <span
                           className={`w-1.5 h-1.5 rounded-full shrink-0 ${colorMeta.dotClass}`}
@@ -231,7 +231,7 @@ export default function LibraryItemRow({
         </div>
 
         {/* Quick Row Controls */}
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
           <select
             aria-label={`تغییر وضعیت خوانش ${item.entry.title_fa}`}
             value={item.entry.reading_status || ''}

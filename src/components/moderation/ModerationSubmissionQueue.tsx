@@ -202,7 +202,7 @@ export default function ModerationSubmissionQueue({
                             {meta.typeLabel}
                           </span>
                           <span aria-hidden="true" className="hidden sm:inline text-border-strong text-xs">·</span>
-                          <span className="font-bold text-ink text-sm sm:text-[15px] group-hover:text-accent transition-colors break-words">
+                          <span className="font-bold text-ink text-sm sm:text-[15px] group-hover:text-accent transition-colors min-w-0 [overflow-wrap:anywhere]">
                             <bdi>{meta.rowTitle}</bdi>
                           </span>
                           {meta.fieldLabel && meta.fieldLabel !== meta.rowTitle && (
@@ -223,11 +223,11 @@ export default function ModerationSubmissionQueue({
 
                     {!isExpanded && meta.hasInlineDiff && (
                       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs tabular-nums">
-                        <span className="text-ink-muted line-through decoration-danger/60 break-words">
+                        <span className="text-ink-muted line-through decoration-danger/60 min-w-0 [overflow-wrap:anywhere]">
                           {formatCompactValue(meta.currentValue)}
                         </span>
                         <span aria-hidden="true" className="text-border-strong">←</span>
-                        <span className="text-success font-semibold break-words">
+                        <span className="text-success font-semibold min-w-0 [overflow-wrap:anywhere]">
                           {formatCompactValue(meta.newValue)}
                         </span>
                       </div>

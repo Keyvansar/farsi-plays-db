@@ -46,6 +46,7 @@ export default function PlayCardHeader({ edition, work, onClick }: PlayCardHeade
               onMouseEnter={preloadPlayDetailModal}
               onFocus={preloadPlayDetailModal}
               className="inline-block min-h-[44px] sm:min-h-[36px] text-start cursor-pointer after:content-[''] after:absolute after:inset-0 focus-visible:outline-none"
+              title={edition.title_fa}
             >
               <span className="editorial-title-text">
                 <bdi>{edition.title_fa}</bdi>
@@ -74,7 +75,7 @@ export default function PlayCardHeader({ edition, work, onClick }: PlayCardHeade
         </div>
 
         {hasTopEndMeta && (
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs shrink-0 text-ink-muted">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:max-w-[45%] text-ink-muted">
             {work.source_language &&
               (isTranslated ? (
                 <span
@@ -133,6 +134,7 @@ export default function PlayCardHeader({ edition, work, onClick }: PlayCardHeade
         <p
           className="text-xs sm:text-[13px] font-medium text-ink-muted mt-1 leading-relaxed text-start line-clamp-2 break-words"
           dir="rtl"
+          title={originalTitles.join(' — ')}
         >
           {originalTitles.map((title, idx) => (
             <React.Fragment key={title}>

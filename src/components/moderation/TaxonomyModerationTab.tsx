@@ -433,7 +433,7 @@ export default function TaxonomyModerationTab() {
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="min-w-0 space-y-0.5">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <span className="text-sm font-bold text-ink">{tag.label_fa}</span>
+                        <span className="text-sm font-bold text-ink min-w-0 [overflow-wrap:anywhere]">{tag.label_fa}</span>
                         <span className="text-ink-muted" aria-hidden="true">·</span>
                         <span className="text-xs text-ink-muted">
                           {getTaxonomyCategoryLabel(tag.category)}

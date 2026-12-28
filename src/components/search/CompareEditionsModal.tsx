@@ -357,7 +357,7 @@ export default function CompareEditionsModal({
                   <div className="space-y-3">
                     <div className="space-y-1">
                       <div className="flex items-start justify-between gap-2">
-                        <h3 className="text-base font-bold text-ink">
+                        <h3 className="text-base font-bold text-ink break-words min-w-0">
                           <bdi>{ed.title_fa}</bdi>
                         </h3>
                         {isCurrent && (
@@ -378,8 +378,8 @@ export default function CompareEditionsModal({
                       {displayedEditions.some((item) => Boolean(item.translated_from_language)) &&
                         shouldShowRow('translatedFrom') && (
                           <div className={rowClass('translatedFrom')}>
-                            <dt className="text-ink-muted">زبان واسط:</dt>
-                            <dd className="font-medium text-ink text-end">
+                            <dt className="text-ink-muted shrink-0 whitespace-nowrap">زبان واسط:</dt>
+                            <dd className="font-medium text-ink text-end min-w-0 [overflow-wrap:anywhere]">
                               {ed.translated_from_language
                                 ? getSourceLanguageLabel(ed.translated_from_language)
                                 : 'مستقیم از زبان اصلی'}
@@ -388,28 +388,28 @@ export default function CompareEditionsModal({
                         )}
                       {shouldShowRow('publisher') && (
                         <div className={rowClass('publisher')}>
-                          <dt className="text-ink-muted">ناشر:</dt>
-                          <dd className="font-medium text-ink text-end"><bdi>{ed.publisher || '—'}</bdi></dd>
+                          <dt className="text-ink-muted shrink-0 whitespace-nowrap">ناشر:</dt>
+                          <dd className="font-medium text-ink text-end min-w-0 [overflow-wrap:anywhere]"><bdi>{ed.publisher || '—'}</bdi></dd>
                         </div>
                       )}
                       {shouldShowRow('year') && (
                         <div className={rowClass('year')}>
-                          <dt className="text-ink-muted">سال چاپ اول:</dt>
-                          <dd className="font-medium text-ink">
+                          <dt className="text-ink-muted shrink-0 whitespace-nowrap">سال چاپ اول:</dt>
+                          <dd className="font-medium text-ink text-end min-w-0 [overflow-wrap:anywhere]">
                             {ed.publication_year_solar ? formatPersianYear(ed.publication_year_solar) : '—'}
                           </dd>
                         </div>
                       )}
                       {shouldShowRow('status') && (
                         <div className={rowClass('status')}>
-                          <dt className="text-ink-muted">وضعیت:</dt>
-                          <dd className="font-medium text-ink">{getPublicationStatusLabel(ed.publication_status)}</dd>
+                          <dt className="text-ink-muted shrink-0 whitespace-nowrap">وضعیت:</dt>
+                          <dd className="font-medium text-ink text-end min-w-0 [overflow-wrap:anywhere]">{getPublicationStatusLabel(ed.publication_status)}</dd>
                         </div>
                       )}
                       {shouldShowRow('pages') && (
                         <div className={rowClass('pages')}>
-                          <dt className="text-ink-muted">صفحات نمایشنامه:</dt>
-                          <dd className="font-medium text-ink">
+                          <dt className="text-ink-muted shrink-0 whitespace-nowrap">صفحات نمایشنامه:</dt>
+                          <dd className="font-medium text-ink text-end min-w-0 [overflow-wrap:anywhere]">
                             {ed.page_count
                               ? `${formatPersianNumber(ed.page_count)} صفحه`
                               : ed.page_range
@@ -420,8 +420,8 @@ export default function CompareEditionsModal({
                       )}
                       {shouldShowRow('bookPages') && (
                         <div className={rowClass('bookPages')}>
-                          <dt className="text-ink-muted">کل کتاب:</dt>
-                          <dd className="font-medium text-ink">
+                          <dt className="text-ink-muted shrink-0 whitespace-nowrap">کل کتاب:</dt>
+                          <dd className="font-medium text-ink text-end min-w-0 [overflow-wrap:anywhere]">
                             {ed.is_in_collection && bookInfo?.total_page_count
                               ? `${formatPersianNumber(bookInfo.total_page_count)} صفحه`
                               : '—'}
@@ -430,16 +430,16 @@ export default function CompareEditionsModal({
                       )}
                       {shouldShowRow('isbn') && (
                         <div className={rowClass('isbn')}>
-                          <dt className="text-ink-muted">شابک:</dt>
-                          <dd className="font-medium font-mono text-ink" dir="ltr">
+                          <dt className="text-ink-muted shrink-0 whitespace-nowrap">شابک:</dt>
+                          <dd className="font-medium font-mono text-ink text-end min-w-0 [overflow-wrap:anywhere]" dir="ltr">
                             <bdi>{ed.isbn || '—'}</bdi>
                           </dd>
                         </div>
                       )}
                       {shouldShowRow('cast') && (
                         <div className={rowClass('cast')}>
-                          <dt className="text-ink-muted">بازیگران:</dt>
-                          <dd className="font-medium text-ink text-end">
+                          <dt className="text-ink-muted shrink-0 whitespace-nowrap">بازیگران:</dt>
+                          <dd className="font-medium text-ink text-end min-w-0 [overflow-wrap:anywhere]">
                             {ed.cast_total
                               ? `${ed.cast_total === 1 ? 'مونولوگ' : `${formatPersianNumber(ed.cast_total)} نفر`}${
                                   castParts.length > 0 ? ` (${castParts.join('، ')})` : ''
@@ -450,8 +450,8 @@ export default function CompareEditionsModal({
                       )}
                       {shouldShowRow('duration') && (
                         <div className={rowClass('duration')}>
-                          <dt className="text-ink-muted">زمان اجرا:</dt>
-                          <dd className="font-medium text-ink">
+                          <dt className="text-ink-muted shrink-0 whitespace-nowrap">زمان اجرا:</dt>
+                          <dd className="font-medium text-ink text-end min-w-0 [overflow-wrap:anywhere]">
                             {ed.duration_minutes ? `${formatPersianNumber(ed.duration_minutes)} دقیقه` : '—'}
                           </dd>
                         </div>
@@ -479,7 +479,7 @@ export default function CompareEditionsModal({
                     )}
 
                     {!onlyDifferences && ed.synopsis && (
-                      <p className="text-xs text-ink-muted line-clamp-3 pt-2 border-t border-border/70">
+                      <p className="text-xs text-ink-muted line-clamp-3 pt-2 border-t border-border/70" title={ed.synopsis}>
                         <bdi>{ed.synopsis}</bdi>
                       </p>
                     )}

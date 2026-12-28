@@ -176,7 +176,7 @@ export default function PlayCardActions({
             e.stopPropagation();
             onOpenLibrary(edition);
           }}
-          className={`relative z-10 ms-auto shrink-0 inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
+          className={`relative z-10 ms-auto max-w-full min-w-0 inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
             libraryEntry
               ? 'border-accent/35 dark:border-accent/45 bg-accent-soft text-accent hover:border-accent'
               : 'border-border bg-surface dark:bg-elevated text-ink-muted hover:border-accent hover:text-accent'
@@ -187,7 +187,7 @@ export default function PlayCardActions({
           ) : (
             <BookAddIcon className="w-4 h-4 shrink-0" />
           )}
-          <span className="whitespace-nowrap">{libraryLabel}</span>
+          <span className="truncate" title={libraryLabel}>{libraryLabel}</span>
         </button>
       )}
     </div>

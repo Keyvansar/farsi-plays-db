@@ -474,11 +474,11 @@ export default function ContactRequestsSection({
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div className="min-w-0 space-y-1">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-sm font-bold text-ink">
+                            <span className="text-sm font-bold text-ink min-w-0 [overflow-wrap:anywhere]">
                               <bdi>{req.requester_name}</bdi>
                             </span>
                             {req.requester_group && (
-                              <span className="text-xs text-ink-muted">
+                              <span className="text-xs text-ink-muted min-w-0 [overflow-wrap:anywhere]">
                                 · <bdi>{req.requester_group}</bdi>
                               </span>
                             )}

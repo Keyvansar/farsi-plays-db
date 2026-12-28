@@ -175,7 +175,7 @@ export default function FirstPrintWorkbenchCard({
               <bdi>{item.title_fa}</bdi>
             </h3>
 
-            <p className="text-xs text-ink-muted leading-relaxed tabular-nums">
+            <p className="text-xs text-ink-muted leading-relaxed tabular-nums min-w-0 [overflow-wrap:anywhere]">
               {[
                 item.playwright_fa?.length ? item.playwright_fa.join('، ') : null,
                 item.publisher,
@@ -201,7 +201,7 @@ export default function FirstPrintWorkbenchCard({
           </div>
 
           {/* Non-destructive Accept / Reject segmented actions */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               disabled={!hasValidYear && item.decision !== 'accepted'}

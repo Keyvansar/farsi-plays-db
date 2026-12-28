@@ -262,7 +262,10 @@ export default function CuratedListsView({ user, canModerate }: CuratedListsView
                   </h2>
 
                   {item.subtitle && (
-                    <p className="text-xs sm:text-sm text-ink-muted leading-relaxed line-clamp-2 min-w-0 [overflow-wrap:anywhere]">
+                    <p
+                      className="text-xs sm:text-sm text-ink-muted leading-relaxed line-clamp-2 min-w-0 [overflow-wrap:anywhere]"
+                      title={item.subtitle}
+                    >
                       {item.subtitle}
                     </p>
                   )}

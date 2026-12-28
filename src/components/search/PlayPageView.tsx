@@ -314,7 +314,7 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
             >
               <div className="min-w-0 flex-1">
                 <p className="editorial-title-text text-sm font-semibold text-ink flex items-start gap-1.5 min-w-0 leading-snug">
-                  <bdi className="line-clamp-2 break-words">{ed.title_fa}</bdi>
+                  <bdi className="line-clamp-2 break-words" title={ed.title_fa}>{ed.title_fa}</bdi>
                   {ed.is_verified && (
                     <span
                       title="تأییدشده"
@@ -468,7 +468,7 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
             </div>
 
             {/* Unified Action Cluster */}
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2">
               {user?.id ? (
                 <button
                   type="button"
@@ -496,7 +496,7 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
                 </Link>
               )}
 
-              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                 {canModerate && (
                   <button
                     type="button"

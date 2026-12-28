@@ -133,7 +133,7 @@ export default function PublicReaderProfileView() {
                   <UserIcon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <span>کارنامهٔ عمومی مطالعهٔ عضو</span>
                 </div>
-                <h1 className="text-xl sm:text-2xl font-extrabold text-ink">
+                <h1 className="text-xl sm:text-2xl font-extrabold text-ink break-words [overflow-wrap:anywhere]">
                   <bdi>{data.reader.display_name}</bdi>
                 </h1>
 
