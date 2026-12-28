@@ -3,8 +3,8 @@
 > Auto-generated from `supabase/migrations/*.sql` by `node scripts/generate-canonical-rpc-index.mjs`.
 > Use this index to locate the **latest active definition** of any RPC or trigger function without grepping across all migrations.
 
-- **Total migrations scanned:** 94
-- **Active `public.*` functions:** 161
+- **Total migrations scanned:** 95
+- **Active `public.*` functions:** 163
 - **SECURITY DEFINER functions:** 115
 
 ## Most Frequently Redefined Functions (High-Churn Reference)
@@ -118,6 +118,8 @@
 | `public.get_user_role` | 3 | `20260822194312_remote_schema.sql` | `supabase/migrations/20261224010000_suspension_enforcement_and_privacy_hardening.sql` | SECURITY DEFINER |
 | `public.get_work_editions_for_comparison` | 3 | `20261215015000_fix_rls_visibility_and_unlimited_profiles.sql` | `supabase/migrations/20261216060000_phase3_unproduced_scripts_and_contact_relay.sql` | SECURITY DEFINER |
 | `public.guard_shared_work_year` | 1 | `20261222010000_audit_security_and_relay_hardening.sql` | `supabase/migrations/20261222010000_audit_security_and_relay_hardening.sql` | SECURITY DEFINER |
+| `public.guard_translated_from_language` | 1 | `20261228010000_guard_relay_translation_language.sql` | `supabase/migrations/20261228010000_guard_relay_translation_language.sql` | INVOKER |
+| `public.guard_work_source_language_against_relay` | 1 | `20261228010000_guard_relay_translation_language.sql` | `supabase/migrations/20261228010000_guard_relay_translation_language.sql` | INVOKER |
 | `public.handle_new_user` | 3 | `20260822194312_remote_schema.sql` | `supabase/migrations/20261226060000_fail_closed_invites_column_grants_and_rls_initplan.sql` | SECURITY DEFINER |
 | `public.immutable_array_to_string` | 1 | `20260822194312_remote_schema.sql` | `supabase/migrations/20260822194312_remote_schema.sql` | INVOKER |
 | `public.is_edition_publicly_visible` | 3 | `20261215015000_fix_rls_visibility_and_unlimited_profiles.sql` | `supabase/migrations/20261217030000_security_audit_hardening.sql` | SECURITY DEFINER |
