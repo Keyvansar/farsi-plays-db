@@ -300,7 +300,7 @@ export default function PlayDetailModal({
               >
                 <div className="min-w-0 flex-1">
                   <p className="editorial-title-text text-sm font-semibold text-ink flex items-start gap-1.5 leading-snug">
-                    <bdi className="line-clamp-2 break-words">{ed.title_fa}</bdi>
+                    <bdi className="line-clamp-2 break-words" title={ed.title_fa}>{ed.title_fa}</bdi>
                     {ed.is_verified && (
                       <span
                         title="تأییدشده"

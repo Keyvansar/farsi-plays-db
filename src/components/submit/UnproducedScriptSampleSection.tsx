@@ -151,7 +151,7 @@ export default function UnproducedScriptSampleSection({
                 <div className="min-w-0 flex items-center gap-2.5">
                   <FileText className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-ink truncate" dir="auto">
+                    <p className="text-xs font-semibold text-ink truncate" dir="auto" title={sampleFile.name}>
                       {sampleFile.name}
                     </p>
                     <p className="text-xs text-ink-muted tabular-nums">

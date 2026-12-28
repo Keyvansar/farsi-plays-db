@@ -136,6 +136,7 @@ function BookCard({
             onMouseEnter={preloadBookDetailModal}
             onFocus={preloadBookDetailModal}
             className="inline-block min-h-[44px] sm:min-h-[36px] text-start cursor-pointer after:content-[''] after:absolute after:inset-0 focus-visible:outline-none"
+            title={book.title_fa}
           >
             <span className="editorial-title-text">
               <bdi>{book.title_fa}</bdi>
@@ -148,14 +149,20 @@ function BookCard({
       <div className="space-y-1.5 mb-3">
         <p className="flex items-start gap-2 min-w-0 text-sm sm:text-[15px]">
           <Feather className="w-3.5 h-3.5 shrink-0 mt-1.5 text-ink-muted" strokeWidth={1.75} aria-hidden="true" />
-          <span className="font-semibold text-ink leading-snug line-clamp-2 break-words min-w-0">
+          <span
+            className="font-semibold text-ink leading-snug line-clamp-2 break-words min-w-0"
+            title={joinNamesFromArray(book.playwrights_fa) || undefined}
+          >
             <bdi>{joinNamesFromArray(book.playwrights_fa) || 'نامشخص'}</bdi>
           </span>
         </p>
         {book.translators_fa?.length > 0 && (
           <p className="flex items-start gap-2 text-xs sm:text-[13px] text-ink-muted min-w-0">
             <Languages className="w-3.5 h-3.5 shrink-0 mt-1 text-ink-muted" strokeWidth={1.75} aria-hidden="true" />
-            <span className="leading-snug line-clamp-2 break-words min-w-0">
+            <span
+              className="leading-snug line-clamp-2 break-words min-w-0"
+              title={joinNamesFromArray(book.translators_fa)}
+            >
               <bdi>{joinNamesFromArray(book.translators_fa)}</bdi>
             </span>
           </p>

@@ -121,7 +121,7 @@ export default function AccountOverviewSection({
 
             <div className="text-xs text-ink-muted tabular-nums flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-2 gap-y-1 min-w-0">
               {user.email && (
-                <span dir="ltr" className="break-all text-start">
+                <span dir="ltr" className="min-w-0 [overflow-wrap:anywhere] text-start">
                   <bdi>{user.email}</bdi>
                 </span>
               )}

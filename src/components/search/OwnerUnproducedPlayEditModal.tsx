@@ -245,7 +245,7 @@ export default function OwnerUnproducedPlayEditModal({
           {newSampleFile ? (
             <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-accent/35 dark:border-accent/45 bg-surface dark:bg-elevated">
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-ink truncate" dir="auto">
+                <p className="text-xs font-semibold text-ink truncate" dir="auto" title={newSampleFile.name}>
                   فایل جدید: {newSampleFile.name}
                 </p>
                 <p className="text-xs text-ink-muted tabular-nums">

@@ -158,7 +158,7 @@ export default function BorrowedOutgoingRequestsPanel({
                         · {new Date(req.created_at).toLocaleDateString('fa-IR')}
                       </span>
                     </div>
-                    <p className="text-xs text-ink-muted line-clamp-2 leading-relaxed">
+                    <p className="text-xs text-ink-muted line-clamp-2 leading-relaxed" title={req.message}>
                       {req.message}
                     </p>
                   </div>

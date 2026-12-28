@@ -124,6 +124,7 @@ function ProductionCard({
                 onMouseEnter={preloadPlayDetailModal}
                 onFocus={preloadPlayDetailModal}
                 className="text-start cursor-pointer after:content-[''] after:absolute after:inset-0 focus-visible:outline-none"
+                title={edition.title_fa}
               >
                 <span className="editorial-title-text">
                   <bdi>{edition.title_fa}</bdi>
@@ -285,11 +286,11 @@ function ProductionCard({
           {tags.length > 0 && (
             <div className="ms-auto inline-flex items-center gap-1.5 text-xs text-ink-muted max-w-full">
               <Tag className="w-3.5 h-3.5 shrink-0 text-ink-muted" strokeWidth={1.75} aria-hidden="true" />
-              <span className="truncate">
+              <span className="truncate" title={tags.join('، ')}>
                 <bdi>{tags.slice(0, 3).join('، ')}</bdi>
               </span>
               {tags.length > 3 && (
-                <span className="shrink-0 tabular-nums">
+                <span className="shrink-0 tabular-nums" title={tags.slice(3).join('، ')}>
                   (+{formatPersianNumber(tags.length - 3)})
                 </span>
               )}

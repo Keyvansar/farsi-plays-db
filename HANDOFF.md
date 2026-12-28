@@ -1,8 +1,8 @@
 # Handoff — Persian Plays Database (بانک اطلاعات نمایشنامه‌های فارسی)
-*Updated: 2026-12-28 22:36*
+*Updated: 2026-12-28 23:18*
 
 ## 1. Current Goal
-Stages 0, 1, 2, Stage 3 catalog expansion (Tracks 3A, 3B, 3D, Wave 3D-2, 44-play homonym import, Track 3C duplicate/typo cleanup), **Track 3C Synopsis Enrichment Waves 0–5 (`1,277` editions filled)**, **Track 3C strict HIGH-confidence `written_year` Waves 1–4 (`220` solar years filled — full pass over all `1,101` queued Persian works)**, **Track 3C `person_profiles` Fill & Objectivity Audit (`126` objective bios added → `654 / 656`, `219` existing bios cleaned)**, **Wave 2A post-expansion tag backfill (`+136` links)**, **Track 3C dedup/typo/ZWNJ cleanup**, **Wave 3E-1/3E-2/3E-3 Anthology, Series & Deep-TOC Expansion (`+365` editions, `+334` works, `+111` books, `+1,251` tags → `3,198` editions, `11,188` tags)**, **Wave 3E-1/3E-2/3E-3 Synopsis Backfill (`+146` edition synopses + `+79` work metadata enrichments → `2,893 / 3,198`, `90.5%`)**, the **`اولئانا` / `مرگ و استعاره` + `ناتان خردمند` ISBN fixes (`bad_isbns=0`)**, the **`انتشارات اشرافی` → `گروه تئاتر پیاده` rename + profile (`68 / 68` publishers)**, and the **relay translation audit & push (`111` verified relay translations, `same_lang=0`, `fa_non_null=0`)** are applied and verified on live Supabase (`fznjnpbomymaufuskeyt`). Next up: **codebase/UI work** (24 optional `/break-ui` findings, stale branch `fix/flag-type-enum`, full CI checks, commit `HANDOFF.md`).
+Stages 0, 1, 2, Stage 3 catalog expansion (Tracks 3A, 3B, 3D, Wave 3D-2, 44-play homonym import, Track 3C duplicate/typo cleanup), **Track 3C Synopsis Enrichment Waves 0–5 (`1,277` editions filled)**, **Track 3C strict HIGH-confidence `written_year` Waves 1–4 (`220` solar years filled — full pass over all `1,101` queued Persian works)**, **Track 3C `person_profiles` Fill & Objectivity Audit (`126` objective bios added → `654 / 656`, `219` existing bios cleaned)**, **Wave 2A post-expansion tag backfill (`+136` links)**, **Track 3C dedup/typo/ZWNJ cleanup**, **Wave 3E-1/3E-2/3E-3 Anthology, Series & Deep-TOC Expansion (`+365` editions, `+334` works, `+111` books, `+1,251` tags → `3,198` editions, `11,188` tags)**, **Wave 3E-1/3E-2/3E-3 Synopsis Backfill (`+146` edition synopses + `+79` work metadata enrichments → `2,893 / 3,198`, `90.5%`)**, the **`اولئانا` / `مرگ و استعاره` + `ناتان خردمند` ISBN fixes (`bad_isbns=0`)**, the **`انتشارات اشرافی` → `گروه تئاتر پیاده` rename + profile (`68 / 68` publishers)**, the **relay translation audit & push (`111` verified relay translations, `same_lang=0`, `fa_non_null=0`)**, the **negative cast count fix + `CHECK` constraint (`farsi_editions_cast_counts_non_negative`, `neg_cast_rows=0`)**, **stale branch `fix/flag-type-enum` deletion**, and the **full `/break-ui` Waves 1–3 + final repo-wide tail sweep** are complete and verified. Next up: push `main` to `origin/main` and run final CI build/check as needed.
 
 ## 2. Completed & Verified
 - **Stage 0 (Applied unapplied local backups):** `cast_total`: `558` → **835** · `duration_minutes`: `101` → **262** · `publication_year_solar`: `1,182` → **1,544** · `books.publication_year_solar`: `905` → **1,182** · `external_references`: `2,297` → **2,647**.
@@ -87,7 +87,7 @@ Stages 0, 1, 2, Stage 3 catalog expansion (Tracks 3A, 3B, 3D, Wave 3D-2, 44-play
 - **Track 3B `source_url`:** `0/366` productions carry direct URLs because `search_web` returns grounding proxy URLs only.
 - **Remaining unindexed TOC gaps (web-exhausted unless physical book scans / ketab.ir detail pages used):** `نمایشنامه‌های آسان` vols 10, 11, 14, 15, 18, 20, 22, 24, 25, 28, 29, 30; `کمدی جنایی` & `بچه‌های مسجد` remaining vols; `گویا` vols 24, 26, 34, 38 & remaining 20 of 24 short plays in vol 8; `ناظران` (vol 32 author unverified); `نمایش` `یک دختر، یک سرباز` / `ملک جمشید` (conflicting author attribution between `gisoom.com` & `ibna.ir`).
 - **Remaining missing synopses (`305`):** predominantly unindexed short school/mosque plays (`نمایشنامه‌های آسان`, `بچه‌های مسجد`) and earlier unverified Persian plays — intentionally left `null` per strict non-fabrication rule.
-- **Deferred:** stale local branch `fix/flag-type-enum`, local Docker stopped, 24 optional `/break-ui` findings.
+- **Deferred:** local Docker stopped. *(Completed 2026-12-28: `fix/flag-type-enum` deleted, `/break-ui` Waves 1–3 + tail sweep fixed, negative cast counts fixed + `20261228020000_check_non_negative_cast_counts.sql` pushed.)*
 
 ## 5. Run / Test Commands
 - `bun run import:snapshot` — refresh `backups/imports/catalog-snapshot.json` (0 PII)
@@ -101,4 +101,4 @@ Stages 0, 1, 2, Stage 3 catalog expansion (Tracks 3A, 3B, 3D, Wave 3D-2, 44-play
 - Prefer Python scripts for structured fetching on known URLs/APIs; reserve `search_web` for discovery.
 
 ## 7. Immediate Next Step
-1. **Codebase/UI Work:** review the 24 optional `/break-ui` findings, clean up stale branch `fix/flag-type-enum`, run full CI checks, and commit `HANDOFF.md`.
+1. Push latest commits on `main` to `origin/main` when ready; run `bun run build` / CI checks if deploying.

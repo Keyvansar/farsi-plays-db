@@ -54,7 +54,7 @@ export default function CuratedListHeader({
           <span>همهٔ فهرست‌ها</span>
         </Link>
         <span aria-hidden="true">/</span>
-        <span className="text-ink-muted truncate">{list.title}</span>
+        <span className="text-ink-muted truncate" title={list.title}>{list.title}</span>
       </nav>
 
       <header className="surface-card p-4 sm:p-6 rounded-2xl space-y-4">

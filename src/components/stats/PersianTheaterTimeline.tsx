@@ -231,6 +231,7 @@ export default function PersianTheaterTimeline({
                   className={`text-xs sm:text-sm font-bold leading-snug line-clamp-2 ${
                     selected ? 'text-accent' : 'text-ink'
                   }`}
+                  title={era.shortTitle}
                 >
                   {era.shortTitle}
                 </span>

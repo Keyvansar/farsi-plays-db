@@ -295,7 +295,7 @@ export function LibraryActivityCharts({
                     style={{ height: `${heightPct}%` }}
                   />
                 </div>
-                <span className="text-xs font-medium text-ink-muted truncate max-w-full">
+                <span className="text-xs font-medium text-ink-muted truncate max-w-full" title={pt.label}>
                   {pt.label}
                 </span>
               </button>

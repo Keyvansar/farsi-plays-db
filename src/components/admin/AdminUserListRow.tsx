@@ -57,7 +57,7 @@ export default function AdminUserListRow({
         </div>
 
         <div className="text-xs text-ink-muted flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 min-w-0">
-          <bdi dir="ltr" className="break-all">
+          <bdi dir="ltr" className="min-w-0 [overflow-wrap:anywhere]">
             {u.email}
           </bdi>
           {u.city && (

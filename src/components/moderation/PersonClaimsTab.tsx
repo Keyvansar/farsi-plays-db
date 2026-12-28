@@ -129,7 +129,7 @@ export default function PersonClaimsTab({
                 href={safeUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline break-all"
+                className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline min-w-0 [overflow-wrap:anywhere]"
               >
                 <ExternalLink className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 <bdi dir="ltr">{claim.verification_url}</bdi>

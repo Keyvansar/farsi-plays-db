@@ -131,7 +131,7 @@ export default function LibraryTaxonomyFilters({
                       : 'bg-subtle dark:bg-elevated text-ink hover:bg-accent-soft hover:text-accent'
                   }`}
                 >
-                  <span className="truncate">
+                  <span className="truncate" title={list.name}>
                     <bdi>{list.name}</bdi>
                   </span>{' '}
                   <span className="shrink-0">({formatPersianNumber(list.item_count ?? 0)})</span>
@@ -233,7 +233,7 @@ export default function LibraryTaxonomyFilters({
                     className={`w-2 h-2 rounded-full shrink-0 ${colorMeta.dotClass}`}
                     aria-hidden="true"
                   />
-                  <span className="truncate">
+                  <span className="truncate" title={tag.name}>
                     #<bdi>{tag.name}</bdi>
                   </span>{' '}
                   <span className="opacity-70 shrink-0">

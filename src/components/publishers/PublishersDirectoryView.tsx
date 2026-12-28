@@ -370,7 +370,7 @@ export default function PublishersDirectoryView() {
                     </p>
                   )}
                   {pub.description && (
-                    <p className="text-xs text-ink-muted line-clamp-2">{pub.description}</p>
+                    <p className="text-xs text-ink-muted line-clamp-2" title={pub.description}>{pub.description}</p>
                   )}
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1 text-xs text-ink-muted tabular-nums">
                     <span className="font-semibold text-accent">

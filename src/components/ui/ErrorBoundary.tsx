@@ -339,13 +339,13 @@ export default class ErrorBoundary extends React.Component<
                     {error?.name || 'Error'}: {error?.message || 'Unknown error'}
                   </div>
                   {report && (
-                    <div className="opacity-80 break-all">
+                    <div className="opacity-80 [overflow-wrap:anywhere]">
                       Boundary: {report.boundary} | Category: {report.category} | Time:{' '}
                       {report.timestamp}
                     </div>
                   )}
                   {report?.url && (
-                    <div className="opacity-80 break-all">URL: {report.url}</div>
+                    <div className="opacity-80 [overflow-wrap:anywhere]">URL: {report.url}</div>
                   )}
                   {report?.componentStack && (
                     <pre className="whitespace-pre-wrap break-words opacity-75 pt-1 border-t border-border/60">

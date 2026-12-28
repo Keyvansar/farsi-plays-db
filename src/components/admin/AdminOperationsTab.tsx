@@ -219,7 +219,7 @@ export default function AdminOperationsTab({
                       </span>
                     </div>
                     {item.last_error && (
-                      <p dir="ltr" className="text-xs font-mono text-danger/90 break-all">
+                      <p dir="ltr" className="text-xs font-mono text-danger/90 min-w-0 [overflow-wrap:anywhere]">
                         {item.last_error}
                       </p>
                     )}

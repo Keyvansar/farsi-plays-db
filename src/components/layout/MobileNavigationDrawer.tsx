@@ -148,7 +148,7 @@ export default function MobileNavigationDrawer({
                 className={`${mobileDrawerLinkClass(isActive('/account'))} mobile-drawer-item`}
               >
                 <User className="w-4 h-4 text-ink-muted shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                <span className="truncate"><bdi>{accountLabel}</bdi></span>
+                <span className="truncate" title={accountLabel}><bdi>{accountLabel}</bdi></span>
               </Link>
             </div>
           )}

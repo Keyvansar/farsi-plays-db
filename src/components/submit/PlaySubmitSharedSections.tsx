@@ -191,7 +191,10 @@ export function PlaySubmitIdentitySection({
                   key={m.id}
                   className="flex items-center justify-between gap-2 text-xs bg-surface/80 dark:bg-elevated px-3 py-2 rounded-lg border border-border"
                 >
-                  <span className="min-w-0 truncate text-ink">
+                  <span
+                    className="min-w-0 truncate text-ink"
+                    title={[m.title_fa, m.works?.playwright_fa?.join('، ')].filter(Boolean).join(' · ')}
+                  >
                     <strong>
                       <bdi>{m.title_fa}</bdi>
                     </strong>

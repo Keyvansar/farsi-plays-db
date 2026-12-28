@@ -84,7 +84,7 @@ export function AdminRoleChangeModal({
         <div className="text-xs text-ink-muted space-y-0.5">
           <p className="break-words">
             ایمیل:{' '}
-            <bdi dir="ltr" className="text-ink font-medium break-all">
+            <bdi dir="ltr" className="text-ink font-medium [overflow-wrap:anywhere]">
               {user.email}
             </bdi>
           </p>
@@ -249,7 +249,7 @@ export function AdminSuspendUserModal({
           ) : (
             <>
               با تعلیق این حساب (
-              <bdi dir="ltr" className="text-ink font-medium break-all">
+              <bdi dir="ltr" className="text-ink font-medium [overflow-wrap:anywhere]">
                 {user.email}
               </bdi>
               )، امکان ثبت درخواست، گزارش خطا و ارتباط امن مسدود شده و نشست‌های فعال آن لغو می‌شوند.
