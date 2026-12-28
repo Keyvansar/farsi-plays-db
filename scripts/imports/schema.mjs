@@ -248,7 +248,29 @@ const catalogEntrySchema = z
     source_url: optionalHttpUrl,
     is_verified: z.boolean().optional().default(false),
   })
-  .strict();
+  .strict()
+  .superRefine((entry, ctx) => {
+    if (!entry.translated_from_language) return;
+    if (entry.source_language === 'fa') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['translated_from_language'],
+        message: 'translated_from_language must be omitted for Persian original works (source_language="fa")',
+      });
+    } else if (entry.translated_from_language === 'fa') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['translated_from_language'],
+        message: 'translated_from_language cannot be "fa"',
+      });
+    } else if (entry.translated_from_language === entry.source_language) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['translated_from_language'],
+        message: `translated_from_language ("${entry.translated_from_language}") must differ from source_language ("${entry.source_language}") — leave null for direct translations`,
+      });
+    }
+  });
 
 const enrichmentFieldsSchema = z
   .object({

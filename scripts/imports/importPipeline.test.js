@@ -910,4 +910,52 @@ describe('catalog-import CLI helpers', () => {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it('rejects invalid translated_from_language matching source_language or Persian, while accepting relay languages', () => {
+    const base = (entry) =>
+      parseBatchInput(
+        JSON.stringify({
+          batch_id: '2026-12-relay-guard',
+          source_name: 'Test',
+          catalog_entries: [entry],
+        }),
+        'relay.json',
+      );
+
+    expect(
+      base({
+        title_fa: 'نمایش انگلیسی',
+        playwright_fa: ['آرتور میلر'],
+        source_language: 'en',
+        translated_from_language: 'en',
+      }).ok,
+    ).toBe(false);
+
+    expect(
+      base({
+        title_fa: 'نمایش فارسی',
+        playwright_fa: ['بهرام بیضایی'],
+        source_language: 'fa',
+        translated_from_language: 'en',
+      }).ok,
+    ).toBe(false);
+
+    expect(
+      base({
+        title_fa: 'نمایش یونانی',
+        playwright_fa: ['سوفوکل'],
+        source_language: 'el',
+        translated_from_language: 'fa',
+      }).ok,
+    ).toBe(false);
+
+    expect(
+      base({
+        title_fa: 'آنتیگونه',
+        playwright_fa: ['سوفوکل'],
+        source_language: 'el',
+        translated_from_language: 'en',
+      }).ok,
+    ).toBe(true);
+  });
 });
