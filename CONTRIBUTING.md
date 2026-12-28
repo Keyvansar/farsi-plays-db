@@ -22,7 +22,7 @@ Examples:
 
 ## Database Migrations & Typed Client
 
-1. **Schema only in `supabase/migrations/`**: Keep migrations focused on tables, indexes, RLS, triggers, and RPCs. Put bulk data imports and publisher backfills in `supabase/seeds/` (see `supabase/seeds/README.md`).
+1. **Schema only in `supabase/migrations/`**: Keep migrations focused on tables, indexes, RLS, triggers, and RPCs. Run bulk catalog imports through `scripts/imports/catalog-import.mjs` (see `docs/data-import-pipeline.md`) or place standalone idempotent SQL backfills in `supabase/seeds/` (see `supabase/seeds/README.md`).
 2. **Verify migration invariants** before pushing:
    ```bash
    npm run check:migrations
@@ -36,8 +36,8 @@ Examples:
 
 ## Scripts Organization
 
-- Executable CLI entry points live directly under `scripts/` (e.g., `scripts/phaseB-enrich.mjs`, `scripts/phaseC-enrich.mjs`, `scripts/generate-guide-audio.mjs`).
-- Pure, testable helper libraries live under `scripts/lib/` (e.g., `scripts/lib/phaseBEnricher.mjs`, `scripts/lib/phaseCEnricher.mjs`).
+- Executable CLI entry points live directly under `scripts/` (e.g., `scripts/benchmark-search-rpcs.mjs`, `scripts/verify-backup-restore.mjs`, `scripts/sync-script-samples-backup.mjs`, `scripts/phaseB-enrich.mjs`, `scripts/generate-guide-audio.mjs`) and `scripts/imports/` (`catalog-import.mjs`).
+- Pure, testable helper libraries live under `scripts/lib/` (e.g., `scripts/lib/restoreTargetGuard.mjs`, `scripts/lib/phaseBEnricher.mjs`, `scripts/lib/phaseCEnricher.mjs`).
 
 ## Guide Narration Audio
 
@@ -50,6 +50,7 @@ The interactive guide reads `/audio/guide/manifest.json` and MP3 clips from `pub
 
 ```bash
 npm run check:migrations
+npm run check:unused
 node scripts/generate-canonical-rpc-index.mjs --check
 npm run typecheck
 npm run lint

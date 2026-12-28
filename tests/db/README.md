@@ -14,8 +14,11 @@ Unlike static SQL regex checks (`scripts/check-migration-invariants.mjs`), these
 | Edit another user's unproduced play | No | No | Own only | Yes | Yes |
 | Read another user's private library / lending status | No | No | Own only | No | No |
 | Read another user's contact requests | No | No | Participant only | No | No |
-| Upload/read unauthorized private `script-samples` | No | No | Own path only | Via signed URL | Via signed URL |
+| Upload/read unauthorized private `script-samples` | No | No | Direct upload revoked (via `upload-script-sample`); own delete only; signed URL read | Via signed URL | Via signed URL |
 | Change user roles (`user_roles` / `admin_set_user_role`) | No | No | No | No | Yes |
+| Invited user default role (`handle_new_user` S3 fail-closed) | N/A | `contributor` | `contributor` | Explicit admin promotion only | Explicit admin promotion only |
+| Refactored JSONB search RPCs (`search_*_json`) parity, visibility & regression matrix | Verified | Verified | Verified | Verified | Verified |
+| Append-only `enrichment_manual_reviews` immutability & actor stamping | No | No | No | Insert only | Insert only |
 | Immediate access revocation after role demotion / deletion | N/A | Enforced | Enforced | Enforced | Enforced |
 
 ## Running Locally

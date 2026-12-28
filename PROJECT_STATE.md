@@ -1,4 +1,4 @@
-# Farsi Plays Database — Project State (2026-12-27)
+# Farsi Plays Database — Project State (2026-12-28)
 
 > Purpose: seed document for a fresh AI chat session or developer onboarding. Contains everything needed to continue work without prior context.
 
@@ -51,9 +51,9 @@ src/
 │   ├── textUtils.ts                # normalizeFarsi, parseNamesToArray, joinNamesFromArray, sanitizeUrl
 │   └── theme.ts                    # Theme toggle & persistence
 ├── hooks/
-│   ├── useSearch.ts                # URL-synced play search/filters + optional groupByWork (?grouped=1) + search_editions RPC
-│   ├── useSearchBooks.ts           # URL-synced book search/filters + fetchBooksPage + search_books RPC
-│   ├── useSearchProductions.ts     # URL-synced staged unpublished plays search + fetchProductions + search_productions RPC
+│   ├── useSearch.ts                # URL-synced play search/filters + optional groupByWork (?grouped=1) + search_editions_json RPC
+│   ├── useSearchBooks.ts           # URL-synced book search/filters + fetchBooksPage + search_books_json RPC
+│   ├── useSearchProductions.ts     # URL-synced staged unpublished plays search + fetchProductions + search_productions_json RPC
 │   ├── useSearchSuggestions.ts     # Fuzzy "Did you mean?" suggestions RPC
 │   ├── useDuplicateDetection.ts    # Duplicate title search + merge/edition mode state
 │   ├── usePageMeta.ts              # Dynamic document title & meta description per route
@@ -63,11 +63,16 @@ src/
 │   ├── usePersonSuggestions.ts     # Playwright/translator datalist autocomplete + resolve_person_latin_names lookup
 │   └── useUserRole.ts              # React Query get_user_role RPC hook ({ role, canModerate, isAdmin })
 └── components/
+    ├── home/HomePage.tsx           # Card-catalog search landing (/), recent/sample queries, random play, live totals
+    ├── about/AboutView.tsx         # Mission, 3 phases, cited sources, privacy/security summary, citation template, AI transparency (/about)
+    ├── guide/GuideView.tsx         # Interactive 5-chapter live-catalog & Persian audio-narrated guide (/guide) + stages/
+    ├── lists/                      # CuratedListsView, CuratedListDetailView (/lists, /lists/:slug)
     ├── layout/
-    │   ├── AppHeader.tsx / AppFooter.tsx / ProfileSetupGate.tsx # App shell header, footer, & first-login profile gate
+    │   ├── AppHeader.tsx / AppFooter.tsx / SiteAnnouncementBanner.tsx / ProfileSetupGate.tsx
     ├── LoginForm.tsx               # Login, password recovery, & open email-verified contributor signup
     ├── SubmitView.tsx              # Single play, collection book, staged play, & unproduced script submission (supports URL prefill)
     ├── ModerationView.tsx          # Pending queue (incl. person_profile_edit), flagged/unverified, person_claims, & taxonomy tabs
+    ├── AdminView.tsx               # Admin Console (/admin) + admin/ (users/roles/invites, data quality, record merge, settings, audit log)
     ├── moderation/
     │   ├── SubmissionPayloadDetails.tsx / FlaggedEditionsTab.tsx / PersonClaimsTab.tsx
     │   ├── taxonomyActions.ts      # Standardized taxonomy catalog & moderator curation/merge RPC wrappers
@@ -79,22 +84,24 @@ src/
     │   ├── PersonalLibrarySection.tsx / LibraryCreateForms.tsx / LibraryTaxonomyFilters.tsx / LibraryItemRow.tsx
     │   ├── LibraryReadingDatesFields.tsx / PersonalTagsManager.tsx / ReadingAnalyticsSection.tsx
     │   ├── PublicReaderProfileView.tsx   # Public reading profile (/reader/:userId)
+    │   ├── LibraryPageView.tsx           # Dedicated personal library route (/library)
     │   ├── MyContributionsSection.tsx # Contributor tracking of submitted plays/productions/unproduced scripts & pending suggestions
-    │   └── ContactRequestsSection.tsx / ContactAuthorModal.tsx # Privacy-preserving read/stage request inbox & modal
+    │   └── ContactRequestsSection.tsx / ContactAuthorModal.tsx # Privacy-preserving read/stage/borrow request inbox & modal
     ├── ResetPasswordView.tsx       # /reset-password route (Supabase recovery token)
     ├── people/
     │   ├── PeopleDirectoryView.tsx # Unified people directory (/people) with role filtering
     │   ├── PersonProfileView.tsx / PersonProfileHeader.tsx / DirectedProductionCard.tsx / personProfileQueries.ts
     │   ├── personActions.ts        # Creator profile update, member bio suggestion, atomic rename/merge, & direct edition linking RPCs
     │   ├── PersonProfileEditModal.tsx / PersonMergeRenameModal.tsx / LinkWorkToPersonModal.tsx
-    ├── publishers/                 # PublishersDirectoryView, PublisherProfileView (/publishers, /publisher/:name)
+    ├── publishers/                 # PublishersDirectoryView, PublisherProfileView (/publishers, /publishers/:name)
     ├── stats/StatsView.tsx         # Catalog statistics dashboard (/stats via get_catalog_stats RPC)
     ├── ui/
     │   ├── Modal.tsx               # Focus trap, Escape (nested-safe), aria-modal, backdrop click
     │   ├── ErrorBoundary.tsx       # Class error boundary wrapping each route
-    │   ├── FieldError.tsx / FormErrorSummary.tsx / SortControl.tsx / AutocompleteSelect.tsx
+    │   ├── FieldError.tsx / FormErrorSummary.tsx / SortControl.tsx / AutocompleteSelect.tsx / InviteModal.tsx
     ├── search/
     │   ├── SearchView.tsx          # 3-tab catalog (?view=plays|books|productions), work grouping toggle, ExportMenu, lazy modals
+    │   ├── QuickSearchModal.tsx    # Global quick-search modal across plays, creators, and publishers
     │   ├── ExportMenu.tsx          # Public CSV/JSON research export dropdown (1,000-row cap)
     │   ├── FilterSidebar.tsx       # RPC-backed autocomplete + 4-state phase/director/city/festival/tag & scalar filters
     │   ├── SearchResults.tsx / PlayCard.tsx / BookCard.tsx / ProductionCard.tsx / SearchSkeleton.tsx / Pagination.tsx
@@ -112,7 +119,7 @@ src/
         ├── RequiredFields.tsx / OptionalFields.tsx / TagsSection.tsx / ExternalLinksSection.tsx / DuplicateWarning.tsx
 ```
 
-Root & DB files: `README.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `SECURITY.md`, `LICENSE` (MIT), `tokens.dtcg.json`, `docs/ui-spec.md`, `.env.example`, `.prettierrc`, `.oxlintrc.json`, `netlify.toml`, `tsconfig.json`, `vite.config.js`, `.github/workflows/ci.yml` (lint, typecheck, migration invariants, test, build), `scripts/check-migration-invariants.mjs`, `scripts/mrc-enrich.mjs`, `scripts/mrcParser.mjs`, `supabase/functions/_shared/http.ts`, `supabase/functions/get-script-sample-url/`, `supabase/functions/notify-contact-request/`, and `supabase/migrations/` (single source of truth).
+Root, docs, scripts & DB files: `README.md`, `ROADMAP.md`, `HANDOFF.md`, `CONTRIBUTING.md`, `SECURITY.md`, `LICENSE` (MIT), `tokens.dtcg.json`, `docs/{ui-spec,canonical-rpcs,data-import-pipeline,pre-launch-checklist,backup-restore-drill-runbook,github-history-purge-runbook,stage3-catalog-expansion-plan}.md`, `.env.example`, `.prettierrc`, `.oxlintrc.json`, `netlify.toml`, `tsconfig.json`, `vite.config.js`, `.github/workflows/ci.yml` (`lint-and-build`, `edge-functions`, `db-authorization`, `secret-scan`), `scripts/check-migration-invariants.mjs`, `scripts/check-unused-deps-and-exports.mjs`, `scripts/generate-canonical-rpc-index.mjs`, `scripts/benchmark-search-rpcs.mjs`, `scripts/verify-backup-restore.mjs`, `scripts/sync-script-samples-backup.mjs`, `scripts/lib/restoreTargetGuard.mjs`, `scripts/imports/*`, `scripts/mrc-enrich.mjs`, `supabase/functions/{_shared,upload-script-sample,get-script-sample-url,notify-contact-request,admin-user-ops,submit-guest-intake}/`, `tests/db/rls-authorization.test.mjs`, and `supabase/migrations/` (single source of truth).
 
 ## 4. Database & Security Model (Supabase PostgreSQL)
 
@@ -134,13 +141,14 @@ Root & DB files: `README.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `SECURITY.md`, `L
 - `pending_submissions` (`action_type`: `new_submission` | `edit_suggestion` | `flag` | `delete_suggestion`; supports `book_edit`, `staged_play`, `unproduced_play`, `person_profile_edit`; anonymous writes gated strictly via `submit-guest-intake` Edge Function), `edit_history`, `flags`, `user_roles`, `admin_audit_log`, `app_settings`
 
 ### Key RPCs & Canonical Index
-- **Source of truth:** `docs/canonical-rpcs.md` (auto-generated by `node scripts/generate-canonical-rpc-index.mjs`, currently **151 active public functions across 92 migrations**, enforced in CI via `--check`).
+- **Source of truth:** `docs/canonical-rpcs.md` (auto-generated by `node scripts/generate-canonical-rpc-index.mjs`, currently **161 active public functions across 94 migrations**, enforced in CI via `--check`).
+- **Search architecture:** `search_editions_json`, `search_books_json`, and `search_productions_json` accept a single `p_filters jsonb` payload and delegate shared filtering to set-returning `public._search_filter_editions(p_mode, p_filters, p_is_mod)` (using index-friendly `UNION` branches over `pg_trgm` GIN indexes and pure `IMMUTABLE` array normalizers). Legacy positional RPC signatures remain as thin wrappers for backwards compatibility.
 - **Security model:** `SECURITY DEFINER` RPCs pin `SET search_path TO 'public'`; `anon` and `authenticated` table-level `SELECT` grants exclude internal submitter/editor UUID columns (`submitted_by`, `updated_by`, `created_by`, `added_by`), and all RLS policies calling `public.get_user_role()` wrap it in `(SELECT public.get_user_role())` for PostgreSQL `initPlan` caching.
 
 ### Triggers & Indexes
 - `handle_new_user` — **fail-closed**: unconditionally assigns `'contributor'` to every new signup or invited account; moderator/admin elevation is performed explicitly after invite creation by `admin-user-ops` (`assignInvitedRole`) or `admin_set_user_role`.
 - Bidirectional written-year & calendar sync triggers (`works` <-> `farsi_editions`), Farsi/ZWNJ normalization (`trg_normalize_works`, `trg_normalize_taxonomy`, `normalize_production_fields`), automatic Latin-name linking & profile propagation, publisher canonicalization, and `updated_at` triggers.
-- **28 verified required indexes** in `scripts/check-migration-invariants.mjs`, including functional publisher keys, partial visibility indexes (`staged_unpublished`, `unproduced`), `pg_trgm` GIN indexes on normalized & compact search keys, library/personal-tag indexes, `idx_person_profiles_aliases_gin`, `idx_taxonomy_label_fa_norm_unique`, and `idx_taxonomy_approved_category`.
+- **28 verified required indexes** in `scripts/check-migration-invariants.mjs` plus **15 additional `pg_trgm` GIN indexes** (`20261227050000_optimize_shared_search_rpc_filtering.sql`) covering synopsis, collection titles, ISBNs, translator arrays, playwright arrays/aliases, and alternative titles — verifiable via `scripts/benchmark-search-rpcs.mjs` (`EXPLAIN (ANALYZE, BUFFERS)` + `auto_explain` nested plan verification).
 
 ## 5. React Query Cache Keys
 
@@ -158,26 +166,29 @@ Write mutations use `src/utils/cacheInvalidation.ts` (`invalidateCatalogQueries`
 
 ## 6. Deployment & Operational Notes
 
-- **Migrations:** Managed solely via `supabase/migrations/` (**92 migrations** through `20261227030000_lock_direct_script_samples_uploads.sql`). Apply pending migrations to remote Supabase with `supabase db push` (after deploying `upload-script-sample`).
+- **Migrations:** Managed solely via `supabase/migrations/` (**94 migrations** through `20261227050000_optimize_shared_search_rpc_filtering.sql`). Apply pending migrations to remote Supabase with `supabase db push` (always deploy `upload-script-sample` before pushing `20261227030000`).
 - **Storage & Edge Functions:**
   - `upload-script-sample`: authenticates uploader (confirmed email or moderator/admin role, non-suspended), enforces 5 MB streaming body cap and `%PDF-1.x`/`%PDF-2.x` + `%%EOF` structural check, and writes to private `script-samples` via `service_role` (direct client Storage `INSERT`/`UPDATE` policies revoked).
   - `get-script-sample-url`: mints short-lived (5-minute) signed URLs for the private `script-samples` bucket (`public = false`).
   - `notify-contact-request`: delivers contact relay emails (requires `RESEND_API_KEY`, `CONTACT_RELAY_FROM_EMAIL`, and `APP_PUBLIC_URL`).
   - `admin-user-ops`: admin-only invite, role elevation, and global session revocation (`sessions_revoked` written to `admin_audit_log`).
   - `submit-guest-intake`: per-IP (IPv4 + IPv6 `/64` prefix grouping) & global throttled anonymous submission/flag intake. Configure a dedicated 32+ byte random `GUEST_RATE_LIMIT_SALT` secret in Supabase Edge Function secrets (falls back to `SUPABASE_SERVICE_ROLE_KEY` with a structured `guest_rate_limit_salt_fallback` warning if unset).
+- **Backup, Restore & Benchmarking:** `docs/backup-restore-drill-runbook.md`, `scripts/sync-script-samples-backup.mjs`, and `scripts/verify-backup-restore.mjs` enforce fail-closed restore-target guards (`scripts/lib/restoreTargetGuard.mjs`) blocking live production `fznjnpbomymaufuskeyt`. Run `scripts/benchmark-search-rpcs.mjs --runs 3 --max-median-ms 250 --max-ms 500` on restored/local DBs for `EXPLAIN` + `auto_explain` nested GIN index verification.
 - **Retention & Monitoring:** Verify `pg_cron` retention jobs are active on hosted Supabase (`SELECT jobname, schedule, active FROM cron.job;`) and monitor Postgres/Edge `WARNING` logs for salt fallback warnings or `guest_rate_limit` cleanup notices.
-- **Migration Invariants:** `npm run check:migrations` validates the latest chronological definition of **86 critical RPCs**, `SQLSTATE 42P13` signature compatibility across all **92 migrations**, RLS/storage/fail-closed invite invariants, and **28 required indexes** (runs in CI and Vitest).
+- **Migration Invariants:** `npm run check:migrations` validates the latest chronological definition of **93 critical RPCs**, `SQLSTATE 42P13` signature compatibility across all **94 migrations**, RLS/storage/fail-closed invite invariants, and **28 required indexes** (runs in CI and Vitest).
 - **Auth & Error Reporting:** Supabase Site URL `https://farsiplays.netlify.app`, PKCE flow, redirect includes `/reset-password` and `/submit`; `src/lib/supabase.ts` exports shared `isJwtFutureSkewPayload` & `isJwtExpiredPayload` classifiers used by both fetch retry and `useUserRole`; `src/utils/errorReporting.ts` scrubs sensitive OAuth/recovery query params and URL fragments before displaying or copying error reports.
 - **Manual Accessibility Sign-Off:** Alongside automated Playwright `axe-core` WCAG 2.2 AA audits (10 public + 4 authenticated routes × 2 themes), run periodic manual checks at **200% browser zoom** and with a **Persian-capable screen reader** (NVDA / VoiceOver) on key workflows.
 
 ## 7. Quick Commands
 
 ```bash
-bun install              # install dependencies (or npm install)
-npm run dev              # local Vite dev server
-npm run lint             # oxlint (0 warnings, 0 errors)
-npm run typecheck        # tsc --noEmit
-npm run check:migrations # verify SQL RPC, signature, RLS & index invariants
-npm run test             # vitest run
-npm run build            # production bundle
+bun install                                      # install dependencies (canonical bun.lock)
+npm run dev                                      # local Vite dev server
+npm run lint                                     # oxlint (0 warnings, 0 errors)
+npm run typecheck                                # tsc --noEmit (app + e2e)
+npm run check:migrations                         # verify SQL RPC, signature, RLS & index invariants
+npm run check:unused                             # check unused deps/exports & boundary rules
+node scripts/generate-canonical-rpc-index.mjs --check # verify docs/canonical-rpcs.md sync
+npm run test                                     # vitest run (92 files / 565 tests)
+npm run build                                    # production bundle + dist/_headers CSP
 ```

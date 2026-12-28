@@ -1,8 +1,8 @@
 # چشم‌انداز، تاریخچه و نقشهٔ راه | Vision, History & Roadmap (`farsi-plays-db`)
 
-> **Last updated:** 2026-12-17 · **Current state:** Phase 1, Phase 2, Phase 3, User Account Hub & Personal Library (with Reading Dates, Analytics & Personal Tags), Unified Multi-Role Creator Management, and Taxonomy Standardization are all implemented (`100%` TypeScript `src/`, 0 lint/type errors, 66 migrations).
+> **Last updated:** 2026-12-28 · **Current state:** Phase 1, Phase 2, Phase 3, User Account Hub & Personal Library (with Reading Dates, Analytics, Personal Tags & Privacy-Preserving Book Lending), Curated Lists, Interactive Audio Guide, Unified Multi-Role Creator Management, Admin Console, Stage 3 Catalog Expansion (`2,834` editions across `67` profiled publishers), Shared JSONB Search RPC Optimization, and Full Security/RLS Hardening are all implemented (`100%` TypeScript `src/`, 0 lint/type errors, **94 migrations**, **92 Vitest files / 565 tests** + 20 runtime PostgreSQL RLS tests).
 >
-> For technical architecture, repository map, RPC inventory, and React Query cache keys, see [`PROJECT_STATE.md`](./PROJECT_STATE.md).
+> For technical architecture, repository map, RPC inventory, and React Query cache keys, see [`PROJECT_STATE.md`](./PROJECT_STATE.md) and [`docs/canonical-rpcs.md`](./docs/canonical-rpcs.md).
 
 این سند نقشهٔ راه رسمی و تاریخچهٔ وضعیت اجرای **بانک اطلاعات نمایشنامه‌های فارسی** است تا توسعه‌دهندگان و عامل‌های هوش مصنوعی تصویر دقیق و به‌روزی از آنچه ساخته شده و آنچه در برنامهٔ آینده است داشته باشند.
 
@@ -47,7 +47,7 @@
 
 ### ✅ اسپرینت ۳ — زیرساخت اعتماد/امنیت، فاز ۲ (اجراها)، گروه‌بندی، خروجی پژوهشی و مهاجرت کامل به TypeScript (`2026-12-12` تا `2026-12-14`)
 - [x] **سخت‌سازی امنیتی و تراکنش‌های اتمیک**: محدودیت نرخ سمت سرور (Rate Limiting)، توابع RPC اتمیک با `SECURITY DEFINER` و `SET search_path = 'public'`، اعتبارسنجی آدرس‌های وب (`^https?://`)، محافظت در برابر خطاهای رقابتی در کارتابل بررسی، و اسکریپت خودکار بررسی قوانین مایگریشن (`scripts/check-migration-invariants.mjs`).
-- [x] **ثبت‌نام آزاد با ایمیل تأییدشده**: کاربران عادی با تأیید ایمیل نقش `contributor` می‌گیرند؛ کاربران دعوت‌شده همچنان نقش `moderator` دریافت می‌کنند.
+- [x] **ثبت‌نام آزاد با ایمیل تأییدشده و مدل نقش‌های ایمن (`fail-closed`)**: همهٔ کاربران ثبت‌نام‌شده و دعوت‌شده به‌صورت پیش‌فرض نقش `contributor` می‌گیرند؛ ارتقا به `moderator` یا `admin` تنها به‌صورت صریح توسط مدیر در `/admin` (`admin-user-ops` / `admin_set_user_role`) انجام می‌شود.
 - [x] **فاز ۲ — متون اجراشدهٔ منتشرنشده (`productions`)**: جدول `productions` (کارگردان، بازیگران، عوامل اجرایی، سالن، شهر، سال اجرا، گروه، جشنواره، اجرای نخست، لینک منبع)، تب اختصاصی **«اجراها»** (`?view=productions`)، فرم ثبت نمایشنامهٔ اجراشده، و بخش تاریخچهٔ اجراها (`ProductionsSection`) برای افزودن اجراهای مجدد روی آثار فاز ۱ و فاز ۲.
 - [x] **انتشار فوری با برچسب «تأییدنشده» و مخفی‌سازی خودکار**: آثار فاز ۲ و ۳ کاربران تأییدشده بلافاصله با برچسب واضح منتشر می‌شوند، با **۳ گزارش مجزا** به‌صورت خودکار مخفی می‌گردند (`report_edition_flag`) و در تب اختصاصی کارتابل بررسی (`ModerationView`) مدیریت می‌شوند.
 - [x] **گروه‌بندی اختیاری نتایج بر اساس اثر (`?grouped=1`)**، **خروجی پژوهشی عمومی CSV و JSON (`ExportMenu`)** با UTF-8 BOM و خنثی‌سازی فرمول، و **مهاجرت ۱۰۰٪ به TypeScript** (`"allowJs": false`).
@@ -73,14 +73,25 @@
   - ارتقای انتخابگر برچسب (`TagsSection`) با مرور دسته‌بندی‌شده و جست‌وجوی زنده در برچسب‌های استاندارد کنار امکان افزودن برچسب دلخواه.
   - افزودن تب **«استانداردسازی برچسب‌ها»** در کارتابل بررسی (`TaxonomyModerationTab`) برای تأیید، ویرایش، دسته‌بندی، ادغام اتمی (`merge_taxonomy_tags`) و حذف برچسب‌ها توسط ویراستاران و مدیران.
 
+### ✅ اسپرینت ۶ — فهرست‌های برگزیده، امانت کتاب، راهنمای صوتی تعاملی و کنسول مدیریت (`2026-12-18` تا `2026-12-24`)
+- [x] **فهرست‌های موضوعی و برگزیده (`/lists`)**: جدول‌های `curated_lists` و `curated_list_items` برای نمایش فهرست‌های ویراستاری‌شده و پویا (تک‌گویی‌ها، کم‌بازیگرها و موضوعات برگزیده).
+- [x] **مالکیت نسخه و امانت کتاب با حفظ حریم خصوصی**: ثبت نسخه‌های چاپی در کتابخانهٔ شخصی (`/library`)، تفکیک شرایط عمومی امانت (`lending_terms`) از یادداشت خصوصی امانت‌گیرنده (`borrower_note`) و هماهنگی امانت از طریق سامانهٔ پیام امن بدون افشای ایمیل یا شماره تماس.
+- [x] **راهنمای تعاملی ۵ فصلی با روایت صوتی فارسی (`/guide`) و صفحهٔ شفافیت و منابع (`/about`)**: آموزش زنده با رکوردهای واقعی کاتالوگ، روایت صوتی فارسی و زیرنویس همگام، صفحهٔ معرفی منابع کتاب‌شناختی، شیوهٔ استناد، حریم خصوصی و شفافیت فنی.
+- [x] **کنسول مدیریت (`/admin`)**: مدیریت کاربران/نقش‌ها/دعوت‌ها و ابطال نشست‌ها (`admin-user-ops`)، تعلیق حساب‌ها، ابزار ادغام اتمی نمایشنامه‌ها/کتاب‌ها/پدیدآورندگان/ناشران، گزارش کیفیت داده، تنظیمات سامانه و گزارش ممیزی (`admin_audit_log`).
+
+### ✅ اسپرینت ۷ — سخت‌سازی امنیتی، توسعهٔ کاتالوگ فاز ۳، یکپارچه‌سازی جست‌وجو و آمادگی عملیاتی (`2026-12-25` تا `2026-12-28`)
+- [x] **سخت‌سازی امنیتی و حریم خصوصی**: انتقال بارگذاری PDF فاز ۳ به Edge Function اختصاصی `upload-script-sample` (سقف ۵ مگابایت + بررسی امضای بایتی `%PDF-` و `%%EOF` + لغو دسترسی مستقیم کلاینت به باکت `script-samples`)، محدودیت نرخ سمت سرور برای مهمانان در `submit-guest-intake` (با پشتیبانی IPv4 و IPv6 `/64`)، سیاست نقش پیش‌فرض `fail-closed` برای حساب‌های دعوت‌شده، تفکیک حریم خصوصی یادداشت‌های امانت، و آزمون یکپارچهٔ PostgreSQL RLS (`tests/db/rls-authorization.test.mjs` — ۲۰ آزمون).
+- [x] **توسعهٔ کاتالوگ (Stage 3) و خط لولهٔ استاندارد ورود داده (`scripts/imports/`)**: گسترش کاتالوگ به **۲٬۵۱۷ اثر**، **۲٬۰۹۵ کتاب**، **۲٬۸۳۴ نسخه** (`۲٬۵۳۳` چاپی + `۳۰۱` اجراشدهٔ چاپ‌نشده)، **۳۶۸ اجرای صحنه‌ای** و **۶۷ پروفایل ناشر** با محافظت `fail-closed` در برابر نوشتن ناخواسته روی محیط تولید (`--allow-production`).
+- [x] **بازآرایی و بهینه‌سازی RPCهای جست‌وجو (`20261227040000` و `20261227050000`)**: یکپارچه‌سازی `search_editions_json`، `search_books_json` و `search_productions_json` روی هستهٔ مشترک `_search_filter_editions` با ۱۵ شاخص GIN تری‌گرام جدید، آزمون جامع تطابق و رگرسیون، و ابزار بنچمارک و راستی‌آزمایی `EXPLAIN` / `auto_explain` (`scripts/benchmark-search-rpcs.mjs`).
+- [x] **تاب‌آوری، دسترس‌پذیری و بازیابی پشتیبان**: آزمون‌های خودکار Playwright + `axe-core` (WCAG 2.2 AA)، بهبود ابعاد لمسی کنترل‌های صفحهٔ آثار، راهنمای تمرین بازیابی پشتیبان (`docs/backup-restore-drill-runbook.md`)، همگام‌سازی و راستی‌آزمایی پشتیبان (`sync-script-samples-backup.mjs`, `verify-backup-restore.mjs`) با گارد مشترک ممانعت از اجرای تصادفی روی تولید (`restoreTargetGuard.mjs`).
+
 ---
 
 ## ۴. آنچه در برنامهٔ آینده است | Remaining Roadmap & Backlog
 
-### ⏳ تداوم غنی‌سازی کاتالوگ و عملیات | Ongoing Catalog & Ops
-- [ ] اعمال مایگریشن‌های جدید (تا `20261217020000_taxonomy_standardization.sql`) روی پایگاه دادهٔ آنلاین Supabase با `supabase db push`.
-- [ ] ادامهٔ تکمیل کاتالوگ‌های تازهٔ ناشران نمایشنامه و اجرای دوره‌ای ابزار `scripts/mrc-enrich.mjs` (با `--out-sql`) روی فایل‌های جدید `.mrc`.
-- [ ] تکمیل تصاویر محیط برنامه در `README.md`.
+### ⏳ عملیات پیش از انتشار نهایی و غنی‌سازی کاتالوگ | Pre-Launch Ops & Catalog Enrichment
+- [ ] تکمیل چک‌لیست عملیاتی پیش از انتشار در [`docs/pre-launch-checklist.md`](./docs/pre-launch-checklist.md) (پاک‌سازی تاریخچهٔ قدیمی CSV، تنظیم `GUEST_RATE_LIMIT_SALT`، بررسی `pg_cron`، اولین تمرین بازیابی پشتیبان و ثبت نتایج `benchmark-search-rpcs.mjs`).
+- [ ] تکمیل موج غنی‌سازی **Track 3C** در [`docs/stage3-catalog-expansion-plan.md`](./docs/stage3-catalog-expansion-plan.md) (خلاصه‌های باقی‌مانده، سال نگارش آثار فارسی، زندگی‌نامهٔ پدیدآورندگان باقی‌مانده و پروفایل ناشر نهایی).
 
 ### ⏳ بهبودهای فنی و تجربهٔ کاربری | Engineering & UX Backlog
 - [ ] **رابط کاربری انگلیسی (Bilingual UI Toggle)**: پشتیبانی اختیاری از نمایش انگلیسی رابط کاربری برای پژوهشگران بین‌المللی.
