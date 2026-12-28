@@ -3,7 +3,7 @@ import Modal from '../ui/Modal';
 import type { PublisherInfoFormState } from './publisherProfileApi';
 
 const FIELD_CLASS =
-  'w-full min-h-[42px] px-3.5 py-2 border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 text-sm';
+  'w-full min-h-[44px] sm:min-h-[42px] px-3.5 py-2 border border-border-strong rounded-xl bg-surface dark:bg-canvas/70 text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 text-sm';
 
 interface PublisherInfoModalProps {
   publisherName: string;
@@ -36,7 +36,7 @@ export default function PublisherInfoModal({
           e.preventDefault();
           onSubmit();
         }}
-        className="p-6 space-y-4"
+        className="p-4 sm:p-6 space-y-4"
       >
         <div>
           <label htmlFor="pub-desc" className="block text-sm font-semibold text-ink mb-1.5">
@@ -48,7 +48,7 @@ export default function PublisherInfoModal({
             value={infoForm.description}
             onChange={(e) => setInfoForm((p) => ({ ...p, description: e.target.value }))}
             placeholder="دربارهٔ فعالیت این نشر در حوزهٔ نمایشنامه و ادبیات نمایشی…"
-            className="w-full px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 text-sm"
+            className="w-full px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface dark:bg-canvas/70 text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 text-sm"
           />
         </div>
 
@@ -76,7 +76,7 @@ export default function PublisherInfoModal({
               value={infoForm.founded_year}
               onChange={(e) => setInfoForm((p) => ({ ...p, founded_year: e.target.value }))}
               placeholder="مثال: ۱۳۶۳"
-              className={FIELD_CLASS}
+              className={`${FIELD_CLASS} tabular-nums`}
             />
           </div>
         </div>
@@ -96,11 +96,11 @@ export default function PublisherInfoModal({
           />
         </div>
 
-        <div className="flex items-center justify-between gap-3 pt-3 border-t border-border">
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 pt-3 border-t border-border">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[42px] px-4 py-2 rounded-xl border border-border-strong bg-surface text-ink-muted hover:text-ink hover:bg-subtle text-sm font-semibold transition-colors cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center min-h-[44px] sm:min-h-[42px] px-4 py-2 rounded-xl border border-border-strong bg-surface dark:bg-elevated text-ink-muted hover:text-ink hover:bg-subtle text-sm font-semibold transition-colors cursor-pointer"
           >
             انصراف
           </button>
@@ -108,7 +108,7 @@ export default function PublisherInfoModal({
             type="submit"
             disabled={isPending}
             aria-busy={isPending}
-            className="min-h-[42px] px-6 py-2 rounded-xl bg-accent text-accent-fg font-bold text-sm hover:bg-accent-hover disabled:opacity-50 transition-colors cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center min-h-[44px] sm:min-h-[42px] px-6 py-2 rounded-xl bg-accent text-accent-fg font-bold text-sm hover:bg-accent-hover disabled:opacity-50 transition-colors cursor-pointer"
           >
             {isPending ? 'در حال ذخیره…' : 'ذخیرهٔ اطلاعات'}
           </button>

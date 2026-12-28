@@ -91,14 +91,14 @@ export default function PersonProfileHeader({
       {resolvedFromAlias && (
         <div
           role="status"
-          className="px-4 py-2.5 rounded-xl bg-subtle border border-border text-xs text-ink-muted flex flex-wrap items-center justify-between gap-2"
+          className="px-4 py-2.5 rounded-xl bg-subtle/60 dark:bg-canvas/70 border border-border text-xs text-ink-muted flex flex-wrap items-center justify-between gap-2"
         >
           <span>
             ارجاع‌شده از نام جایگزین «<bdi className="font-semibold text-ink">{resolvedFromAlias}</bdi>» به نام معیار «<bdi className="font-semibold text-ink">{canonicalPersonName}</bdi>».
           </span>
           <Link
             to={getPersonProfilePath(canonicalPersonName)}
-            className="text-accent font-semibold hover:underline"
+            className="inline-flex items-center min-h-[36px] sm:min-h-0 text-accent font-semibold hover:underline"
           >
             نشانی معیار صفحه
           </Link>
@@ -106,7 +106,7 @@ export default function PersonProfileHeader({
       )}
 
       {/* Unified Profile Header + Biography */}
-      <section className="surface-card rounded-xl p-6 space-y-5">
+      <section className="surface-card rounded-xl p-4 sm:p-6 space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
           <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -139,7 +139,7 @@ export default function PersonProfileHeader({
             )}
 
             {!isLoading && headerStats.length > 0 && (
-              <p className="text-sm font-medium text-ink-muted pt-1">
+              <p className="text-sm font-medium text-ink-muted pt-1 tabular-nums">
                 {headerStats.join(' · ')}
               </p>
             )}
@@ -151,7 +151,7 @@ export default function PersonProfileHeader({
                 <button
                   type="button"
                   onClick={onOpenContactModal}
-                  className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl text-xs font-bold bg-accent text-accent-fg hover:bg-accent-hover transition-colors cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-xl text-xs font-bold bg-accent text-accent-fg hover:bg-accent-hover transition-colors cursor-pointer"
                 >
                   <Mail className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <span>درخواست تماس</span>
@@ -159,7 +159,7 @@ export default function PersonProfileHeader({
               ) : (
                 <Link
                   to="/login"
-                  className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl text-xs font-bold bg-accent text-accent-fg hover:bg-accent-hover transition-colors"
+                  className="inline-flex items-center justify-center gap-1.5 w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-xl text-xs font-bold bg-accent text-accent-fg hover:bg-accent-hover transition-colors"
                 >
                   <Mail className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <span>ورود برای درخواست تماس</span>
@@ -170,7 +170,7 @@ export default function PersonProfileHeader({
               <button
                 type="button"
                 onClick={() => onOpenProfileEdit('direct')}
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-surface border border-border-strong text-ink hover:bg-subtle transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-surface dark:bg-elevated border border-border-strong text-ink hover:bg-subtle transition-colors cursor-pointer"
               >
                 <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                 <span>
@@ -186,7 +186,7 @@ export default function PersonProfileHeader({
               <button
                 type="button"
                 onClick={() => onOpenProfileEdit('suggest')}
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-surface border border-border-strong text-ink hover:bg-subtle transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-surface dark:bg-elevated border border-border-strong text-ink hover:bg-subtle transition-colors cursor-pointer"
               >
                 <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                 <span>پیشنهاد تکمیل مشخصات</span>
@@ -194,14 +194,14 @@ export default function PersonProfileHeader({
             )}
             <Link
               to={quickSubmitUrl}
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-surface border border-border-strong text-ink hover:bg-subtle transition-colors"
+              className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-surface dark:bg-elevated border border-border-strong text-ink hover:bg-subtle transition-colors"
             >
               <Plus className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
               <span>ثبت اثر جدید</span>
             </Link>
             <Link
               to={advancedSearchUrl}
-              className="inline-flex items-center min-h-[40px] px-4 py-2 rounded-xl text-xs font-bold bg-accent-soft text-accent border border-accent/25 hover:opacity-85 transition-opacity"
+              className="inline-flex items-center min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-xl text-xs font-bold bg-accent-soft text-accent border border-accent/25 dark:border-accent/45 hover:opacity-85 transition-opacity"
             >
               فیلتر پیشرفته روی این آثار
             </Link>
@@ -215,7 +215,7 @@ export default function PersonProfileHeader({
             <button
               type="button"
               onClick={onOpenLinkWorkModal}
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-lg border border-border bg-subtle hover:bg-accent-soft text-ink font-semibold transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3 py-1.5 rounded-lg border border-border bg-subtle/60 dark:bg-elevated hover:bg-accent-soft hover:border-accent/40 text-ink font-semibold transition-colors cursor-pointer"
             >
               <Link2 className="w-3.5 h-3.5 text-accent" strokeWidth={1.75} aria-hidden="true" />
               <span>الحاق اثر موجود</span>
@@ -223,7 +223,7 @@ export default function PersonProfileHeader({
             <button
               type="button"
               onClick={onOpenMergeModal}
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-lg border border-border bg-subtle hover:bg-accent-soft text-ink font-semibold transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3 py-1.5 rounded-lg border border-border bg-subtle/60 dark:bg-elevated hover:bg-accent-soft hover:border-accent/40 text-ink font-semibold transition-colors cursor-pointer"
             >
               <GitMerge className="w-3.5 h-3.5 text-accent" strokeWidth={1.75} aria-hidden="true" />
               <span>تغییر نام / ادغام پدیدآورنده</span>
@@ -240,7 +240,7 @@ export default function PersonProfileHeader({
             safeSocialLinks.length > 0) && (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-ink-muted">
               {lifespanText && (
-                <span className="inline-flex items-center gap-1.5 text-ink font-medium">
+                <span className="inline-flex items-center gap-1.5 text-ink font-medium tabular-nums">
                   <Calendar className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <span>{lifespanText}</span>
                 </span>
@@ -315,7 +315,7 @@ export default function PersonProfileHeader({
             <div className="pt-1">
               <Link
                 to={`/account?tab=profile&claimPerson=${encodeURIComponent(canonicalPersonName)}&claimRole=${primaryRoleForActions}`}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted hover:text-accent transition-colors"
+                className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] text-xs font-medium text-ink-muted hover:text-accent transition-colors"
               >
                 <UserCheck className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 <span>این صفحه متعلق به شماست؟ درخواست اتصال حساب کاربری</span>
@@ -336,7 +336,7 @@ export default function PersonProfileHeader({
               <BarChart3 className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
               <span>کارنامهٔ مطالعهٔ عضو در سامانه</span>
             </h2>
-            <p className="text-xs text-ink-muted">
+            <p className="text-xs text-ink-muted tabular-nums">
               <strong className="font-bold text-ink">
                 {formatPersianNumber(publicReadingSummary.allTime.totals.playsRead)} نمایشنامه
               </strong>{' '}
@@ -363,7 +363,7 @@ export default function PersonProfileHeader({
 
           <Link
             to={`/reader/${publicReadingSummary.userId}`}
-            className="self-start sm:self-center inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-1.5 rounded-xl bg-accent-soft text-accent hover:opacity-90 text-xs font-bold whitespace-nowrap shrink-0 transition-opacity"
+            className="w-full sm:w-auto self-start sm:self-center inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3.5 py-1.5 rounded-xl bg-accent-soft text-accent border border-accent/25 dark:border-accent/45 hover:opacity-90 text-xs font-bold whitespace-nowrap shrink-0 transition-opacity"
           >
             <span>مشاهدهٔ گزارش کامل مطالعه</span>
             <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />

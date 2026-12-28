@@ -108,7 +108,7 @@ function BookCard({
   return (
     <article className="catalog-card-item catalog-stagger-item group relative surface-card surface-card-interactive rounded-xl p-4 sm:p-5 has-[h3_button:focus-visible]:ring-2 has-[h3_button:focus-visible]:ring-accent">
       {/* Quiet Editorial Top Metadata Kicker (Zero-Pill) */}
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-2 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2 text-xs tabular-nums">
         {book.is_collection ? (
           <span className="inline-flex items-center gap-1.5 font-semibold text-accent">
             <Library className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -135,7 +135,7 @@ function BookCard({
             onClick={() => onClick?.(book)}
             onMouseEnter={preloadBookDetailModal}
             onFocus={preloadBookDetailModal}
-            className="text-start cursor-pointer after:content-[''] after:absolute after:inset-0 focus-visible:outline-none"
+            className="inline-block min-h-[44px] sm:min-h-[36px] text-start cursor-pointer after:content-[''] after:absolute after:inset-0 focus-visible:outline-none"
           >
             <span className="editorial-title-text">
               <bdi>{book.title_fa}</bdi>
@@ -164,7 +164,7 @@ function BookCard({
 
       {/* Clean Typographic Book Bibliographic Strip */}
       {bookMetaItems.length > 0 && (
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted tabular-nums">
           {bookMetaItems.map((item, idx) => (
             <React.Fragment key={item.key}>
               {idx > 0 && <span aria-hidden="true" className="text-border-strong">·</span>}
@@ -196,10 +196,10 @@ function BookCard({
                     e.stopPropagation();
                     setExpandedPlayId((prev) => (prev === p.edition_id ? null : p.edition_id));
                   }}
-                  className={`min-h-[40px] sm:min-h-[36px] max-w-full px-3 py-1.5 sm:py-1 rounded-lg text-xs font-medium border transition-colors duration-150 cursor-pointer text-start ${
+                  className={`min-h-[44px] sm:min-h-[36px] max-w-full px-3 py-1.5 sm:py-1 rounded-lg text-xs font-medium border transition-colors duration-150 cursor-pointer text-start ${
                     isSelected
                       ? 'bg-accent text-accent-fg border-accent font-semibold'
-                      : 'bg-canvas text-ink border-border hover:border-accent/50 hover:text-accent'
+                      : 'bg-canvas dark:bg-canvas/75 text-ink border-border hover:border-accent/50 hover:text-accent'
                   }`}
                 >
                   <span className="block truncate">
@@ -215,7 +215,7 @@ function BookCard({
                   e.stopPropagation();
                   setShowAllChips(true);
                 }}
-                className="min-h-[40px] sm:min-h-[36px] px-2.5 py-1 text-xs font-semibold text-accent hover:underline cursor-pointer"
+                className="min-h-[44px] sm:min-h-[36px] px-2.5 py-1 text-xs font-semibold text-accent hover:underline cursor-pointer tabular-nums"
               >
                 +{formatPersianNumber(hiddenCount)} نمایشنامهٔ دیگر
               </button>
@@ -226,7 +226,7 @@ function BookCard({
                   e.stopPropagation();
                   setShowAllChips(false);
                 }}
-                className="min-h-[40px] sm:min-h-[36px] px-2.5 py-1 text-xs font-semibold text-ink-muted hover:text-accent cursor-pointer"
+                className="min-h-[44px] sm:min-h-[36px] px-2.5 py-1 text-xs font-semibold text-ink-muted hover:text-accent cursor-pointer"
               >
                 نمایش کمتر
               </button>
@@ -235,7 +235,7 @@ function BookCard({
 
           {/* Focused Inline Play Mini-Card Preview */}
           {expandedPlay && (
-            <div className="editorial-drawer-enter rounded-xl border border-border bg-canvas p-3.5 space-y-3">
+            <div className="editorial-drawer-enter rounded-xl border border-border bg-canvas dark:bg-canvas/75 p-3.5 space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <h4 className="text-sm font-bold text-ink leading-snug break-words">
                   <bdi>{expandedPlay.title_fa}</bdi>
@@ -247,7 +247,7 @@ function BookCard({
                     e.stopPropagation();
                     setExpandedPlayId(null);
                   }}
-                  className="w-10 h-10 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-lg border border-border text-ink-muted hover:text-ink hover:bg-surface transition-colors duration-150 shrink-0 cursor-pointer"
+                  className="w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-lg border border-border bg-surface dark:bg-elevated text-ink-muted hover:text-ink hover:bg-subtle transition-colors duration-150 shrink-0 cursor-pointer"
                 >
                   <X className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
                 </button>
@@ -267,7 +267,7 @@ function BookCard({
                   </span>
                 )}
                 {expandedPlay.cast_total && expandedPlay.cast_total > 0 ? (
-                  <span className="inline-flex items-center gap-1 text-accent font-semibold">
+                  <span className="inline-flex items-center gap-1 text-accent font-semibold tabular-nums">
                     <Users className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                     <span>
                       {expandedPlay.cast_total === 1
@@ -304,7 +304,7 @@ function BookCard({
                     onClick={(e) => handleOpenPlayClick(e, expandedPlay.edition_id)}
                     onMouseEnter={preloadPlayDetailModal}
                     onFocus={preloadPlayDetailModal}
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[42px] sm:min-h-[38px] px-4 py-2 sm:py-1.5 rounded-xl sm:rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold transition-colors duration-150 cursor-pointer disabled:opacity-60"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-4 py-2 sm:py-1.5 rounded-xl sm:rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold transition-colors duration-150 cursor-pointer disabled:opacity-60"
                   >
                     <span>
                       {openingPlayId === expandedPlay.edition_id
@@ -334,10 +334,10 @@ function BookCard({
               e.stopPropagation();
               onOpenLibrary(book);
             }}
-            className={`relative z-10 ms-auto shrink-0 inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-3 py-1 rounded-lg border text-xs font-semibold transition-colors duration-150 cursor-pointer ${
+            className={`relative z-10 ms-auto shrink-0 inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 py-1 rounded-lg border text-xs font-semibold transition-colors duration-150 cursor-pointer ${
               libraryEntry
-                ? 'border-accent/35 bg-accent-soft text-accent hover:border-accent'
-                : 'border-border bg-surface text-ink-muted hover:border-accent hover:text-accent'
+                ? 'border-accent/35 dark:border-accent/45 bg-accent-soft text-accent hover:border-accent'
+                : 'border-border bg-surface dark:bg-elevated text-ink-muted hover:border-accent hover:text-accent'
             }`}
           >
             {libraryEntry ? (

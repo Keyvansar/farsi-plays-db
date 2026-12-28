@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
+import { Feather, ScrollText } from 'lucide-react';
 import { toast } from 'sonner';
 import { useSearch, type CatalogViewMode, type SortOption } from '../../hooks/useSearch';
 import { useSearchBooks } from '../../hooks/useSearchBooks';
@@ -67,15 +68,20 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
   const location = useLocation();
   const queryClient = useQueryClient();
 
+  const isUnproducedShowcase = viewMode === 'editions' && filters.status === 'unproduced';
+
   usePageMeta({
     title:
       viewMode === 'books'
         ? 'کتاب‌ها و مجموعه‌ها'
         : viewMode === 'productions'
           ? 'اجراهای صحنه‌ای'
-          : 'فهرست آثار و نمایشنامه‌ها',
-    description:
-      'جست‌وجو و فیلتر پیشرفته در کاتالوگ نمایشنامه‌های فارسی، کتاب‌ها، ترجمه‌ها و اجراهای صحنه‌ای.',
+          : isUnproducedShowcase
+            ? 'ویترین نمایشنامه‌های اجرانشده'
+            : 'فهرست آثار و نمایشنامه‌ها',
+    description: isUnproducedShowcase
+      ? 'مرور نمایشنامه‌های تألیفی چاپ‌نشده و اجرانشده با خلاصه، مشخصات بازیگران، نمونهٔ متن PDF و امکان تماس امن با نویسنده.'
+      : 'جست‌وجو و فیلتر پیشرفته در کاتالوگ نمایشنامه‌های فارسی، کتاب‌ها، ترجمه‌ها و اجراهای صحنه‌ای.',
   });
 
   const [selectedEdition, setSelectedEdition] = useState<Edition | null>(null);
@@ -458,6 +464,32 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
           aria-labelledby={`catalog-tab-${viewMode}`}
         >
           <h2 className="sr-only">نتایج فهرست</h2>
+
+          {isUnproducedShowcase && (
+            <section
+              aria-label="دربارهٔ ویترین نمایشنامه‌های اجرانشده"
+              data-testid="unproduced-showcase-banner"
+              className="mb-4 rounded-xl border border-accent/25 dark:border-accent/45 bg-accent-soft/45 dark:bg-accent-soft/80 px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+            >
+              <div className="min-w-0 space-y-1">
+                <div className="flex items-center gap-2 text-sm font-bold text-ink">
+                  <ScrollText className="w-4 h-4 shrink-0 text-accent" strokeWidth={1.75} aria-hidden="true" />
+                  <span>ویترین نمایشنامه‌های اجرانشده</span>
+                </div>
+                <p className="text-xs sm:text-[13px] text-ink-muted leading-relaxed">
+                  متن‌های تألیفیِ چاپ‌نشده و آمادهٔ اجرا — با خلاصه، تفکیک بازیگران، نمونهٔ متن PDF و امکان ارسال درخواست امن به نویسنده.
+                </p>
+              </div>
+              <Link
+                to="/submit?kind=unproduced"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-lg bg-surface dark:bg-elevated border border-border hover:border-accent text-xs font-semibold text-ink hover:text-accent transition-colors duration-150 shrink-0 w-full sm:w-auto"
+              >
+                <Feather className="w-3.5 h-3.5 shrink-0 text-accent" strokeWidth={1.75} aria-hidden="true" />
+                <span>ثبت نمایشنامهٔ اجرانشده</span>
+              </Link>
+            </section>
+          )}
+
           <SearchResults
             results={results}
             books={books}
@@ -468,6 +500,8 @@ export default function SearchView({ user, canModerate = false }: SearchViewProp
             onRetry={activeRefetch}
             onResetFilters={handleResetAll}
             hasActiveFilters={hasActiveSearchOrFilter}
+            activeStatus={filters.status}
+            hasSearchQuery={Boolean(searchTerm.trim())}
             viewMode={viewMode}
             groupByWork={groupByWork}
             canModerate={canModerate}

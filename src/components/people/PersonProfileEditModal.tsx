@@ -21,7 +21,7 @@ export interface PersonProfileEditModalProps {
 }
 
 const inputClass =
-  'w-full min-h-[42px] px-3 py-2 border border-border-strong rounded-xl text-sm bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors';
+  'w-full min-h-[44px] sm:min-h-[42px] px-3 py-2 border border-border-strong rounded-xl text-sm bg-surface dark:bg-canvas/70 text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors';
 
 export default function PersonProfileEditModal({
   personName,
@@ -157,7 +157,7 @@ export default function PersonProfileEditModal({
       <div className="p-4 sm:p-6">
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
           {errorMsg && (
-            <div role="alert" className="p-3 rounded-xl bg-danger-soft border border-danger/30 text-sm text-danger font-medium">
+            <div role="alert" className="p-3 rounded-xl bg-danger-soft/80 dark:bg-danger-soft/90 border border-danger/30 dark:border-danger/45 text-sm text-danger font-medium">
               {errorMsg}
             </div>
           )}
@@ -231,7 +231,7 @@ export default function PersonProfileEditModal({
               onChange={(e) => setBio(e.target.value)}
               maxLength={5000}
               placeholder="خلاصه‌ای مستند از پیشینهٔ نمایشی، سبک و فعالیت‌های پدیدآورنده..."
-              className="w-full px-3.5 py-2.5 border border-border-strong rounded-xl text-sm bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors leading-relaxed"
+              className="w-full px-3.5 py-2.5 border border-border-strong rounded-xl text-sm bg-surface dark:bg-canvas/70 text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors leading-relaxed"
             />
           </div>
 
@@ -248,7 +248,7 @@ export default function PersonProfileEditModal({
               onChange={(e) => setAwards(e.target.value)}
               maxLength={2000}
               placeholder="مثلاً: برگزیدهٔ نمایشنامه‌نویسی جشنواره تئاتر فجر ۱۳۸۹..."
-              className="w-full px-3.5 py-2.5 border border-border-strong rounded-xl text-sm bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors leading-relaxed"
+              className="w-full px-3.5 py-2.5 border border-border-strong rounded-xl text-sm bg-surface dark:bg-canvas/70 text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors leading-relaxed"
             />
           </div>
 
@@ -278,7 +278,7 @@ export default function PersonProfileEditModal({
               <button
                 type="button"
                 onClick={handleAddAlias}
-                className="min-h-[42px] px-4 rounded-xl border border-border-strong bg-subtle hover:bg-accent-soft text-ink text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+                className="min-h-[44px] sm:min-h-[42px] px-4 rounded-xl border border-border-strong bg-subtle dark:bg-elevated hover:bg-accent-soft text-ink text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
                 <span>افزودن</span>
@@ -289,14 +289,14 @@ export default function PersonProfileEditModal({
                 {aliases.map((alias) => (
                   <li
                     key={alias}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-subtle border border-border text-xs text-ink"
+                    className="inline-flex items-center gap-1.5 ps-2.5 pe-1 py-1 rounded-lg bg-subtle dark:bg-canvas/70 border border-border text-xs text-ink"
                   >
                     <bdi>{alias}</bdi>
                     <button
                       type="button"
                       onClick={() => handleRemoveAlias(alias)}
                       aria-label={`حذف نام جایگزین ${alias}`}
-                      className="text-ink-muted hover:text-danger transition-colors cursor-pointer"
+                      className="min-w-[28px] min-h-[28px] inline-flex items-center justify-center rounded-md text-ink-muted hover:text-danger hover:bg-danger-soft/60 transition-colors cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
                     </button>
@@ -350,7 +350,7 @@ export default function PersonProfileEditModal({
                 <button
                   type="button"
                   onClick={handleAddSocialLink}
-                  className="text-xs font-semibold text-accent hover:underline inline-flex items-center gap-1 cursor-pointer"
+                  className="min-h-[44px] sm:min-h-[32px] px-2 text-xs font-semibold text-accent hover:underline inline-flex items-center gap-1 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
                   <span>افزودن پیوند</span>
@@ -382,7 +382,7 @@ export default function PersonProfileEditModal({
                       type="button"
                       onClick={() => handleRemoveSocialLink(idx)}
                       aria-label={`حذف پیوند ${idx + 1}`}
-                      className="min-h-[42px] inline-flex items-center justify-center rounded-xl border border-border text-ink-muted hover:text-danger hover:border-danger/40 sm:col-span-1 cursor-pointer transition-colors"
+                      className="min-h-[44px] sm:min-h-[42px] inline-flex items-center justify-center rounded-xl border border-border bg-surface dark:bg-elevated text-ink-muted hover:text-danger hover:border-danger/40 sm:col-span-1 cursor-pointer transition-colors"
                     >
                       <Trash2 className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
                     </button>
@@ -409,19 +409,19 @@ export default function PersonProfileEditModal({
             </div>
           )}
 
-          <div className="pt-4 border-t border-border flex items-center justify-end gap-3">
+          <div className="pt-4 border-t border-border flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5">
             <button
               type="button"
               onClick={onClose}
               disabled={saving}
-              className="min-h-[44px] px-4 py-2 rounded-xl border border-border-strong bg-surface hover:bg-subtle text-sm font-semibold text-ink-muted hover:text-ink transition-colors cursor-pointer"
+              className="w-full sm:w-auto inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl border border-border-strong bg-surface dark:bg-elevated hover:bg-subtle text-sm font-semibold text-ink-muted hover:text-ink transition-colors cursor-pointer"
             >
               انصراف
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="min-h-[44px] px-6 py-2 rounded-xl bg-accent hover:bg-accent-hover text-accent-fg text-sm font-bold disabled:opacity-50 transition-colors cursor-pointer"
+              className="w-full sm:w-auto inline-flex items-center justify-center min-h-[44px] px-6 py-2 rounded-xl bg-accent hover:bg-accent-hover text-accent-fg text-sm font-bold disabled:opacity-50 transition-colors cursor-pointer"
             >
               {saving
                 ? 'در حال ثبت...'

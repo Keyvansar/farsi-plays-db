@@ -258,7 +258,7 @@ export default function PeopleDirectoryView() {
   return (
     <main className="space-y-6" dir="rtl">
       {/* Header & Tabs */}
-      <div className="surface-card rounded-xl p-5 sm:p-6 space-y-5">
+      <div className="surface-card rounded-xl p-4 sm:p-6 space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <h1 className="text-xl sm:text-2xl font-bold text-ink flex items-center gap-2">
@@ -273,7 +273,7 @@ export default function PeopleDirectoryView() {
           <div
             role="tablist"
             aria-label="فهرست اشخاص"
-            className="inline-flex flex-wrap bg-subtle border border-border p-1 rounded-xl gap-1 shrink-0"
+            className="inline-flex flex-wrap w-full sm:w-auto bg-subtle dark:bg-canvas/75 border border-border p-1 rounded-xl gap-1 shrink-0"
           >
             {ROLE_TABS.map(({ id, label, Icon }, idx) => {
               const active = role === id;
@@ -289,8 +289,10 @@ export default function PeopleDirectoryView() {
                   tabIndex={active ? 0 : -1}
                   onClick={() => handleTabChange(id)}
                   onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                  className={`inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-lg text-sm font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer ${
-                    active ? 'bg-accent text-accent-fg' : 'text-ink-muted hover:text-ink'
+                  className={`inline-flex items-center justify-center flex-1 sm:flex-initial gap-1.5 min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-lg text-sm font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer ${
+                    active
+                      ? 'bg-accent text-accent-fg'
+                      : 'text-ink-muted hover:text-ink hover:bg-surface/70 dark:hover:bg-elevated'
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -307,7 +309,7 @@ export default function PeopleDirectoryView() {
             e.preventDefault();
             refetch();
           }}
-          className="flex items-center gap-1 p-1 border border-border-strong rounded-xl bg-surface focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/25 transition-colors duration-150"
+          className="flex items-center gap-1 p-1 border border-border-strong rounded-xl bg-surface dark:bg-canvas/65 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/25 transition-colors duration-150"
         >
           <label htmlFor="people-search" className="sr-only">
             {searchPlaceholder}
@@ -319,7 +321,7 @@ export default function PeopleDirectoryView() {
             value={searchTerm}
             onChange={(e) => handleSearchChange(e.target.value)}
             placeholder={searchPlaceholder}
-            className="flex-1 min-w-0 h-9 ps-3 pe-1 bg-transparent text-ink text-start placeholder:text-ink-muted text-sm focus:outline-none focus-visible:outline-none"
+            className="flex-1 min-w-0 h-11 sm:h-9 ps-3 pe-1 bg-transparent text-ink text-start placeholder:text-ink-muted text-sm focus:outline-none focus-visible:outline-none"
           />
           {searchTerm && (
             <>
@@ -328,7 +330,7 @@ export default function PeopleDirectoryView() {
                 onClick={() => handleSearchChange('')}
                 aria-label="پاک کردن عبارت جست‌وجو"
                 title="پاک کردن"
-                className="w-9 h-9 inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-subtle transition-colors duration-150 shrink-0 cursor-pointer"
+                className="w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-subtle transition-colors duration-150 shrink-0 cursor-pointer"
               >
                 <X className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
               </button>
@@ -339,7 +341,7 @@ export default function PeopleDirectoryView() {
             type="submit"
             aria-label="انجام جست‌وجو"
             title="جست‌وجو"
-            className={`w-9 h-9 inline-flex items-center justify-center rounded-lg transition-colors duration-150 shrink-0 cursor-pointer ${
+            className={`w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-lg transition-colors duration-150 shrink-0 cursor-pointer ${
               searchTerm
                 ? 'bg-accent hover:bg-accent-hover text-accent-fg'
                 : 'text-ink-muted hover:text-accent hover:bg-accent-soft'
@@ -351,7 +353,7 @@ export default function PeopleDirectoryView() {
       </div>
 
       {/* Results Count */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-ink-muted">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-ink-muted tabular-nums">
         <p role="status" aria-live="polite">
           {isLoading
             ? 'در حال بارگذاری فهرست…'
@@ -370,13 +372,13 @@ export default function PeopleDirectoryView() {
       {error && (
         <div
           role="alert"
-          className="surface-card p-5 rounded-xl flex items-center justify-between gap-4 border-danger"
+          className="surface-card p-4 sm:p-5 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-danger/35 dark:border-danger/45 bg-danger-soft/50 dark:bg-danger-soft/85"
         >
           <p className="text-sm text-danger">خطا در بارگذاری فهرست. لطفاً دوباره تلاش کنید.</p>
           <button
             type="button"
             onClick={() => refetch()}
-            className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg bg-accent text-accent-fg text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 w-full sm:w-auto min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold cursor-pointer transition-colors"
           >
             <RotateCcw className="w-3.5 h-3.5 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
             <span>تلاش مجدد</span>
@@ -392,8 +394,8 @@ export default function PeopleDirectoryView() {
           ))}
         </div>
       ) : people.length === 0 ? (
-        <div className="surface-card rounded-xl p-10 text-center space-y-3">
-          <div className="w-11 h-11 rounded-full bg-subtle text-ink-muted inline-flex items-center justify-center mx-auto">
+        <div className="surface-card rounded-xl p-8 sm:p-10 text-center space-y-3">
+          <div className="w-11 h-11 rounded-full bg-subtle dark:bg-canvas/75 text-ink-muted inline-flex items-center justify-center mx-auto">
             <SearchX className="w-5 h-5" strokeWidth={1.5} aria-hidden="true" />
           </div>
           <p className="text-sm text-ink-muted font-medium">
@@ -409,7 +411,7 @@ export default function PeopleDirectoryView() {
             <button
               type="button"
               onClick={() => handlePageChange(1)}
-              className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-2 rounded-lg bg-accent-soft text-accent text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3.5 py-2 rounded-lg bg-accent-soft text-accent border border-accent/25 dark:border-accent/45 text-xs font-semibold cursor-pointer"
             >
               <span>بازگشت به صفحهٔ اول</span>
             </button>
@@ -426,7 +428,7 @@ export default function PeopleDirectoryView() {
                     key={item.suggestion}
                     type="button"
                     onClick={() => handleSearchChange(item.suggestion)}
-                    className="min-h-[34px] px-3 py-1 rounded-xl border border-border-strong bg-surface hover:border-accent hover:bg-accent-soft text-xs font-semibold text-ink hover:text-accent transition-colors cursor-pointer"
+                    className="min-h-[44px] sm:min-h-[36px] px-3 py-1 rounded-xl border border-border-strong bg-surface dark:bg-elevated hover:border-accent hover:bg-accent-soft text-xs font-semibold text-ink hover:text-accent transition-colors cursor-pointer"
                   >
                     <bdi>{item.suggestion}</bdi>
                   </button>
@@ -438,7 +440,7 @@ export default function PeopleDirectoryView() {
             <button
               type="button"
               onClick={() => handleSearchChange('')}
-              className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-2 rounded-lg bg-accent-soft text-accent text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3.5 py-2 rounded-lg bg-accent-soft text-accent border border-accent/25 dark:border-accent/45 text-xs font-semibold cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
               <span>پاک کردن جست‌وجو</span>
@@ -492,7 +494,7 @@ export default function PeopleDirectoryView() {
                       </p>
                     )}
                     {countParts.length > 0 && (
-                      <p className="text-xs text-ink-muted">
+                      <p className="text-xs text-ink-muted tabular-nums">
                         {countParts.join(' · ')}
                       </p>
                     )}

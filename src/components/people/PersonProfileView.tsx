@@ -283,13 +283,13 @@ export default function PersonProfileView({
       {profile.error && (
         <div
           role="alert"
-          className="surface-card p-4 border-danger rounded-xl flex items-center justify-between gap-3"
+          className="surface-card p-4 border-danger/35 dark:border-danger/45 bg-danger-soft/50 dark:bg-danger-soft/85 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
           <p className="text-sm text-danger">خطا در بارگذاری آثار. لطفاً دوباره تلاش کنید.</p>
           <button
             type="button"
             onClick={profile.handleRefetchAll}
-            className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg bg-accent text-accent-fg text-xs font-semibold cursor-pointer shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 w-full sm:w-auto min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold cursor-pointer shrink-0 transition-colors"
           >
             <RotateCcw className="w-3.5 h-3.5 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
             <span>تلاش مجدد</span>
@@ -327,7 +327,7 @@ export default function PersonProfileView({
             <h2 className="text-base font-bold text-ink flex items-center gap-2">
               <Feather className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
               <span>نمایشنامه‌ها و ترجمه‌ها</span>
-              <span className="text-xs font-medium text-ink-muted">
+              <span className="text-xs font-medium text-ink-muted tabular-nums">
                 ({formatPersianNumber(filteredEditions.length)})
               </span>
             </h2>
@@ -371,7 +371,7 @@ export default function PersonProfileView({
               aria-hidden="true"
             />
             <span>اجراهای کارگردانی‌شده</span>
-            <span className="text-xs font-medium text-ink-muted">
+            <span className="text-xs font-medium text-ink-muted tabular-nums">
               ({formatPersianNumber(filteredDirectedProductions.length)})
             </span>
           </h2>

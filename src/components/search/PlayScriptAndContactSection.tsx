@@ -46,14 +46,14 @@ export default function PlayScriptAndContactSection({
     <section className="pt-4 border-t border-border space-y-4">
       {/* PDF Script Sample Card */}
       {hasSample && (
-        <div className="p-4 rounded-xl border border-border bg-subtle/50 space-y-3">
-          <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="p-4 rounded-xl border border-border bg-subtle/55 dark:bg-canvas/60 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
             <div className="min-w-0 space-y-1">
-              <h3 className="text-sm font-bold text-ink flex items-center gap-2">
+              <h3 className="text-sm font-bold text-ink flex flex-wrap items-center gap-x-2 gap-y-0.5">
                 <FileText className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 <span>نمونهٔ متن نمایشنامه (PDF)</span>
                 {edition.script_sample_page_count ? (
-                  <span className="text-xs font-medium text-ink-muted">
+                  <span className="text-xs font-medium text-ink-muted tabular-nums">
                     · {formatPersianNumber(edition.script_sample_page_count)} صفحه
                   </span>
                 ) : null}
@@ -70,7 +70,7 @@ export default function PlayScriptAndContactSection({
                 href={sampleUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl bg-accent text-accent-fg hover:bg-accent-hover text-xs font-bold transition-colors shrink-0"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-xl bg-accent text-accent-fg hover:bg-accent-hover text-xs font-bold transition-colors shrink-0"
               >
                 <ExternalLink className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
                 <span>مشاهده / دریافت نمونهٔ PDF</span>
@@ -81,7 +81,7 @@ export default function PlayScriptAndContactSection({
                 onClick={() => {
                   void refetchSampleUrl();
                 }}
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl border border-border-strong bg-surface hover:border-accent hover:text-accent text-ink text-xs font-semibold transition-colors shrink-0 cursor-pointer"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-xl border border-border-strong bg-surface dark:bg-elevated hover:border-accent hover:text-accent text-ink text-xs font-semibold transition-colors shrink-0 cursor-pointer"
               >
                 <RefreshCw className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 <span>تلاش مجدد برای دریافت لینک PDF</span>
@@ -89,7 +89,7 @@ export default function PlayScriptAndContactSection({
             ) : (
               <span
                 role="status"
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl bg-subtle text-ink-muted text-xs font-semibold shrink-0"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-xl bg-surface dark:bg-elevated border border-border text-ink-muted text-xs font-semibold shrink-0"
               >
                 <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" strokeWidth={2} aria-hidden="true" />
                 <span>{isSampleLoading ? 'در حال آماده‌سازی لینک امن…' : 'نمونهٔ PDF'}</span>
@@ -101,8 +101,8 @@ export default function PlayScriptAndContactSection({
 
       {/* Privacy-Preserving Contact Relay Card */}
       {showContactBox && contactStatus && (
-        <div className="p-4 rounded-xl border border-accent/25 bg-accent-soft/35 space-y-3">
-          <div className="space-y-1">
+        <div className="p-4 rounded-xl border border-accent/25 dark:border-accent/45 bg-accent-soft/50 dark:bg-accent-soft/85 space-y-3">
+          <div className="space-y-1.5">
             <h3 className="text-sm font-bold text-ink flex items-center gap-2">
               <Mail className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
               <span>ارتباط امن با نمایشنامه‌نویس / صاحب اثر</span>
@@ -115,7 +115,10 @@ export default function PlayScriptAndContactSection({
                     <>
                       {' '}
                       —{' '}
-                      <Link to="/account" className="text-accent font-semibold hover:underline">
+                      <Link
+                        to="/account?tab=contacts"
+                        className="text-accent font-semibold hover:underline underline-offset-4"
+                      >
                         مشاهدهٔ پیام‌ها
                       </Link>
                     </>
@@ -133,7 +136,7 @@ export default function PlayScriptAndContactSection({
               )}
             </p>
             {contactStatus.contact_guidance && !contactStatus.is_self && (
-              <p className="text-xs text-ink bg-surface/80 border border-border rounded-lg px-3 py-2 leading-relaxed">
+              <p className="text-xs text-ink bg-surface/90 dark:bg-canvas/65 border border-border rounded-lg px-3 py-2 leading-relaxed">
                 <bdi>{contactStatus.contact_guidance}</bdi>
               </p>
             )}
@@ -142,11 +145,11 @@ export default function PlayScriptAndContactSection({
           {!contactStatus.is_self && (
             <>
               {isEmailConfirmed ? (
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5">
                   <button
                     type="button"
                     onClick={() => setContactModalSubject('read_script')}
-                    className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl bg-accent text-accent-fg hover:bg-accent-hover text-xs font-bold transition-colors cursor-pointer"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-xl bg-accent text-accent-fg hover:bg-accent-hover text-xs font-bold transition-colors cursor-pointer"
                   >
                     <ScrollText className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                     <span>درخواست مطالعهٔ متن</span>
@@ -154,21 +157,21 @@ export default function PlayScriptAndContactSection({
                   <button
                     type="button"
                     onClick={() => setContactModalSubject('stage_rights')}
-                    className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl border border-border-strong bg-surface hover:border-accent hover:text-accent text-ink text-xs font-semibold transition-colors cursor-pointer"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-xl border border-border-strong bg-surface dark:bg-elevated hover:border-accent hover:text-accent text-ink text-xs font-semibold transition-colors cursor-pointer"
                   >
                     <Mail className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                     <span>درخواست مجوز اجرا / تماس</span>
                   </button>
                 </div>
               ) : user?.id ? (
-                <p className="text-xs text-warning font-medium bg-warning-soft/70 border border-warning/25 rounded-lg px-3 py-2">
+                <p className="text-xs text-warning font-medium bg-warning-soft/75 dark:bg-warning-soft/90 border border-warning/30 dark:border-warning/45 rounded-lg px-3 py-2 leading-relaxed">
                   برای ارسال درخواست مطالعهٔ متن یا مجوز اجرا، ابتدا نشانی ایمیل حساب کاربری خود را تأیید کنید.
                 </p>
               ) : inRouter ? (
                 <div>
                   <Link
                     to="/login"
-                    className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl bg-accent text-accent-fg hover:bg-accent-hover text-xs font-bold transition-colors"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-xl bg-accent text-accent-fg hover:bg-accent-hover text-xs font-bold transition-colors"
                   >
                     <Mail className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                     <span>ورود برای درخواست مطالعهٔ متن یا مجوز اجرا</span>
@@ -176,8 +179,8 @@ export default function PlayScriptAndContactSection({
                 </div>
               ) : null}
 
-              <p className="text-xs text-ink-muted flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-success shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <p className="text-xs text-ink-muted flex items-start sm:items-center gap-1.5 leading-relaxed">
+                <ShieldCheck className="w-3.5 h-3.5 text-success shrink-0 mt-0.5 sm:mt-0" strokeWidth={1.75} aria-hidden="true" />
                 <span>نشانی ایمیل نویسنده هرگز نمایش داده نمی‌شود؛ پیام از طریق سامانهٔ امن به ایشان منتقل می‌شود.</span>
               </p>
             </>

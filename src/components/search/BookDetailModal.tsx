@@ -201,8 +201,8 @@ export default function BookDetailModal({
             title={libraryEntry ? 'ویرایش در کتابخانهٔ من' : 'افزودن کتاب به کتابخانهٔ من'}
             className={`flex-1 sm:flex-initial min-w-0 inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3 sm:px-3.5 py-2 rounded-xl sm:rounded-lg border text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
               libraryEntry
-                ? 'border-accent/35 bg-accent-soft text-accent hover:border-accent'
-                : 'border-border-strong bg-surface hover:border-accent text-ink hover:text-accent'
+                ? 'border-accent/35 dark:border-accent/45 bg-accent-soft text-accent hover:border-accent'
+                : 'border-border-strong bg-surface dark:bg-elevated hover:border-accent text-ink hover:text-accent'
             }`}
           >
             {libraryEntry ? (
@@ -248,7 +248,7 @@ export default function BookDetailModal({
                 onClick={handleCopyPermalink}
                 title="کپی لینک مستقیم کتاب"
                 aria-label="کپی لینک مستقیم کتاب"
-                className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-border bg-surface hover:bg-subtle text-ink-muted hover:text-accent transition-colors cursor-pointer"
+                className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-border bg-surface dark:bg-elevated hover:bg-subtle text-ink-muted hover:text-accent transition-colors cursor-pointer"
               >
                 <Link2 className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
               </button>
@@ -258,7 +258,7 @@ export default function BookDetailModal({
                   onClick={onClose}
                   title="باز کردن صفحهٔ مستقل کتاب"
                   aria-label="باز کردن صفحهٔ مستقل کتاب"
-                  className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-border bg-surface hover:bg-subtle text-ink-muted hover:text-accent transition-colors"
+                  className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-border bg-surface dark:bg-elevated hover:bg-subtle text-ink-muted hover:text-accent transition-colors"
                 >
                   <ExternalLink className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
                 </Link>
@@ -276,7 +276,7 @@ export default function BookDetailModal({
               <button
                 type="button"
                 onClick={() => refetch()}
-                className="px-3 py-1.5 rounded-lg bg-accent-soft text-accent text-xs font-semibold hover:opacity-90 cursor-pointer"
+                className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[38px] px-4 py-1.5 rounded-lg bg-accent-soft text-accent border border-accent/25 dark:border-accent/45 text-xs font-semibold hover:opacity-90 cursor-pointer"
               >
                 تلاش مجدد
               </button>
@@ -294,7 +294,7 @@ export default function BookDetailModal({
 
               {/* Ordered Table of Contents */}
               <section className="pt-4 border-t border-border">
-                <h3 className="text-sm font-bold text-accent mb-3 flex items-center gap-1.5">
+                <h3 className="text-sm font-bold text-accent mb-3 flex items-center gap-1.5 tabular-nums">
                   <BookOpen className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
                   <span>نمایشنامه‌های این کتاب ({formatPersianNumber(plays.length)})</span>
                 </h3>
@@ -311,8 +311,8 @@ export default function BookDetailModal({
                         key={play.edition_id}
                         className={`rounded-xl border transition-colors duration-150 ${
                           isExpanded
-                            ? 'border-accent/50 bg-subtle/80'
-                            : 'border-border bg-subtle/40 hover:bg-subtle/70'
+                            ? 'border-accent/50 bg-subtle/80 dark:bg-canvas/75'
+                            : 'border-border bg-subtle/45 dark:bg-canvas/55 hover:bg-subtle/70 dark:hover:bg-canvas/70'
                         }`}
                       >
                         <button
@@ -326,7 +326,7 @@ export default function BookDetailModal({
                           className="w-full min-h-[44px] text-start p-3 flex items-start justify-between gap-2.5 cursor-pointer"
                         >
                           <div className="min-w-0 flex items-start gap-2">
-                            <span className="text-xs font-bold text-ink-muted shrink-0 pt-0.5">
+                            <span className="text-xs font-bold text-ink-muted shrink-0 pt-0.5 tabular-nums">
                               {formatPersianNumber(play.position_in_book || idx + 1)}.
                             </span>
                             <span
@@ -362,14 +362,14 @@ export default function BookDetailModal({
                                 </span>
                               )}
                               {play.page_count ? (
-                                <span className="text-ink-muted">
+                                <span className="text-ink-muted tabular-nums">
                                   {formatPersianNumber(play.page_count)} صفحه
                                 </span>
                               ) : play.page_range ? (
-                                <span className="text-ink-muted">ص {play.page_range}</span>
+                                <span className="text-ink-muted tabular-nums">ص {play.page_range}</span>
                               ) : null}
                               {hasKnownCast ? (
-                                <span className="inline-flex items-center gap-1 text-accent font-semibold">
+                                <span className="inline-flex items-center gap-1 text-accent font-semibold tabular-nums">
                                   <Users className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                                   <span>
                                     {play.cast_total === 1
@@ -396,7 +396,7 @@ export default function BookDetailModal({
                                   type="button"
                                   disabled={isOpening}
                                   onClick={() => handleOpenPlay(play.edition_id)}
-                                  className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[42px] sm:min-h-[38px] px-4 py-2 sm:py-1.5 rounded-xl sm:rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold transition-colors duration-150 cursor-pointer disabled:opacity-60"
+                                  className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-4 py-2 sm:py-1.5 rounded-xl sm:rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold transition-colors duration-150 cursor-pointer disabled:opacity-60"
                                 >
                                   <span>
                                     {isOpening ? 'در حال بارگذاری…' : 'مشاهدهٔ کارت اصلی نمایشنامه'}
