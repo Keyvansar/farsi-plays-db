@@ -291,7 +291,7 @@ export default function SubmissionPayloadDetails({
               const safeHref = sanitizeUrl(ref.url);
               if (safeHref === 'about:blank') {
                 return (
-                  <span key={i} className="block text-xs text-ink-muted truncate" dir="ltr">
+                  <span key={i} className="block text-xs text-ink-muted truncate" dir="ltr" title={ref.url}>
                     {ref.url}
                   </span>
                 );
@@ -303,6 +303,7 @@ export default function SubmissionPayloadDetails({
                   target="_blank"
                   rel="noopener noreferrer"
                   className="block text-xs text-accent hover:underline truncate"
+                  title={ref.title ? `${ref.title} — ${ref.url}` : ref.url}
                 >
                   {ref.title ? (
                     <>

@@ -98,7 +98,7 @@ export function QuietExternalLinks({
                   {ref.title ? <bdi>{ref.title}</bdi> : <bdi dir="ltr">{host}</bdi>}
                 </span>
               </span>
-              <span className="text-xs text-ink-muted shrink-0 truncate max-w-[160px]" dir="ltr">
+              <span className="text-xs text-ink-muted shrink-0 truncate max-w-[160px]" dir="ltr" title={host}>
                 {host}
               </span>
             </a>

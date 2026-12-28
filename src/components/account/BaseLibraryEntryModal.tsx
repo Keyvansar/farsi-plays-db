@@ -587,7 +587,7 @@ export default function BaseLibraryEntryModal({
                     ) : (
                       <Library className="w-3.5 h-3.5 shrink-0 opacity-70" strokeWidth={1.75} aria-hidden="true" />
                     )}
-                    <span className="truncate max-w-[180px]"><bdi>{list.name}</bdi></span>
+                    <span className="truncate max-w-[180px]" title={list.name}><bdi>{list.name}</bdi></span>
                   </button>
                 );
               })}

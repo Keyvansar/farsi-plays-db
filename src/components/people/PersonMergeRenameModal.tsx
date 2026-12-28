@@ -171,11 +171,11 @@ export default function PersonMergeRenameModal({
                     className="w-full px-3 py-2 text-start hover:bg-accent-soft transition-colors flex items-center justify-between gap-2 cursor-pointer"
                   >
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-ink truncate">
+                      <p className="text-sm font-semibold text-ink truncate" title={cand.person_name}>
                         <bdi>{cand.person_name}</bdi>
                       </p>
                       {cand.latin_names.length > 0 && (
-                        <p className="text-xs text-ink-muted truncate" dir="ltr">
+                        <p className="text-xs text-ink-muted truncate" dir="ltr" title={cand.latin_names.join(' / ')}>
                           {cand.latin_names.join(' / ')}
                         </p>
                       )}

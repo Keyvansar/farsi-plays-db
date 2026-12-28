@@ -213,7 +213,7 @@ export default function PlayDetailModal({
             ) : (
               <BookAddIcon className="w-4 h-4 shrink-0" />
             )}
-            <span className="truncate">{formatPlayLibraryLabel(libraryEntry)}</span>
+            <span className="truncate" title={formatPlayLibraryLabel(libraryEntry)}>{formatPlayLibraryLabel(libraryEntry)}</span>
           </button>
         )}
         {canModerate && (

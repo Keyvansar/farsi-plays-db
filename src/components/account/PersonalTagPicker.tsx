@@ -90,7 +90,7 @@ export default function PersonalTagPicker({
                     aria-hidden="true"
                   />
                 )}
-                <span className="truncate max-w-[160px]">
+                <span className="truncate max-w-[160px]" title={tag.name}>
                   #<bdi>{tag.name}</bdi>
                 </span>
               </button>

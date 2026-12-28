@@ -388,8 +388,8 @@ export default function AdminDataQualityTab({
                       </span>
                     </div>
                     {item.detail && (
-                      <p className="text-xs text-ink-muted tabular-nums break-all">
-                        <bdi className="break-all">{item.detail}</bdi>
+                      <p className="text-xs text-ink-muted tabular-nums [overflow-wrap:anywhere]">
+                        <bdi className="[overflow-wrap:anywhere]">{item.detail}</bdi>
                       </p>
                     )}
                   </div>

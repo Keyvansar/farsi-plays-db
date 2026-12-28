@@ -90,7 +90,7 @@ export default function ExternalLinksSection({ lockedFields = {} }: ExternalLink
                   {field.title && (
                     <>
                       <span aria-hidden="true" className="text-border-strong text-xs">·</span>
-                      <p className="text-sm font-semibold text-ink truncate">
+                      <p className="text-sm font-semibold text-ink truncate" title={field.title}>
                         <bdi>{field.title}</bdi>
                       </p>
                     </>
@@ -101,7 +101,7 @@ export default function ExternalLinksSection({ lockedFields = {} }: ExternalLink
                   dir="ltr"
                 >
                   <ExternalLink className="w-3 h-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                  <span className="truncate">{field.url}</span>
+                  <span className="truncate" title={field.url}>{field.url}</span>
                 </p>
               </div>
               {!isLocked && (

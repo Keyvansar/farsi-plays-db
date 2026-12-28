@@ -172,11 +172,21 @@ export default function LinkWorkToPersonModal({
                   return (
                     <li key={item.edition_id} className="p-3 bg-surface hover:bg-subtle/60 flex items-center justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="text-sm font-bold text-ink truncate flex items-center gap-1.5">
+                        <p className="text-sm font-bold text-ink truncate flex items-center gap-1.5" title={item.title_fa}>
                           <BookOpen className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
                           <bdi>{item.title_fa}</bdi>
                         </p>
-                        <p className="text-xs text-ink-muted mt-0.5 truncate">
+                        <p
+                          className="text-xs text-ink-muted mt-0.5 truncate"
+                          title={[
+                            item.work_playwright_fa?.length > 0 ? `نویسنده: ${item.work_playwright_fa.join('، ')}` : '',
+                            item.translator_fa?.length > 0 ? `مترجم: ${item.translator_fa.join('، ')}` : '',
+                            item.publisher || '',
+                            item.publication_year_solar ? formatPersianYear(item.publication_year_solar) : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' · ') || undefined}
+                        >
                           {item.work_playwright_fa?.length > 0 && (
                             <span>نویسنده: {item.work_playwright_fa.join('، ')}</span>
                           )}

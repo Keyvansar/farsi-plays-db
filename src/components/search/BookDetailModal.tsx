@@ -210,7 +210,7 @@ export default function BookDetailModal({
             ) : (
               <BookAddIcon className="w-4 h-4 shrink-0" />
             )}
-            <span className="truncate">{bookLibraryLabel}</span>
+            <span className="truncate" title={bookLibraryLabel}>{bookLibraryLabel}</span>
           </button>
         )}
       </div>

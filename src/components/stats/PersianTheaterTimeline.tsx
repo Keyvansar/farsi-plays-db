@@ -483,16 +483,16 @@ export default function PersianTheaterTimeline({
                         className="group flex items-start justify-between gap-3 min-h-[44px] rounded-lg py-2 px-1.5 -mx-1.5 hover:bg-subtle/60 dark:hover:bg-elevated/60 transition-colors"
                       >
                         <div className="min-w-0 space-y-0.5">
-                          <p className="text-xs sm:text-sm font-bold text-ink group-hover:text-accent transition-colors truncate">
+                          <p className="text-xs sm:text-sm font-bold text-ink group-hover:text-accent transition-colors truncate" title={item.titleFa}>
                             <bdi>{item.titleFa}</bdi>
                           </p>
                           {metaBits.length > 0 && (
-                            <p className="text-xs text-ink-muted truncate">
+                            <p className="text-xs text-ink-muted truncate" title={metaBits.join(' · ')}>
                               {metaBits.join(' · ')}
                             </p>
                           )}
                           {locationBits.length > 0 && (
-                            <p className="text-[11px] text-ink-muted flex items-center gap-1 truncate">
+                            <p className="text-[11px] text-ink-muted flex items-center gap-1 truncate" title={locationBits.join('، ')}>
                               <MapPin className="w-3 h-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                               <span className="truncate">{locationBits.join('، ')}</span>
                             </p>

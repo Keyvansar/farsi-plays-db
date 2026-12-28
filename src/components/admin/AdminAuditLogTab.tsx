@@ -237,8 +237,8 @@ export default function AdminAuditLogTab({
                     <span aria-hidden="true" className="text-border-strong text-xs">·</span>
                     <span className="text-sm font-semibold text-ink break-words">{describeAction(entry)}</span>
                     <span aria-hidden="true" className="text-border-strong text-xs">·</span>
-                    <span className="text-sm text-ink-muted min-w-0 max-w-full break-all">
-                      <bdi className="break-all">{entry.target_label}</bdi>
+                    <span className="text-sm text-ink-muted min-w-0 max-w-full [overflow-wrap:anywhere]">
+                      <bdi className="[overflow-wrap:anywhere]">{entry.target_label}</bdi>
                     </span>
                   </div>
 
@@ -275,7 +275,7 @@ export default function AdminAuditLogTab({
                     {entry.actor_email && (
                       <>
                         <span aria-hidden="true" className="mx-1.5 text-border-strong">·</span>
-                        <bdi dir="ltr" className="text-ink-muted break-all">{entry.actor_email}</bdi>
+                        <bdi dir="ltr" className="text-ink-muted [overflow-wrap:anywhere]">{entry.actor_email}</bdi>
                       </>
                     )}
                   </span>
@@ -308,7 +308,7 @@ export default function AdminAuditLogTab({
                 {isExpanded && (
                   <pre
                     dir="ltr"
-                    className="mt-2 p-3 rounded-lg bg-subtle text-xs text-ink-muted whitespace-pre-wrap break-all leading-relaxed"
+                    className="mt-2 p-3 rounded-lg bg-subtle text-xs text-ink-muted whitespace-pre-wrap [overflow-wrap:anywhere] leading-relaxed"
                   >
                     {JSON.stringify(
                       {

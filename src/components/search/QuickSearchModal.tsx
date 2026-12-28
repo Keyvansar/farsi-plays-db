@@ -357,11 +357,11 @@ export default function QuickSearchModal({ onClose }: QuickSearchModalProps) {
                     aria-hidden
                   />
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold truncate">
+                    <p className="text-sm font-semibold truncate" title={item.title}>
                       <bdi>{item.title}</bdi>
                     </p>
                     {item.subtitle && (
-                      <p className="text-xs text-ink-muted truncate tabular-nums">
+                      <p className="text-xs text-ink-muted truncate tabular-nums" title={item.subtitle}>
                         <bdi>{item.subtitle}</bdi>
                       </p>
                     )}
@@ -514,9 +514,9 @@ export default function QuickSearchModal({ onClose }: QuickSearchModalProps) {
                         {renderShortcutIcon(sc.icon)}
                       </span>
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold truncate">{sc.title}</p>
+                        <p className="text-sm font-semibold truncate" title={sc.title}>{sc.title}</p>
                         {sc.subtitle && (
-                          <p className="text-xs text-ink-muted truncate">{sc.subtitle}</p>
+                          <p className="text-xs text-ink-muted truncate" title={sc.subtitle}>{sc.subtitle}</p>
                         )}
                       </div>
                     </div>

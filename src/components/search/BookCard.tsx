@@ -202,7 +202,7 @@ function BookCard({
                       : 'bg-canvas dark:bg-canvas/75 text-ink border-border hover:border-accent/50 hover:text-accent'
                   }`}
                 >
-                  <span className="block truncate">
+                  <span className="block truncate" title={p.title_fa}>
                     <bdi>{p.title_fa}</bdi>
                   </span>
                 </button>

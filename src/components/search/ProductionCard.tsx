@@ -152,7 +152,13 @@ function ProductionCard({
           </div>
 
           {(work.original_title || work.title_en) && (
-            <p className="text-xs text-ink-muted mt-0.5 truncate" dir="auto">
+            <p
+              className="text-xs text-ink-muted mt-0.5 truncate"
+              dir="auto"
+              title={[work.original_title, work.title_en]
+                .filter((v, idx, arr): v is string => Boolean(v) && arr.indexOf(v) === idx)
+                .join(' — ')}
+            >
               {[work.original_title, work.title_en]
                 .filter((v, idx, arr): v is string => Boolean(v) && arr.indexOf(v) === idx)
                 .map((title, idx) => (

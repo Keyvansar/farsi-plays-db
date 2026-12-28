@@ -228,7 +228,7 @@ export default function InviteModal({
           />
 
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-subtle/60 dark:bg-canvas/65 px-3 py-2">
-            <span dir="ltr" className="text-xs font-mono text-ink-muted truncate flex-1 min-w-0 text-left">
+            <span dir="ltr" className="text-xs font-mono text-ink-muted truncate flex-1 min-w-0 text-left" title={inviteUrl}>
               {inviteUrl}
             </span>
             <div className="flex items-center gap-1.5 shrink-0">

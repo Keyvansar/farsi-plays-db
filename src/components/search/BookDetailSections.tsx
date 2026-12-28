@@ -43,11 +43,11 @@ export function ExternalReferencesSection({
             >
               <span className="inline-flex items-center gap-2 min-w-0">
                 <ExternalLink className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                <span className="text-sm font-medium text-ink group-hover:text-accent truncate">
+                <span className="text-sm font-medium text-ink group-hover:text-accent truncate" title={ref.title || host}>
                   {ref.title ? <bdi>{ref.title}</bdi> : <bdi dir="ltr">{host}</bdi>}
                 </span>
               </span>
-              <span className="text-xs text-ink-muted shrink-0 truncate max-w-[160px]" dir="ltr">
+              <span className="text-xs text-ink-muted shrink-0 truncate max-w-[160px]" dir="ltr" title={host}>
                 {host}
               </span>
             </a>

@@ -295,7 +295,7 @@ export default function CompareEditionsModal({
                     }`}
                   >
                     {isSelected && <Check className="w-3.5 h-3.5 shrink-0" strokeWidth={2.25} aria-hidden="true" />}
-                    <span className="truncate max-w-[240px]">
+                    <span className="truncate max-w-[240px]" title={buildEditionChipLabel(ed)}>
                       <bdi>{buildEditionChipLabel(ed)}</bdi>
                     </span>
                     {isCurrent && (

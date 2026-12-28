@@ -177,10 +177,10 @@ export default function CuratedListEditorialSection({
                       className="p-2.5 sm:px-3.5 flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
-                        <p className="text-xs sm:text-sm font-semibold text-ink truncate">
+                        <p className="text-xs sm:text-sm font-semibold text-ink truncate" title={ed.title_fa}>
                           {ed.title_fa}
                         </p>
-                        <p className="text-xs text-ink-muted truncate">
+                        <p className="text-xs text-ink-muted truncate" title={[playwrightLabel, ed.publisher].filter(Boolean).join(' · ') || undefined}>
                           {[playwrightLabel, ed.publisher].filter(Boolean).join(' · ') || '—'}
                         </p>
                       </div>

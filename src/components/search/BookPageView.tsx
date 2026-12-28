@@ -199,7 +199,18 @@ export default function BookPageView({ user = null, canModerate = false }: BookP
                 ) : (
                   <BookAddIcon className="w-4 h-4 shrink-0" />
                 )}
-                <span className="truncate">
+                <span
+                  className="truncate"
+                  title={
+                    !libraryEntry
+                      ? 'افزودن به کتابخانه'
+                      : libraryEntry.reading_status
+                        ? getReadingStatusLabel(libraryEntry.reading_status)
+                        : libraryEntry.is_owned
+                          ? 'در کتابخانه (دارم)'
+                          : 'در کتابخانهٔ من'
+                  }
+                >
                   {!libraryEntry
                     ? 'افزودن به کتابخانه'
                     : libraryEntry.reading_status
