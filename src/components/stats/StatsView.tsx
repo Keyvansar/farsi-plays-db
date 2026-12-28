@@ -132,7 +132,7 @@ function BarListCard({
   const max = items.reduce((m, item) => Math.max(m, item.count), 1);
 
   return (
-    <section className="surface-card rounded-xl p-5 space-y-4">
+    <section className="surface-card rounded-xl p-4 sm:p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-bold text-ink flex items-center gap-2">
           <Icon className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden={true} />
@@ -166,7 +166,7 @@ function BarListCard({
                     {formatPersianNumber(item.count)}
                   </span>
                 </div>
-                <div className="h-2 w-full rounded-full bg-subtle overflow-hidden">
+                <div className="h-2 w-full rounded-full bg-subtle dark:bg-canvas/85 overflow-hidden">
                   <div
                     className="h-full rounded-full bg-accent transition-all duration-300"
                     style={{ width: `${pct}%` }}
@@ -180,7 +180,7 @@ function BarListCard({
                 {href ? (
                   <Link
                     to={href}
-                    className="group flex flex-col justify-center gap-1.5 min-h-[44px] py-1.5 px-2 -mx-2 rounded-lg hover:bg-subtle/60 transition-colors"
+                    className="group flex flex-col justify-center gap-1.5 min-h-[44px] py-1.5 px-2 -mx-2 rounded-lg hover:bg-subtle/60 dark:hover:bg-elevated/70 transition-colors"
                   >
                     {rowContent}
                   </Link>
@@ -245,12 +245,12 @@ export default function StatsView() {
       </div>
 
       {isError && (
-        <div role="alert" className="surface-card p-5 rounded-xl border-danger flex items-center justify-between gap-4">
+        <div role="alert" className="surface-card p-4 sm:p-5 rounded-xl border-danger/40 dark:border-danger/55 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <p className="text-sm text-danger">خطا در بارگذاری آمار کاتالوگ. لطفاً دوباره تلاش کنید.</p>
           <button
             type="button"
             onClick={() => refetch()}
-            className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-lg bg-accent text-accent-fg text-xs font-semibold cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-lg bg-accent text-accent-fg text-xs font-semibold cursor-pointer shrink-0"
           >
             <RotateCcw className="w-3.5 h-3.5 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
             <span>تلاش مجدد</span>
@@ -361,7 +361,7 @@ export default function StatsView() {
               }
               summary={
                 writtenSummary && writtenSummary.works_with_year > 0 ? (
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted bg-subtle/60 dark:bg-canvas/55 border border-border/60 rounded-lg px-3 py-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted tabular-nums bg-subtle/60 dark:bg-canvas/55 border border-border/60 rounded-lg px-3 py-2">
                     <span>
                       <strong className="font-bold text-ink">
                         {formatPersianNumber(writtenSummary.works_with_year)}

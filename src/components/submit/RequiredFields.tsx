@@ -6,8 +6,8 @@ import { usePersonSuggestions, useResolvedLatinNames } from '../../hooks/usePers
 
 const inputBase =
   'w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl focus:border-accent focus:ring-2 focus:ring-accent/20 placeholder:text-ink-muted transition-colors';
-const unlockedClass = 'bg-surface text-ink';
-const lockedClass = 'bg-subtle text-ink-muted cursor-not-allowed';
+const unlockedClass = 'bg-surface dark:bg-canvas/65 text-ink';
+const lockedClass = 'bg-subtle dark:bg-canvas/40 text-ink-muted cursor-not-allowed';
 const fieldClass = (locked: boolean) => `${inputBase} ${locked ? lockedClass : unlockedClass}`;
 
 interface RequiredFieldsProps {
@@ -182,7 +182,7 @@ export default function RequiredFields({
         {isTranslated && (
           <div className="mt-3 space-y-2.5">
             <label
-              className={`inline-flex items-center gap-2 text-sm text-ink ${
+              className={`min-h-[44px] sm:min-h-0 inline-flex items-center gap-2 text-sm text-ink ${
                 translatedFromLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
               }`}
             >

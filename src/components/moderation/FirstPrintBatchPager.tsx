@@ -58,7 +58,7 @@ export default function FirstPrintBatchPager({
           type="button"
           disabled={safePage <= 1}
           onClick={() => onChangePage(safePage - 1)}
-          className="min-h-[36px] px-2.5 rounded-lg border border-border bg-surface text-xs font-medium text-ink hover:bg-subtle inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          className="min-h-[44px] sm:min-h-[36px] px-3 sm:px-2.5 rounded-lg border border-border-strong bg-surface dark:bg-elevated text-xs font-medium text-ink hover:bg-subtle inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
         >
           <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
           <span>قبلی</span>
@@ -78,7 +78,7 @@ export default function FirstPrintBatchPager({
               onKeyDown={(e) => {
                 if (e.key === 'Enter') e.currentTarget.blur();
               }}
-              className="w-12 min-h-[34px] px-1.5 rounded-lg border border-border-strong bg-canvas text-ink text-center font-semibold tabular-nums focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
+              className="w-12 min-h-[44px] sm:min-h-[34px] px-1.5 rounded-lg border border-border-strong bg-canvas dark:bg-canvas/70 text-ink text-center font-semibold tabular-nums focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
             />
           </label>
         )}
@@ -87,7 +87,7 @@ export default function FirstPrintBatchPager({
           type="button"
           disabled={safePage >= totalPages}
           onClick={() => onChangePage(safePage + 1)}
-          className="min-h-[36px] px-2.5 rounded-lg border border-border bg-surface text-xs font-medium text-ink hover:bg-subtle inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          className="min-h-[44px] sm:min-h-[36px] px-3 sm:px-2.5 rounded-lg border border-border-strong bg-surface dark:bg-elevated text-xs font-medium text-ink hover:bg-subtle inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
         >
           <span>بعدی</span>
           <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />

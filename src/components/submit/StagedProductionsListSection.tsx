@@ -6,7 +6,7 @@ import ProductionCrewEditor from './ProductionCrewEditor';
 import FieldError from '../ui/FieldError';
 
 const INPUT_CLASS =
-  'w-full min-h-[42px] px-3 py-2 border border-border-strong rounded-xl text-sm bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors';
+  'w-full min-h-[44px] sm:min-h-[42px] px-3 py-2 border border-border-strong rounded-xl text-sm bg-surface dark:bg-canvas/65 text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors';
 
 interface StagedProductionsListSectionProps {
   fields: Array<{ id: string }>;
@@ -29,14 +29,14 @@ export default function StagedProductionsListSection({
 
   return (
     <section className="space-y-4">
-      <div className="flex items-center justify-between gap-2 border-b border-border pb-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
         <h2 className="text-sm font-bold text-ink">
           ۲. مشخصات اجراها (نخستین اجرا و بازتولیدها)
         </h2>
         <button
           type="button"
           onClick={onAddProduction}
-          className="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-lg bg-accent-soft text-accent text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+          className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg bg-accent-soft text-accent text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
           <span>افزودن اجرای بعدی</span>
@@ -50,7 +50,7 @@ export default function StagedProductionsListSection({
           return (
             <div
               key={field.id}
-              className="p-4 rounded-xl border border-border bg-subtle/40 space-y-3"
+              className="p-4 rounded-xl border border-border bg-subtle/40 dark:bg-canvas/55 space-y-3"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-accent">
@@ -62,7 +62,7 @@ export default function StagedProductionsListSection({
                   <button
                     type="button"
                     onClick={() => onRemoveProduction(index)}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-danger hover:underline cursor-pointer"
+                    className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[32px] px-2 -me-2 text-xs font-semibold text-danger hover:underline cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                     <span>حذف</span>

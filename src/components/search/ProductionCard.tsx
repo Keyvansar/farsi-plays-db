@@ -111,7 +111,7 @@ function ProductionCard({
   );
 
   return (
-    <article className="catalog-card-item catalog-stagger-item group relative surface-card surface-card-interactive rounded-xl p-5 has-[h3_button:focus-visible]:ring-2 has-[h3_button:focus-visible]:ring-accent">
+    <article className="catalog-card-item catalog-stagger-item group relative surface-card surface-card-interactive rounded-xl p-4 sm:p-5 has-[h3_button:focus-visible]:ring-2 has-[h3_button:focus-visible]:ring-accent">
       {/* Header Row */}
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-2 sm:gap-3 mb-2.5">
         <div className="min-w-0 flex-1">
@@ -143,7 +143,7 @@ function ProductionCard({
             ) : (
               <span
                 title="ثبت‌شده توسط مشارکت‌کننده — در انتظار بررسی ویراستاران"
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-warning-soft text-warning border border-warning/30 shrink-0"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-warning-soft text-warning border border-warning/30 dark:border-warning/45 shrink-0"
               >
                 <AlertTriangle className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
                 <span>تأییدنشده</span>
@@ -168,13 +168,13 @@ function ProductionCard({
         <div className="flex flex-wrap items-center justify-start sm:justify-end gap-1.5 shrink-0">
           {work.source_language &&
             (isTranslated ? (
-              <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-accent-soft text-accent">
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-accent">
                 <Globe className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 <span>{sourceLangLabel}</span>
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-subtle text-ink-muted">
-                <span>تألیفی</span>
+              <span className="text-xs font-medium text-ink-muted">
+                تألیفی
               </span>
             ))}
         </div>
@@ -224,12 +224,12 @@ function ProductionCard({
 
       {/* Unboxed Stage Credits Strip */}
       {stageMetaItems.length > 0 && (
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted tabular-nums">
           {stageMetaItems.map((item, idx) => (
             <React.Fragment key={idx}>
               {idx > 0 && (
                 <span aria-hidden="true" className="text-border-strong">
-                  •
+                  ·
                 </span>
               )}
               {item}
@@ -240,22 +240,22 @@ function ProductionCard({
 
       {/* Footer Row */}
       {hasFooterRow && (
-        <div className="flex flex-wrap items-center justify-between gap-2 mt-3.5 pt-3 border-t border-border">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 mt-3.5 pt-3 border-t border-border">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             {castLabel && (
-              <span className="inline-flex items-center gap-1.5 min-h-[32px] px-2.5 py-1 bg-accent-soft text-accent rounded-lg text-xs font-semibold">
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-accent tabular-nums">
                 <Users className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 <span>{castLabel}</span>
               </span>
             )}
             {edition.duration_minutes && (
-              <span className="inline-flex items-center gap-1 text-xs text-ink-muted">
+              <span className="inline-flex items-center gap-1 text-xs text-ink-muted tabular-nums">
                 <Clock className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 <span>{formatPersianNumber(edition.duration_minutes)} دقیقه</span>
               </span>
             )}
             {revivalCount > 0 && (
-              <span className="inline-flex items-center gap-1.5 min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-semibold bg-subtle text-ink border border-border">
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink tabular-nums">
                 <Theater className="w-3.5 h-3.5 shrink-0 text-accent" strokeWidth={1.75} aria-hidden="true" />
                 <span>+{formatPersianNumber(revivalCount)} اجرای دیگر</span>
               </span>
@@ -268,7 +268,7 @@ function ProductionCard({
                   onEdit?.(edition);
                 }}
                 aria-label={`ویرایش اجرای ${edition.title_fa}`}
-                className="relative z-10 inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-3 py-1.5 sm:py-1 rounded-lg border border-border-strong bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink-muted transition-colors cursor-pointer"
+                className="relative z-10 inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 py-1.5 sm:py-1 rounded-lg border border-border-strong bg-surface dark:bg-elevated hover:border-accent hover:text-accent text-xs font-semibold text-ink-muted transition-colors cursor-pointer"
               >
                 <Pencil className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 <span>ویرایش</span>
@@ -283,7 +283,7 @@ function ProductionCard({
                 <bdi>{tags.slice(0, 3).join('، ')}</bdi>
               </span>
               {tags.length > 3 && (
-                <span className="shrink-0">
+                <span className="shrink-0 tabular-nums">
                   (+{formatPersianNumber(tags.length - 3)})
                 </span>
               )}

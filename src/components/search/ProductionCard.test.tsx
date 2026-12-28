@@ -148,4 +148,17 @@ describe('ProductionCard', () => {
     expect(onEdit).toHaveBeenCalledTimes(1);
     expect(onEdit).toHaveBeenCalledWith(edition);
   });
+
+  it('renders static language and stage metadata without rounded-full pills and preserves 44px mobile edit target', () => {
+    const edition = makeStagedEdition({ production_count: 3 });
+    const { container } = render(
+      <ProductionCard edition={edition} onClick={vi.fn()} canEdit onEdit={vi.fn()} />,
+    );
+
+    expect(screen.getByText('تألیفی')).toBeInTheDocument();
+    expect(screen.getByText('+۲ اجرای دیگر')).toBeInTheDocument();
+    expect(container.querySelector('.rounded-full')).toBeNull();
+    expect(screen.getByRole('button', { name: /ویرایش/ }).className).toContain('min-h-[44px]');
+  });
 });
+

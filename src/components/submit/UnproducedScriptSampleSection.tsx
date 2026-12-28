@@ -11,7 +11,7 @@ import { formatFileSizeKb } from '../../utils/scriptSampleUpload';
 import FieldError from '../ui/FieldError';
 
 const INPUT_CLASS =
-  'w-full min-h-[44px] sm:min-h-[42px] px-3 py-2 border border-border-strong rounded-xl text-sm bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors';
+  'w-full min-h-[44px] sm:min-h-[42px] px-3 py-2 border border-border-strong rounded-xl text-sm bg-surface dark:bg-canvas/65 text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors';
 
 interface UnproducedScriptSampleSectionProps {
   synopsisTrimmedLength: number;
@@ -99,7 +99,7 @@ export default function UnproducedScriptSampleSection({
         </div>
 
         <div
-          className="h-1 w-full rounded-full bg-subtle overflow-hidden mb-2"
+          className="h-1 w-full rounded-full bg-subtle dark:bg-canvas/70 overflow-hidden mb-2"
           aria-hidden="true"
         >
           <div
@@ -114,7 +114,7 @@ export default function UnproducedScriptSampleSection({
           id="unproduced-synopsis"
           rows={5}
           {...register('synopsis')}
-          className="w-full px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface text-ink text-sm placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 leading-relaxed"
+          className="w-full px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface dark:bg-canvas/65 text-ink text-sm placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 leading-relaxed"
           placeholder="شرح روشن از موقعیت دراماتیک، شخصیت‌های اصلی، فضا و مضمون نمایشنامه تا کارگردان‌ها و گروه‌های اجرایی بتوانند متن شما را بهتر بشناسند…"
         />
         <FieldError id="unproduced-synopsis-error" message={errors.synopsis?.message} />

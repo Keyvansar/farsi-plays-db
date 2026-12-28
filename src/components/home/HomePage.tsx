@@ -291,7 +291,7 @@ export default function HomePage() {
                 aria-expanded={scopeMenuOpen}
                 aria-controls="home-search-scope-listbox"
                 aria-label={`دامنهٔ جست‌وجو: ${activeScopeMeta.label}`}
-                className="inline-flex items-center gap-1 min-h-[36px] px-2 py-1 rounded-lg text-xs font-medium text-ink-muted hover:text-ink hover:bg-subtle/75 transition-colors duration-150 cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[36px] px-2.5 sm:px-2 py-1 rounded-lg text-xs font-medium text-ink-muted hover:text-ink hover:bg-subtle/75 transition-colors duration-150 cursor-pointer whitespace-nowrap"
               >
                 <span>{activeScopeMeta.shortLabel}</span>
                 <ChevronDown
@@ -326,10 +326,10 @@ export default function HomePage() {
                           setScopeMenuOpen(false);
                           inputRef.current?.focus();
                         }}
-                        className={`w-full min-h-[40px] px-3 py-1.5 flex items-center justify-between gap-2 text-start text-xs transition-colors duration-150 cursor-pointer ${
+                        className={`w-full min-h-[44px] sm:min-h-[40px] px-3 py-1.5 flex items-center justify-between gap-2 text-start text-xs transition-colors duration-150 cursor-pointer ${
                           active
-                            ? 'bg-accent-soft/60 text-accent font-semibold'
-                            : 'text-ink hover:bg-subtle font-medium'
+                            ? 'bg-accent-soft/60 dark:bg-accent-soft/85 text-accent font-semibold'
+                            : 'text-ink hover:bg-subtle dark:hover:bg-canvas/55 font-medium'
                         }`}
                       >
                         <span>{item.label}</span>
@@ -366,13 +366,13 @@ export default function HomePage() {
                     inputRef.current?.focus();
                   }}
                   aria-label="پاک کردن عبارت جست‌وجو"
-                  className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-subtle transition-colors cursor-pointer shrink-0"
+                  className="min-w-[44px] min-h-[44px] sm:min-w-[40px] sm:min-h-[40px] inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-subtle transition-colors cursor-pointer shrink-0"
                 >
                   <X className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
                 </button>
                 <button
                   type="submit"
-                  className="m-1.5 min-h-[40px] px-4 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer"
+                  className="m-1.5 min-h-[44px] sm:min-h-[40px] px-4 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer"
                 >
                   جست‌وجو
                 </button>
@@ -380,7 +380,7 @@ export default function HomePage() {
             ) : (
               <kbd
                 title="برای فوکوس سریع کلید / را بزنید"
-                className="hidden sm:inline-flex items-center justify-center w-7 h-7 me-3 rounded-md border border-border/80 bg-subtle/50 text-xs font-mono text-ink-muted select-none shrink-0"
+                className="hidden sm:inline-flex items-center justify-center w-7 h-7 me-3 rounded-md border border-border/80 bg-subtle/50 dark:bg-canvas/65 text-xs font-mono text-ink-muted select-none shrink-0"
               >
                 /
               </kbd>
@@ -398,7 +398,7 @@ export default function HomePage() {
                   <Link
                     key={`${item.scope}:${item.term}`}
                     to={buildScopedSearchPath(item.scope, item.term)}
-                    className="inline-flex items-center min-h-[32px] px-2.5 py-1 rounded-md border border-border/80 bg-surface text-ink-muted hover:border-border-strong hover:text-ink transition-colors duration-150 whitespace-nowrap"
+                    className="inline-flex items-center min-h-[44px] sm:min-h-[34px] px-3 sm:px-2.5 py-1.5 sm:py-1 rounded-md border border-border/80 bg-surface dark:bg-elevated text-ink-muted hover:border-border-strong hover:text-ink transition-colors duration-150 whitespace-nowrap"
                   >
                     <bdi>
                       {SCOPE_PREFIX_LABELS[item.scope]}
@@ -409,7 +409,7 @@ export default function HomePage() {
                 <button
                   type="button"
                   onClick={handleClearRecent}
-                  className="min-h-[32px] px-1.5 py-1 text-ink-muted hover:text-danger transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center min-h-[44px] sm:min-h-[34px] px-2 sm:px-1.5 py-1 text-ink-muted hover:text-danger transition-colors cursor-pointer whitespace-nowrap"
                 >
                   پاک کردن
                 </button>
@@ -421,7 +421,7 @@ export default function HomePage() {
                   <Link
                     key={chip.label}
                     to={chip.to}
-                    className="inline-flex items-center min-h-[32px] px-2.5 py-1 rounded-md border border-border/80 bg-surface text-ink-muted hover:border-border-strong hover:text-ink transition-colors duration-150 whitespace-nowrap"
+                    className="inline-flex items-center min-h-[44px] sm:min-h-[34px] px-3 sm:px-2.5 py-1.5 sm:py-1 rounded-md border border-border/80 bg-surface dark:bg-elevated text-ink-muted hover:border-border-strong hover:text-ink transition-colors duration-150 whitespace-nowrap"
                   >
                     {chip.label}
                   </Link>
@@ -434,7 +434,7 @@ export default function HomePage() {
             type="button"
             onClick={handleOpenRandomPlay}
             disabled={loadingRandom}
-            className="inline-flex items-center gap-1.5 min-h-[32px] text-ink-muted hover:text-accent underline underline-offset-4 decoration-border-strong hover:decoration-accent transition-colors whitespace-nowrap cursor-pointer disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[34px] text-ink-muted hover:text-accent underline underline-offset-4 decoration-border-strong hover:decoration-accent transition-colors whitespace-nowrap cursor-pointer disabled:opacity-60"
           >
             {loadingRandom && (
               <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} aria-hidden="true" />
@@ -471,7 +471,7 @@ export default function HomePage() {
                   markGuideWelcomeSeen();
                   setGuideWelcomeDismissed(true);
                 }}
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3.5 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold transition-colors whitespace-nowrap"
               >
                 <span>شروع راهنما</span>
                 <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.9} aria-hidden="true" />
@@ -483,7 +483,7 @@ export default function HomePage() {
                   setGuideWelcomeDismissed(true);
                 }}
                 aria-label="بستن پیام راهنما"
-                className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-surface/80 transition-colors cursor-pointer"
+                className="min-w-[44px] min-h-[44px] sm:min-w-[40px] sm:min-h-[40px] inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-surface/80 dark:hover:bg-elevated/80 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" strokeWidth={1.8} aria-hidden="true" />
               </button>
@@ -494,7 +494,7 @@ export default function HomePage() {
         {/* Quiet Metadata Footer Below Hairline Divider */}
         <footer className="mt-12 sm:mt-16 pt-7 border-t border-border/70 text-center space-y-2.5">
           {formattedLatestDate && (
-            <p className="text-xs text-ink-muted leading-relaxed flex flex-col sm:flex-row items-center justify-center gap-y-1 sm:gap-x-1.5">
+            <p className="text-xs text-ink-muted leading-relaxed tabular-nums flex flex-col sm:flex-row items-center justify-center gap-y-1 sm:gap-x-1.5">
               <span className="whitespace-nowrap">
                 <span>آخرین به‌روزرسانی: </span>
                 <time dateTime={latestUpdate?.latestCreatedAt || undefined} className="text-ink font-medium">
@@ -519,7 +519,7 @@ export default function HomePage() {
                 className="h-3.5 w-52 rounded bg-subtle animate-pulse"
               />
             ) : totals ? (
-              <p className="text-xs text-ink-muted flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
+              <p className="text-xs text-ink-muted tabular-nums flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
                 <span className="whitespace-nowrap">{formatPersianNumber(totals.editions)} نمایشنامه</span>
                 <span aria-hidden="true" className="text-border-strong">·</span>
                 <span className="whitespace-nowrap">{formatPersianNumber(creatorsCount)} پدیدآورنده</span>

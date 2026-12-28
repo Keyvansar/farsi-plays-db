@@ -13,7 +13,7 @@ interface ProductionCrewEditorProps {
 const QUICK_ROLES = ['طراح صحنه', 'طراح لباس', 'طراح نور', 'آهنگساز', 'دراماتورژ'];
 
 const inputClass =
-  'w-full min-h-[38px] px-3 py-1.5 border border-border-strong rounded-lg text-xs sm:text-sm bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors';
+  'w-full min-h-[44px] sm:min-h-[38px] px-3 py-1.5 border border-border-strong rounded-lg text-xs sm:text-sm bg-surface dark:bg-canvas/65 text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors';
 
 export default function ProductionCrewEditor({
   members,
@@ -47,7 +47,7 @@ export default function ProductionCrewEditor({
           type="button"
           disabled={!canAdd}
           onClick={() => addMember()}
-          className="inline-flex items-center gap-1 min-h-[32px] px-2.5 py-1 rounded-lg bg-surface hover:bg-accent-soft border border-border-strong hover:border-accent/40 text-xs font-semibold text-accent disabled:opacity-50 transition-colors cursor-pointer disabled:cursor-not-allowed"
+          className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[34px] px-3 py-1.5 rounded-lg bg-surface dark:bg-elevated hover:bg-accent-soft border border-border-strong hover:border-accent/40 text-xs font-semibold text-accent disabled:opacity-50 transition-colors cursor-pointer disabled:cursor-not-allowed"
         >
           <Plus className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
           <span>افزودن عامل</span>
@@ -68,7 +68,7 @@ export default function ProductionCrewEditor({
               key={role}
               type="button"
               onClick={() => addMember(role)}
-              className="px-2.5 py-1 rounded-lg border border-border bg-surface hover:border-accent/50 hover:text-accent text-xs text-ink-muted transition-colors cursor-pointer"
+              className="min-h-[40px] sm:min-h-[32px] px-2.5 py-1 rounded-lg border border-border bg-surface dark:bg-elevated hover:border-accent/50 hover:text-accent text-xs text-ink-muted transition-colors cursor-pointer"
             >
               + {role}
             </button>
@@ -100,7 +100,7 @@ export default function ProductionCrewEditor({
                 onClick={() => removeMember(idx)}
                 aria-label={`حذف عضو عوامل شماره ${idx + 1}`}
                 title="حذف"
-                className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-lg border border-border bg-surface text-ink-muted hover:text-danger hover:border-danger/40 hover:bg-danger-soft transition-colors cursor-pointer justify-self-end sm:justify-self-auto"
+                className="min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] inline-flex items-center justify-center rounded-lg border border-border bg-surface dark:bg-elevated text-ink-muted hover:text-danger hover:border-danger/40 hover:bg-danger-soft transition-colors cursor-pointer justify-self-end sm:justify-self-auto"
               >
                 <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
               </button>

@@ -40,18 +40,18 @@ export default function PersonClaimsTab({
   if (isError) {
     if (isAccountMigrationMissingError(errorObj)) {
       return (
-        <div className="p-5 rounded-xl bg-subtle/60 border border-border text-xs text-ink-muted text-center">
+        <div className="p-5 rounded-xl bg-subtle/60 dark:bg-canvas/55 border border-border text-xs text-ink-muted text-center">
           بخش بررسی درخواست‌های اتصال پروفایل پس از اعمال مایگریشن جدید پایگاه داده فعال می‌شود.
         </div>
       );
     }
     return (
-      <div role="alert" className="p-6 rounded-xl border border-danger/30 bg-danger-soft/50 text-center space-y-3">
+      <div role="alert" className="p-6 rounded-xl border border-danger/30 dark:border-danger/45 bg-danger-soft/50 text-center space-y-3">
         <p className="text-sm text-danger font-medium">خطا در دریافت درخواست‌های اتصال پروفایل.</p>
         <button
           type="button"
           onClick={onRefetch}
-          className="inline-flex items-center gap-2 min-h-[38px] px-4 py-1.5 rounded-lg bg-accent text-accent-fg text-xs font-semibold cursor-pointer"
+          className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[38px] px-4 py-1.5 rounded-lg bg-accent text-accent-fg text-xs font-semibold cursor-pointer"
         >
           <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
           <span>تلاش مجدد</span>
@@ -144,7 +144,7 @@ export default function PersonClaimsTab({
                 onChange={(e) => onNoteChange(claim.id, e.target.value)}
                 aria-label="یادداشت ویراستار"
                 placeholder="یادداشت ویراستار (اختیاری)…"
-                className="flex-1 min-h-[38px] px-3 py-1.5 rounded-lg border border-border-strong bg-canvas text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+                className="flex-1 min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-lg border border-border-strong bg-canvas dark:bg-canvas/70 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
               />
 
               <div className="flex items-center gap-2 shrink-0">
@@ -152,7 +152,7 @@ export default function PersonClaimsTab({
                   type="button"
                   disabled={isBusy}
                   onClick={() => onReview(claim.id, 'approved', noteVal.trim() || undefined)}
-                  className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-success text-accent-fg text-xs font-semibold hover:opacity-90 disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
+                  className="flex-1 sm:flex-none min-h-[44px] sm:min-h-[38px] px-3.5 py-1.5 rounded-lg bg-success text-accent-fg text-xs font-semibold hover:opacity-90 disabled:opacity-50 inline-flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Check className="w-3.5 h-3.5" strokeWidth={2.25} aria-hidden="true" />
                   <span>تأیید اتصال</span>
@@ -161,7 +161,7 @@ export default function PersonClaimsTab({
                   type="button"
                   disabled={isBusy}
                   onClick={() => onReview(claim.id, 'rejected', noteVal.trim() || undefined)}
-                  className="min-h-[38px] px-3.5 py-1.5 rounded-lg border border-danger/30 bg-surface text-danger text-xs font-semibold hover:bg-danger-soft disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
+                  className="flex-1 sm:flex-none min-h-[44px] sm:min-h-[38px] px-3.5 py-1.5 rounded-lg border border-danger/30 dark:border-danger/45 bg-surface dark:bg-elevated text-danger text-xs font-semibold hover:bg-danger-soft disabled:opacity-50 inline-flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" strokeWidth={2.25} aria-hidden="true" />
                   <span>رد درخواست</span>

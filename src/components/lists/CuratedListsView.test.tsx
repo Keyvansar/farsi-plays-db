@@ -85,4 +85,18 @@ describe('CuratedListsView', () => {
     const createBtn = await screen.findByRole('button', { name: /ساخت فهرست جدید/i });
     expect(createBtn).toBeEnabled();
   });
+
+  it('uses 44px mobile filter targets and renders dynamic criteria as clean unboxed text', async () => {
+    fetchCuratedListsMock.mockResolvedValue({
+      lists: DEFAULT_CURATED_LISTS.slice(0, 2).map((l) => ({ ...l, is_fallback: false })),
+      isFallback: false,
+    });
+
+    const { container } = renderView(false);
+
+    const allButton = await screen.findByRole('button', { name: /همه/i });
+    expect(allButton.className).toContain('min-h-[44px]');
+    expect(container.querySelector('.rounded-full')).toBeNull();
+  });
 });
+

@@ -26,7 +26,7 @@ interface CuratedListEditorModalProps {
 }
 
 const INPUT_CLASS =
-  'w-full min-h-[40px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-ink text-sm focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20';
+  'w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded-xl border border-border-strong bg-surface dark:bg-canvas/65 text-ink text-sm focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20';
 
 function slugifyHint(value: string): string {
   return value
@@ -158,7 +158,7 @@ export default function CuratedListEditorModal({
             type="button"
             onClick={onClose}
             disabled={saving}
-            className="min-h-[40px] px-4 py-2 rounded-xl border border-border bg-surface text-ink-muted hover:text-ink text-sm font-medium transition-colors cursor-pointer"
+            className="min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-xl border border-border bg-surface dark:bg-elevated text-ink-muted hover:text-ink text-sm font-medium transition-colors cursor-pointer"
           >
             انصراف
           </button>
@@ -166,7 +166,7 @@ export default function CuratedListEditorModal({
             type="submit"
             form="curated-list-editor-form"
             disabled={saving}
-            className="min-h-[40px] px-5 py-2 rounded-xl bg-accent hover:bg-accent-hover text-accent-fg text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
+            className="min-h-[44px] sm:min-h-[40px] px-5 py-2 rounded-xl bg-accent hover:bg-accent-hover text-accent-fg text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
           >
             {saving ? 'در حال ذخیره…' : isEditing ? 'ذخیرهٔ تغییرات' : 'ساخت فهرست'}
           </button>
@@ -177,7 +177,7 @@ export default function CuratedListEditorModal({
         {error && (
           <div
             role="alert"
-            className="p-3 rounded-xl bg-danger-soft text-danger text-xs font-medium border border-danger/20"
+            className="p-3 rounded-xl bg-danger-soft text-danger text-xs font-medium border border-danger/20 dark:border-danger/45"
           >
             {error}
           </div>
@@ -190,8 +190,8 @@ export default function CuratedListEditorModal({
             onClick={() => setListType('editorial')}
             className={`p-3 rounded-xl border text-start transition-colors cursor-pointer ${
               listType === 'editorial'
-                ? 'border-accent bg-accent-soft/60 text-ink'
-                : 'border-border bg-surface text-ink-muted hover:border-border-strong'
+                ? 'border-accent dark:border-accent/70 bg-accent-soft/60 dark:bg-accent-soft/75 text-ink'
+                : 'border-border bg-surface dark:bg-canvas/55 text-ink-muted hover:border-border-strong'
             }`}
           >
             <div className="flex items-center gap-2 text-sm font-bold text-ink">
@@ -208,8 +208,8 @@ export default function CuratedListEditorModal({
             onClick={() => setListType('dynamic')}
             className={`p-3 rounded-xl border text-start transition-colors cursor-pointer ${
               listType === 'dynamic'
-                ? 'border-accent bg-accent-soft/60 text-ink'
-                : 'border-border bg-surface text-ink-muted hover:border-border-strong'
+                ? 'border-accent dark:border-accent/70 bg-accent-soft/60 dark:bg-accent-soft/75 text-ink'
+                : 'border-border bg-surface dark:bg-canvas/55 text-ink-muted hover:border-border-strong'
             }`}
           >
             <div className="flex items-center gap-2 text-sm font-bold text-ink">
@@ -324,7 +324,7 @@ export default function CuratedListEditorModal({
 
         {/* Dynamic filter builder */}
         {listType === 'dynamic' && (
-          <div className="p-4 rounded-2xl border border-border bg-subtle/40 space-y-3.5">
+          <div className="p-4 rounded-2xl border border-border bg-subtle/40 dark:bg-canvas/55 space-y-3.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
                 <Sparkles className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
@@ -334,7 +334,7 @@ export default function CuratedListEditorModal({
                 <button
                   type="button"
                   onClick={() => setFilterParams({})}
-                  className="text-xs text-ink-muted hover:text-danger transition-colors cursor-pointer"
+                  className="min-h-[44px] sm:min-h-[32px] px-2 text-xs text-ink-muted hover:text-danger transition-colors cursor-pointer"
                 >
                   پاک کردن فیلترها
                 </button>
@@ -359,7 +359,7 @@ export default function CuratedListEditorModal({
                 <button
                   type="button"
                   onClick={handleImportFromUrl}
-                  className="inline-flex items-center gap-1.5 px-3 rounded-xl border border-border bg-surface hover:border-border-strong text-xs font-semibold text-ink shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border border-border bg-surface dark:bg-elevated hover:border-border-strong text-xs font-semibold text-ink shrink-0 cursor-pointer"
                 >
                   <Link2 className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>اعمال</span>
@@ -554,16 +554,10 @@ export default function CuratedListEditorModal({
             </div>
 
             {filterSummary.length > 0 && (
-              <div className="pt-2 border-t border-border/70 flex flex-wrap gap-1.5">
-                {filterSummary.map((item) => (
-                  <span
-                    key={item}
-                    className="inline-flex items-center px-2 py-0.5 rounded-md bg-surface border border-border text-xs font-medium text-ink-muted"
-                  >
-                    {item}
-                  </span>
-                ))}
-              </div>
+              <p className="pt-2 border-t border-border/70 text-xs text-ink-muted leading-relaxed tabular-nums">
+                <span className="font-semibold text-ink">خلاصهٔ فیلترها: </span>
+                {filterSummary.join(' · ')}
+              </p>
             )}
           </div>
         )}

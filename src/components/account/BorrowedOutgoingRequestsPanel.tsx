@@ -70,7 +70,7 @@ export default function BorrowedOutgoingRequestsPanel({
 
         <Link
           to="/account?tab=contacts"
-          className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto"
+          className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface dark:bg-elevated hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto"
         >
           <Inbox className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
           <span>صندوق درخواست‌ها</span>
@@ -81,7 +81,7 @@ export default function BorrowedOutgoingRequestsPanel({
         <div
           role="group"
           aria-label="فیلتر وضعیت درخواست‌های ارسالی"
-          className="flex items-center gap-1 p-1 rounded-xl bg-subtle border border-border overflow-x-auto w-fit max-w-full"
+          className="flex items-center gap-1 p-1 rounded-xl bg-subtle dark:bg-canvas/75 border border-border overflow-x-auto w-fit max-w-full"
         >
           {(
             [
@@ -98,9 +98,9 @@ export default function BorrowedOutgoingRequestsPanel({
                 type="button"
                 aria-pressed={active}
                 onClick={() => setRequestFilter(opt.id)}
-                className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                className={`min-h-[44px] sm:min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   active
-                    ? 'bg-surface text-ink shadow-xs'
+                    ? 'bg-surface dark:bg-elevated text-ink shadow-xs'
                     : 'text-ink-muted hover:text-ink'
                 }`}
               >
@@ -121,7 +121,7 @@ export default function BorrowedOutgoingRequestsPanel({
           </p>
           <Link
             to="/works"
-            className="inline-flex items-center gap-1.5 min-h-[38px] px-4 py-1.5 rounded-xl border border-border-strong bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors"
+            className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-4 py-1.5 rounded-xl border border-border-strong bg-surface dark:bg-elevated hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors"
           >
             <span>جست‌وجو در کاتالوگ نمایشنامه‌ها</span>
           </Link>
@@ -166,7 +166,7 @@ export default function BorrowedOutgoingRequestsPanel({
                 </div>
 
                 {req.status === 'responded' && (req.response_message || req.shared_contact) && (
-                  <div className="p-3 rounded-lg bg-subtle/60 border border-border text-xs space-y-1">
+                  <div className="p-3 rounded-lg bg-subtle/60 dark:bg-canvas/55 border border-border text-xs space-y-1">
                     {req.response_message && (
                       <p className="text-ink leading-relaxed">
                         <span className="font-semibold text-ink-muted me-1">پاسخ دارنده:</span>
@@ -195,7 +195,7 @@ export default function BorrowedOutgoingRequestsPanel({
                       <button
                         type="button"
                         onClick={() => onPromoteRequest(req)}
-                        className="min-h-[38px] sm:min-h-[34px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                        className="min-h-[44px] sm:min-h-[34px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface dark:bg-elevated hover:border-accent hover:text-accent text-xs font-semibold text-ink inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                       >
                         <BookOpenCheck className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
                         <span>ثبت به‌عنوان تحویل‌گرفته‌شده</span>

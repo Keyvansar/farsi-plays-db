@@ -56,7 +56,7 @@ export default function ModerationSubmissionQueue({
                 onChange={(e) => onSearchQueryChange(e.target.value)}
                 placeholder="جست‌وجو بر اساس عنوان، فیلد یا نام ثبت‌کننده…"
                 aria-label="جست‌وجو در درخواست‌ها"
-                className="w-full min-h-[38px] ps-9 pe-3 py-1.5 rounded-lg border border-border-strong bg-canvas text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+                className="w-full min-h-[44px] sm:min-h-[38px] ps-9 pe-3 py-1.5 rounded-lg border border-border-strong bg-canvas dark:bg-canvas/70 text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
               />
             </div>
 
@@ -64,7 +64,7 @@ export default function ModerationSubmissionQueue({
               <button
                 type="button"
                 onClick={onToggleExpandAll}
-                className="min-h-[38px] px-3 py-1.5 rounded-lg border border-border bg-surface text-xs font-medium text-ink-muted hover:text-ink hover:border-border-strong whitespace-nowrap shrink-0 cursor-pointer"
+                className="min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface dark:bg-elevated text-xs font-medium text-ink-muted hover:text-ink hover:border-accent/50 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
                 {allVisibleExpanded ? 'بستن جزئیات همه' : 'نمایش جزئیات همه'}
               </button>
@@ -72,8 +72,8 @@ export default function ModerationSubmissionQueue({
           </div>
 
           {filtered.length > 0 && (
-            <div className="flex flex-wrap items-center gap-3 text-xs">
-              <label className="inline-flex items-center gap-2 cursor-pointer text-ink">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
+              <label className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[34px] cursor-pointer text-ink">
                 <input
                   type="checkbox"
                   checked={selectedIds.size === filtered.length && filtered.length > 0}
@@ -93,7 +93,7 @@ export default function ModerationSubmissionQueue({
                     type="button"
                     onClick={() => onBulkApprove([...selectedIds])}
                     disabled={processingIds.size > 0}
-                    className="min-h-[34px] px-3 py-1 bg-success text-accent-fg rounded-lg font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity cursor-pointer tabular-nums"
+                    className="min-h-[44px] sm:min-h-[34px] px-3 py-1.5 bg-success text-accent-fg rounded-lg font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity cursor-pointer tabular-nums"
                   >
                     تأیید انتخاب‌شده‌ها
                   </button>
@@ -101,26 +101,26 @@ export default function ModerationSubmissionQueue({
                     type="button"
                     onClick={() => onBulkReject([...selectedIds])}
                     disabled={processingIds.size > 0}
-                    className="min-h-[34px] px-3 py-1 bg-danger text-accent-fg rounded-lg font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity cursor-pointer tabular-nums"
+                    className="min-h-[44px] sm:min-h-[34px] px-3 py-1.5 bg-danger text-accent-fg rounded-lg font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity cursor-pointer tabular-nums"
                   >
                     رد انتخاب‌شده‌ها
                   </button>
                   <button
                     type="button"
                     onClick={onClearSelection}
-                    className="min-h-[34px] px-2.5 py-1 text-ink-muted hover:text-ink font-medium cursor-pointer"
+                    className="min-h-[44px] sm:min-h-[34px] px-2.5 py-1.5 text-ink-muted hover:text-ink font-medium cursor-pointer"
                   >
                     لغو انتخاب
                   </button>
                 </>
               )}
 
-              <div className="flex items-center gap-3 ms-auto">
+              <div className="flex flex-wrap items-center gap-2 ms-auto">
                 <button
                   type="button"
                   onClick={() => onBulkApprove(filtered.map((s) => s.id))}
                   disabled={processingIds.size > 0}
-                  className="min-h-[34px] px-2.5 py-1 text-success hover:underline font-semibold disabled:opacity-50 cursor-pointer tabular-nums"
+                  className="min-h-[44px] sm:min-h-[34px] px-2.5 py-1.5 text-success hover:underline font-semibold disabled:opacity-50 cursor-pointer tabular-nums"
                 >
                   تأیید همه ({formatPersianNumber(filtered.length)})
                 </button>
@@ -128,7 +128,7 @@ export default function ModerationSubmissionQueue({
                   type="button"
                   onClick={() => onBulkReject(filtered.map((s) => s.id))}
                   disabled={processingIds.size > 0}
-                  className="min-h-[34px] px-2.5 py-1 text-danger hover:underline font-semibold disabled:opacity-50 cursor-pointer tabular-nums"
+                  className="min-h-[44px] sm:min-h-[34px] px-2.5 py-1.5 text-danger hover:underline font-semibold disabled:opacity-50 cursor-pointer tabular-nums"
                 >
                   رد همه ({formatPersianNumber(filtered.length)})
                 </button>
@@ -149,7 +149,7 @@ export default function ModerationSubmissionQueue({
             <button
               type="button"
               onClick={() => onSearchQueryChange('')}
-              className="text-xs font-semibold text-accent hover:underline cursor-pointer"
+              className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[32px] px-3 text-xs font-semibold text-accent hover:underline cursor-pointer"
             >
               پاک کردن جست‌وجو
             </button>
@@ -175,7 +175,9 @@ export default function ModerationSubmissionQueue({
               <article
                 key={sub.id}
                 className={`p-4 transition-colors duration-150 ${
-                  isSelected ? 'bg-accent-soft/25' : 'bg-surface hover:bg-subtle/35'
+                  isSelected
+                    ? 'bg-accent-soft/25 dark:bg-accent-soft/45'
+                    : 'bg-surface hover:bg-subtle/35 dark:hover:bg-elevated/45'
                 }`}
               >
                 <div className="flex items-start gap-3">
@@ -243,7 +245,7 @@ export default function ModerationSubmissionQueue({
                           type="button"
                           onClick={() => onBulkApprove([sub.id])}
                           disabled={isProcessing}
-                          className="min-h-[36px] px-3.5 py-1.5 bg-success text-accent-fg rounded-lg font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                          className="min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 bg-success text-accent-fg rounded-lg font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
                         >
                           <Check className="w-3.5 h-3.5" strokeWidth={2.25} aria-hidden="true" />
                           <span>{isProcessing ? 'در حال ثبت…' : 'تأیید'}</span>
@@ -252,7 +254,7 @@ export default function ModerationSubmissionQueue({
                           type="button"
                           onClick={() => onBulkReject([sub.id])}
                           disabled={isProcessing}
-                          className="min-h-[36px] px-3.5 py-1.5 bg-surface text-danger border border-danger/30 rounded-lg font-semibold hover:bg-danger-soft disabled:opacity-50 transition-colors text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                          className="min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 bg-surface dark:bg-elevated text-danger border border-danger/30 dark:border-danger/45 rounded-lg font-semibold hover:bg-danger-soft disabled:opacity-50 transition-colors text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
                         >
                           <X className="w-3.5 h-3.5" strokeWidth={2.25} aria-hidden="true" />
                           <span>{isProcessing ? 'در حال ثبت…' : 'رد'}</span>
@@ -261,7 +263,7 @@ export default function ModerationSubmissionQueue({
                           type="button"
                           onClick={() => onToggleExpand(sub.id)}
                           aria-expanded={isExpanded}
-                          className="min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-medium text-ink-muted hover:text-ink hover:bg-subtle inline-flex items-center gap-1 transition-colors cursor-pointer"
+                          className="min-h-[44px] sm:min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-medium text-ink-muted hover:text-ink hover:bg-subtle dark:hover:bg-elevated inline-flex items-center gap-1 transition-colors cursor-pointer"
                         >
                           <span>{isExpanded ? 'بستن جزئیات' : 'جزئیات'}</span>
                           <ChevronDown
@@ -286,7 +288,7 @@ export default function ModerationSubmissionQueue({
                             href={meta.targetPageHref}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-accent font-medium hover:underline inline-flex items-center gap-1 whitespace-nowrap"
+                            className="min-h-[44px] sm:min-h-0 text-accent font-medium hover:underline inline-flex items-center gap-1 whitespace-nowrap"
                           >
                             <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                             <span>{meta.targetPageLabel}</span>

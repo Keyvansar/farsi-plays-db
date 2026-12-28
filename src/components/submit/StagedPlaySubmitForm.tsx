@@ -81,7 +81,7 @@ const EMPTY_STAGED_VALUES: StagedPlayFormData = {
 };
 
 const INPUT_CLASS =
-  'w-full min-h-[42px] px-3 py-2 border border-border-strong rounded-xl text-sm bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors';
+  'w-full min-h-[44px] sm:min-h-[42px] px-3 py-2 border border-border-strong rounded-xl text-sm bg-surface dark:bg-canvas/65 text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors';
 
 function readStagedDraft(): { values: StagedPlayFormData; restored: boolean } {
   const parsed = readStoredDraft<StagedPlayFormData>(STAGED_DRAFT_KEY);
@@ -342,7 +342,7 @@ export default function StagedPlaySubmitForm({
               id="staged-synopsis"
               rows={3}
               {...register('synopsis')}
-              className="w-full px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface text-ink text-sm placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+              className="w-full px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface dark:bg-canvas/65 text-ink text-sm placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
               placeholder="خلاصه‌ای کوتاه از داستان یا موضوع نمایش…"
             />
           </div>
@@ -352,11 +352,11 @@ export default function StagedPlaySubmitForm({
 
         {!user && <PlaySubmitGuestAttribution idPrefix="staged" />}
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-border">
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 pt-4 border-t border-border">
           <button
             type="button"
             onClick={() => resetEntireForm('فرم پاک شد.')}
-            className="min-h-[44px] px-4 py-2.5 bg-surface hover:bg-subtle border border-border-strong text-ink-muted hover:text-ink rounded-xl text-sm font-semibold transition-colors cursor-pointer"
+            className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 bg-surface dark:bg-elevated hover:bg-subtle border border-border-strong text-ink-muted hover:text-ink rounded-xl text-sm font-semibold transition-colors cursor-pointer"
           >
             پاک کردن فرم
           </button>
@@ -364,7 +364,7 @@ export default function StagedPlaySubmitForm({
           <button
             type="submit"
             disabled={submitting}
-            className="min-h-[44px] px-7 py-2.5 bg-accent text-accent-fg rounded-xl text-sm font-bold hover:bg-accent-hover disabled:opacity-50 transition-colors cursor-pointer disabled:cursor-not-allowed"
+            className="w-full sm:w-auto min-h-[46px] sm:min-h-[44px] px-7 py-2.5 bg-accent text-accent-fg rounded-xl text-sm font-bold hover:bg-accent-hover disabled:opacity-50 transition-colors cursor-pointer disabled:cursor-not-allowed"
           >
             {submitting
               ? 'در حال ثبت…'

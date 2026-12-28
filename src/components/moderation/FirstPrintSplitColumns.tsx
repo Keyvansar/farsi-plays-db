@@ -54,7 +54,7 @@ export default function FirstPrintSplitColumns({
   return (
     <div className="space-y-6">
       <details className="rounded-xl border border-border bg-surface">
-        <summary className="px-4 py-3 text-sm font-bold text-ink cursor-pointer flex flex-wrap items-center justify-between gap-2">
+        <summary className="min-h-[44px] px-4 py-3 text-sm font-bold text-ink cursor-pointer flex flex-wrap items-center justify-between gap-2">
           <span className="tabular-nums">
             تنظیمات و خروجی SQL ({formatPersianNumber(editionsUpdatedCount)} نسخه ·{' '}
             {formatPersianNumber(booksUpdatedCount)} کتاب)
@@ -144,7 +144,7 @@ export default function FirstPrintSplitColumns({
 
       {splitDone.length > 0 && (
         <details className="rounded-xl border border-border bg-surface">
-          <summary className="px-4 py-3 text-sm font-bold text-accent cursor-pointer flex flex-wrap items-center justify-between gap-2 tabular-nums">
+          <summary className="min-h-[44px] px-4 py-3 text-sm font-bold text-accent cursor-pointer flex flex-wrap items-center justify-between gap-2 tabular-nums">
             <span>انجام‌شده ({formatPersianNumber(splitDone.length)})</span>
             <span className="text-xs font-normal text-ink-muted">
               خروجی SQL گرفته‌شده — باز/بستن

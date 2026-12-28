@@ -420,4 +420,25 @@ describe('PersonalLibrarySection', () => {
     expect(screen.getByText('مرگ یزدگرد')).toBeInTheDocument();
     expect(screen.getByText('در انتظار گودو')).toBeInTheDocument();
   });
+
+  it('applies 44px mobile touch targets and dark-mode surface elevation tokens to library controls', async () => {
+    renderLibrary();
+
+    expect(await screen.findByText('مرگ یزدگرد')).toBeInTheDocument();
+
+    const listTab = screen.getByRole('tab', { name: /فهرست کتابخانه/ });
+    expect(listTab.className).toContain('min-h-[44px]');
+    expect(listTab.className).toContain('dark:bg-elevated');
+
+    const newTagBtn = screen.getByRole('button', { name: /برچسب جدید/ });
+    expect(newTagBtn.className).toContain('min-h-[44px]');
+    expect(newTagBtn.className).toContain('dark:bg-elevated');
+
+    const searchInput = screen.getByPlaceholderText(/جست‌وجو در عنوان، نویسنده/);
+    expect(searchInput.className).toContain('dark:bg-canvas/65');
+
+    const statusSelect = screen.getByLabelText('تغییر وضعیت خوانش مرگ یزدگرد');
+    expect(statusSelect.className).toContain('min-h-[44px]');
+    expect(statusSelect.className).toContain('dark:bg-canvas/65');
+  });
 });

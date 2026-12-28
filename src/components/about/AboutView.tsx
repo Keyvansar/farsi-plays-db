@@ -154,13 +154,13 @@ export default function AboutView() {
       <div className="space-y-4">
         <Link
           to="/"
-          className="inline-flex items-center gap-1.5 min-h-[36px] text-xs font-medium text-ink-muted hover:text-accent transition-colors"
+          className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] text-xs font-medium text-ink-muted hover:text-accent transition-colors"
         >
           <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
           <span>بازگشت به صفحهٔ نخست</span>
         </Link>
 
-        <header className="surface-card rounded-xl p-5 sm:p-6 space-y-3">
+        <header className="surface-card rounded-xl p-4 sm:p-6 space-y-3">
           <h1 className="text-2xl sm:text-3xl font-extrabold text-ink tracking-tight text-balance">
             دربارهٔ بانک اطلاعات نمایشنامه‌های فارسی
           </h1>
@@ -247,7 +247,7 @@ export default function AboutView() {
                           href={source.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline shrink-0"
+                          className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-0 text-xs font-medium text-accent hover:underline shrink-0"
                         >
                           <bdi dir="ltr">{source.domainLabel}</bdi>
                           <ExternalLink
@@ -288,7 +288,7 @@ export default function AboutView() {
           <button
             type="button"
             onClick={handleCopyCitation}
-            className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg border border-border bg-subtle/70 hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3.5 sm:px-3 py-1.5 rounded-lg border border-border-strong bg-surface dark:bg-elevated hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors cursor-pointer"
           >
             {copied ? (
               <Check className="w-3.5 h-3.5 text-success" strokeWidth={2} aria-hidden="true" />
@@ -395,10 +395,10 @@ export default function AboutView() {
           پایگاه بازبینی می‌شوند.
         </p>
 
-        <div className="pt-2 flex flex-wrap items-center gap-3">
+        <div className="pt-2 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3">
           <Link
             to="/submit"
-            className="inline-flex items-center gap-2 min-h-[42px] px-5 py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-accent-fg text-sm font-semibold transition-colors whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[42px] px-5 py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-accent-fg text-sm font-semibold transition-colors whitespace-nowrap"
           >
             <PlusCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span>ثبت نمایشنامهٔ جدید</span>
@@ -406,7 +406,7 @@ export default function AboutView() {
 
           <Link
             to="/guide"
-            className="inline-flex items-center gap-2 min-h-[42px] px-5 py-2.5 rounded-xl border border-border-strong bg-surface hover:border-accent hover:text-accent text-ink text-sm font-semibold transition-colors whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[42px] px-5 py-2.5 rounded-xl border border-border-strong bg-surface dark:bg-elevated hover:border-accent hover:text-accent text-ink text-sm font-semibold transition-colors whitespace-nowrap"
           >
             <Compass className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span>راهنمای تعاملی استفاده</span>
@@ -414,7 +414,7 @@ export default function AboutView() {
 
           <Link
             to="/works"
-            className="inline-flex items-center gap-2 min-h-[42px] px-5 py-2.5 rounded-xl border border-border-strong bg-surface hover:border-accent hover:text-accent text-ink text-sm font-semibold transition-colors whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[42px] px-5 py-2.5 rounded-xl border border-border-strong bg-surface dark:bg-elevated hover:border-accent hover:text-accent text-ink text-sm font-semibold transition-colors whitespace-nowrap"
           >
             <BookOpen className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span>مرور فهرست آثار</span>

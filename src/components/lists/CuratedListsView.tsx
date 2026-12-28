@@ -78,7 +78,7 @@ export default function CuratedListsView({ user, canModerate }: CuratedListsView
   return (
     <main className="max-w-5xl mx-auto space-y-6 pb-10" dir="rtl">
       {/* Header */}
-      <header className="surface-card rounded-xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <header className="surface-card rounded-xl p-4 sm:p-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-1.5 min-w-0">
           <div className="inline-flex items-center gap-2 text-xs font-semibold text-accent">
             <CuratedListsIcon className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -98,7 +98,7 @@ export default function CuratedListsView({ user, canModerate }: CuratedListsView
             onClick={() => setEditorOpen(true)}
             disabled={isFallback}
             title={isFallback ? 'ابتدا مایگریشن فهرست‌ها را روی پایگاه داده اجرا کنید' : 'ساخت فهرست جدید'}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 py-2 rounded-xl bg-accent hover:bg-accent-hover text-accent-fg text-sm font-semibold transition-colors cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[42px] px-4 py-2 rounded-xl bg-accent hover:bg-accent-hover text-accent-fg text-sm font-semibold transition-colors cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Plus className="w-4 h-4 shrink-0" strokeWidth={2} aria-hidden="true" />
             <span>ساخت فهرست جدید</span>
@@ -109,7 +109,7 @@ export default function CuratedListsView({ user, canModerate }: CuratedListsView
       {canModerate && isFallback && (
         <div
           role="note"
-          className="p-3.5 rounded-xl border border-warning/30 bg-warning-soft text-xs text-ink leading-relaxed"
+          className="p-3.5 rounded-xl border border-warning/30 dark:border-warning/45 bg-warning-soft text-xs text-ink leading-relaxed"
         >
           در حال نمایش فهرست‌های پیش‌فرض پویا. برای فعال‌سازی ساخت و ویرایش فهرست‌های ویراستاری‌شده، مایگریشن{' '}
           <code className="font-mono text-xs" dir="ltr">
@@ -125,15 +125,15 @@ export default function CuratedListsView({ user, canModerate }: CuratedListsView
           type="button"
           onClick={() => setSelectedCategory('all')}
           aria-pressed={selectedCategory === 'all'}
-          className={`inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold border transition-colors cursor-pointer ${
+          className={`inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
             selectedCategory === 'all'
               ? 'bg-accent text-accent-fg border-accent'
-              : 'bg-surface text-ink-muted border-border hover:border-border-strong hover:text-ink'
+              : 'bg-surface dark:bg-elevated text-ink-muted border-border hover:border-border-strong hover:text-ink'
           }`}
         >
           <span>همه</span>
           <span
-            className={`text-xs ${
+            className={`text-xs tabular-nums ${
               selectedCategory === 'all' ? 'text-accent-fg/85' : 'text-ink-muted'
             }`}
           >
@@ -151,15 +151,15 @@ export default function CuratedListsView({ user, canModerate }: CuratedListsView
               type="button"
               onClick={() => setSelectedCategory(cat.value)}
               aria-pressed={active}
-              className={`inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold border transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
                 active
                   ? 'bg-accent text-accent-fg border-accent'
-                  : 'bg-surface text-ink-muted border-border hover:border-border-strong hover:text-ink'
+                  : 'bg-surface dark:bg-elevated text-ink-muted border-border hover:border-border-strong hover:text-ink'
               }`}
             >
               <span>{cat.label}</span>
               <span
-                className={`text-xs ${
+                className={`text-xs tabular-nums ${
                   active ? 'text-accent-fg/85' : 'text-ink-muted'
                 }`}
               >
@@ -190,7 +190,7 @@ export default function CuratedListsView({ user, canModerate }: CuratedListsView
           <button
             type="button"
             onClick={() => void refetch()}
-            className="min-h-[40px] px-4 py-2 rounded-xl bg-accent text-accent-fg text-xs font-semibold hover:bg-accent-hover transition-colors cursor-pointer"
+            className="min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-xl bg-accent text-accent-fg text-xs font-semibold hover:bg-accent-hover transition-colors cursor-pointer"
           >
             تلاش مجدد
           </button>
@@ -218,11 +218,11 @@ export default function CuratedListsView({ user, canModerate }: CuratedListsView
               <Link
                 key={item.slug}
                 to={`/lists/${item.slug}`}
-                className="catalog-card-item catalog-stagger-item group flex flex-col justify-between p-5 rounded-2xl surface-card surface-card-interactive"
+                className="catalog-card-item catalog-stagger-item group flex flex-col justify-between p-4 sm:p-5 rounded-2xl surface-card surface-card-interactive"
               >
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div className="flex items-center gap-2 text-xs font-semibold">
+                    <div className="flex items-center gap-2 text-xs font-semibold tabular-nums">
                       <span className="text-accent">
                         {getCuratedListCategoryLabel(item.category)}
                       </span>
@@ -250,7 +250,7 @@ export default function CuratedListsView({ user, canModerate }: CuratedListsView
                     </div>
 
                     {!item.is_published && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-warning-soft text-warning text-xs font-semibold">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-warning-soft text-warning border border-warning/30 dark:border-warning/45 text-xs font-semibold">
                         <EyeOff className="w-3 h-3" aria-hidden="true" />
                         <span>پیش‌نویس</span>
                       </span>
@@ -269,23 +269,15 @@ export default function CuratedListsView({ user, canModerate }: CuratedListsView
                 </div>
 
                 <div className="mt-4 pt-3 border-t border-border/70 flex items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                    {filterCriteria.slice(0, 3).map((criterion) => (
-                      <span
-                        key={criterion}
-                        className="inline-flex items-center px-2 py-0.5 rounded-md bg-subtle text-xs text-ink-muted max-w-full truncate"
-                        title={criterion}
+                  <div className="min-w-0">
+                    {filterCriteria.length > 0 && (
+                      <p
+                        className="text-xs text-ink-muted truncate tabular-nums"
+                        title={filterCriteria.join(' · ')}
                       >
-                        {criterion}
-                      </span>
-                    ))}
-                    {filterCriteria.length > 3 && (
-                      <span
-                        className="inline-flex items-center px-2 py-0.5 rounded-md bg-subtle text-xs font-medium text-ink-muted shrink-0"
-                        title={filterCriteria.slice(3).join(' · ')}
-                      >
-                        +{formatPersianNumber(filterCriteria.length - 3)}
-                      </span>
+                        {filterCriteria.slice(0, 3).join(' · ')}
+                        {filterCriteria.length > 3 && ` · +${formatPersianNumber(filterCriteria.length - 3)}`}
+                      </p>
                     )}
                     {!isDynamic && item.item_count === 0 && (
                       <span className="text-xs text-ink-muted">در انتظار افزودن آثار</span>

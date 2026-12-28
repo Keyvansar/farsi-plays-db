@@ -74,7 +74,7 @@ export default function JalaliDateInput({
     }
   };
 
-  const selectClass = `min-h-[40px] px-2.5 py-1.5 text-xs sm:text-sm rounded-lg border bg-surface text-ink tabular-nums transition-colors focus:border-accent focus:ring-2 focus:ring-accent/20 disabled:opacity-50 ${
+  const selectClass = `min-h-[44px] sm:min-h-[40px] px-2.5 py-1.5 text-xs sm:text-sm rounded-lg border bg-surface dark:bg-canvas/70 text-ink tabular-nums transition-colors focus:border-accent focus:ring-2 focus:ring-accent/20 disabled:opacity-50 ${
     hasError ? 'border-danger' : 'border-border-strong'
   }`;
 
@@ -89,12 +89,12 @@ export default function JalaliDateInput({
           <span>{label}</span>
         </label>
 
-        <div className="inline-flex items-center gap-1.5">
+        <div className="inline-flex items-center gap-1">
           <button
             type="button"
             disabled={disabled}
             onClick={() => onChange(getTodayIsoDate())}
-            className="text-xs font-semibold text-accent hover:underline cursor-pointer disabled:opacity-50 px-1 py-0.5"
+            className="inline-flex items-center min-h-[44px] sm:min-h-[28px] text-xs font-semibold text-accent hover:underline cursor-pointer disabled:opacity-50 px-2 py-1"
           >
             امروز
           </button>
@@ -104,7 +104,7 @@ export default function JalaliDateInput({
               disabled={disabled}
               onClick={() => onChange(null)}
               aria-label={`پاک کردن ${label}`}
-              className="inline-flex items-center gap-0.5 text-xs font-medium text-ink-muted hover:text-danger cursor-pointer disabled:opacity-50 px-1 py-0.5"
+              className="inline-flex items-center gap-0.5 min-h-[44px] sm:min-h-[28px] text-xs font-medium text-ink-muted hover:text-danger cursor-pointer disabled:opacity-50 px-2 py-1"
             >
               <X className="w-3 h-3" strokeWidth={2} aria-hidden="true" />
               <span>پاک</span>

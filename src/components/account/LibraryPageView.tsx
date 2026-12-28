@@ -71,9 +71,9 @@ export default function LibraryPageView({ user }: LibraryPageViewProps) {
 
   return (
     <main className="max-w-5xl mx-auto space-y-5" dir="rtl">
-      <div className="flex items-center justify-between gap-3 text-xs text-ink-muted print:hidden">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted print:hidden">
         <div className="flex items-center gap-2">
-          <Link to="/" className="hover:text-accent transition-colors">
+          <Link to="/" className="inline-flex items-center min-h-[44px] sm:min-h-[32px] hover:text-accent transition-colors">
             کاتالوگ
           </Link>
           <span aria-hidden="true">/</span>
@@ -82,7 +82,7 @@ export default function LibraryPageView({ user }: LibraryPageViewProps) {
 
         <Link
           to="/account"
-          className="inline-flex items-center gap-1.5 font-semibold text-accent hover:underline"
+          className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] font-semibold text-accent hover:underline"
         >
           <UserIcon className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
           <span>رفتن به داشبورد حساب کاربری</span>

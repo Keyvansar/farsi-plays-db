@@ -48,12 +48,12 @@ export default function FlaggedEditionsTab({
 
   if (isError) {
     return (
-      <div role="alert" className="p-6 rounded-xl border border-danger/30 bg-danger-soft/50 text-center space-y-3">
+      <div role="alert" className="p-6 rounded-xl border border-danger/30 dark:border-danger/45 bg-danger-soft/50 text-center space-y-3">
         <p className="text-sm text-danger font-medium">خطا در دریافت فهرست اجراهای گزارش‌شده.</p>
         <button
           type="button"
           onClick={onRefetch}
-          className="inline-flex items-center gap-2 min-h-[38px] px-4 py-1.5 rounded-lg bg-accent text-accent-fg text-xs font-semibold cursor-pointer"
+          className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[38px] px-4 py-1.5 rounded-lg bg-accent text-accent-fg text-xs font-semibold cursor-pointer"
         >
           <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
           <span>تلاش مجدد</span>
@@ -147,7 +147,7 @@ export default function FlaggedEditionsTab({
 
             {item.open_flags && item.open_flags.length > 0 && (
               <div className="pt-2.5 border-t border-border/70 space-y-1.5">
-                <p className="text-xs font-semibold text-danger">
+                <p className="text-xs font-semibold text-danger tabular-nums">
                   گزارش‌های باز ({formatPersianNumber(item.open_flags.length)})
                 </p>
                 <ul className="divide-y divide-border/60 text-xs">
@@ -176,7 +176,7 @@ export default function FlaggedEditionsTab({
                 type="button"
                 disabled={isBusy}
                 onClick={() => onModerate(item.edition_id, 'verify_restore')}
-                className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-success text-accent-fg text-xs font-semibold hover:opacity-90 disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[44px] sm:min-h-[38px] px-3.5 py-1.5 rounded-lg bg-success text-accent-fg text-xs font-semibold hover:opacity-90 disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <ShieldCheck className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
                 <span>تأیید و انتشار</span>
@@ -186,7 +186,7 @@ export default function FlaggedEditionsTab({
                 type="button"
                 disabled={isBusy}
                 onClick={() => onModerate(item.edition_id, 'keep_hidden')}
-                className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-surface border border-border-strong text-ink text-xs font-medium hover:bg-subtle disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[44px] sm:min-h-[38px] px-3.5 py-1.5 rounded-lg bg-surface dark:bg-elevated border border-border-strong text-ink text-xs font-medium hover:bg-subtle disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <EyeOff className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                 <span>مخفی نگه‌داشتن</span>
@@ -196,27 +196,27 @@ export default function FlaggedEditionsTab({
                 href={`/play/${item.edition_id}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="min-h-[38px] px-3 py-1.5 rounded-lg text-accent text-xs font-medium hover:underline inline-flex items-center gap-1"
+                className="min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-lg text-accent text-xs font-medium hover:underline inline-flex items-center gap-1"
               >
                 <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                 <span>صفحهٔ اثر</span>
               </a>
 
               {isConfirmingDelete ? (
-                <div className="flex items-center gap-2 ms-auto">
+                <div className="flex flex-wrap items-center gap-2 ms-auto">
                   <span className="text-xs text-danger font-semibold">حذف دائمی؟</span>
                   <button
                     type="button"
                     disabled={isBusy}
                     onClick={() => onModerate(item.edition_id, 'delete')}
-                    className="min-h-[34px] px-3 py-1 rounded-lg bg-danger text-accent-fg text-xs font-semibold cursor-pointer"
+                    className="min-h-[44px] sm:min-h-[34px] px-3 py-1 rounded-lg bg-danger text-accent-fg text-xs font-semibold cursor-pointer"
                   >
                     بله، حذف شود
                   </button>
                   <button
                     type="button"
                     onClick={onCancelDeleteConfirm}
-                    className="min-h-[34px] px-2.5 py-1 rounded-lg border border-border text-xs text-ink-muted hover:text-ink cursor-pointer"
+                    className="min-h-[44px] sm:min-h-[34px] px-3 py-1 rounded-lg border border-border-strong bg-surface dark:bg-elevated text-xs text-ink-muted hover:text-ink cursor-pointer"
                   >
                     انصراف
                   </button>
@@ -226,7 +226,7 @@ export default function FlaggedEditionsTab({
                   type="button"
                   disabled={isBusy}
                   onClick={() => onRequestDeleteConfirm(item.edition_id)}
-                  className="min-h-[38px] px-3 py-1.5 rounded-lg text-danger border border-danger/30 hover:bg-danger-soft text-xs font-semibold disabled:opacity-50 inline-flex items-center gap-1.5 ms-auto cursor-pointer"
+                  className="min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-lg bg-surface dark:bg-elevated text-danger border border-danger/30 dark:border-danger/45 hover:bg-danger-soft text-xs font-semibold disabled:opacity-50 inline-flex items-center gap-1.5 ms-auto cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                   <span>حذف</span>

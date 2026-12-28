@@ -37,14 +37,21 @@ describe('ExternalLinksSection', () => {
     const user = userEvent.setup();
     render(<Wrapper />);
 
+    const urlInput = screen.getByLabelText('نشانی اینترنتی لینک');
+    const addButton = screen.getByRole('button', { name: 'افزودن لینک' });
+    expect(urlInput).toHaveClass('min-h-[44px]', 'dark:bg-canvas/65');
+    expect(addButton).toHaveClass('min-h-[44px]');
+
     await user.click(screen.getByRole('button', { name: 'لینک فروش طاقچه' }));
-    await user.type(screen.getByLabelText('نشانی اینترنتی لینک'), 'https://taaghche.com/book/12345');
-    await user.click(screen.getByRole('button', { name: 'افزودن لینک' }));
+    await user.type(urlInput, 'https://taaghche.com/book/12345');
+    await user.click(addButton);
 
     expect(screen.getByText('https://taaghche.com/book/12345')).toBeInTheDocument();
-    expect(screen.getByLabelText('حذف لینک لینک فروش طاقچه')).toBeInTheDocument();
+    const removeButton = screen.getByLabelText('حذف لینک لینک فروش طاقچه');
+    expect(removeButton).toBeInTheDocument();
+    expect(removeButton).toHaveClass('min-h-[44px]', 'min-w-[44px]');
 
-    await user.click(screen.getByLabelText('حذف لینک لینک فروش طاقچه'));
+    await user.click(removeButton);
     expect(screen.queryByText('https://taaghche.com/book/12345')).not.toBeInTheDocument();
   });
 

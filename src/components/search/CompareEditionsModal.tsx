@@ -228,7 +228,7 @@ export default function CompareEditionsModal({
       subtitle={subtitle}
       maxWidth="max-w-5xl"
     >
-      <div className="p-6 space-y-5">
+      <div className="p-4 sm:p-6 space-y-5">
         {/* Shared Work Identity & Controls */}
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-ink-muted pb-3 border-b border-border">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -255,10 +255,10 @@ export default function CompareEditionsModal({
               type="button"
               aria-pressed={onlyDifferences}
               onClick={() => setOnlyDifferences((prev) => !prev)}
-              className={`inline-flex items-center gap-1.5 min-h-[32px] px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors duration-150 cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[34px] px-3 sm:px-2.5 py-1.5 sm:py-1 rounded-lg border text-xs font-semibold transition-colors duration-150 cursor-pointer ${
                 onlyDifferences
-                  ? 'bg-accent-soft text-accent border-accent/40'
-                  : 'bg-surface text-ink-muted border-border hover:text-ink hover:border-border-strong'
+                  ? 'bg-accent-soft text-accent border-accent/40 dark:border-accent/55'
+                  : 'bg-surface dark:bg-elevated text-ink-muted border-border hover:text-ink hover:border-border-strong'
               }`}
             >
               <Sparkles className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -269,7 +269,7 @@ export default function CompareEditionsModal({
 
         {/* Compact Edition Picker for works with > 2 editions */}
         {!isLoading && !isError && hasManyEditions && (
-          <div className="rounded-xl border border-border bg-subtle/50 p-3.5 space-y-2.5">
+          <div className="rounded-xl border border-border bg-subtle/50 dark:bg-canvas/60 p-3.5 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-semibold text-ink">
                 انتخاب نسخه‌ها برای مقایسهٔ کنار هم
@@ -288,10 +288,10 @@ export default function CompareEditionsModal({
                     type="button"
                     aria-pressed={isSelected}
                     onClick={() => handleToggleEdition(ed.id)}
-                    className={`inline-flex items-center gap-1.5 min-h-[32px] px-2.5 py-1 rounded-lg border text-xs font-medium transition-colors duration-150 cursor-pointer tabular-nums ${
+                    className={`inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[34px] px-3 sm:px-2.5 py-1.5 sm:py-1 rounded-lg border text-xs font-medium transition-colors duration-150 cursor-pointer tabular-nums ${
                       isSelected
                         ? 'bg-accent text-accent-fg border-accent font-semibold'
-                        : 'bg-surface text-ink border-border hover:border-accent/50 hover:text-accent'
+                        : 'bg-surface dark:bg-elevated text-ink border-border hover:border-accent/50 hover:text-accent'
                     }`}
                   >
                     {isSelected && <Check className="w-3.5 h-3.5 shrink-0" strokeWidth={2.25} aria-hidden="true" />}
@@ -299,14 +299,8 @@ export default function CompareEditionsModal({
                       <bdi>{buildEditionChipLabel(ed)}</bdi>
                     </span>
                     {isCurrent && (
-                      <span
-                        className={`text-xs px-1.5 py-0.5 rounded-full shrink-0 ${
-                          isSelected
-                            ? 'bg-accent-fg/20 text-accent-fg'
-                            : 'bg-accent-soft text-accent'
-                        }`}
-                      >
-                        فعلی
+                      <span className="text-[11px] font-semibold opacity-90 shrink-0">
+                        · فعلی
                       </span>
                     )}
                   </button>
@@ -324,7 +318,7 @@ export default function CompareEditionsModal({
             <button
               type="button"
               onClick={() => refetch()}
-              className="px-3 py-1.5 rounded-lg bg-accent-soft text-accent text-xs font-semibold hover:opacity-90 cursor-pointer"
+              className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[38px] px-4 py-1.5 rounded-lg bg-accent-soft text-accent border border-accent/25 dark:border-accent/45 text-xs font-semibold hover:opacity-90 cursor-pointer"
             >
               تلاش مجدد
             </button>
@@ -348,7 +342,7 @@ export default function CompareEditionsModal({
 
               const rowClass = (key: string) =>
                 `flex justify-between gap-2 rounded px-1.5 py-0.5 -mx-1.5 ${
-                  differingFields.has(key) ? 'bg-accent-soft/45' : ''
+                  differingFields.has(key) ? 'bg-accent-soft/45 dark:bg-accent-soft/75' : ''
                 }`;
 
               return (
@@ -356,8 +350,8 @@ export default function CompareEditionsModal({
                   key={ed.id}
                   className={`rounded-xl border p-4 flex flex-col justify-between gap-4 ${
                     isCurrent
-                      ? 'border-accent bg-accent-soft/20'
-                      : 'border-border bg-surface'
+                      ? 'border-accent/60 dark:border-accent/65 bg-accent-soft/20 dark:bg-canvas/75'
+                      : 'border-border bg-surface dark:bg-canvas/55'
                   }`}
                 >
                   <div className="space-y-3">
@@ -367,12 +361,12 @@ export default function CompareEditionsModal({
                           <bdi>{ed.title_fa}</bdi>
                         </h3>
                         {isCurrent && (
-                          <span className="px-2 py-0.5 rounded-full bg-accent text-accent-fg text-xs font-semibold shrink-0">
+                          <span className="text-xs font-bold text-accent shrink-0">
                             انتخاب‌شده
                           </span>
                         )}
                       </div>
-                      <p className={`text-xs text-ink-muted rounded px-1.5 py-0.5 -mx-1.5 ${differingFields.has('translator') ? 'bg-accent-soft/45' : ''}`}>
+                      <p className={`text-xs text-ink-muted rounded px-1.5 py-0.5 -mx-1.5 ${differingFields.has('translator') ? 'bg-accent-soft/45 dark:bg-accent-soft/75' : ''}`}>
                         مترجم:{' '}
                         <strong className="text-ink">
                           <bdi>{joinNamesFromArray(ed.translator_fa || []) || '—'}</bdi>
@@ -437,7 +431,9 @@ export default function CompareEditionsModal({
                       {shouldShowRow('isbn') && (
                         <div className={rowClass('isbn')}>
                           <dt className="text-ink-muted">شابک:</dt>
-                          <dd className="font-medium text-ink" dir="ltr">{ed.isbn || '—'}</dd>
+                          <dd className="font-medium font-mono text-ink" dir="ltr">
+                            <bdi>{ed.isbn || '—'}</bdi>
+                          </dd>
                         </div>
                       )}
                       {shouldShowRow('cast') && (
@@ -468,23 +464,18 @@ export default function CompareEditionsModal({
                     </dl>
 
                     {!onlyDifferences && Array.isArray(ed.cast_age_groups) && ed.cast_age_groups.length > 0 && (
-                      <div className="flex flex-wrap gap-1 pt-1">
-                        {ed.cast_age_groups.map((g) => (
-                          <span key={g} className="px-2 py-0.5 rounded-full bg-accent-soft text-accent text-xs font-medium">
-                            {getCastAgeGroupLabel(g)}
-                          </span>
-                        ))}
-                      </div>
+                      <p className="text-xs text-ink-muted pt-1">
+                        <span className="font-medium">ردهٔ سنی:</span>{' '}
+                        <span className="text-accent font-medium">
+                          {ed.cast_age_groups.map((g) => getCastAgeGroupLabel(g)).join(' · ')}
+                        </span>
+                      </p>
                     )}
 
                     {!onlyDifferences && tags.length > 0 && (
-                      <div className="flex flex-wrap gap-1">
-                        {tags.map((t) => (
-                          <span key={t} className="px-2 py-0.5 rounded-full bg-subtle text-ink-muted text-xs">
-                            <bdi>{t}</bdi>
-                          </span>
-                        ))}
-                      </div>
+                      <p className="text-xs text-ink-muted leading-relaxed">
+                        <bdi>{tags.join(' · ')}</bdi>
+                      </p>
                     )}
 
                     {!onlyDifferences && ed.synopsis && (
@@ -498,7 +489,7 @@ export default function CompareEditionsModal({
                     type="button"
                     disabled={openingId === ed.id}
                     onClick={() => handleOpenFull(ed.id)}
-                    className="w-full min-h-[38px] px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors duration-150 cursor-pointer disabled:opacity-60"
+                    className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors duration-150 cursor-pointer disabled:opacity-60"
                   >
                     <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                     <span>{openingId === ed.id ? 'در حال بارگذاری…' : 'دیدن کارت کامل'}</span>

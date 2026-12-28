@@ -448,7 +448,7 @@ export default function ModerationView() {
 
   if (isError) {
     return (
-      <main className="surface-card rounded-xl p-8 text-center" dir="rtl">
+      <main className="surface-card rounded-xl p-6 sm:p-8 text-center" dir="rtl">
         <div role="alert" className="space-y-4">
           <p className="text-sm font-medium text-danger">
             خطا در بارگذاری کارتابل بررسی. لطفاً اتصال را بررسی کنید و دوباره تلاش کنید.
@@ -456,7 +456,7 @@ export default function ModerationView() {
           <button
             type="button"
             onClick={() => refetch()}
-            className="inline-flex items-center gap-2 min-h-[40px] px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-sm font-medium transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-sm font-medium transition-colors cursor-pointer"
           >
             <RefreshCw className="w-4 h-4" aria-hidden="true" />
             <span>تلاش مجدد</span>
@@ -469,7 +469,7 @@ export default function ModerationView() {
   const activeTabMeta = MODERATION_TABS.find((t) => t.key === activeTab) || MODERATION_TABS[0];
 
   return (
-    <main className="surface-card rounded-xl p-5 sm:p-6 space-y-6" dir="rtl">
+    <main className="surface-card rounded-xl p-4 sm:p-6 space-y-6" dir="rtl">
       <ModerationHeader
         totalOpenTasks={totalOpenTasks}
         submissionsCount={submissions.length}

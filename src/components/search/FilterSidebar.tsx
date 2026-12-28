@@ -86,7 +86,7 @@ export default function FilterSidebar({
           <button
             type="button"
             onClick={onClearAll}
-            className="min-h-[36px] px-2 py-1 -me-2 rounded-lg text-xs text-danger hover:bg-danger-soft/50 hover:underline font-semibold cursor-pointer inline-flex items-center"
+            className="min-h-[44px] sm:min-h-[36px] px-2.5 py-1 -me-2 rounded-lg text-xs text-danger hover:bg-danger-soft/50 hover:underline font-semibold cursor-pointer inline-flex items-center tabular-nums"
           >
             پاک کردن همه ({formatPersianNumber(activeCount)})
           </button>
@@ -204,7 +204,7 @@ export default function FilterSidebar({
             id={pubStatusId}
             value={isBooksView ? normalizeStatusForBooksView(filters.status) : filters.status}
             onChange={(e) => updateFilter('status', e.target.value)}
-            className="w-full min-h-[40px] px-3 py-2 border border-border-strong rounded-lg text-sm bg-surface text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+            className="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 border border-border-strong rounded-lg text-sm bg-surface dark:bg-canvas/65 text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           >
             <option value="all">همه</option>
             {!isBooksView && (
@@ -260,7 +260,7 @@ export default function FilterSidebar({
           return (
             <label
               key={toggle.key}
-              className="relative flex items-center gap-2.5 min-h-[36px] py-1 px-1.5 -mx-1.5 rounded-lg cursor-pointer text-sm text-ink hover:bg-subtle/60 transition-colors"
+              className="relative flex items-center gap-2.5 min-h-[44px] sm:min-h-[36px] py-1 px-1.5 -mx-1.5 rounded-lg cursor-pointer text-sm text-ink hover:bg-subtle/60 transition-colors"
             >
               <input
                 type="checkbox"
@@ -273,7 +273,7 @@ export default function FilterSidebar({
                 className={`w-4 h-4 rounded border inline-flex items-center justify-center shrink-0 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-accent/40 peer-focus-visible:ring-offset-1 ${
                   checked
                     ? 'bg-accent border-accent text-accent-fg'
-                    : 'bg-surface border-border-strong text-transparent'
+                    : 'bg-surface dark:bg-canvas/70 border-border-strong text-transparent'
                 }`}
               >
                 <Check className="w-3 h-3" strokeWidth={2.5} />

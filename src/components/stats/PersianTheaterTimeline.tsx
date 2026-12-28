@@ -159,7 +159,7 @@ export default function PersianTheaterTimeline({
         {/* Inline Series Legend (zero pills) */}
         <div
           aria-label="راهنمای رنگ‌های گاه‌شمار"
-          className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-ink-muted shrink-0"
+          className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-ink-muted tabular-nums shrink-0"
         >
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-xs bg-accent shrink-0" aria-hidden="true" />
@@ -211,7 +211,7 @@ export default function PersianTheaterTimeline({
                 className={`relative snap-start shrink-0 w-[168px] sm:w-[184px] lg:w-auto min-h-[88px] p-3 rounded-xl border text-start flex flex-col justify-between gap-2 transition-colors cursor-pointer ${
                   selected
                     ? 'bg-accent-soft/75 dark:bg-accent-soft border-accent text-ink shadow-xs'
-                    : 'bg-surface border-border text-ink hover:border-border-strong hover:bg-subtle/50 dark:hover:bg-elevated/70'
+                    : 'bg-surface dark:bg-canvas/55 border-border text-ink hover:border-border-strong hover:bg-subtle/50 dark:hover:bg-elevated/70'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 w-full">
@@ -415,13 +415,13 @@ export default function PersianTheaterTimeline({
             </Link>
             <Link
               to={activeEra.writtenHref}
-              className="flex-1 sm:flex-none inline-flex items-center justify-center text-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-lg border border-border-strong bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors"
+              className="flex-1 sm:flex-none inline-flex items-center justify-center text-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-lg border border-border-strong bg-surface dark:bg-elevated hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors"
             >
               <span>آثار نوشته‌شده در این دوره</span>
             </Link>
             <Link
               to={activeEra.productionsHref}
-              className="flex-1 sm:flex-none inline-flex items-center justify-center text-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-lg border border-border-strong bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors"
+              className="flex-1 sm:flex-none inline-flex items-center justify-center text-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-lg border border-border-strong bg-surface dark:bg-elevated hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors"
             >
               <span>اجراهای صحنه‌ای دوره</span>
             </Link>
@@ -444,9 +444,9 @@ export default function PersianTheaterTimeline({
 
           {productionsLoading ? (
             <div className="space-y-2.5 animate-pulse" role="status" aria-live="polite">
-              <div className="h-14 rounded-lg bg-subtle" />
-              <div className="h-14 rounded-lg bg-subtle" />
-              <div className="h-14 rounded-lg bg-subtle" />
+              <div className="h-14 rounded-lg bg-subtle dark:bg-canvas/70" />
+              <div className="h-14 rounded-lg bg-subtle dark:bg-canvas/70" />
+              <div className="h-14 rounded-lg bg-subtle dark:bg-canvas/70" />
             </div>
           ) : activeEra.stagings.length === 0 ? (
             <div className="p-4 rounded-xl bg-subtle/50 dark:bg-canvas/55 border border-border space-y-2.5">

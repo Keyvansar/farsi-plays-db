@@ -140,7 +140,7 @@ export default function CuratedListEditorialSection({
       {canEditEditorialItems && (
         <section
           aria-label="افزودن اثر به فهرست ویراستاری‌شده"
-          className="p-4 rounded-2xl border border-dashed border-accent/40 bg-accent-soft/25 space-y-3"
+          className="p-4 rounded-2xl border border-dashed border-accent/40 dark:border-accent/50 bg-accent-soft/25 dark:bg-accent-soft/45 space-y-3"
         >
           <div className="flex items-center gap-2 text-xs font-bold text-ink">
             <Plus className="w-4 h-4 text-accent" aria-hidden="true" />
@@ -157,7 +157,7 @@ export default function CuratedListEditorialSection({
               value={addSearchTerm}
               onChange={(e) => setAddSearchTerm(e.target.value)}
               placeholder="عنوان نمایشنامه را بنویسید (حداقل ۲ حرف)…"
-              className="w-full min-h-[40px] ps-9 pe-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+              className="w-full min-h-[44px] sm:min-h-[40px] ps-9 pe-3 py-2 rounded-xl border border-border-strong bg-surface dark:bg-canvas/70 text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
             />
           </div>
 
@@ -188,7 +188,7 @@ export default function CuratedListEditorialSection({
                         type="button"
                         disabled={alreadyInList || addingEditionId === ed.id}
                         onClick={() => void handleAddEditorialItem(ed)}
-                        className="inline-flex items-center gap-1 min-h-[34px] px-3 py-1 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold transition-colors cursor-pointer shrink-0 disabled:opacity-45 disabled:cursor-not-allowed"
+                        className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[34px] px-3 py-1 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold transition-colors cursor-pointer shrink-0 disabled:opacity-45 disabled:cursor-not-allowed"
                       >
                         {alreadyInList ? 'موجود در فهرست' : addingEditionId === ed.id ? '…' : 'افزودن'}
                       </button>
@@ -220,13 +220,13 @@ export default function CuratedListEditorialSection({
                 </span>
 
                 {canEditEditorialItems && (
-                  <div className="flex items-center gap-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
                       disabled={idx === 0}
                       onClick={() => void handleMoveEditorialItem(idx, -1)}
                       aria-label="جابه‌جایی به بالا"
-                      className="p-1.5 rounded-lg border border-border bg-surface text-ink-muted hover:text-ink disabled:opacity-35 cursor-pointer"
+                      className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] sm:min-w-[34px] sm:min-h-[34px] rounded-lg border border-border bg-surface dark:bg-elevated text-ink-muted hover:text-ink disabled:opacity-35 cursor-pointer"
                     >
                       <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
@@ -235,7 +235,7 @@ export default function CuratedListEditorialSection({
                       disabled={idx === editorialItems.length - 1}
                       onClick={() => void handleMoveEditorialItem(idx, 1)}
                       aria-label="جابه‌جایی به پایین"
-                      className="p-1.5 rounded-lg border border-border bg-surface text-ink-muted hover:text-ink disabled:opacity-35 cursor-pointer"
+                      className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] sm:min-w-[34px] sm:min-h-[34px] rounded-lg border border-border bg-surface dark:bg-elevated text-ink-muted hover:text-ink disabled:opacity-35 cursor-pointer"
                     >
                       <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
@@ -245,7 +245,7 @@ export default function CuratedListEditorialSection({
                         setEditingNoteId(item.id);
                         setNoteDraft(item.curator_note || '');
                       }}
-                      className="px-2.5 py-1 rounded-lg border border-border bg-surface text-xs font-medium text-ink-muted hover:text-ink cursor-pointer"
+                      className="inline-flex items-center min-h-[44px] sm:min-h-[34px] px-3 sm:px-2.5 py-1 rounded-lg border border-border bg-surface dark:bg-elevated text-xs font-medium text-ink-muted hover:text-ink cursor-pointer"
                     >
                       {item.curator_note ? 'ویرایش یادداشت' : 'افزودن یادداشت'}
                     </button>
@@ -253,7 +253,7 @@ export default function CuratedListEditorialSection({
                       type="button"
                       onClick={() => void handleRemoveEditorialItem(item)}
                       aria-label="حذف از فهرست"
-                      className="p-1.5 rounded-lg border border-danger/30 bg-surface text-danger hover:bg-danger-soft cursor-pointer"
+                      className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] sm:min-w-[34px] sm:min-h-[34px] rounded-lg border border-danger/30 dark:border-danger/45 bg-surface dark:bg-elevated text-danger hover:bg-danger-soft cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
@@ -272,13 +272,13 @@ export default function CuratedListEditorialSection({
               />
 
               {editingNoteId === item.id ? (
-                <div className="editorial-drawer-enter p-3 rounded-xl border border-accent/35 bg-surface space-y-2">
+                <div className="editorial-drawer-enter p-3 rounded-xl border border-accent/35 dark:border-accent/50 bg-surface space-y-2">
                   <textarea
                     rows={2}
                     value={noteDraft}
                     onChange={(e) => setNoteDraft(e.target.value)}
                     placeholder="یادداشت کوتاه ویراستار دربارهٔ جایگاه این اثر در فهرست…"
-                    className="w-full px-3 py-2 rounded-lg border border-border-strong bg-surface text-xs sm:text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+                    className="w-full px-3 py-2 rounded-lg border border-border-strong bg-surface dark:bg-canvas/65 text-xs sm:text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
                   />
                   <div className="flex items-center justify-end gap-2">
                     <button
@@ -287,7 +287,7 @@ export default function CuratedListEditorialSection({
                         setEditingNoteId(null);
                         setNoteDraft('');
                       }}
-                      className="px-3 py-1.5 rounded-lg text-xs text-ink-muted hover:text-ink cursor-pointer"
+                      className="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg text-xs text-ink-muted hover:text-ink cursor-pointer"
                     >
                       انصراف
                     </button>
@@ -295,7 +295,7 @@ export default function CuratedListEditorialSection({
                       type="button"
                       disabled={savingNote}
                       onClick={() => void handleSaveNote(item.id)}
-                      className="px-3.5 py-1.5 rounded-lg bg-accent text-accent-fg text-xs font-semibold hover:bg-accent-hover cursor-pointer disabled:opacity-50"
+                      className="min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-lg bg-accent text-accent-fg text-xs font-semibold hover:bg-accent-hover cursor-pointer disabled:opacity-50"
                     >
                       {savingNote ? 'در حال ذخیره…' : 'ذخیرهٔ یادداشت'}
                     </button>
@@ -303,7 +303,7 @@ export default function CuratedListEditorialSection({
                 </div>
               ) : (
                 item.curator_note && (
-                  <blockquote className="px-4 py-2.5 rounded-xl bg-subtle/60 border-s-2 border-accent/60 text-xs sm:text-sm text-ink-muted leading-relaxed">
+                  <blockquote className="px-4 py-2.5 rounded-xl bg-subtle/60 dark:bg-canvas/55 border border-border text-xs sm:text-sm text-ink-muted leading-relaxed">
                     <span className="font-semibold text-ink">یادداشت ویراستار: </span>
                     {item.curator_note}
                   </blockquote>

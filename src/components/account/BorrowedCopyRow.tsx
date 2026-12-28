@@ -184,7 +184,7 @@ export default function BorrowedCopyRow({
             <button
               type="button"
               onClick={() => onToggleReturned(record)}
-              className="min-h-[40px] sm:min-h-[36px] px-3.5 py-1.5 rounded-lg bg-accent text-accent-fg hover:bg-accent-hover text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-lg bg-accent text-accent-fg hover:bg-accent-hover text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <CheckCircle2 className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
               <span>ثبت بازگشت</span>
@@ -193,7 +193,7 @@ export default function BorrowedCopyRow({
             <button
               type="button"
               onClick={() => onToggleReturned(record)}
-              className="min-h-[40px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface dark:bg-elevated hover:border-accent hover:text-accent text-xs font-semibold text-ink inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <RotateCcw className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
               <span>بازگرداندن به در دست من</span>
@@ -204,7 +204,7 @@ export default function BorrowedCopyRow({
             type="button"
             onClick={() => (isEditing ? onCancelEdit() : handleOpenEdit())}
             aria-label={`ویرایش امانت ${record.title_fa}`}
-            className="min-h-[40px] sm:min-h-[36px] px-2.5 py-1.5 rounded-lg border border-border-strong bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="min-h-[44px] sm:min-h-[36px] px-2.5 py-1.5 rounded-lg border border-border-strong bg-surface dark:bg-elevated hover:border-accent hover:text-accent text-xs font-semibold text-ink inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             <Pencil className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span>ویرایش</span>
@@ -214,7 +214,7 @@ export default function BorrowedCopyRow({
             type="button"
             onClick={() => onDelete(record)}
             aria-label={`حذف ${record.title_fa} از فهرست امانت‌گرفته‌شده`}
-            className="min-h-[40px] sm:min-h-[36px] px-2.5 py-1.5 rounded-lg bg-subtle hover:bg-danger-soft text-xs font-semibold text-ink-muted hover:text-danger inline-flex items-center transition-colors cursor-pointer shrink-0"
+            className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] px-2.5 py-1.5 rounded-lg bg-subtle dark:bg-canvas/60 hover:bg-danger-soft text-xs font-semibold text-ink-muted hover:text-danger inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
           >
             <Trash2 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           </button>
@@ -222,7 +222,7 @@ export default function BorrowedCopyRow({
       </div>
 
       {!isEditing && record.note && (
-        <div className="flex items-start gap-2 p-2.5 rounded-lg bg-subtle/60 border border-border text-xs text-ink">
+        <div className="flex items-start gap-2 p-2.5 rounded-lg bg-subtle/60 dark:bg-canvas/55 border border-border text-xs text-ink">
           <StickyNote
             className="w-3.5 h-3.5 text-accent shrink-0 mt-0.5"
             strokeWidth={1.75}
@@ -238,7 +238,7 @@ export default function BorrowedCopyRow({
       {isEditing && (
         <form
           onSubmit={handleSubmitEdit}
-          className="p-3.5 rounded-xl bg-subtle/70 border border-border space-y-2.5"
+          className="p-3.5 rounded-xl bg-subtle/70 dark:bg-canvas/55 border border-border space-y-2.5"
         >
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div>
@@ -255,7 +255,7 @@ export default function BorrowedCopyRow({
                 maxLength={120}
                 value={editLender}
                 onChange={(e) => setEditLender(e.target.value)}
-                className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface text-xs sm:text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+                className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface dark:bg-canvas/70 text-xs sm:text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
               />
             </div>
 
@@ -273,7 +273,7 @@ export default function BorrowedCopyRow({
                 maxLength={160}
                 value={editContact}
                 onChange={(e) => setEditContact(e.target.value)}
-                className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface text-xs sm:text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+                className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface dark:bg-canvas/70 text-xs sm:text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
               />
             </div>
 
@@ -290,7 +290,7 @@ export default function BorrowedCopyRow({
                 dir="ltr"
                 value={editDueDate}
                 onChange={(e) => setEditDueDate(e.target.value)}
-                className="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg border border-border-strong bg-surface text-xs text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+                className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 py-1.5 rounded-lg border border-border-strong bg-surface dark:bg-canvas/70 text-xs text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
               />
             </div>
           </div>
@@ -303,19 +303,19 @@ export default function BorrowedCopyRow({
               value={editNote}
               onChange={(e) => setEditNote(e.target.value)}
               placeholder="یادداشت دربارهٔ وضعیت نسخه یا زمان تحویل…"
-              className="flex-1 min-h-[38px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface text-xs sm:text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+              className="flex-1 min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface dark:bg-canvas/70 text-xs sm:text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
             />
             <div className="flex items-center justify-end gap-2 shrink-0">
               <button
                 type="button"
                 onClick={onCancelEdit}
-                className="min-h-[38px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface text-xs font-medium text-ink hover:bg-subtle cursor-pointer"
+                className="min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface dark:bg-elevated text-xs font-medium text-ink hover:bg-subtle transition-colors cursor-pointer"
               >
                 انصراف
               </button>
               <button
                 type="submit"
-                className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-accent text-accent-fg text-xs font-bold hover:bg-accent-hover cursor-pointer"
+                className="min-h-[44px] sm:min-h-[38px] px-3.5 py-1.5 rounded-lg bg-accent text-accent-fg text-xs font-bold hover:bg-accent-hover transition-colors cursor-pointer"
               >
                 ذخیره
               </button>

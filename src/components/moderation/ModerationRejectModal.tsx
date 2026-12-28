@@ -27,7 +27,7 @@ export default function ModerationRejectModal({
       }
       maxWidth="max-w-md"
     >
-      <form onSubmit={onSubmit} className="p-6 space-y-4">
+      <form onSubmit={onSubmit} className="p-4 sm:p-6 space-y-4">
         <div>
           <label
             htmlFor="moderation-reject-reason"
@@ -41,20 +41,20 @@ export default function ModerationRejectModal({
             value={rejectReason}
             onChange={(e) => onReasonChange(e.target.value)}
             placeholder="در صورت نیاز، توضیح کوتاهی بنویسید…"
-            className="w-full px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors text-sm"
+            className="w-full px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface dark:bg-canvas/65 text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors text-sm"
           />
         </div>
-        <div className="flex items-center justify-end gap-2">
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[40px] px-4 py-2 rounded-lg border border-border text-sm font-medium text-ink hover:bg-subtle transition-colors cursor-pointer"
+            className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-lg border border-border-strong bg-surface dark:bg-elevated text-sm font-medium text-ink hover:bg-subtle transition-colors cursor-pointer"
           >
             انصراف
           </button>
           <button
             type="submit"
-            className="min-h-[40px] px-4 py-2 rounded-lg bg-danger text-accent-fg text-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+            className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-lg bg-danger text-accent-fg text-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer"
           >
             تأیید و رد درخواست
           </button>

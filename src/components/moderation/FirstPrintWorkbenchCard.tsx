@@ -120,13 +120,13 @@ export default function FirstPrintWorkbenchCard({
 
   const cardSurfaceClass =
     item.decision === 'done'
-      ? 'bg-subtle/35 border-border'
+      ? 'bg-subtle/35 dark:bg-canvas/45 border-border'
       : item.decision === 'rejected'
-        ? 'bg-subtle/45 border-border'
+        ? 'bg-subtle/45 dark:bg-canvas/45 border-border'
         : justChanged
-          ? 'bg-surface border-border-strong ring-1 ring-ink/15'
+          ? 'bg-surface border-border-strong dark:border-accent/50 ring-1 ring-ink/15 dark:ring-accent/25'
           : item.decision === 'accepted' && !eligibility.included
-            ? 'bg-surface border-warning/40'
+            ? 'bg-surface border-warning/40 dark:border-warning/50'
             : 'bg-surface border-border';
 
   return (
@@ -216,10 +216,10 @@ export default function FirstPrintWorkbenchCard({
                       ? 'بازگرداندن از انجام‌شده به فهرست پذیرفتنی‌ها'
                       : 'افزودن به فهرست پذیرفتنی‌ها'
               }
-              className={`min-h-[38px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap ${
+              className={`min-h-[44px] sm:min-h-[38px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap ${
                 item.decision === 'accepted'
                   ? 'bg-success text-accent-fg border-success'
-                  : 'bg-surface text-ink border-border hover:border-success/50 hover:text-success'
+                  : 'bg-surface dark:bg-elevated text-ink border-border-strong hover:border-success/50 hover:text-success'
               }`}
             >
               <Check className="w-3.5 h-3.5 shrink-0" strokeWidth={2.2} aria-hidden="true" />
@@ -237,10 +237,10 @@ export default function FirstPrintWorkbenchCard({
                     ? 'انتقال از انجام‌شده به فهرست نپذیرفتنی‌ها'
                     : 'انتقال به فهرست نپذیرفتنی‌ها'
               }
-              className={`min-h-[38px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer whitespace-nowrap ${
+              className={`min-h-[44px] sm:min-h-[38px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer whitespace-nowrap ${
                 item.decision === 'rejected'
-                  ? 'bg-danger-soft text-danger border-danger/35'
-                  : 'bg-surface text-ink-muted border-border hover:text-danger hover:border-danger/40'
+                  ? 'bg-danger-soft text-danger border-danger/35 dark:border-danger/50'
+                  : 'bg-surface dark:bg-elevated text-ink-muted border-border-strong hover:text-danger hover:border-danger/40'
               }`}
             >
               <X className="w-3.5 h-3.5 shrink-0" strokeWidth={2.2} aria-hidden="true" />
@@ -253,7 +253,7 @@ export default function FirstPrintWorkbenchCard({
                 onClick={() => onResetItem(item.edition_id)}
                 aria-label="بازگردانی به وضعیت اولیه"
                 title="بازگردانی به وضعیت اولیه"
-                className="min-h-[38px] w-[38px] inline-flex items-center justify-center rounded-lg border border-border text-ink-muted hover:text-ink hover:bg-subtle transition-colors cursor-pointer shrink-0"
+                className="min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] inline-flex items-center justify-center rounded-lg border border-border-strong bg-surface dark:bg-elevated text-ink-muted hover:text-ink hover:bg-subtle transition-colors cursor-pointer shrink-0"
               >
                 <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
               </button>
@@ -288,7 +288,7 @@ export default function FirstPrintWorkbenchCard({
               onKeyDown={(e) => {
                 if (e.key === 'Enter') e.currentTarget.blur();
               }}
-              className="w-24 min-h-[36px] px-2.5 rounded-lg border border-border-strong bg-canvas text-ink text-center font-semibold tabular-nums focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
+              className="w-24 min-h-[44px] sm:min-h-[36px] px-2.5 rounded-lg border border-border-strong bg-canvas dark:bg-canvas/70 text-ink text-center font-semibold tabular-nums focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
             />
           </label>
 
@@ -323,7 +323,7 @@ export default function FirstPrintWorkbenchCard({
             type="button"
             aria-expanded={isExpanded}
             onClick={onToggleExpand}
-            className="ms-auto inline-flex items-center gap-1 min-h-[36px] px-2 text-xs font-semibold text-accent hover:text-accent-hover transition-colors cursor-pointer whitespace-nowrap"
+            className="ms-auto inline-flex items-center gap-1 min-h-[44px] sm:min-h-[36px] px-2 text-xs font-semibold text-accent hover:text-accent-hover transition-colors cursor-pointer whitespace-nowrap"
           >
             <span>جزئیات و منابع ({formatPersianNumber(sources.length)})</span>
             <ChevronDown
@@ -346,7 +346,7 @@ export default function FirstPrintWorkbenchCard({
                   onClick={() =>
                     onSetDecision(item.edition_id, 'rejected', selected ? undefined : reason)
                   }
-                  className={`min-h-[28px] transition-colors cursor-pointer ${
+                  className={`min-h-[36px] sm:min-h-[28px] transition-colors cursor-pointer ${
                     selected
                       ? 'text-danger font-semibold underline underline-offset-4'
                       : 'text-ink-muted hover:text-ink'
@@ -362,7 +362,7 @@ export default function FirstPrintWorkbenchCard({
 
       {/* Expandable Sources Drawer */}
       {isExpanded && (
-        <div className="editorial-drawer-enter border-t border-border bg-subtle/40 p-4 space-y-3 text-xs">
+        <div className="editorial-drawer-enter border-t border-border bg-subtle/40 dark:bg-canvas/55 p-4 space-y-3 text-xs">
           {item.reason && (
             <p className="text-ink-muted leading-relaxed">
               <strong className="text-ink">توضیح:</strong> {item.reason}
@@ -386,7 +386,7 @@ export default function FirstPrintWorkbenchCard({
                 return (
                   <div
                     key={`${src.url || src.source}-${idx}`}
-                    className="rounded-lg border border-border bg-surface p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                    className="rounded-lg border border-border bg-surface dark:bg-elevated p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
                   >
                     <div className="min-w-0 space-y-0.5">
                       <p className="font-semibold text-ink">
@@ -419,7 +419,7 @@ export default function FirstPrintWorkbenchCard({
                               isManualYear: false,
                             })
                           }
-                          className="min-h-[36px] px-3 rounded-lg bg-accent-soft text-accent border border-accent/25 hover:bg-accent hover:text-accent-fg font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                          className="min-h-[44px] sm:min-h-[36px] px-3 rounded-lg bg-accent-soft text-accent border border-accent/25 dark:border-accent/45 hover:bg-accent hover:text-accent-fg font-semibold transition-colors cursor-pointer whitespace-nowrap"
                         >
                           پذیرش با {formatPersianNumber(candidateYear, { grouping: false })}
                         </button>
@@ -429,7 +429,7 @@ export default function FirstPrintWorkbenchCard({
                           href={safeSourceUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="min-h-[36px] px-2.5 rounded-lg border border-border text-ink-muted hover:text-ink inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+                          className="min-h-[44px] sm:min-h-[36px] px-2.5 rounded-lg border border-border-strong bg-surface dark:bg-canvas/60 text-ink-muted hover:text-ink inline-flex items-center gap-1 transition-colors whitespace-nowrap"
                         >
                           <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>{getSourceLabel(src.source)}</span>

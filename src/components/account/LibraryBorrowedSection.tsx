@@ -182,7 +182,7 @@ export default function LibraryBorrowedSection({
             />
           </div>
           <p
-            className={`text-2xl font-extrabold ${
+            className={`text-2xl font-extrabold tabular-nums ${
               summary.activeBorrowedCount > 0 ? 'text-accent' : 'text-ink'
             }`}
           >
@@ -213,7 +213,7 @@ export default function LibraryBorrowedSection({
             />
           </div>
           <p
-            className={`text-2xl font-extrabold ${
+            className={`text-2xl font-extrabold tabular-nums ${
               summary.overdueCount > 0
                 ? 'text-danger'
                 : summary.dueSoonCount > 0
@@ -244,7 +244,7 @@ export default function LibraryBorrowedSection({
             />
           </div>
           <p
-            className={`text-2xl font-extrabold ${
+            className={`text-2xl font-extrabold tabular-nums ${
               activeOutgoingCount > 0 ? 'text-accent' : 'text-ink'
             }`}
           >
@@ -270,7 +270,7 @@ export default function LibraryBorrowedSection({
               aria-hidden="true"
             />
           </div>
-          <p className="text-2xl font-extrabold text-ink">
+          <p className="text-2xl font-extrabold text-ink tabular-nums">
             {formatPersianNumber(summary.returnedCount)}
           </p>
           <p className="text-xs text-ink-muted tabular-nums">
@@ -303,7 +303,7 @@ export default function LibraryBorrowedSection({
           <button
             type="button"
             onClick={() => setShowAddForm((prev) => !prev)}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-[38px] px-3.5 py-1.5 rounded-xl bg-accent text-accent-fg hover:bg-accent-hover text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3.5 py-1.5 rounded-xl bg-accent text-accent-fg hover:bg-accent-hover text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto"
           >
             <Plus className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
             <span>{showAddForm ? 'بستن فرم ثبت' : 'ثبت امانت جدید'}</span>
@@ -324,7 +324,7 @@ export default function LibraryBorrowedSection({
             <div
               role="group"
               aria-label="فیلتر وضعیت نسخه‌های امانت‌گرفته‌شده"
-              className="inline-flex items-center gap-1 p-1 rounded-xl bg-subtle border border-border self-start max-w-full overflow-x-auto"
+              className="inline-flex items-center gap-1 p-1 rounded-xl bg-subtle dark:bg-canvas/75 border border-border self-start max-w-full overflow-x-auto"
             >
               {STATUS_FILTERS.map((f) => {
                 const active = statusFilter === f.id;
@@ -334,9 +334,9 @@ export default function LibraryBorrowedSection({
                     type="button"
                     aria-pressed={active}
                     onClick={() => setStatusFilter(f.id)}
-                    className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 tabular-nums transition-colors cursor-pointer ${
+                    className={`min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 tabular-nums transition-colors cursor-pointer ${
                       active
-                        ? 'bg-surface text-ink shadow-xs'
+                        ? 'bg-surface dark:bg-elevated text-ink shadow-xs'
                         : 'text-ink-muted hover:text-ink'
                     }`}
                   >
@@ -362,7 +362,7 @@ export default function LibraryBorrowedSection({
                   onChange={(e) => setSearchTerm(e.target.value)}
                   placeholder="جست‌وجو در عنوان، نام دارنده یا یادداشت…"
                   aria-label="جست‌وجو در نسخه‌های امانت‌گرفته‌شده"
-                  className="w-full min-h-[40px] ps-9 pe-3 py-1.5 text-xs sm:text-sm border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+                  className="w-full min-h-[44px] sm:min-h-[40px] ps-9 pe-3 py-1.5 text-xs sm:text-sm border border-border-strong rounded-xl bg-surface dark:bg-canvas/65 text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
                 />
               </div>
 
@@ -372,7 +372,7 @@ export default function LibraryBorrowedSection({
                   aria-label="مرتب‌سازی نسخه‌های امانت‌گرفته‌شده"
                   value={sortMode}
                   onChange={(e) => setSortMode(e.target.value as BorrowedSortMode)}
-                  className="flex-1 sm:flex-initial min-h-[40px] sm:min-h-[36px] ps-2.5 py-1 text-xs font-medium border border-border-strong rounded-lg bg-surface text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+                  className="flex-1 sm:flex-initial min-h-[44px] sm:min-h-[36px] ps-2.5 py-1 text-xs font-medium border border-border-strong rounded-lg bg-surface dark:bg-canvas/65 text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
                 >
                   <option value="due_soon">نزدیک‌ترین موعد بازگشت</option>
                   <option value="longest_held">طولانی‌ترین مدت نگهداری</option>
@@ -399,21 +399,21 @@ export default function LibraryBorrowedSection({
               <button
                 type="button"
                 onClick={() => setShowAddForm(true)}
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl bg-accent text-accent-fg text-xs font-bold hover:bg-accent-hover transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-xl bg-accent text-accent-fg text-xs font-bold hover:bg-accent-hover transition-colors cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
                 <span>ثبت اولین امانت‌گرفته‌شده</span>
               </button>
               <Link
                 to="/works"
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl border border-border-strong bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-xl border border-border-strong bg-surface dark:bg-elevated hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors"
               >
                 <span>جست‌وجو در کاتالوگ</span>
               </Link>
             </div>
           </div>
         ) : visibleItems.length === 0 ? (
-          <div className="py-8 text-center space-y-2">
+          <div className="py-8 text-center space-y-3">
             <p className="text-sm text-ink-muted">
               موردی مطابق این فیلتر یا عبارت جست‌وجو یافت نشد.
             </p>
@@ -423,7 +423,7 @@ export default function LibraryBorrowedSection({
                 setStatusFilter('all');
                 setSearchTerm('');
               }}
-              className="text-xs font-semibold text-accent hover:underline cursor-pointer"
+              className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-lg border border-border-strong bg-surface dark:bg-elevated hover:border-accent text-xs font-semibold text-accent transition-colors cursor-pointer"
             >
               نمایش همهٔ نسخه‌های امانت‌گرفته‌شده
             </button>

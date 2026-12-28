@@ -51,7 +51,7 @@ export default function DuplicateWarning({
   };
 
   return (
-    <div className="mb-6 bg-warning-soft border border-warning rounded-xl p-5">
+    <div className="mb-6 bg-warning-soft border border-warning dark:border-warning/60 rounded-xl p-4 sm:p-5">
       {/* Header */}
       <div className="flex items-start gap-3 mb-4">
         <AlertTriangle
@@ -84,10 +84,10 @@ export default function DuplicateWarning({
               type="button"
               aria-pressed={isSelected}
               onClick={() => onSelect(isSelected ? null : match)}
-              className={`w-full text-start p-4 rounded-xl border transition-colors duration-150 cursor-pointer ${
+              className={`w-full text-start p-3.5 sm:p-4 rounded-xl border transition-colors duration-150 cursor-pointer ${
                 isSelected
                   ? 'bg-warning-soft border-warning'
-                  : 'bg-surface border-border hover:border-warning'
+                  : 'bg-surface dark:bg-elevated border-border hover:border-warning'
               }`}
             >
               <div className="flex justify-between items-start gap-3">
@@ -127,16 +127,9 @@ export default function DuplicateWarning({
                   </p>
 
                   {tags.length > 0 && (
-                    <div className="flex flex-wrap gap-1 mt-2">
-                      {tags.map((tag, i) => (
-                        <span
-                          key={`${tag}-${i}`}
-                          className="px-2 py-0.5 bg-accent-soft text-accent rounded-full text-xs"
-                        >
-                          <bdi>{tag}</bdi>
-                        </span>
-                      ))}
-                    </div>
+                    <p className="text-xs text-ink-muted mt-2 leading-relaxed">
+                      <bdi>{tags.join(' · ')}</bdi>
+                    </p>
                   )}
 
                   {refs.length > 0 && (
@@ -164,18 +157,18 @@ export default function DuplicateWarning({
 
       {/* Edition Mode Selection */}
       {selectedMatch && (
-        <fieldset className="mt-4 p-4 bg-surface border border-warning/40 rounded-xl space-y-3">
+        <fieldset className="mt-4 p-4 bg-surface dark:bg-elevated border border-warning/40 dark:border-warning/50 rounded-xl space-y-3">
           <legend className="text-sm font-bold text-warning px-1">
             چه کاری می‌خواهید انجام دهید؟
           </legend>
 
-          <label className="flex items-start gap-3 cursor-pointer hover:bg-warning-soft p-2.5 rounded-lg transition-colors">
+          <label className="min-h-[44px] flex items-start gap-3 cursor-pointer hover:bg-warning-soft p-2.5 rounded-lg transition-colors">
             <input
               type="radio"
               name="editionMode"
               checked={currentMode === 'complete'}
               onChange={() => handleModeChange('complete')}
-              className="w-4 h-4 mt-1 accent-warning"
+              className="w-4 h-4 mt-1 accent-warning shrink-0"
             />
             <span className="text-sm text-ink">
               <strong className="text-warning">تکمیل رکورد:</strong> فیلدهای خالی اثر موجود را تکمیل می‌کنم.
@@ -183,13 +176,13 @@ export default function DuplicateWarning({
             </span>
           </label>
 
-          <label className="flex items-start gap-3 cursor-pointer hover:bg-warning-soft p-2.5 rounded-lg transition-colors">
+          <label className="min-h-[44px] flex items-start gap-3 cursor-pointer hover:bg-warning-soft p-2.5 rounded-lg transition-colors">
             <input
               type="radio"
               name="editionMode"
               checked={currentMode === 'new_edition'}
               onChange={() => handleModeChange('new_edition')}
-              className="w-4 h-4 mt-1 accent-warning"
+              className="w-4 h-4 mt-1 accent-warning shrink-0"
             />
             <span className="text-sm text-ink">
               <strong className="text-warning">ثبت نسخه جدید:</strong> این ترجمه یا چاپ دیگری از همین اثر است

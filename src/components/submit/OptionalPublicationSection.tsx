@@ -202,7 +202,7 @@ export default function OptionalPublicationSection({
                         setPublisherFocused(false);
                         setPublisherActiveIndex(-1);
                       }}
-                      className={`w-full text-start px-3.5 py-2 text-sm transition-colors cursor-pointer ${
+                      className={`w-full min-h-[44px] sm:min-h-[36px] text-start px-3.5 py-2 text-sm transition-colors cursor-pointer ${
                         isHighlighted
                           ? 'bg-accent-soft text-accent font-medium'
                           : 'text-ink hover:bg-subtle hover:text-accent'
@@ -225,7 +225,7 @@ export default function OptionalPublicationSection({
         <>
           {/* Collection */}
           <div className="space-y-3">
-            <label className="flex items-center gap-2 cursor-pointer">
+            <label className="min-h-[44px] sm:min-h-0 flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
                 {...register('is_in_collection')}

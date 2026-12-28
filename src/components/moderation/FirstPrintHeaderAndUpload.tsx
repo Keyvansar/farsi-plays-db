@@ -29,7 +29,7 @@ export function FirstPrintHeader({
             <p className="text-xs text-ink-muted">
               <Link
                 to="/moderate"
-                className="inline-flex items-center gap-1 hover:text-ink transition-colors"
+                className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-0 hover:text-ink transition-colors"
               >
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>بازگشت به کارتابل بررسی</span>
@@ -52,7 +52,7 @@ export function FirstPrintHeader({
             <button
               type="button"
               onClick={onToggleTheme}
-              className="min-h-[40px] px-3.5 rounded-lg border border-border bg-surface text-xs font-medium text-ink hover:bg-subtle inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[44px] sm:min-h-[40px] px-3.5 rounded-lg border border-border-strong bg-surface dark:bg-elevated text-xs font-medium text-ink hover:bg-subtle inline-flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               {theme === 'dark' ? (
                 <Sun className="w-4 h-4 text-ink-muted" aria-hidden="true" />
@@ -66,7 +66,7 @@ export function FirstPrintHeader({
             <button
               type="button"
               onClick={onTriggerFilePicker}
-              className="min-h-[40px] px-3.5 rounded-lg border border-border bg-surface text-xs font-medium text-ink hover:bg-subtle inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[44px] sm:min-h-[40px] px-3.5 rounded-lg border border-border-strong bg-surface dark:bg-elevated text-xs font-medium text-ink hover:bg-subtle inline-flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <Upload className="w-3.5 h-3.5" aria-hidden="true" />
               <span>آپلود JSON جدید</span>
@@ -113,11 +113,11 @@ export function FirstPrintEmptyUpload({
       onDragOver={onDragOver}
       onDragLeave={onDragLeave}
       onDrop={onDrop}
-      className={`rounded-2xl border-2 border-dashed p-8 sm:p-12 text-center space-y-5 transition-colors ${
+      className={`rounded-2xl border-2 border-dashed p-5 sm:p-12 text-center space-y-5 transition-colors ${
         isDragging ? 'border-accent bg-accent-soft/40' : 'border-border-strong bg-surface'
       }`}
     >
-      <div className="mx-auto w-12 h-12 rounded-xl bg-subtle flex items-center justify-center text-accent">
+      <div className="mx-auto w-12 h-12 rounded-xl bg-subtle dark:bg-canvas/65 flex items-center justify-center text-accent">
         <FileJson className="w-6 h-6" strokeWidth={1.75} aria-hidden="true" />
       </div>
 
@@ -134,7 +134,7 @@ export function FirstPrintEmptyUpload({
         <button
           type="button"
           onClick={onTriggerFilePicker}
-          className="min-h-[42px] px-5 rounded-xl bg-accent hover:bg-accent-hover text-accent-fg text-xs sm:text-sm font-bold inline-flex items-center gap-2 cursor-pointer transition-colors"
+          className="min-h-[44px] px-5 rounded-xl bg-accent hover:bg-accent-hover text-accent-fg text-xs sm:text-sm font-bold inline-flex items-center gap-2 cursor-pointer transition-colors"
         >
           <Upload className="w-4 h-4" aria-hidden="true" />
           <span>انتخاب فایل JSON</span>
@@ -145,7 +145,7 @@ export function FirstPrintEmptyUpload({
         <button
           type="button"
           onClick={onLoadSample}
-          className="text-xs text-ink-muted hover:text-accent underline underline-offset-4 cursor-pointer transition-colors"
+          className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[32px] px-3 text-xs text-ink-muted hover:text-accent underline underline-offset-4 cursor-pointer transition-colors"
         >
           بارگذاری نمونهٔ آزمایشی (۱۰ رکورد)
         </button>

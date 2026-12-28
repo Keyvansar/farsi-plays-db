@@ -46,7 +46,7 @@ export default function SubmissionPayloadDetails({
     };
     const deleteReasons = asStringArray(p.delete_reasons);
     return (
-      <div className="mt-3 p-4 bg-warning-soft rounded-lg border border-warning/30">
+      <div className="mt-3 p-4 bg-warning-soft rounded-lg border border-warning/30 dark:border-warning/45">
         <p className="text-sm font-bold text-warning mb-2">پیشنهاد حذف</p>
         <PayloadField label="اثر" value={p.title_fa} />
         {deleteReasons.length > 0 && (
@@ -59,7 +59,7 @@ export default function SubmissionPayloadDetails({
 
   if (submission.action_type === 'flag') {
     return (
-      <div className="mt-3 p-4 bg-danger-soft rounded-lg border border-border">
+      <div className="mt-3 p-4 bg-danger-soft rounded-lg border border-danger/25 dark:border-danger/45">
         <p className="text-sm font-bold text-danger mb-2">گزارش خطا</p>
         <PayloadField label="نوع خطا" value={getFlagTypeLabel(asString(p.flag_type) || 'other')} />
         {Boolean(p.description) && <PayloadField label="توضیحات" value={p.description} />}
@@ -89,13 +89,13 @@ export default function SubmissionPayloadDetails({
           فیلد: <strong>{asString(p.field_label) || submission.field_name}</strong>
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="p-3 bg-danger-soft rounded-lg border border-danger/25">
+          <div className="p-3 bg-danger-soft rounded-lg border border-danger/25 dark:border-danger/45">
             <p className="text-xs text-danger font-medium mb-1">مقدار فعلی:</p>
             <p className="text-sm text-ink break-words">
               {formatDiffValue(submission.field_name, p.current_value)}
             </p>
           </div>
-          <div className="p-3 bg-success-soft rounded-lg border border-success/25">
+          <div className="p-3 bg-success-soft rounded-lg border border-success/25 dark:border-success/45">
             <p className="text-xs text-success font-medium mb-1">مقدار پیشنهادی:</p>
             <p className="text-sm text-ink break-words">
               {formatDiffValue(submission.field_name, p.new_value, {
@@ -165,7 +165,7 @@ export default function SubmissionPayloadDetails({
 
   return (
     <div className="mt-3 space-y-3">
-      <div className="bg-subtle rounded-lg p-3 border border-border">
+      <div className="bg-subtle dark:bg-canvas/55 rounded-lg p-3 border border-border">
         <p className="text-xs font-bold text-accent mb-2">اطلاعات اصلی</p>
         <PayloadField label="عنوان" value={p.title_fa} />
         <PayloadField label="نویسنده" value={p.playwright_fa} />
@@ -193,7 +193,7 @@ export default function SubmissionPayloadDetails({
         )}
       </div>
 
-      <div className="bg-subtle rounded-lg p-3 border border-border">
+      <div className="bg-subtle dark:bg-canvas/55 rounded-lg p-3 border border-border">
         <p className="text-xs font-bold text-accent mb-2">نشر</p>
         {pubStatus && (
           <PayloadField label="وضعیت انتشار" value={getPublicationStatusLabel(pubStatus)} />
@@ -230,9 +230,9 @@ export default function SubmissionPayloadDetails({
         castTotal !== null ||
         durationMinutes !== null ||
         castAgeGroups.length > 0) && (
-        <div className="bg-subtle rounded-lg p-3 border border-border">
+        <div className="bg-subtle dark:bg-canvas/55 rounded-lg p-3 border border-border">
           <p className="text-xs font-bold text-accent mb-2">بازیگران و اجرا</p>
-          <div className="flex gap-4 text-sm flex-wrap">
+          <div className="flex gap-4 text-sm flex-wrap tabular-nums">
             {castMen !== null && (
               <span>
                 مرد: <strong>{formatPersianNumber(castMen)}</strong>
@@ -268,14 +268,14 @@ export default function SubmissionPayloadDetails({
       )}
 
       {synopsis && (
-        <div className="bg-subtle rounded-lg p-3 border border-border">
+        <div className="bg-subtle dark:bg-canvas/55 rounded-lg p-3 border border-border">
           <p className="text-xs font-bold text-accent mb-2">خلاصه</p>
           <p className="text-sm text-ink leading-relaxed">{synopsis}</p>
         </div>
       )}
 
       {tags.length > 0 && (
-        <div className="bg-subtle/60 rounded-lg p-3 border border-border">
+        <div className="bg-subtle/60 dark:bg-canvas/55 rounded-lg p-3 border border-border">
           <p className="text-xs font-bold text-accent mb-1.5">برچسب‌ها</p>
           <p className="text-xs text-ink leading-relaxed">
             <bdi>{tags.join(' · ')}</bdi>
@@ -284,7 +284,7 @@ export default function SubmissionPayloadDetails({
       )}
 
       {externalRefs.length > 0 && (
-        <div className="bg-subtle rounded-lg p-3 border border-border">
+        <div className="bg-subtle dark:bg-canvas/55 rounded-lg p-3 border border-border">
           <p className="text-xs font-bold text-accent mb-2">لینک‌های خارجی</p>
           <div className="space-y-1.5">
             {externalRefs.map((ref, i) => {

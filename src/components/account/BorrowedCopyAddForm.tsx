@@ -58,7 +58,7 @@ export default function BorrowedCopyAddForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="p-4 rounded-xl bg-subtle/70 border border-border space-y-3"
+      className="p-4 rounded-xl bg-subtle/70 dark:bg-canvas/55 border border-border space-y-3"
     >
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
@@ -77,7 +77,7 @@ export default function BorrowedCopyAddForm({
             value={titleDraft}
             onChange={(e) => setTitleDraft(e.target.value)}
             placeholder="مثلاً: مرگ یزدگرد یا هملت"
-            className="w-full min-h-[40px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface text-xs sm:text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+            className="w-full min-h-[44px] sm:min-h-[40px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface dark:bg-canvas/70 text-xs sm:text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           />
           {titleSuggestions.length > 0 && (
             <datalist id="borrowed-library-titles">
@@ -103,7 +103,7 @@ export default function BorrowedCopyAddForm({
             value={lenderDraft}
             onChange={(e) => setLenderDraft(e.target.value)}
             placeholder="مثلاً: سارا رضایی یا کتابخانهٔ دانشکده هنر"
-            className="w-full min-h-[40px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface text-xs sm:text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+            className="w-full min-h-[44px] sm:min-h-[40px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface dark:bg-canvas/70 text-xs sm:text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           />
         </div>
 
@@ -122,11 +122,11 @@ export default function BorrowedCopyAddForm({
             value={contactDraft}
             onChange={(e) => setContactDraft(e.target.value)}
             placeholder="ایمیل، شماره یا شناسهٔ ارتباطی"
-            className="w-full min-h-[40px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface text-xs sm:text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+            className="w-full min-h-[44px] sm:min-h-[40px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface dark:bg-canvas/70 text-xs sm:text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
             <label
               htmlFor="borrowed-date-input"
@@ -140,7 +140,7 @@ export default function BorrowedCopyAddForm({
               dir="ltr"
               value={borrowedAtDraft}
               onChange={(e) => setBorrowedAtDraft(e.target.value)}
-              className="w-full min-h-[40px] px-2.5 py-1.5 rounded-lg border border-border-strong bg-surface text-xs text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+              className="w-full min-h-[44px] sm:min-h-[40px] px-2.5 py-1.5 rounded-lg border border-border-strong bg-surface dark:bg-canvas/70 text-xs text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
             />
             {borrowedAtDraft && (
               <p className="text-xs text-ink-muted mt-1 tabular-nums">
@@ -162,7 +162,7 @@ export default function BorrowedCopyAddForm({
               dir="ltr"
               value={dueDateDraft}
               onChange={(e) => setDueDateDraft(e.target.value)}
-              className="w-full min-h-[40px] px-2.5 py-1.5 rounded-lg border border-border-strong bg-surface text-xs text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+              className="w-full min-h-[44px] sm:min-h-[40px] px-2.5 py-1.5 rounded-lg border border-border-strong bg-surface dark:bg-canvas/70 text-xs text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
             />
             {dueDateDraft && (
               <p className="text-xs text-ink-muted mt-1 tabular-nums">
@@ -187,7 +187,7 @@ export default function BorrowedCopyAddForm({
           value={noteDraft}
           onChange={(e) => setNoteDraft(e.target.value)}
           placeholder="مثلاً: چاپ نشر نیلا، برای تمرین پردهٔ دوم"
-          className="w-full min-h-[40px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface text-xs sm:text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+          className="w-full min-h-[44px] sm:min-h-[40px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface dark:bg-canvas/70 text-xs sm:text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
         />
       </div>
 
@@ -195,13 +195,13 @@ export default function BorrowedCopyAddForm({
         <button
           type="button"
           onClick={onCancel}
-          className="min-h-[38px] px-3.5 py-1.5 rounded-lg border border-border-strong bg-surface text-xs font-medium text-ink hover:bg-subtle cursor-pointer"
+          className="min-h-[44px] sm:min-h-[38px] px-3.5 py-1.5 rounded-lg border border-border-strong bg-surface dark:bg-elevated text-xs font-medium text-ink hover:bg-subtle transition-colors cursor-pointer"
         >
           انصراف
         </button>
         <button
           type="submit"
-          className="min-h-[38px] px-4 py-1.5 rounded-lg bg-accent text-accent-fg text-xs font-bold hover:bg-accent-hover cursor-pointer"
+          className="min-h-[44px] sm:min-h-[38px] px-4 py-1.5 rounded-lg bg-accent text-accent-fg text-xs font-bold hover:bg-accent-hover transition-colors cursor-pointer"
         >
           ذخیره در فهرست
         </button>

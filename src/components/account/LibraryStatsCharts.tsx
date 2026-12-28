@@ -37,7 +37,7 @@ function RankingBarCard({
   const max = items.reduce((m, item) => Math.max(m, item.count), 1);
 
   return (
-    <section className="surface-card rounded-xl p-5 space-y-4 print-avoid-break">
+    <section className="surface-card rounded-xl p-4 sm:p-5 space-y-4 print-avoid-break">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm sm:text-base font-bold text-ink flex items-center gap-2">
           <Icon className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden={true} />
@@ -78,7 +78,7 @@ function RankingBarCard({
                     {item.pages > 0 ? ` · ${formatPersianNumber(item.pages)} ص` : ''}
                   </span>
                 </div>
-                <div className="h-2 w-full rounded-full bg-subtle overflow-hidden">
+                <div className="h-2 w-full rounded-full bg-subtle dark:bg-canvas/70 overflow-hidden">
                   <div
                     className="h-full rounded-full bg-accent transition-all duration-300"
                     style={{ width: `${pct}%` }}
@@ -107,7 +107,7 @@ export function LibraryKpiStrip({
           <span className="text-xs font-medium text-ink-muted">نمایشنامه‌های خوانده‌شده</span>
           <CheckCircle2 className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
         </div>
-        <p className="text-xl sm:text-2xl font-extrabold text-ink min-w-0 break-words">
+        <p className="text-xl sm:text-2xl font-extrabold text-ink min-w-0 break-words tabular-nums">
           {formatPersianNumber(totals.playsRead)}
         </p>
         <p className="text-xs text-ink-muted tabular-nums">
@@ -122,7 +122,7 @@ export function LibraryKpiStrip({
           <span className="text-xs font-medium text-ink-muted">صفحات خوانده‌شده</span>
           <BookOpen className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
         </div>
-        <p className="text-xl sm:text-2xl font-extrabold text-ink min-w-0 break-words">
+        <p className="text-xl sm:text-2xl font-extrabold text-ink min-w-0 break-words tabular-nums">
           {formatPersianNumber(totals.pagesRead)}
         </p>
         <p className="text-xs text-ink-muted tabular-nums">
@@ -137,7 +137,7 @@ export function LibraryKpiStrip({
           <span className="text-xs font-medium text-ink-muted">میانگین مطالعهٔ ماهانه</span>
           <TrendingUp className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
         </div>
-        <p className="text-xl sm:text-2xl font-extrabold text-ink min-w-0 break-words">
+        <p className="text-xl sm:text-2xl font-extrabold text-ink min-w-0 break-words tabular-nums">
           {totals.playsPerMonthAvg !== null ? formatPersianNumber(totals.playsPerMonthAvg) : '۰'}
         </p>
         <p
@@ -161,7 +161,7 @@ export function LibraryKpiStrip({
           <span className="text-xs font-medium text-ink-muted">تنوع مطالعاتی</span>
           <Feather className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
         </div>
-        <p className="text-xl sm:text-2xl font-extrabold text-ink min-w-0 break-words">
+        <p className="text-xl sm:text-2xl font-extrabold text-ink min-w-0 break-words tabular-nums">
           {formatPersianNumber(totals.uniquePlaywrights)}
         </p>
         <p className="text-xs text-ink-muted tabular-nums">
@@ -236,14 +236,14 @@ export function LibraryActivityCharts({
           <div
             role="group"
             aria-label="واحد نمودار"
-            className="inline-flex items-center rounded-lg bg-subtle p-0.5 text-xs font-semibold print:hidden"
+            className="inline-flex items-center rounded-lg bg-subtle dark:bg-canvas/75 border border-border p-1 gap-0.5 text-xs font-semibold print:hidden"
           >
             <button
               type="button"
               aria-pressed={metric === 'plays'}
               onClick={() => onMetricChange('plays')}
-              className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
-                metric === 'plays' ? 'bg-surface text-ink shadow-xs' : 'text-ink-muted hover:text-ink'
+              className={`min-h-[44px] sm:min-h-[34px] px-3 py-1 rounded-md transition-colors cursor-pointer ${
+                metric === 'plays' ? 'bg-surface dark:bg-elevated text-ink shadow-xs' : 'text-ink-muted hover:text-ink'
               }`}
             >
               تعداد متن
@@ -252,8 +252,8 @@ export function LibraryActivityCharts({
               type="button"
               aria-pressed={metric === 'pages'}
               onClick={() => onMetricChange('pages')}
-              className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
-                metric === 'pages' ? 'bg-surface text-ink shadow-xs' : 'text-ink-muted hover:text-ink'
+              className={`min-h-[44px] sm:min-h-[34px] px-3 py-1 rounded-md transition-colors cursor-pointer ${
+                metric === 'pages' ? 'bg-surface dark:bg-elevated text-ink shadow-xs' : 'text-ink-muted hover:text-ink'
               }`}
             >
               تعداد صفحه
@@ -287,7 +287,7 @@ export function LibraryActivityCharts({
                 <span className="text-xs font-bold text-ink tabular-nums min-h-[16px]">
                   {val > 0 ? formatPersianNumber(val) : ''}
                 </span>
-                <div className="w-full max-w-[26px] h-28 rounded-t-md bg-subtle/80 flex items-end overflow-hidden">
+                <div className="w-full max-w-[26px] h-28 rounded-t-md bg-subtle/80 dark:bg-canvas/65 flex items-end overflow-hidden">
                   <div
                     className={`w-full rounded-t-md transition-all duration-300 ${
                       val > 0 ? 'bg-accent group-hover:bg-accent-hover' : 'bg-transparent'
@@ -324,7 +324,7 @@ export function LibraryActivityCharts({
                     type="button"
                     aria-labelledby={`yearly-stat-label-${yr.solarYear}`}
                     onClick={() => onSelectYear(yr.solarYear)}
-                    className={`w-full text-start space-y-1 p-1.5 -m-1.5 rounded-lg transition-colors cursor-pointer ${
+                    className={`w-full min-h-[44px] sm:min-h-0 text-start space-y-1 p-1.5 -m-1.5 rounded-lg transition-colors cursor-pointer ${
                       isActiveYear ? 'bg-accent-soft/60' : 'hover:bg-subtle/60'
                     }`}
                   >
@@ -338,7 +338,7 @@ export function LibraryActivityCharts({
                         {yr.pages > 0 ? ` · ${formatPersianNumber(yr.pages)} ص` : ''}
                       </span>
                     </span>
-                    <span className="block h-2 w-full rounded-full bg-subtle overflow-hidden" aria-hidden="true">
+                    <span className="block h-2 w-full rounded-full bg-subtle dark:bg-canvas/70 overflow-hidden" aria-hidden="true">
                       <span
                         className="block h-full rounded-full bg-accent transition-all duration-300"
                         style={{ width: `${pct}%` }}
@@ -392,7 +392,7 @@ export function LibraryRankingsGrid({ report }: { report: LibraryAnalyticsReport
         getLink={(item) => `/works?lang=${encodeURIComponent(item.label)}`}
         summary={
           farsiPct !== null ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted bg-subtle/60 rounded-lg px-3 py-2 tabular-nums">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted bg-subtle/60 dark:bg-canvas/55 rounded-lg px-3 py-2 tabular-nums">
               <span>
                 تألیفی فارسی:{' '}
                 <strong className="font-bold text-ink">

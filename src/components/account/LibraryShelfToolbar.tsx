@@ -89,7 +89,7 @@ export default function LibraryShelfToolbar({
                 tabIndex={active ? 0 : -1}
                 onClick={() => onSelectShelf(tab.id)}
                 onKeyDown={(e) => handleShelfKeyDown(e, idx)}
-                className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors cursor-pointer tabular-nums ${
+                className={`min-h-[44px] sm:min-h-[40px] px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors cursor-pointer tabular-nums ${
                   active
                     ? 'bg-accent-soft text-accent'
                     : 'text-ink-muted hover:text-ink hover:bg-subtle'
@@ -109,7 +109,7 @@ export default function LibraryShelfToolbar({
         <div
           role="group"
           aria-label="فیلتر نوع اثر در کتابخانه"
-          className="inline-flex items-center rounded-lg bg-subtle border border-border p-0.5 gap-0.5 self-start sm:self-auto shrink-0"
+          className="inline-flex items-center rounded-lg bg-subtle dark:bg-canvas/75 border border-border p-0.5 gap-0.5 self-start sm:self-auto shrink-0 max-w-full overflow-x-auto"
         >
           {(
             [
@@ -125,9 +125,9 @@ export default function LibraryShelfToolbar({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onSelectItemType(opt.id)}
-                className={`min-h-[38px] px-2.5 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap tabular-nums transition-colors cursor-pointer ${
+                className={`min-h-[44px] sm:min-h-[38px] px-2.5 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap tabular-nums transition-colors cursor-pointer ${
                   active
-                    ? 'bg-surface text-ink shadow-xs'
+                    ? 'bg-surface dark:bg-elevated text-ink shadow-xs'
                     : 'text-ink-muted hover:text-ink'
                 }`}
               >
@@ -155,7 +155,7 @@ export default function LibraryShelfToolbar({
             value={searchTerm}
             onChange={(e) => onSearchTermChange(e.target.value)}
             placeholder="جست‌وجو در عنوان، نویسنده، برچسب، دسته‌بندی یا یادداشت..."
-            className="w-full min-h-[40px] ps-9 pe-3 py-2 text-xs sm:text-sm border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+            className="w-full min-h-[44px] sm:min-h-[40px] ps-9 pe-3 py-2 text-xs sm:text-sm border border-border-strong rounded-xl bg-surface dark:bg-canvas/65 text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           />
         </div>
 
@@ -166,7 +166,7 @@ export default function LibraryShelfToolbar({
               aria-label="مرتب‌سازی کتابخانه"
               value={sortMode}
               onChange={(e) => onSortModeChange(e.target.value as LibrarySortMode)}
-              className="min-h-[38px] px-2.5 py-1 text-xs font-medium border border-border-strong rounded-lg bg-surface text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+              className="min-h-[44px] sm:min-h-[38px] px-2.5 py-1 text-xs font-medium border border-border-strong rounded-lg bg-surface dark:bg-canvas/65 text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
             >
               <option value="updated">آخرین تغییر</option>
               <option value="read_date">جدیدترین تاریخ مطالعه</option>
@@ -174,13 +174,13 @@ export default function LibraryShelfToolbar({
             </select>
           </div>
 
-          <label className="inline-flex items-center gap-1.5 min-h-[38px] px-2.5 py-1 rounded-lg border border-border bg-subtle/40 text-xs text-ink-muted cursor-pointer">
+          <label className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-2.5 py-1 rounded-lg border border-border bg-subtle/40 dark:bg-canvas/55 text-xs text-ink-muted cursor-pointer">
             <input
               type="checkbox"
               checked={autoFillDates}
               disabled={savingAutoFill}
               onChange={onToggleAutoFillDates}
-              className="w-3.5 h-3.5 rounded accent-accent"
+              className="w-4 h-4 sm:w-3.5 sm:h-3.5 rounded accent-accent"
             />
             <CalendarClock className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span className="whitespace-nowrap">ثبت خودکار تاریخ مطالعه</span>

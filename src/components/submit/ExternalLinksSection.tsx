@@ -64,7 +64,7 @@ export default function ExternalLinksSection({ lockedFields = {} }: ExternalLink
     <div
       id="external_references"
       tabIndex={-1}
-      className="bg-surface p-4 rounded-xl border border-border-strong focus:outline-none"
+      className="bg-surface dark:bg-canvas/55 p-4 rounded-xl border border-border-strong focus:outline-none"
     >
       <h3 className="text-sm font-bold text-ink mb-1">
         لینک‌های خارجی (صفحهٔ ناشر، طاقچه، فیدیبو، مقاله و...)
@@ -80,19 +80,24 @@ export default function ExternalLinksSection({ lockedFields = {} }: ExternalLink
           {typedFields.map((field, index) => (
             <div
               key={field.id}
-              className="flex items-center gap-2 bg-subtle p-2.5 rounded-lg border border-border"
+              className="flex items-center gap-2.5 bg-subtle dark:bg-elevated p-2.5 rounded-lg border border-border"
             >
-              <span className="text-xs bg-accent-soft text-accent px-2 py-0.5 rounded font-medium shrink-0">
-                {EXTERNAL_REF_SHORT_LABELS[field.ref_type] || EXTERNAL_REF_SHORT_LABELS.other}
-              </span>
               <div className="flex-1 min-w-0">
-                {field.title && (
-                  <p className="text-sm font-semibold text-ink truncate">
-                    <bdi>{field.title}</bdi>
-                  </p>
-                )}
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                  <span className="text-xs text-accent font-semibold shrink-0">
+                    {EXTERNAL_REF_SHORT_LABELS[field.ref_type] || EXTERNAL_REF_SHORT_LABELS.other}
+                  </span>
+                  {field.title && (
+                    <>
+                      <span aria-hidden="true" className="text-border-strong text-xs">·</span>
+                      <p className="text-sm font-semibold text-ink truncate">
+                        <bdi>{field.title}</bdi>
+                      </p>
+                    </>
+                  )}
+                </div>
                 <p
-                  className="text-xs text-ink-muted truncate inline-flex items-center gap-1 max-w-full"
+                  className="text-xs text-ink-muted truncate inline-flex items-center gap-1 max-w-full mt-0.5"
                   dir="ltr"
                 >
                   <ExternalLink className="w-3 h-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -103,7 +108,7 @@ export default function ExternalLinksSection({ lockedFields = {} }: ExternalLink
                 <button
                   type="button"
                   onClick={() => remove(index)}
-                  className="w-9 h-9 inline-flex items-center justify-center rounded-lg text-danger hover:bg-danger-soft transition-colors cursor-pointer shrink-0"
+                  className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] inline-flex items-center justify-center rounded-lg text-danger hover:bg-danger-soft transition-colors cursor-pointer shrink-0"
                   aria-label={`حذف لینک ${field.title || field.url}`}
                 >
                   <X className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
@@ -124,10 +129,10 @@ export default function ExternalLinksSection({ lockedFields = {} }: ExternalLink
                 key={preset}
                 type="button"
                 onClick={() => setNewLink((prev) => ({ ...prev, title: preset }))}
-                className={`min-h-[30px] px-2.5 py-1 rounded-lg text-xs border transition-colors cursor-pointer ${
+                className={`min-h-[40px] sm:min-h-[32px] px-2.5 py-1 rounded-lg text-xs border transition-colors cursor-pointer ${
                   newLink.title === preset
-                    ? 'bg-accent-soft text-accent border-accent font-semibold'
-                    : 'bg-subtle text-ink-muted border-border hover:text-ink hover:border-border-strong'
+                    ? 'bg-accent-soft text-accent border-accent dark:border-accent/60 font-semibold'
+                    : 'bg-subtle dark:bg-elevated text-ink-muted border-border hover:text-ink hover:border-border-strong'
                 }`}
               >
                 {preset}
@@ -145,7 +150,7 @@ export default function ExternalLinksSection({ lockedFields = {} }: ExternalLink
                 type="text"
                 value={newLink.title ?? ''}
                 onChange={(e) => setNewLink({ ...newLink, title: e.target.value })}
-                className="w-full min-h-[42px] px-3 py-2 border border-border-strong rounded-xl text-sm bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20"
+                className="w-full min-h-[44px] sm:min-h-[42px] px-3 py-2 border border-border-strong rounded-xl text-sm bg-surface dark:bg-canvas/65 text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20"
                 placeholder="عنوان لینک (مثلاً: لینک فروش طاقچه)"
               />
             </div>
@@ -158,7 +163,7 @@ export default function ExternalLinksSection({ lockedFields = {} }: ExternalLink
                 aria-label="نوع لینک خارجی"
                 value={newLink.ref_type}
                 onChange={(e) => setNewLink({ ...newLink, ref_type: e.target.value })}
-                className="w-full min-h-[42px] px-3 py-2 border border-border-strong rounded-xl text-sm bg-surface text-ink focus:border-accent focus:ring-2 focus:ring-accent/20"
+                className="w-full min-h-[44px] sm:min-h-[42px] px-3 py-2 border border-border-strong rounded-xl text-sm bg-surface dark:bg-canvas/65 text-ink focus:border-accent focus:ring-2 focus:ring-accent/20"
               >
                 {EXTERNAL_REF_TYPE_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -169,7 +174,7 @@ export default function ExternalLinksSection({ lockedFields = {} }: ExternalLink
             </div>
           </div>
 
-          <div className="flex flex-wrap sm:flex-nowrap gap-2">
+          <div className="flex flex-col sm:flex-row gap-2">
             <label htmlFor={`${baseId}-url`} className="sr-only">
               نشانی اینترنتی لینک
             </label>
@@ -185,7 +190,7 @@ export default function ExternalLinksSection({ lockedFields = {} }: ExternalLink
                   addExternalLink();
                 }
               }}
-              className="flex-1 min-w-[180px] min-h-[42px] px-3 py-2 border border-border-strong rounded-xl text-sm bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20"
+              className="flex-1 min-w-0 min-h-[44px] sm:min-h-[42px] px-3 py-2 border border-border-strong rounded-xl text-sm bg-surface dark:bg-canvas/65 text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20"
               placeholder="https://example.com"
               dir="ltr"
               pattern="https?://.*"
@@ -194,7 +199,7 @@ export default function ExternalLinksSection({ lockedFields = {} }: ExternalLink
             <button
               type="button"
               onClick={addExternalLink}
-              className="min-h-[42px] px-4 py-2 bg-accent text-accent-fg rounded-xl text-sm font-semibold hover:bg-accent-hover transition-colors cursor-pointer"
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-[42px] px-4 py-2 bg-accent text-accent-fg rounded-xl text-sm font-semibold hover:bg-accent-hover transition-colors cursor-pointer shrink-0"
             >
               افزودن لینک
             </button>

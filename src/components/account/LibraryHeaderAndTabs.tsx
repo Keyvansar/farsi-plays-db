@@ -67,7 +67,7 @@ export default function LibraryHeaderAndTabs({
               <button
                 type="button"
                 onClick={onToggleNewListForm}
-                className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-border-strong bg-surface hover:bg-subtle text-xs font-semibold text-ink inline-flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[44px] sm:min-h-[38px] px-3.5 py-1.5 rounded-xl border border-border-strong bg-surface dark:bg-elevated hover:bg-subtle text-xs font-semibold text-ink inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <FolderPlus className="w-3.5 h-3.5 text-accent" strokeWidth={1.75} aria-hidden="true" />
                 <span>دسته‌بندی جدید</span>
@@ -75,7 +75,7 @@ export default function LibraryHeaderAndTabs({
               <button
                 type="button"
                 onClick={onToggleNewTagForm}
-                className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-border-strong bg-surface hover:bg-subtle text-xs font-semibold text-ink inline-flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[44px] sm:min-h-[38px] px-3.5 py-1.5 rounded-xl border border-border-strong bg-surface dark:bg-elevated hover:bg-subtle text-xs font-semibold text-ink inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Tag className="w-3.5 h-3.5 text-accent" strokeWidth={1.75} aria-hidden="true" />
                 <span>برچسب جدید</span>
@@ -84,7 +84,7 @@ export default function LibraryHeaderAndTabs({
           )}
           <Link
             to="/"
-            className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-accent text-accent-fg hover:bg-accent-hover text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
+            className="min-h-[44px] sm:min-h-[38px] px-3.5 py-1.5 rounded-xl bg-accent text-accent-fg hover:bg-accent-hover text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
           >
             <Search className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
             <span>افزودن از کاتالوگ</span>
@@ -96,7 +96,7 @@ export default function LibraryHeaderAndTabs({
         <div
           role="tablist"
           aria-label="بخش‌های کتابخانهٔ شخصی"
-          className="w-full sm:w-auto grid grid-cols-3 sm:inline-flex items-center rounded-xl bg-subtle border border-border p-1 gap-1 print:hidden"
+          className="w-full sm:w-auto grid grid-cols-3 sm:inline-flex items-center rounded-xl bg-subtle dark:bg-canvas/75 border border-border p-1 gap-1 print:hidden"
         >
           <button
             ref={(el) => {
@@ -113,9 +113,9 @@ export default function LibraryHeaderAndTabs({
             tabIndex={activeView === 'list' ? 0 : -1}
             onClick={() => onSelectView('list')}
             onKeyDown={(e) => handleViewTabKeyDown(e, 0)}
-            className={`min-h-[40px] sm:min-h-[38px] px-2 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
+            className={`min-h-[44px] sm:min-h-[38px] px-2 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
               activeView === 'list'
-                ? 'bg-surface text-ink shadow-xs'
+                ? 'bg-surface dark:bg-elevated text-ink shadow-xs'
                 : 'text-ink-muted hover:text-ink'
             }`}
           >
@@ -147,9 +147,9 @@ export default function LibraryHeaderAndTabs({
             tabIndex={activeView === 'lending' ? 0 : -1}
             onClick={() => onSelectView('lending')}
             onKeyDown={(e) => handleViewTabKeyDown(e, 1)}
-            className={`min-h-[40px] sm:min-h-[38px] px-2 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
+            className={`min-h-[44px] sm:min-h-[38px] px-2 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
               activeView === 'lending'
-                ? 'bg-surface text-ink shadow-xs'
+                ? 'bg-surface dark:bg-elevated text-ink shadow-xs'
                 : 'text-ink-muted hover:text-ink'
             }`}
           >
@@ -183,9 +183,9 @@ export default function LibraryHeaderAndTabs({
             tabIndex={activeView === 'stats' ? 0 : -1}
             onClick={() => onSelectView('stats')}
             onKeyDown={(e) => handleViewTabKeyDown(e, 2)}
-            className={`min-h-[40px] sm:min-h-[38px] px-2 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
+            className={`min-h-[44px] sm:min-h-[38px] px-2 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
               activeView === 'stats'
-                ? 'bg-surface text-ink shadow-xs'
+                ? 'bg-surface dark:bg-elevated text-ink shadow-xs'
                 : 'text-ink-muted hover:text-ink'
             }`}
           >

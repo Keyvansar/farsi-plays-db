@@ -68,9 +68,18 @@ describe('LoginForm', () => {
     const panel = screen.getByRole('tabpanel');
     expect(loginTab).toHaveAttribute('aria-controls', panel.id);
     expect(panel).toHaveAttribute('aria-labelledby', loginTab.id);
+    expect(loginTab.className).toContain('min-h-[44px]');
+    expect(loginTab.className).toContain('dark:bg-elevated');
 
-    expect(screen.getByLabelText('ایمیل')).toBeInTheDocument();
-    expect(screen.getByLabelText('رمز عبور')).toBeInTheDocument();
+    const emailInput = screen.getByLabelText('ایمیل');
+    const passwordInput = screen.getByLabelText('رمز عبور');
+    expect(emailInput).toBeInTheDocument();
+    expect(passwordInput).toBeInTheDocument();
+    expect(emailInput.className).toContain('dark:bg-canvas/65');
+    expect(passwordInput.className).toContain('dark:bg-canvas/65');
+
+    const forgotBtn = screen.getByRole('button', { name: 'فراموشی رمز عبور؟' });
+    expect(forgotBtn.className).toContain('min-h-[44px]');
     expect(screen.getByRole('button', { name: 'ورود' })).toBeInTheDocument();
   });
 

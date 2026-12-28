@@ -182,7 +182,7 @@ export default function ResetPasswordView() {
 
   return (
     <main className="max-w-md mx-auto" dir="rtl">
-      <div className="surface-card rounded-2xl p-8">
+      <div className="surface-card rounded-2xl p-5 sm:p-8">
         <div className="text-center mb-6">
           <div className="w-16 h-16 bg-accent-soft text-accent rounded-full flex items-center justify-center mx-auto mb-4">
             <KeyRound className="w-8 h-8" strokeWidth={1.75} aria-hidden="true" />
@@ -195,13 +195,13 @@ export default function ResetPasswordView() {
 
         {!isValidSession ? (
           <div className="text-center space-y-4">
-            <div role="alert" className="p-3 rounded-lg text-sm border bg-danger-soft text-danger border-danger/25">
+            <div role="alert" className="p-3 rounded-lg text-sm border bg-danger-soft text-danger border-danger/25 dark:border-danger/45">
               لینک بازیابی معتبر نیست یا منقضی شده است. لطفاً دوباره درخواست بازیابی رمز عبور دهید.
             </div>
             <button
               type="button"
               onClick={() => navigate('/login')}
-              className="min-h-[44px] px-6 py-2.5 bg-accent text-accent-fg rounded-xl font-bold hover:bg-accent-hover transition-colors cursor-pointer"
+              className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 bg-accent text-accent-fg rounded-xl font-bold hover:bg-accent-hover transition-colors cursor-pointer"
             >
               بازگشت به صفحه ورود
             </button>
@@ -218,7 +218,7 @@ export default function ResetPasswordView() {
                 autoComplete="new-password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted placeholder:text-end focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors"
+                className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface dark:bg-canvas/65 text-ink placeholder:text-ink-muted placeholder:text-end focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors"
                 placeholder="حداقل ۸ کاراکتر"
                 dir="ltr"
                 required
@@ -235,7 +235,7 @@ export default function ResetPasswordView() {
                 autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted placeholder:text-end focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors"
+                className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface dark:bg-canvas/65 text-ink placeholder:text-ink-muted placeholder:text-end focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors"
                 placeholder="رمز عبور را دوباره وارد کنید"
                 dir="ltr"
                 required

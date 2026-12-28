@@ -101,7 +101,7 @@ const EMPTY_UNPRODUCED_VALUES: UnproducedPlayFormData = {
 };
 
 const INPUT_CLASS =
-  'w-full min-h-[44px] sm:min-h-[42px] px-3 py-2 border border-border-strong rounded-xl text-sm bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors';
+  'w-full min-h-[44px] sm:min-h-[42px] px-3 py-2 border border-border-strong rounded-xl text-sm bg-surface dark:bg-canvas/65 text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors';
 
 function readUnproducedDraft(): { values: UnproducedPlayFormData; restored: boolean } {
   const parsed = readStoredDraft<UnproducedPlayFormData>(UNPRODUCED_DRAFT_KEY);
@@ -568,7 +568,7 @@ export default function UnproducedPlaySubmitForm({
                       className={`min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
                         active
                           ? 'bg-accent text-accent-fg border-accent'
-                          : 'bg-surface text-ink-muted border-border-strong hover:text-ink hover:border-accent/50'
+                          : 'bg-surface dark:bg-elevated text-ink-muted border-border-strong hover:text-ink hover:border-accent/50'
                       }`}
                     >
                       {opt.label}
@@ -609,7 +609,7 @@ export default function UnproducedPlaySubmitForm({
           <button
             type="button"
             onClick={() => resetEntireForm('فرم پاک شد.')}
-            className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 bg-surface hover:bg-subtle border border-border-strong text-ink-muted hover:text-ink rounded-xl text-sm font-semibold transition-colors cursor-pointer"
+            className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 bg-surface dark:bg-elevated hover:bg-subtle border border-border-strong text-ink-muted hover:text-ink rounded-xl text-sm font-semibold transition-colors cursor-pointer"
           >
             پاک کردن فرم
           </button>

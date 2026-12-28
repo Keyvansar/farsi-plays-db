@@ -12,7 +12,7 @@ import { SOURCE_LANGUAGE_OPTIONS } from '../../constants/editionConstants';
 import FieldError from '../ui/FieldError';
 
 const SUBMIT_INPUT_CLASS =
-  'w-full min-h-[42px] px-3 py-2 border border-border-strong rounded-xl text-sm bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors';
+  'w-full min-h-[44px] sm:min-h-[42px] px-3 py-2 border border-border-strong rounded-xl text-sm bg-surface dark:bg-canvas/65 text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors';
 
 interface DuplicateMatchItem {
   id: string;
@@ -26,12 +26,12 @@ interface PlaySubmitDraftBannerProps {
 
 export function PlaySubmitDraftBanner({ onClearDraft }: PlaySubmitDraftBannerProps) {
   return (
-    <div className="p-3 rounded-xl border border-accent/25 bg-accent-soft/50 text-xs text-ink flex items-center justify-between gap-3 flex-wrap">
+    <div className="p-3 rounded-xl border border-accent/25 dark:border-accent/45 bg-accent-soft/50 text-xs text-ink flex items-center justify-between gap-3 flex-wrap">
       <span>پیش‌نویس ذخیره‌شدهٔ قبلی شما بازیابی شد.</span>
       <button
         type="button"
         onClick={onClearDraft}
-        className="inline-flex items-center gap-1 text-accent font-semibold hover:underline cursor-pointer"
+        className="min-h-[44px] sm:min-h-[32px] inline-flex items-center gap-1 text-accent font-semibold hover:underline cursor-pointer"
       >
         <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
         <span>پاک کردن پیش‌نویس</span>
@@ -55,7 +55,7 @@ export function PlaySubmitModeBanner({
 }: PlaySubmitModeBannerProps) {
   if (canModerate) {
     return (
-      <div className="p-3.5 rounded-xl border border-success/30 bg-success-soft text-success text-xs sm:text-sm flex items-start gap-2.5">
+      <div className="p-3.5 rounded-xl border border-success/30 dark:border-success/45 bg-success-soft text-success text-xs sm:text-sm flex items-start gap-2.5">
         <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={2} aria-hidden="true" />
         <span>
           {variant === 'unproduced'
@@ -68,7 +68,7 @@ export function PlaySubmitModeBanner({
 
   if (canPublishDirect) {
     return (
-      <div className="p-3.5 rounded-xl border border-accent/25 bg-accent-soft text-ink text-xs sm:text-sm flex items-start gap-2.5 leading-relaxed">
+      <div className="p-3.5 rounded-xl border border-accent/25 dark:border-accent/45 bg-accent-soft text-ink text-xs sm:text-sm flex items-start gap-2.5 leading-relaxed">
         {variant === 'unproduced' ? (
           <ScrollText className="w-4 h-4 shrink-0 mt-0.5 text-accent" strokeWidth={1.75} aria-hidden="true" />
         ) : (
@@ -92,7 +92,7 @@ export function PlaySubmitModeBanner({
   }
 
   return (
-    <div className="p-3.5 rounded-xl border border-warning/30 bg-warning-soft text-ink text-xs sm:text-sm flex items-start gap-2.5 leading-relaxed">
+    <div className="p-3.5 rounded-xl border border-warning/30 dark:border-warning/45 bg-warning-soft text-ink text-xs sm:text-sm flex items-start gap-2.5 leading-relaxed">
       <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-warning" strokeWidth={1.75} aria-hidden="true" />
       <span>
         {hasUser ? (
@@ -183,13 +183,13 @@ export function PlaySubmitIdentitySection({
         </div>
 
         {duplicateMatches.length > 0 && (
-          <div className="sm:col-span-2 p-3.5 rounded-xl border border-warning/35 bg-warning-soft/60 space-y-2">
+          <div className="sm:col-span-2 p-3.5 rounded-xl border border-warning/35 dark:border-warning/50 bg-warning-soft/60 space-y-2">
             <p className="text-xs font-bold text-warning">{duplicateWarningText}</p>
             <ul className="space-y-1.5">
               {duplicateMatches.slice(0, 4).map((m) => (
                 <li
                   key={m.id}
-                  className="flex items-center justify-between gap-2 text-xs bg-surface/80 px-3 py-2 rounded-lg border border-border"
+                  className="flex items-center justify-between gap-2 text-xs bg-surface/80 dark:bg-elevated px-3 py-2 rounded-lg border border-border"
                 >
                   <span className="min-w-0 truncate text-ink">
                     <strong>
@@ -206,7 +206,7 @@ export function PlaySubmitIdentitySection({
                     to={`/play/${m.id}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-accent font-semibold hover:underline shrink-0"
+                    className="min-h-[44px] sm:min-h-0 inline-flex items-center gap-1 text-accent font-semibold hover:underline shrink-0"
                   >
                     <span>باز کردن اثر</span>
                     <ExternalLink className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />
@@ -378,7 +378,7 @@ export function PlaySubmitIdentitySection({
             <select
               aria-label="تقویم سال نگارش"
               {...register('original_year_calendar')}
-              className="min-h-[42px] px-2.5 border border-border-strong rounded-xl text-xs font-semibold bg-surface text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+              className="min-h-[44px] sm:min-h-[42px] px-2.5 border border-border-strong rounded-xl text-xs font-semibold bg-surface dark:bg-canvas/65 text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 shrink-0"
             >
               <option value="solar">شمسی</option>
               <option value="gregorian">میلادی</option>
@@ -481,7 +481,7 @@ export function PlaySubmitGuestAttribution({ idPrefix }: PlaySubmitGuestAttribut
   const emailErrMsg = typeof emailErr?.message === 'string' ? emailErr.message : undefined;
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-warning-soft border border-warning/25 rounded-xl">
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-warning-soft border border-warning/25 dark:border-warning/45 rounded-xl">
       <div>
         <label htmlFor={`${idPrefix}-guest-name`} className="block text-sm font-semibold text-ink mb-1.5">
           نام شما (اختیاری)

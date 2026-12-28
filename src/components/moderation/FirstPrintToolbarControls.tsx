@@ -131,13 +131,13 @@ export default function FirstPrintToolbarControls({
               onClick={() => onSelectBucket(bucket.key)}
               className={`group text-start rounded-xl border p-4 transition-colors cursor-pointer ${
                 isActive
-                  ? 'bg-surface border-border-strong ring-1 ring-ink/15 shadow-[var(--shadow-card)]'
+                  ? 'bg-surface dark:bg-elevated border-border-strong dark:border-accent/55 ring-1 ring-ink/15 dark:ring-accent/25 shadow-[var(--shadow-card)]'
                   : 'bg-surface border-border surface-card-interactive'
               }`}
             >
               <div className="flex items-baseline justify-between gap-2">
                 <span className="text-xs font-semibold text-ink-muted">{bucket.title}</span>
-                <span className={`text-xl font-bold ${bucket.accent}`}>
+                <span className={`text-xl font-bold tabular-nums ${bucket.accent}`}>
                   {formatPersianNumber(bucket.count)}
                 </span>
               </div>
@@ -160,7 +160,7 @@ export default function FirstPrintToolbarControls({
             value={searchQuery}
             onChange={(e) => onSearchQueryChange(e.target.value)}
             placeholder="جست‌وجو در عنوان، مجموعه، نویسنده، ناشر یا شابک…"
-            className="w-full min-h-[40px] ps-9 pe-3 rounded-lg border border-border-strong bg-surface text-sm text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
+            className="w-full min-h-[44px] sm:min-h-[40px] ps-9 pe-3 rounded-lg border border-border-strong bg-surface dark:bg-canvas/65 text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
           />
         </div>
 
@@ -168,7 +168,7 @@ export default function FirstPrintToolbarControls({
           aria-label="فیلتر بر اساس وضعیت اسکریپت"
           value={statusFilter}
           onChange={(e) => onStatusFilterChange(e.target.value)}
-          className="min-h-[40px] px-3 rounded-lg border border-border-strong bg-surface text-xs text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+          className="min-h-[44px] sm:min-h-[40px] px-3 rounded-lg border border-border-strong bg-surface dark:bg-canvas/65 text-xs text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
         >
           <option value="all">همهٔ وضعیت‌ها</option>
           <option value="earlier_first_print">چاپ اول زودتر</option>
@@ -179,14 +179,14 @@ export default function FirstPrintToolbarControls({
           <option value="not_found">پیدا نشد</option>
         </select>
 
-        <div className="flex flex-wrap sm:inline-flex items-center p-1 rounded-lg bg-subtle gap-1 shrink-0 w-full sm:w-auto">
+        <div className="flex flex-wrap sm:inline-flex items-center p-1 rounded-lg bg-subtle dark:bg-canvas/75 gap-1 shrink-0 w-full sm:w-auto">
           <button
             type="button"
             aria-pressed={layoutMode === 'unified'}
             onClick={() => onChangeLayoutMode('unified')}
-            className={`flex-1 sm:flex-initial min-h-[36px] px-3 rounded-md text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+            className={`flex-1 sm:flex-initial min-h-[44px] sm:min-h-[36px] px-3 rounded-md text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
               layoutMode === 'unified'
-                ? 'bg-surface text-ink shadow-[var(--shadow-card)]'
+                ? 'bg-surface dark:bg-elevated text-ink shadow-[var(--shadow-card)]'
                 : 'text-ink-muted hover:text-ink'
             }`}
           >
@@ -197,9 +197,9 @@ export default function FirstPrintToolbarControls({
             type="button"
             aria-pressed={layoutMode === 'split'}
             onClick={() => onChangeLayoutMode('split')}
-            className={`flex-1 sm:flex-initial min-h-[36px] px-3 rounded-md text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+            className={`flex-1 sm:flex-initial min-h-[44px] sm:min-h-[36px] px-3 rounded-md text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
               layoutMode === 'split'
-                ? 'bg-surface text-ink shadow-[var(--shadow-card)]'
+                ? 'bg-surface dark:bg-elevated text-ink shadow-[var(--shadow-card)]'
                 : 'text-ink-muted hover:text-ink'
             }`}
           >
@@ -215,7 +215,7 @@ export default function FirstPrintToolbarControls({
         <div
           role="status"
           aria-live="polite"
-          className="editorial-drawer-enter px-4 py-2.5 rounded-lg bg-subtle border border-border flex flex-wrap items-center justify-between gap-2 text-xs"
+          className="editorial-drawer-enter px-4 py-2.5 rounded-lg bg-subtle dark:bg-canvas/60 border border-border flex flex-wrap items-center justify-between gap-2 text-xs"
         >
           <span className="text-ink">{lastUndoMessage}</span>
           <div className="flex items-center gap-3">
@@ -223,7 +223,7 @@ export default function FirstPrintToolbarControls({
               <button
                 type="button"
                 onClick={onClearPinned}
-                className="text-ink-muted hover:text-ink font-medium cursor-pointer"
+                className="min-h-[44px] sm:min-h-[32px] text-ink-muted hover:text-ink font-medium cursor-pointer"
               >
                 تازه‌سازی فهرست
               </button>
@@ -231,7 +231,7 @@ export default function FirstPrintToolbarControls({
             <button
               type="button"
               onClick={onUndo}
-              className="inline-flex items-center gap-1 text-accent hover:text-accent-hover font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[32px] text-accent hover:text-accent-hover font-semibold cursor-pointer"
             >
               <Undo2 className="w-3.5 h-3.5" aria-hidden="true" />
               <span>
@@ -247,7 +247,7 @@ export default function FirstPrintToolbarControls({
           <button
             type="button"
             onClick={() => onBulkDecision('accepted', 'filtered')}
-            className="min-h-[36px] px-3 rounded-lg border border-border bg-surface text-ink hover:border-success/50 hover:text-success inline-flex items-center gap-1.5 font-medium cursor-pointer transition-colors"
+            className="min-h-[44px] sm:min-h-[36px] px-3 rounded-lg border border-border-strong bg-surface dark:bg-elevated text-ink hover:border-success/50 hover:text-success inline-flex items-center gap-1.5 font-medium cursor-pointer transition-colors"
           >
             <CheckCheck className="w-3.5 h-3.5" aria-hidden="true" />
             <span>پذیرش فیلترشده‌ها</span>
@@ -255,7 +255,7 @@ export default function FirstPrintToolbarControls({
           <button
             type="button"
             onClick={() => onBulkDecision('rejected', 'filtered')}
-            className="min-h-[36px] px-3 rounded-lg border border-border bg-surface text-ink-muted hover:border-danger/40 hover:text-danger inline-flex items-center gap-1.5 font-medium cursor-pointer transition-colors"
+            className="min-h-[44px] sm:min-h-[36px] px-3 rounded-lg border border-border-strong bg-surface dark:bg-elevated text-ink-muted hover:border-danger/40 hover:text-danger inline-flex items-center gap-1.5 font-medium cursor-pointer transition-colors"
           >
             <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
             <span>رد فیلترشده‌ها</span>
@@ -266,14 +266,14 @@ export default function FirstPrintToolbarControls({
               <button
                 type="button"
                 onClick={() => onBulkDecision('accepted', 'batch')}
-                className="min-h-[36px] px-3 rounded-lg border border-success/30 bg-surface text-success hover:bg-subtle inline-flex items-center gap-1.5 font-medium cursor-pointer transition-colors tabular-nums"
+                className="min-h-[44px] sm:min-h-[36px] px-3 rounded-lg border border-success/30 dark:border-success/45 bg-surface dark:bg-elevated text-success hover:bg-subtle inline-flex items-center gap-1.5 font-medium cursor-pointer transition-colors tabular-nums"
               >
                 <span>پذیرش این دسته ({formatPersianNumber(unifiedBatchCount)})</span>
               </button>
               <button
                 type="button"
                 onClick={() => onBulkDecision('rejected', 'batch')}
-                className="min-h-[36px] px-3 rounded-lg border border-danger/25 bg-surface text-danger hover:bg-subtle inline-flex items-center gap-1.5 font-medium cursor-pointer transition-colors tabular-nums"
+                className="min-h-[44px] sm:min-h-[36px] px-3 rounded-lg border border-danger/25 dark:border-danger/45 bg-surface dark:bg-elevated text-danger hover:bg-subtle inline-flex items-center gap-1.5 font-medium cursor-pointer transition-colors tabular-nums"
               >
                 <span>رد این دسته ({formatPersianNumber(unifiedBatchCount)})</span>
               </button>
@@ -287,7 +287,7 @@ export default function FirstPrintToolbarControls({
             <div
               role="group"
               aria-label="انتخاب اندازهٔ دسته برای بازبینی"
-              className="inline-flex items-center p-0.5 rounded-lg bg-subtle gap-0.5 tabular-nums"
+              className="inline-flex items-center p-0.5 rounded-lg bg-subtle dark:bg-canvas/75 gap-0.5 tabular-nums"
             >
               {BATCH_SIZE_OPTIONS.map((size) => {
                 const active = batchSize === size;
@@ -297,9 +297,9 @@ export default function FirstPrintToolbarControls({
                     type="button"
                     aria-pressed={active}
                     onClick={() => onChangeBatchSize(size)}
-                    className={`min-h-[32px] min-w-[34px] px-2 rounded-md text-xs font-medium cursor-pointer transition-colors ${
+                    className={`min-h-[40px] sm:min-h-[32px] min-w-[36px] sm:min-w-[34px] px-2 rounded-md text-xs font-medium cursor-pointer transition-colors ${
                       active
-                        ? 'bg-surface text-ink shadow-[var(--shadow-card)] font-semibold'
+                        ? 'bg-surface dark:bg-elevated text-ink shadow-[var(--shadow-card)] font-semibold'
                         : 'text-ink-muted hover:text-ink'
                     }`}
                   >
@@ -314,7 +314,7 @@ export default function FirstPrintToolbarControls({
             <button
               type="button"
               onClick={onRestoreAll}
-              className="min-h-[36px] px-3 rounded-lg border border-border text-ink-muted hover:text-ink hover:bg-subtle inline-flex items-center gap-1.5 font-medium cursor-pointer transition-colors tabular-nums"
+              className="min-h-[44px] sm:min-h-[36px] px-3 rounded-lg border border-border-strong bg-surface dark:bg-elevated text-ink-muted hover:text-ink hover:bg-subtle inline-flex items-center gap-1.5 font-medium cursor-pointer transition-colors tabular-nums"
             >
               <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
               <span>

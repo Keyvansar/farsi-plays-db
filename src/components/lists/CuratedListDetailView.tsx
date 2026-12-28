@@ -202,7 +202,7 @@ export default function CuratedListDetailView({ user, canModerate }: CuratedList
         </p>
         <Link
           to="/lists"
-          className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-5 py-2.5 rounded-xl bg-accent text-accent-fg text-sm font-bold hover:bg-accent-hover transition-colors"
+          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[42px] px-5 py-2.5 rounded-xl bg-accent text-accent-fg text-sm font-bold hover:bg-accent-hover transition-colors"
         >
           <ArrowRight className="w-4 h-4" aria-hidden="true" />
           <span>بازگشت به فهرست‌ها</span>
@@ -246,7 +246,7 @@ export default function CuratedListDetailView({ user, canModerate }: CuratedList
             <button
               type="button"
               onClick={() => void dynamicQuery.refetch()}
-              className="min-h-[40px] px-4 py-2 rounded-xl bg-accent text-accent-fg text-xs font-semibold cursor-pointer"
+              className="min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-xl bg-accent text-accent-fg text-xs font-semibold cursor-pointer"
             >
               تلاش مجدد
             </button>

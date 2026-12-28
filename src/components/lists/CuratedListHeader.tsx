@@ -48,7 +48,7 @@ export default function CuratedListHeader({
       <nav aria-label="مسیر صفحه" className="flex items-center gap-2 text-xs text-ink-muted">
         <Link
           to="/lists"
-          className="inline-flex items-center gap-1 hover:text-accent font-medium transition-colors"
+          className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[36px] hover:text-accent font-medium transition-colors shrink-0"
         >
           <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
           <span>همهٔ فهرست‌ها</span>
@@ -57,7 +57,7 @@ export default function CuratedListHeader({
         <span className="text-ink-muted truncate">{list.title}</span>
       </nav>
 
-      <header className="p-5 sm:p-6 rounded-2xl border border-border bg-surface space-y-4">
+      <header className="surface-card p-4 sm:p-6 rounded-2xl space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
             <span className="text-accent">{getCuratedListCategoryLabel(list.category)}</span>
@@ -78,7 +78,7 @@ export default function CuratedListHeader({
               )}
             </span>
             {!list.is_published && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-warning-soft text-warning text-xs">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-warning-soft text-warning border border-warning/30 dark:border-warning/45 text-xs">
                 <EyeOff className="w-3 h-3" aria-hidden="true" />
                 <span>پیش‌نویس</span>
               </span>
@@ -89,7 +89,7 @@ export default function CuratedListHeader({
             <button
               type="button"
               onClick={onCopyLink}
-              className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg border border-border bg-surface hover:border-border-strong text-xs font-medium text-ink-muted hover:text-ink transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-border bg-surface dark:bg-elevated hover:border-border-strong text-xs font-medium text-ink-muted hover:text-ink transition-colors cursor-pointer"
             >
               {copiedLink ? (
                 <Check className="w-3.5 h-3.5 text-success" aria-hidden="true" />
@@ -104,7 +104,7 @@ export default function CuratedListHeader({
                 <button
                   type="button"
                   onClick={onEditList}
-                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg border border-border bg-surface hover:border-border-strong text-xs font-medium text-ink transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-border bg-surface dark:bg-elevated hover:border-border-strong text-xs font-medium text-ink transition-colors cursor-pointer"
                 >
                   <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>ویرایش</span>
@@ -113,7 +113,7 @@ export default function CuratedListHeader({
                   type="button"
                   disabled={deletingList}
                   onClick={onDeleteList}
-                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg border border-danger/30 bg-danger-soft/40 hover:bg-danger-soft text-xs font-medium text-danger transition-colors cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-danger/30 dark:border-danger/45 bg-danger-soft/40 hover:bg-danger-soft text-xs font-medium text-danger transition-colors cursor-pointer disabled:opacity-50"
                 >
                   <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>حذف</span>
@@ -138,20 +138,14 @@ export default function CuratedListHeader({
         </div>
 
         {filterSummary.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-1">
-            {filterSummary.map((criterion) => (
-              <span
-                key={criterion}
-                className="inline-flex items-center px-2.5 py-1 rounded-lg bg-subtle text-xs font-medium text-ink-muted"
-              >
-                {criterion}
-              </span>
-            ))}
-          </div>
+          <p className="text-xs text-ink-muted leading-relaxed tabular-nums">
+            <span className="font-semibold text-ink">معیارها: </span>
+            {filterSummary.join(' · ')}
+          </p>
         )}
 
         <div className="pt-3 border-t border-border/70 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <span className="font-semibold text-ink-muted">
+          <span className="font-semibold text-ink-muted tabular-nums">
             {isDynamic && isDynamicPending
               ? 'در حال دریافت آثار…'
               : `${formatPersianNumber(displayCount)} اثر در این فهرست`}
@@ -160,7 +154,7 @@ export default function CuratedListHeader({
           {isDynamic && (
             <Link
               to={catalogExploreUrl}
-              className="inline-flex items-center gap-1.5 font-semibold text-accent hover:underline"
+              className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] font-semibold text-accent hover:underline"
             >
               <span>مشاهده و فیلتر بیشتر در کاتالوگ</span>
               <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />

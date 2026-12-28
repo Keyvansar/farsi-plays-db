@@ -82,7 +82,7 @@ export default function LibraryCreateForms({
             <button
               type="button"
               onClick={onCloseNewListForm}
-              className="p-1 text-ink-muted hover:text-ink cursor-pointer"
+              className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] sm:min-w-[32px] sm:min-h-[32px] rounded-lg text-ink-muted hover:text-ink hover:bg-subtle transition-colors cursor-pointer"
               aria-label="بستن فرم دسته‌بندی"
             >
               <X className="w-4 h-4" />
@@ -96,7 +96,7 @@ export default function LibraryCreateForms({
               placeholder="نام دسته‌بندی (مثلاً: برای اجرا، مونولوگ‌های زن، قفسهٔ مدرن)..."
               maxLength={100}
               required
-              className="min-h-[40px] px-3 py-2 text-sm border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20"
+              className="min-h-[44px] sm:min-h-[40px] px-3 py-2 text-sm border border-border-strong rounded-xl bg-surface dark:bg-canvas/65 text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20"
             />
             <input
               type="text"
@@ -104,21 +104,21 @@ export default function LibraryCreateForms({
               onChange={(e) => setNewListDesc(e.target.value)}
               placeholder="توضیح کوتاه (اختیاری)..."
               maxLength={400}
-              className="min-h-[40px] px-3 py-2 text-sm border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20"
+              className="min-h-[44px] sm:min-h-[40px] px-3 py-2 text-sm border border-border-strong rounded-xl bg-surface dark:bg-canvas/65 text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20"
             />
           </div>
           <div className="flex justify-end gap-2">
             <button
               type="button"
               onClick={onCloseNewListForm}
-              className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-border text-xs font-semibold text-ink-muted hover:text-ink cursor-pointer"
+              className="min-h-[44px] sm:min-h-[38px] px-3.5 py-1.5 rounded-xl border border-border-strong bg-surface dark:bg-elevated hover:bg-subtle text-xs font-semibold text-ink-muted hover:text-ink transition-colors cursor-pointer"
             >
               انصراف
             </button>
             <button
               type="submit"
               disabled={savingList || !newListName.trim()}
-              className="min-h-[38px] px-4 py-1.5 rounded-xl bg-accent text-accent-fg text-xs font-bold hover:bg-accent-hover disabled:opacity-50 cursor-pointer"
+              className="min-h-[44px] sm:min-h-[38px] px-4 py-1.5 rounded-xl bg-accent text-accent-fg text-xs font-bold hover:bg-accent-hover disabled:opacity-50 transition-colors cursor-pointer"
             >
               {savingList ? 'در حال ساخت...' : 'ایجاد دسته‌بندی'}
             </button>
@@ -136,7 +136,7 @@ export default function LibraryCreateForms({
             <button
               type="button"
               onClick={onCloseNewTagForm}
-              className="p-1 text-ink-muted hover:text-ink cursor-pointer"
+              className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] sm:min-w-[32px] sm:min-h-[32px] rounded-lg text-ink-muted hover:text-ink hover:bg-subtle transition-colors cursor-pointer"
               aria-label="بستن فرم برچسب"
             >
               <X className="w-4 h-4" />
@@ -156,12 +156,12 @@ export default function LibraryCreateForms({
                 placeholder="نام برچسب (مثلاً: کمدی سیاه، تمرین، امانتی)..."
                 maxLength={50}
                 required
-                className="w-full min-h-[40px] ps-9 pe-3 py-2 text-sm border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20"
+                className="w-full min-h-[44px] sm:min-h-[40px] ps-9 pe-3 py-2 text-sm border border-border-strong rounded-xl bg-surface dark:bg-canvas/65 text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20"
               />
             </div>
 
             <div
-              className="inline-flex items-center gap-1.5 px-2.5 min-h-[40px] rounded-xl border border-border bg-subtle/40"
+              className="inline-flex items-center gap-1.5 px-2.5 min-h-[44px] sm:min-h-[40px] rounded-xl border border-border bg-subtle/40 dark:bg-canvas/55"
               role="radiogroup"
               aria-label="رنگ برچسب"
             >
@@ -177,7 +177,7 @@ export default function LibraryCreateForms({
                     aria-label={`رنگ ${c.label}`}
                     title={c.label}
                     onClick={() => setNewTagColor(c.value)}
-                    className={`w-6 h-6 rounded-full inline-flex items-center justify-center cursor-pointer transition-transform ${
+                    className={`min-w-[36px] min-h-[36px] sm:min-w-0 sm:min-h-0 sm:w-6 sm:h-6 rounded-full inline-flex items-center justify-center cursor-pointer transition-transform ${
                       active ? 'ring-2 ring-offset-1 ring-ink scale-105' : 'opacity-70 hover:opacity-100'
                     }`}
                   >
@@ -192,14 +192,14 @@ export default function LibraryCreateForms({
             <button
               type="button"
               onClick={onCloseNewTagForm}
-              className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-border text-xs font-semibold text-ink-muted hover:text-ink cursor-pointer"
+              className="min-h-[44px] sm:min-h-[38px] px-3.5 py-1.5 rounded-xl border border-border-strong bg-surface dark:bg-elevated hover:bg-subtle text-xs font-semibold text-ink-muted hover:text-ink transition-colors cursor-pointer"
             >
               انصراف
             </button>
             <button
               type="submit"
               disabled={savingTag || !newTagName.replace(/^#+/, '').trim()}
-              className="min-h-[38px] px-4 py-1.5 rounded-xl bg-accent text-accent-fg text-xs font-bold hover:bg-accent-hover disabled:opacity-50 cursor-pointer"
+              className="min-h-[44px] sm:min-h-[38px] px-4 py-1.5 rounded-xl bg-accent text-accent-fg text-xs font-bold hover:bg-accent-hover disabled:opacity-50 transition-colors cursor-pointer"
             >
               {savingTag ? 'در حال ساخت...' : 'ایجاد برچسب'}
             </button>

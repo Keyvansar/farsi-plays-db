@@ -143,7 +143,12 @@ describe('ModerationView', () => {
     expect(await screen.findByText('شب هزار و یکم (اجرا)')).toBeInTheDocument();
     expect(screen.getByText('مخفی‌شده خودکار')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'تأیید و انتشار' }));
+    const verifyButton = screen.getByRole('button', { name: 'تأیید و انتشار' });
+    const keepHiddenButton = screen.getByRole('button', { name: 'مخفی نگه‌داشتن' });
+    expect(verifyButton).toHaveClass('min-h-[44px]');
+    expect(keepHiddenButton).toHaveClass('min-h-[44px]', 'dark:bg-elevated');
+
+    await user.click(verifyButton);
 
     await waitFor(() => {
       expect(rpcMock).toHaveBeenCalledWith('moderate_flagged_edition', {
@@ -152,5 +157,26 @@ describe('ModerationView', () => {
       });
       expect(toastSuccessMock).toHaveBeenCalledWith('اثر تأیید و در فهرست عمومی منتشر شد.');
     });
+  });
+
+  it('applies 44px mobile touch targets and dark-mode surface contrast on queue controls', async () => {
+    rpcMock.mockResolvedValue({ data: [], error: null });
+    renderModeration();
+
+    expect(await screen.findByText('هملت')).toBeInTheDocument();
+
+    expect(screen.getByRole('searchbox', { name: 'جست‌وجو در درخواست‌ها' })).toHaveClass(
+      'min-h-[44px]',
+      'dark:bg-canvas/70'
+    );
+    expect(screen.getByRole('button', { name: 'تأیید' })).toHaveClass('min-h-[44px]');
+    expect(screen.getByRole('button', { name: 'رد' })).toHaveClass(
+      'min-h-[44px]',
+      'dark:bg-elevated'
+    );
+    expect(screen.getByRole('button', { name: 'به‌روزرسانی' })).toHaveClass(
+      'min-h-[44px]',
+      'dark:bg-elevated'
+    );
   });
 });

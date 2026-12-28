@@ -42,7 +42,7 @@ export function SearchBarForm({
             id="search-scope"
             value={searchScope}
             onChange={(e) => onSearchScopeChange(e.target.value as SearchScope)}
-            className="w-full min-h-[40px] sm:min-h-[44px] ps-2.5 sm:ps-3 py-1.5 sm:py-2 border border-border-strong rounded-xl text-xs sm:text-sm bg-surface text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+            className="w-full min-h-[44px] ps-2.5 sm:ps-3 py-1.5 sm:py-2 border border-border-strong rounded-xl text-xs sm:text-sm bg-surface dark:bg-canvas/65 text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           >
             <option value="all">همه فیلدها</option>
             <option value="title">عنوان</option>
@@ -53,7 +53,7 @@ export function SearchBarForm({
           </select>
         </div>
       )}
-      <div className="flex-1 min-w-0 flex items-center gap-1 p-1 border border-border-strong rounded-xl bg-surface focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/25 transition-colors duration-150">
+      <div className="flex-1 min-w-0 flex items-center gap-1 p-1 border border-border-strong rounded-xl bg-surface dark:bg-canvas/65 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/25 transition-colors duration-150">
         <label htmlFor="catalog-search-input" className="sr-only">
           جست‌وجو در نمایشنامه‌ها
         </label>
@@ -95,7 +95,7 @@ export function SearchBarForm({
           }
           value={searchTerm}
           onChange={(e) => onSearchTermChange(e.target.value)}
-          className="flex-1 min-w-0 h-9 ps-3 pe-1 bg-transparent text-sm text-ink text-start placeholder:text-ink-muted focus:outline-none focus-visible:outline-none"
+          className="flex-1 min-w-0 h-10 sm:h-9 ps-3 pe-1 bg-transparent text-sm text-ink text-start placeholder:text-ink-muted focus:outline-none focus-visible:outline-none"
         />
         {searchTerm && (
           <>
@@ -104,7 +104,7 @@ export function SearchBarForm({
               onClick={() => onSearchTermChange('')}
               aria-label="پاک کردن عبارت جست‌وجو"
               title="پاک کردن"
-              className="w-9 h-9 inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-subtle transition-colors duration-150 shrink-0 cursor-pointer"
+              className="w-10 h-10 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-subtle transition-colors duration-150 shrink-0 cursor-pointer"
             >
               <X className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
             </button>
@@ -115,7 +115,7 @@ export function SearchBarForm({
           type="submit"
           aria-label="انجام جست‌وجو"
           title="جست‌وجو"
-          className={`w-9 h-9 inline-flex items-center justify-center rounded-lg transition-colors duration-150 shrink-0 cursor-pointer ${
+          className={`w-10 h-10 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-lg transition-colors duration-150 shrink-0 cursor-pointer ${
             searchTerm
               ? 'bg-accent hover:bg-accent-hover text-accent-fg'
               : 'text-ink-muted hover:text-accent hover:bg-accent-soft'
@@ -157,13 +157,13 @@ export function MobileFiltersAccordion({
           aria-expanded={open}
           aria-controls="mobile-filters-panel"
           onClick={onToggle}
-          className="w-full min-h-[40px] px-3 py-1.5 cursor-pointer font-semibold text-sm text-ink flex items-center justify-between hover:bg-subtle/60 transition-colors duration-150"
+          className="w-full min-h-[44px] px-3 py-2 cursor-pointer font-semibold text-sm text-ink flex items-center justify-between hover:bg-subtle/60 transition-colors duration-150"
         >
           <span className="inline-flex items-center gap-2">
             <SlidersHorizontal className="w-4 h-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
             <span>فیلترها</span>
             {activeCount > 0 && (
-              <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-accent-soft text-accent">
+              <span className="px-1.5 py-0.5 rounded-md text-xs font-bold bg-accent-soft text-accent border border-accent/20 dark:border-accent/40 tabular-nums">
                 {formatPersianNumber(activeCount)}
               </span>
             )}

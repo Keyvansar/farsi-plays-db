@@ -10,7 +10,7 @@ const DURATION_PRESETS = [
 ] as const;
 
 const NUM_INPUT_CLASS =
-  'w-full min-h-[38px] px-2.5 py-1.5 border border-border-strong rounded-lg text-sm text-center bg-surface text-ink placeholder:text-ink-muted tabular-nums focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25';
+  'w-full min-h-[44px] sm:min-h-[38px] px-2.5 py-1.5 border border-border-strong rounded-lg text-sm text-center bg-surface dark:bg-canvas/65 text-ink placeholder:text-ink-muted tabular-nums focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25';
 
 export type NumericFilterKey =
   | 'castMin'
@@ -56,10 +56,10 @@ export function FilterCastSizeSection({
                 ...(!prev.monologueOnly ? { castMin: '', castMax: '' } : {}),
               }))
             }
-            className={`min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
+            className={`min-h-[44px] sm:min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
               filters.monologueOnly
                 ? 'bg-accent text-accent-fg border-accent'
-                : 'bg-surface text-ink-muted border-border hover:border-border-strong hover:text-ink'
+                : 'bg-surface dark:bg-elevated text-ink-muted border-border hover:border-border-strong hover:text-ink'
             }`}
           >
             تک‌نفره
@@ -86,10 +86,10 @@ export function FilterCastSizeSection({
                     castMax: isActive ? '' : preset.max,
                   }))
                 }
-                className={`min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
+                className={`min-h-[44px] sm:min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
                   isActive
                     ? 'bg-accent text-accent-fg border-accent'
-                    : 'bg-surface text-ink-muted border-border hover:border-border-strong hover:text-ink'
+                    : 'bg-surface dark:bg-elevated text-ink-muted border-border hover:border-border-strong hover:text-ink'
                 }`}
               >
                 {preset.label}
@@ -268,10 +268,10 @@ export function FilterDurationAndPagesSection({
                           : { ...prev, durationMin: preset.min, durationMax: preset.max }
                       )
                     }
-                    className={`min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors duration-150 cursor-pointer ${
+                    className={`min-h-[44px] sm:min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors duration-150 cursor-pointer ${
                       active
                         ? 'bg-accent text-accent-fg border-accent'
-                        : 'bg-subtle text-ink-muted border-border hover:text-ink'
+                        : 'bg-subtle/70 dark:bg-elevated text-ink-muted border-border hover:border-border-strong hover:text-ink'
                     }`}
                   >
                     {preset.label}
@@ -329,10 +329,10 @@ export function FilterDurationAndPagesSection({
                     type="button"
                     onClick={() => toggleAgeGroup(opt.value)}
                     aria-pressed={active}
-                    className={`min-h-[36px] px-3 py-1.5 rounded-full text-xs font-medium border transition-colors duration-150 cursor-pointer ${
+                    className={`min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors duration-150 cursor-pointer ${
                       active
                         ? 'bg-accent text-accent-fg border-accent'
-                        : 'bg-surface text-ink-muted border-border hover:border-border-strong hover:text-ink'
+                        : 'bg-surface dark:bg-elevated text-ink-muted border-border hover:border-border-strong hover:text-ink'
                     }`}
                   >
                     {opt.label}
@@ -379,7 +379,7 @@ export function FilterYearRangesSection({
             <div
               role="radiogroup"
               aria-label="تقویم سال نگارش"
-              className="inline-flex items-center bg-subtle border border-border p-0.5 rounded-lg gap-0.5"
+              className="inline-flex items-center bg-subtle dark:bg-canvas/75 border border-border p-0.5 rounded-lg gap-0.5"
             >
               {([
                 { value: 'gregorian', label: 'میلادی' },
@@ -406,9 +406,9 @@ export function FilterYearRangesSection({
                             : prev.writtenYearMax,
                       }))
                     }
-                    className={`min-h-[36px] px-2.5 py-1 rounded-md text-xs font-semibold transition-colors duration-150 cursor-pointer ${
+                    className={`min-h-[40px] sm:min-h-[34px] px-2.5 py-1 rounded-md text-xs font-semibold transition-colors duration-150 cursor-pointer ${
                       active
-                        ? 'bg-surface text-accent shadow-xs'
+                        ? 'bg-surface dark:bg-elevated text-accent shadow-xs'
                         : 'text-ink-muted hover:text-ink'
                     }`}
                   >

@@ -19,7 +19,7 @@ export default function OptionalFields({
   const isStagedUnpublished = publicationStatus === 'staged_unpublished';
 
   return (
-    <div className="space-y-6 bg-subtle/40 border border-border rounded-xl p-4 sm:p-5">
+    <div className="space-y-6 bg-subtle/40 dark:bg-canvas/55 border border-border rounded-xl p-4 sm:p-5">
       {/* ===== Section 1: Publication & Dates ===== */}
       <OptionalPublicationSection
         isStagedUnpublished={isStagedUnpublished}

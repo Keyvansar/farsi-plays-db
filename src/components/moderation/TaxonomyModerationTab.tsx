@@ -207,18 +207,18 @@ export default function TaxonomyModerationTab() {
   if (isError) {
     if (isTaxonomyMigrationMissingError(error)) {
       return (
-        <div className="p-5 rounded-xl bg-subtle border border-border text-xs text-ink-muted text-center">
+        <div className="p-5 rounded-xl bg-subtle dark:bg-canvas/55 border border-border text-xs text-ink-muted text-center">
           ابزار مدیریت و استانداردسازی برچسب‌ها پس از اعمال مایگریشن جدید پایگاه داده (`20261217020000`) فعال می‌شود.
         </div>
       );
     }
     return (
-      <div role="alert" className="p-6 rounded-xl border border-danger/30 bg-danger-soft text-center space-y-3">
+      <div role="alert" className="p-6 rounded-xl border border-danger/30 dark:border-danger/45 bg-danger-soft text-center space-y-3">
         <p className="text-sm text-danger font-medium">خطا در دریافت فهرست برچسب‌ها.</p>
         <button
           type="button"
           onClick={() => refetch()}
-          className="inline-flex items-center gap-2 min-h-[38px] px-4 py-1.5 rounded-lg bg-accent text-accent-fg text-xs font-semibold cursor-pointer"
+          className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[38px] px-4 py-1.5 rounded-lg bg-accent text-accent-fg text-xs font-semibold cursor-pointer"
         >
           <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
           <span>تلاش مجدد</span>
@@ -235,25 +235,25 @@ export default function TaxonomyModerationTab() {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-border rounded-xl border border-border overflow-hidden">
         <div className="bg-surface p-3.5">
           <div className="text-xs text-ink-muted">کل برچسب‌ها</div>
-          <div className="mt-1 text-xl font-bold text-ink">
+          <div className="mt-1 text-xl font-bold text-ink tabular-nums">
             {formatPersianNumber(summary.total)}
           </div>
         </div>
         <div className="bg-surface p-3.5">
           <div className="text-xs text-ink-muted">استاندارد و تأییدشده</div>
-          <div className="mt-1 text-xl font-bold text-success">
+          <div className="mt-1 text-xl font-bold text-success tabular-nums">
             {formatPersianNumber(summary.approved)}
           </div>
         </div>
         <div className="bg-surface p-3.5">
           <div className="text-xs text-ink-muted">در انتظار تأیید</div>
-          <div className="mt-1 text-xl font-bold text-warning">
+          <div className="mt-1 text-xl font-bold text-warning tabular-nums">
             {formatPersianNumber(summary.pending)}
           </div>
         </div>
         <div className="bg-surface p-3.5">
           <div className="text-xs text-ink-muted">نیازمند دسته‌بندی</div>
-          <div className="mt-1 text-xl font-bold text-accent">
+          <div className="mt-1 text-xl font-bold text-accent tabular-nums">
             {formatPersianNumber(summary.uncategorized)}
           </div>
         </div>
@@ -262,7 +262,7 @@ export default function TaxonomyModerationTab() {
       {/* Add new standardized tag */}
       <form
         onSubmit={handleCreateSubmit}
-        className="rounded-xl border border-border bg-subtle p-4 space-y-3"
+        className="rounded-xl border border-border bg-subtle dark:bg-canvas/55 p-4 space-y-3"
       >
         <div className="flex items-center gap-2 text-sm font-bold text-ink">
           <Tag className="w-4 h-4 text-accent" strokeWidth={1.75} aria-hidden="true" />
@@ -276,13 +276,13 @@ export default function TaxonomyModerationTab() {
             placeholder="عنوان استاندارد برچسب (مثلاً: ناتورالیسم، تئاتر مستند...)"
             aria-label="عنوان برچسب جدید"
             maxLength={80}
-            className="flex-1 min-h-[40px] px-3 py-2 rounded-lg border border-border-strong bg-surface text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+            className="flex-1 min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded-lg border border-border-strong bg-surface dark:bg-canvas/65 text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           />
           <select
             value={newCategory}
             onChange={(e) => setNewCategory(e.target.value as TaxonomyCategory)}
             aria-label="دستهٔ برچسب جدید"
-            className="min-h-[40px] px-3 py-2 rounded-lg border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+            className="min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded-lg border border-border-strong bg-surface dark:bg-canvas/65 text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           >
             {TAXONOMY_CATEGORY_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -293,7 +293,7 @@ export default function TaxonomyModerationTab() {
           <button
             type="submit"
             disabled={isBusy || !newLabel.trim()}
-            className="min-h-[40px] px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-sm font-semibold disabled:opacity-50 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            className="min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-sm font-semibold disabled:opacity-50 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
           >
             <Plus className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
             <span>افزودن</span>
@@ -314,7 +314,7 @@ export default function TaxonomyModerationTab() {
             onChange={(e) => setSearch(e.target.value)}
             placeholder="جست‌وجو در عنوان برچسب‌ها..."
             aria-label="جست‌وجو در برچسب‌ها"
-            className="w-full min-h-[40px] ps-9 pe-3 py-2 rounded-lg border border-border-strong bg-surface text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+            className="w-full min-h-[44px] sm:min-h-[40px] ps-9 pe-3 py-2 rounded-lg border border-border-strong bg-surface dark:bg-canvas/65 text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           />
         </div>
 
@@ -323,7 +323,7 @@ export default function TaxonomyModerationTab() {
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value as 'all' | TaxonomyCategory)}
             aria-label="فیلتر بر اساس دسته‌بندی"
-            className="min-h-[40px] px-3 py-2 rounded-lg border border-border-strong bg-surface text-xs font-medium text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+            className="min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded-lg border border-border-strong bg-surface dark:bg-canvas/65 text-xs font-medium text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           >
             <option value="all">همه دسته‌ها</option>
             {TAXONOMY_CATEGORY_OPTIONS.map((opt) => (
@@ -333,7 +333,7 @@ export default function TaxonomyModerationTab() {
             ))}
           </select>
 
-          <div className="inline-flex max-w-full overflow-x-auto rounded-lg border border-border-strong bg-subtle p-0.5">
+          <div className="inline-flex max-w-full overflow-x-auto rounded-lg border border-border-strong bg-subtle dark:bg-canvas/75 p-0.5">
             {(
               [
                 { key: 'all', label: 'همه' },
@@ -345,7 +345,7 @@ export default function TaxonomyModerationTab() {
                 key={opt.key}
                 type="button"
                 onClick={() => setApprovedFilter(opt.key)}
-                className={`min-h-[34px] px-3 py-1 rounded-md text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                className={`min-h-[40px] sm:min-h-[34px] px-3 py-1 rounded-md text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   approvedFilter === opt.key
                     ? 'bg-accent text-accent-fg'
                     : 'text-ink-muted hover:text-ink'
@@ -380,13 +380,13 @@ export default function TaxonomyModerationTab() {
                       onChange={(e) => setEditLabel(e.target.value)}
                       aria-label="ویرایش عنوان برچسب"
                       maxLength={80}
-                      className="flex-1 min-h-[38px] px-3 py-1.5 rounded-lg border border-border-strong bg-subtle text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+                      className="flex-1 min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-lg border border-border-strong bg-subtle dark:bg-canvas/65 text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
                     />
                     <select
                       value={editCategory}
                       onChange={(e) => setEditCategory(e.target.value as TaxonomyCategory)}
                       aria-label="ویرایش دستهٔ برچسب"
-                      className="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-border-strong bg-subtle text-xs text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+                      className="min-h-[44px] sm:min-h-[38px] px-2.5 py-1.5 rounded-lg border border-border-strong bg-subtle dark:bg-canvas/65 text-xs text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
                     >
                       {TAXONOMY_CATEGORY_OPTIONS.map((opt) => (
                         <option key={opt.value} value={opt.value}>
@@ -394,7 +394,7 @@ export default function TaxonomyModerationTab() {
                         </option>
                       ))}
                     </select>
-                    <label className="inline-flex items-center gap-1.5 text-xs text-ink cursor-pointer px-1">
+                    <label className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 text-xs text-ink cursor-pointer px-1">
                       <input
                         type="checkbox"
                         checked={editApproved}
@@ -415,7 +415,7 @@ export default function TaxonomyModerationTab() {
                             is_approved: editApproved,
                           })
                         }
-                        className="min-h-[36px] px-3 py-1.5 rounded-lg bg-accent text-accent-fg text-xs font-semibold disabled:opacity-50 inline-flex items-center gap-1 cursor-pointer"
+                        className="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg bg-accent text-accent-fg text-xs font-semibold disabled:opacity-50 inline-flex items-center gap-1 cursor-pointer"
                       >
                         <Check className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>ذخیره</span>
@@ -423,7 +423,7 @@ export default function TaxonomyModerationTab() {
                       <button
                         type="button"
                         onClick={() => setEditingId(null)}
-                        className="min-h-[36px] px-2.5 py-1.5 rounded-lg border border-border text-xs text-ink-muted hover:text-ink cursor-pointer"
+                        className="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface dark:bg-elevated text-xs text-ink-muted hover:text-ink cursor-pointer"
                       >
                         انصراف
                       </button>
@@ -465,7 +465,7 @@ export default function TaxonomyModerationTab() {
                               is_approved: true,
                             })
                           }
-                          className="min-h-[34px] px-3 py-1 rounded-lg bg-success text-accent-fg text-xs font-semibold hover:opacity-90 disabled:opacity-50 inline-flex items-center gap-1 cursor-pointer"
+                          className="min-h-[44px] sm:min-h-[34px] px-3 py-1 rounded-lg bg-success text-accent-fg text-xs font-semibold hover:opacity-90 disabled:opacity-50 inline-flex items-center gap-1 cursor-pointer"
                         >
                           <Check className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>تأیید</span>
@@ -476,7 +476,7 @@ export default function TaxonomyModerationTab() {
                         type="button"
                         disabled={isBusy}
                         onClick={() => startEditing(tag)}
-                        className="min-h-[34px] px-2.5 py-1 rounded-lg border border-border-strong bg-subtle text-ink text-xs font-medium hover:border-accent hover:text-accent disabled:opacity-50 inline-flex items-center gap-1 cursor-pointer"
+                        className="min-h-[44px] sm:min-h-[34px] px-2.5 py-1 rounded-lg border border-border-strong bg-subtle dark:bg-elevated text-ink text-xs font-medium hover:border-accent hover:text-accent disabled:opacity-50 inline-flex items-center gap-1 cursor-pointer"
                       >
                         <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>ویرایش</span>
@@ -486,10 +486,10 @@ export default function TaxonomyModerationTab() {
                         type="button"
                         disabled={isBusy}
                         onClick={() => (isMerging ? setMergingSourceId(null) : startMerging(tag))}
-                        className={`min-h-[34px] px-2.5 py-1 rounded-lg border text-xs font-medium disabled:opacity-50 inline-flex items-center gap-1 cursor-pointer ${
+                        className={`min-h-[44px] sm:min-h-[34px] px-2.5 py-1 rounded-lg border text-xs font-medium disabled:opacity-50 inline-flex items-center gap-1 cursor-pointer ${
                           isMerging
                             ? 'border-accent bg-accent-soft text-accent'
-                            : 'border-border-strong bg-subtle text-ink hover:border-accent hover:text-accent'
+                            : 'border-border-strong bg-subtle dark:bg-elevated text-ink hover:border-accent hover:text-accent'
                         }`}
                       >
                         <GitMerge className="w-3.5 h-3.5" aria-hidden="true" />
@@ -505,14 +505,14 @@ export default function TaxonomyModerationTab() {
                             type="button"
                             disabled={isBusy}
                             onClick={() => deleteMutation.mutate(tag.id)}
-                            className="min-h-[32px] px-2.5 py-1 rounded-lg bg-danger text-accent-fg text-xs font-bold cursor-pointer"
+                            className="min-h-[44px] sm:min-h-[32px] px-2.5 py-1 rounded-lg bg-danger text-accent-fg text-xs font-bold cursor-pointer"
                           >
                             بله، حذف شود
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(null)}
-                            className="min-h-[32px] px-2 py-1 rounded-lg border border-border text-xs text-ink-muted cursor-pointer"
+                            className="min-h-[44px] sm:min-h-[32px] px-2.5 py-1 rounded-lg border border-border-strong bg-surface dark:bg-elevated text-xs text-ink-muted hover:text-ink cursor-pointer"
                           >
                             انصراف
                           </button>
@@ -526,7 +526,7 @@ export default function TaxonomyModerationTab() {
                             setMergingSourceId(null);
                             setConfirmDeleteId(tag.id);
                           }}
-                          className="min-h-[34px] px-2.5 py-1 rounded-lg border border-danger/30 text-danger text-xs font-medium hover:bg-danger-soft disabled:opacity-50 inline-flex items-center gap-1 cursor-pointer"
+                          className="min-h-[44px] sm:min-h-[34px] px-2.5 py-1 rounded-lg border border-danger/30 dark:border-danger/45 bg-surface dark:bg-elevated text-danger text-xs font-medium hover:bg-danger-soft disabled:opacity-50 inline-flex items-center gap-1 cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>حذف</span>
@@ -538,7 +538,7 @@ export default function TaxonomyModerationTab() {
 
                 {/* Inline merge panel */}
                 {isMerging && (
-                  <div className="rounded-lg border border-accent/30 bg-accent-soft/40 p-3 space-y-2.5">
+                  <div className="rounded-lg border border-accent/30 dark:border-accent/45 bg-accent-soft/40 p-3 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-xs font-bold text-accent">
                         ادغام «{tag.label_fa}» در یک برچسب استاندارد دیگر
@@ -547,12 +547,12 @@ export default function TaxonomyModerationTab() {
                         type="button"
                         onClick={() => setMergingSourceId(null)}
                         aria-label="بستن بخش ادغام"
-                        className="text-ink-muted hover:text-ink cursor-pointer"
+                        className="min-w-[44px] min-h-[44px] sm:min-w-[32px] sm:min-h-[32px] inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-surface/60 dark:hover:bg-elevated/60 cursor-pointer"
                       >
                         <X className="w-4 h-4" aria-hidden="true" />
                       </button>
                     </div>
-                    <p className="text-xs text-ink-muted leading-relaxed">
+                    <p className="text-xs text-ink-muted leading-relaxed tabular-nums">
                       همهٔ {formatPersianNumber(tag.edition_count)} اثر متصل به «{tag.label_fa}» به برچسب مقصد منتقل و این برچسب حذف می‌شود.
                     </p>
                     <div className="flex flex-col sm:flex-row gap-2">
@@ -565,13 +565,13 @@ export default function TaxonomyModerationTab() {
                         }}
                         placeholder="فیلتر برچسب مقصد..."
                         aria-label="جست‌وجوی برچسب مقصد برای ادغام"
-                        className="sm:w-48 min-h-[38px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface text-xs text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+                        className="sm:w-48 min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface dark:bg-canvas/65 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
                       />
                       <select
                         value={mergeTargetId}
                         onChange={(e) => setMergeTargetId(e.target.value)}
                         aria-label="انتخاب برچسب مقصد"
-                        className="flex-1 min-h-[38px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface text-xs text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+                        className="flex-1 min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface dark:bg-canvas/65 text-xs text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
                       >
                         <option value="">انتخاب برچسب مقصد…</option>
                         {mergeCandidates.map((cand) => (
@@ -586,7 +586,7 @@ export default function TaxonomyModerationTab() {
                         onClick={() =>
                           mergeMutation.mutate({ sourceId: tag.id, targetId: mergeTargetId })
                         }
-                        className="min-h-[38px] px-4 py-1.5 rounded-lg bg-accent text-accent-fg text-xs font-bold hover:bg-accent-hover disabled:opacity-50 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                        className="min-h-[44px] sm:min-h-[38px] px-4 py-1.5 rounded-lg bg-accent text-accent-fg text-xs font-bold hover:bg-accent-hover disabled:opacity-50 inline-flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <GitMerge className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>تأیید ادغام</span>

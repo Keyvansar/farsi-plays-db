@@ -34,7 +34,7 @@ export function WrittenYearField({ locked, placeholder }: WrittenYearFieldProps)
       </label>
       <div
         className={`flex items-stretch border border-border-strong rounded-xl overflow-hidden focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/35 transition-colors ${
-          locked ? lockedClass : 'bg-surface'
+          locked ? lockedClass : 'bg-surface dark:bg-canvas/65'
         }`}
       >
         <input
@@ -54,7 +54,7 @@ export function WrittenYearField({ locked, placeholder }: WrittenYearFieldProps)
           aria-label="تقویم تاریخ نگارش"
           {...register('original_year_calendar')}
           disabled={locked}
-          className="min-h-[44px] px-3 py-2 bg-subtle text-ink border-s border-border-strong text-xs font-semibold focus:outline-none focus-visible:bg-accent-soft focus-visible:text-accent shrink-0 cursor-pointer disabled:cursor-not-allowed transition-colors"
+          className="min-h-[44px] px-3 py-2 bg-subtle dark:bg-elevated text-ink border-s border-border-strong text-xs font-semibold focus:outline-none focus-visible:bg-accent-soft focus-visible:text-accent shrink-0 cursor-pointer disabled:cursor-not-allowed transition-colors"
         >
           <option value="solar">شمسی (ه‍.ش)</option>
           <option value="gregorian">میلادی (م.)</option>

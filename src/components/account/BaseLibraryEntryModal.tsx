@@ -286,7 +286,7 @@ export default function BaseLibraryEntryModal({
       subtitle={itemTitle}
       maxWidth="max-w-lg"
     >
-      <form onSubmit={handleSave} className="p-6 space-y-5" dir="rtl">
+      <form onSubmit={handleSave} className="p-4 sm:p-6 space-y-5" dir="rtl">
         {/* Reading Status Selection */}
         <div>
           <p className="text-sm font-semibold text-ink mb-2">{statusHeading}</p>
@@ -300,10 +300,10 @@ export default function BaseLibraryEntryModal({
                   type="button"
                   onClick={() => handleStatusSelect(active ? null : opt.value)}
                   aria-pressed={active}
-                  className={`min-h-[42px] px-3 py-2 rounded-xl border text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                  className={`min-h-[44px] sm:min-h-[42px] px-3 py-2 rounded-xl border text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                     active
-                      ? 'bg-accent-soft text-accent border-accent/40'
-                      : 'bg-surface text-ink border-border hover:bg-subtle'
+                      ? 'bg-accent-soft text-accent border-accent/40 dark:border-accent/55'
+                      : 'bg-surface dark:bg-elevated text-ink border-border hover:bg-subtle'
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" strokeWidth={1.75} />
@@ -316,7 +316,7 @@ export default function BaseLibraryEntryModal({
 
         {/* Solar Reading Dates (Start only for 'reading'; Start & Finish for 'read') */}
         {showReadingDates && (
-          <div className="rounded-xl border border-border bg-subtle/35 p-3.5 space-y-3">
+          <div className="rounded-xl border border-border bg-subtle/35 dark:bg-canvas/55 p-3.5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-semibold text-ink inline-flex items-center gap-1.5">
                 <CalendarClock className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -326,12 +326,12 @@ export default function BaseLibraryEntryModal({
                     : 'تاریخ شروع مطالعه (شمسی، اختیاری)'}
                 </span>
               </p>
-              <label className="inline-flex items-center gap-1.5 text-xs text-ink-muted cursor-pointer">
+              <label className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 text-xs text-ink-muted cursor-pointer">
                 <input
                   type="checkbox"
                   checked={autoFillEnabled}
                   onChange={(e) => setAutoFillEnabled(e.target.checked)}
-                  className="w-3.5 h-3.5 rounded accent-accent"
+                  className="w-4 h-4 sm:w-3.5 sm:h-3.5 rounded accent-accent"
                 />
                 <span>ثبت خودکار تاریخ امروز</span>
               </label>
@@ -378,7 +378,7 @@ export default function BaseLibraryEntryModal({
           <label
             htmlFor={`${idPrefix}-is-owned`}
             aria-label={ownershipLabel}
-            className="flex items-start gap-3 p-3.5 rounded-xl border border-border bg-subtle/40 hover:bg-subtle/70 transition-colors cursor-pointer"
+            className="flex items-start gap-3 p-3.5 rounded-xl border border-border bg-subtle/40 dark:bg-canvas/55 hover:bg-subtle/70 dark:hover:bg-canvas/75 transition-colors cursor-pointer"
           >
             <input
               id={`${idPrefix}-is-owned`}
@@ -397,7 +397,7 @@ export default function BaseLibraryEntryModal({
           </label>
 
           {enableLending && isOwned && (
-            <div className="rounded-xl border border-border bg-subtle/35 p-3.5 space-y-3">
+            <div className="rounded-xl border border-border bg-subtle/35 dark:bg-canvas/55 p-3.5 space-y-3">
               <div className="space-y-0.5">
                 <p
                   id={`${idPrefix}-lending-heading`}
@@ -430,10 +430,10 @@ export default function BaseLibraryEntryModal({
                       tabIndex={active ? 0 : -1}
                       onClick={() => setLendingStatus(opt.value)}
                       onKeyDown={(e) => handleLendingRadioKeyDown(e, idx)}
-                      className={`min-h-[38px] px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+                      className={`min-h-[44px] sm:min-h-[38px] px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
                         active
-                          ? 'bg-accent-soft text-accent border-accent/40'
-                          : 'bg-surface text-ink border-border hover:bg-subtle'
+                          ? 'bg-accent-soft text-accent border-accent/40 dark:border-accent/55'
+                          : 'bg-surface dark:bg-elevated text-ink border-border hover:bg-subtle'
                       }`}
                     >
                       {opt.shortLabel}
@@ -452,7 +452,7 @@ export default function BaseLibraryEntryModal({
                     <div
                       role="region"
                       aria-label="یادداشت قدیمی امانت"
-                      className="rounded-lg border border-warning/30 bg-warning-soft p-3 space-y-2"
+                      className="rounded-lg border border-warning/30 dark:border-warning/45 bg-warning-soft p-3 space-y-2"
                     >
                       <p className="flex items-center gap-1.5 text-xs font-semibold text-warning">
                         <Lock className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -461,7 +461,7 @@ export default function BaseLibraryEntryModal({
                       <p className="text-xs text-ink leading-relaxed">
                         برای حفظ حریم خصوصی، این یادداشت قدیمی موقتاً از دید دیگران پنهان شده است. اگر شامل نام امانت‌گیرنده نیست می‌توانید آن را به «شرایط امانت» منتقل کنید یا حذفش کنید:
                       </p>
-                      <p className="text-xs text-ink bg-surface/80 border border-border rounded-md px-2.5 py-1.5 break-words">
+                      <p className="text-xs text-ink bg-surface/80 dark:bg-canvas/70 border border-border rounded-md px-2.5 py-1.5 break-words">
                         <bdi>{quarantinedLegacyNote}</bdi>
                       </p>
                       <div className="flex flex-wrap gap-2 pt-0.5">
@@ -472,14 +472,14 @@ export default function BaseLibraryEntryModal({
                             setLendingTerms(quarantinedLegacyNote);
                             setLegacyNoteDismissed(true);
                           }}
-                          className="min-h-[34px] px-2.5 py-1 rounded-lg bg-accent text-accent-fg text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+                          className="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg bg-accent text-accent-fg text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
                         >
                           انتقال به شرایط امانت
                         </button>
                         <button
                           type="button"
                           onClick={() => setLegacyNoteDismissed(true)}
-                          className="min-h-[34px] px-2.5 py-1 rounded-lg border border-border-strong bg-surface text-ink text-xs font-medium hover:bg-subtle transition-colors cursor-pointer"
+                          className="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface dark:bg-elevated text-ink text-xs font-medium hover:bg-subtle transition-colors cursor-pointer"
                         >
                           حذف یادداشت قدیمی
                         </button>
@@ -502,7 +502,7 @@ export default function BaseLibraryEntryModal({
                         value={lendingTerms}
                         onChange={(e) => setLendingTerms(e.target.value)}
                         placeholder="مثلاً: فقط در محدودهٔ تهران، یا امانت دو هفته‌ای به گروه‌های دانشجویی"
-                        className="w-full min-h-[38px] px-3 py-1.5 text-xs border border-border-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+                        className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-1.5 text-xs border border-border-strong rounded-lg bg-surface dark:bg-canvas/70 text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
                       />
                       <div className="flex justify-end text-xs text-ink-muted mt-1 tabular-nums">
                         <span>
@@ -528,7 +528,7 @@ export default function BaseLibraryEntryModal({
                         value={borrowerNote}
                         onChange={(e) => setBorrowerNote(e.target.value)}
                         placeholder="مثلاً: امانت نزد سارا (گروه تئاتر)، بازگشت تا ۲۵ بهمن"
-                        className="w-full min-h-[38px] px-3 py-1.5 text-xs border border-border-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+                        className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-1.5 text-xs border border-border-strong rounded-lg bg-surface dark:bg-canvas/70 text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
                       />
                       <div className="flex items-center justify-between gap-2 text-xs text-ink-muted mt-1">
                         <span>این یادداشت هرگز به دیگران نمایش داده نمی‌شود و با ثبت بازگشت پاک می‌شود.</span>
@@ -540,7 +540,7 @@ export default function BaseLibraryEntryModal({
                   )}
 
                   {showLendingProfileHint && (
-                    <p className="text-xs text-ink-muted bg-surface/80 border border-border rounded-lg px-3 py-2 leading-relaxed">
+                    <p className="text-xs text-ink-muted bg-surface/80 dark:bg-canvas/65 border border-border rounded-lg px-3 py-2 leading-relaxed">
                       برای اینکه متقاضیان امانت نام و شهر شما را ببینند،{' '}
                       {inRouter ? (
                         <Link
@@ -576,10 +576,10 @@ export default function BaseLibraryEntryModal({
                     type="button"
                     onClick={() => toggleList(list.id)}
                     aria-pressed={selected}
-                    className={`min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    className={`min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                       selected
                         ? 'bg-accent text-accent-fg border-accent'
-                        : 'bg-surface text-ink border-border hover:border-accent/50'
+                        : 'bg-surface dark:bg-elevated text-ink border-border hover:border-accent/50'
                     }`}
                   >
                     {selected ? (
@@ -607,13 +607,13 @@ export default function BaseLibraryEntryModal({
               }}
               placeholder={newListPlaceholder}
               maxLength={100}
-              className="flex-1 min-h-[40px] px-3 py-2 text-xs sm:text-sm border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20"
+              className="flex-1 min-h-[44px] sm:min-h-[40px] px-3 py-2 text-xs sm:text-sm border border-border-strong rounded-xl bg-surface dark:bg-canvas/65 text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20"
             />
             <button
               type="button"
               onClick={handleCreateList}
               disabled={creatingList || !newListName.trim()}
-              className="min-h-[40px] px-3.5 py-2 rounded-xl border border-border-strong bg-subtle hover:bg-accent-soft text-xs font-semibold text-ink hover:text-accent disabled:opacity-50 inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+              className="min-h-[44px] sm:min-h-[40px] px-3.5 py-2 rounded-xl border border-border-strong bg-subtle dark:bg-elevated hover:bg-accent-soft text-xs font-semibold text-ink hover:text-accent disabled:opacity-50 inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
             >
               {creatingList ? (
                 <span>…</span>
@@ -648,38 +648,38 @@ export default function BaseLibraryEntryModal({
             rows={3}
             maxLength={1000}
             placeholder={notePlaceholder}
-            className="w-full px-3.5 py-2.5 text-sm border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors"
+            className="w-full px-3.5 py-2.5 text-sm border border-border-strong rounded-xl bg-surface dark:bg-canvas/65 text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors"
           />
         </div>
 
         {/* Actions */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-border">
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5 pt-3 border-t border-border">
           {isInLibrary ? (
             <button
               type="button"
               onClick={handleRemove}
               disabled={saving}
-              className="min-h-[40px] px-3 py-2 rounded-xl text-xs font-semibold text-danger bg-danger-soft/70 hover:bg-danger-soft border border-danger/20 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded-xl text-xs font-semibold text-danger bg-danger-soft/70 hover:bg-danger-soft border border-danger/20 dark:border-danger/45 inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
               <span>حذف از کتابخانه</span>
             </button>
           ) : (
-            <span />
+            <span className="hidden sm:inline" />
           )}
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[42px] px-4 py-2 rounded-xl border border-border-strong text-sm font-semibold text-ink-muted hover:text-ink hover:bg-subtle cursor-pointer"
+              className="flex-1 sm:flex-initial min-h-[44px] sm:min-h-[42px] px-4 py-2 rounded-xl border border-border-strong bg-surface dark:bg-elevated text-sm font-semibold text-ink-muted hover:text-ink hover:bg-subtle transition-colors cursor-pointer"
             >
               انصراف
             </button>
             <button
               type="submit"
               disabled={saving || dateOrderInvalid}
-              className="min-h-[42px] px-5 py-2 rounded-xl bg-accent text-accent-fg text-sm font-bold hover:bg-accent-hover disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
+              className="flex-1 sm:flex-initial min-h-[44px] sm:min-h-[42px] px-5 py-2 rounded-xl bg-accent text-accent-fg text-sm font-bold hover:bg-accent-hover disabled:opacity-50 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
             >
               <Plus className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
               <span>{saving ? 'در حال ذخیره...' : 'ذخیره در کتابخانه'}</span>

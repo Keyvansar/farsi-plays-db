@@ -144,7 +144,7 @@ export default function TagsSection({ lockedFields = {} }: TagsSectionProps) {
             return (
               <span
                 key={tag}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-accent/30 bg-accent-soft text-accent text-xs font-medium"
+                className="inline-flex items-center gap-1.5 ps-2.5 pe-1.5 py-1 rounded-md border border-accent/30 dark:border-accent/45 bg-accent-soft text-accent text-xs font-medium"
               >
                 <span>{tag}</span>
                 {matchedMeta && matchedMeta.category !== 'user_tag' && (
@@ -157,7 +157,7 @@ export default function TagsSection({ lockedFields = {} }: TagsSectionProps) {
                     type="button"
                     onClick={() => handleRemoveTag(tag)}
                     aria-label={`حذف برچسب ${tag}`}
-                    className="hover:text-danger transition-colors cursor-pointer"
+                    className="min-w-[28px] min-h-[28px] inline-flex items-center justify-center rounded hover:text-danger hover:bg-danger-soft/50 transition-colors cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
                   </button>
@@ -183,13 +183,13 @@ export default function TagsSection({ lockedFields = {} }: TagsSectionProps) {
             }
           }}
           placeholder="جست‌وجو در برچسب‌های استاندارد یا نوشتن برچسب دلخواه (مثلاً: تراژدی، ابزورد، تک‌پرده‌ای)..."
-          className="flex-1 min-w-0 min-h-[40px] px-3 py-2 border border-border-strong rounded-lg bg-surface text-ink text-sm placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 disabled:opacity-60"
+          className="flex-1 min-w-0 min-h-[44px] sm:min-h-[40px] px-3 py-2 border border-border-strong rounded-lg bg-surface dark:bg-canvas/65 text-ink text-sm placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 disabled:opacity-60"
         />
         <button
           type="button"
           disabled={isLocked || !tagInput.trim()}
           onClick={handleAddTag}
-          className="min-h-[40px] px-3 sm:px-4 py-2 bg-subtle border border-border-strong text-ink rounded-lg text-sm font-medium hover:bg-border/40 disabled:opacity-50 inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+          className="min-h-[44px] sm:min-h-[40px] px-3 sm:px-4 py-2 bg-subtle dark:bg-elevated border border-border-strong text-ink rounded-lg text-sm font-medium hover:bg-border/40 disabled:opacity-50 inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
         >
           <Plus className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           <span>افزودن</span>
@@ -198,7 +198,7 @@ export default function TagsSection({ lockedFields = {} }: TagsSectionProps) {
 
       {/* Standardized taxonomy browser */}
       {!isLocked && catalogTags.length > 0 && (
-        <div className="rounded-lg border border-border bg-subtle/60 p-3 space-y-2.5">
+        <div className="rounded-lg border border-border bg-subtle/60 dark:bg-canvas/55 p-3 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
               <Tag className="w-3.5 h-3.5 text-accent" strokeWidth={1.75} aria-hidden="true" />
@@ -216,10 +216,10 @@ export default function TagsSection({ lockedFields = {} }: TagsSectionProps) {
                   role="tab"
                   aria-selected={activeCategory === 'all'}
                   onClick={() => setActiveCategory('all')}
-                  className={`px-2 py-1 rounded text-xs font-medium transition-colors cursor-pointer ${
+                  className={`min-h-[40px] sm:min-h-[30px] px-2.5 py-1 rounded text-xs font-medium transition-colors cursor-pointer ${
                     activeCategory === 'all'
                       ? 'bg-accent text-accent-fg'
-                      : 'text-ink-muted hover:text-ink hover:bg-surface'
+                      : 'text-ink-muted hover:text-ink hover:bg-surface dark:hover:bg-elevated'
                   }`}
                 >
                   همه
@@ -231,10 +231,10 @@ export default function TagsSection({ lockedFields = {} }: TagsSectionProps) {
                     role="tab"
                     aria-selected={activeCategory === cat.value}
                     onClick={() => setActiveCategory(cat.value)}
-                    className={`px-2 py-1 rounded text-xs font-medium transition-colors cursor-pointer ${
+                    className={`min-h-[40px] sm:min-h-[30px] px-2.5 py-1 rounded text-xs font-medium transition-colors cursor-pointer ${
                       activeCategory === cat.value
                         ? 'bg-accent text-accent-fg'
-                        : 'text-ink-muted hover:text-ink hover:bg-surface'
+                        : 'text-ink-muted hover:text-ink hover:bg-surface dark:hover:bg-elevated'
                     }`}
                   >
                     {cat.label}
@@ -254,10 +254,10 @@ export default function TagsSection({ lockedFields = {} }: TagsSectionProps) {
                     type="button"
                     onClick={() => handleToggleStandardTag(tag.label_fa)}
                     aria-pressed={isSelected}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-xs transition-colors cursor-pointer ${
+                    className={`min-h-[40px] sm:min-h-[32px] inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-xs transition-colors cursor-pointer ${
                       isSelected
                         ? 'border-accent bg-accent text-accent-fg font-semibold'
-                        : 'border-border bg-surface text-ink hover:border-accent/50 hover:text-accent'
+                        : 'border-border bg-surface dark:bg-elevated text-ink hover:border-accent/50 hover:text-accent'
                     }`}
                   >
                     {isSelected && <Check className="w-3 h-3 shrink-0" strokeWidth={2.25} aria-hidden="true" />}
@@ -285,7 +285,7 @@ export default function TagsSection({ lockedFields = {} }: TagsSectionProps) {
                 <button
                   type="button"
                   onClick={() => setShowAllTags((prev) => !prev)}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline cursor-pointer"
+                  className="min-h-[44px] sm:min-h-[32px] inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline cursor-pointer"
                 >
                   {showAllTags ? (
                     <>

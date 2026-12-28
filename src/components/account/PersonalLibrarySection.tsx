@@ -416,7 +416,7 @@ export default function PersonalLibrarySection({
       )}
 
       {migrationMissing ? (
-        <div role="alert" className="surface-card rounded-xl p-5 space-y-2 border-warning/40">
+        <div role="alert" className="surface-card rounded-xl p-5 space-y-2 border-warning/40 dark:border-warning/50">
           <p className="text-sm font-bold text-warning">
             جداول کتابخانهٔ شخصی هنوز روی پایگاه دادهٔ سوپابیس اعمال نشده‌اند
           </p>
@@ -427,13 +427,13 @@ export default function PersonalLibrarySection({
       ) : isError ? (
         <div
           role="alert"
-          className="surface-card rounded-xl p-4 flex items-center justify-between gap-3 border-danger/30 text-sm text-danger"
+          className="surface-card rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-danger/30 dark:border-danger/45 text-sm text-danger"
         >
           <span>{extractErrorMessage(error, 'خطا در بارگذاری کتابخانهٔ شخصی.')}</span>
           <button
             type="button"
             onClick={() => refetch()}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline cursor-pointer shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface dark:bg-elevated hover:border-accent text-xs font-semibold text-accent transition-colors cursor-pointer shrink-0 self-start sm:self-auto"
           >
             <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
             <span>تلاش مجدد</span>
@@ -539,13 +539,13 @@ export default function PersonalLibrarySection({
               </div>
               <Link
                 to="/"
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl bg-accent text-accent-fg text-xs font-bold hover:bg-accent-hover transition-colors"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-xl bg-accent text-accent-fg text-xs font-bold hover:bg-accent-hover transition-colors"
               >
                 <span>جست‌وجو در کاتالوگ نمایشنامه‌ها و کتاب‌ها</span>
               </Link>
             </div>
           ) : filteredItems.length === 0 ? (
-            <div className="py-10 text-center space-y-2">
+            <div className="py-10 text-center space-y-3">
               <p className="text-sm text-ink-muted">
                 موردی مطابق این قفسه، دسته‌بندی، برچسب یا عبارت جست‌وجو یافت نشد.
               </p>
@@ -558,7 +558,7 @@ export default function PersonalLibrarySection({
                   setActiveTagId(null);
                   setSearchTerm('');
                 }}
-                className="text-xs font-semibold text-accent hover:underline cursor-pointer"
+                className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-lg border border-border-strong bg-surface dark:bg-elevated hover:border-accent text-xs font-semibold text-accent transition-colors cursor-pointer"
               >
                 نمایش همهٔ آثار کتابخانه
               </button>

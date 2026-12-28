@@ -344,8 +344,10 @@ export default function QuickSearchModal({ onClose }: QuickSearchModalProps) {
                 onMouseDown={(e) => e.preventDefault()}
                 onMouseEnter={() => setActiveIndex(idx)}
                 onClick={() => selectItem(item)}
-                className={`w-full px-4 py-2.5 text-start flex items-center justify-between gap-3 transition-colors duration-100 cursor-pointer ${
-                  active ? 'bg-accent-soft text-ink' : 'text-ink hover:bg-subtle'
+                className={`w-full min-h-[48px] sm:min-h-[44px] px-4 py-2.5 text-start flex items-center justify-between gap-3 transition-colors duration-100 cursor-pointer ${
+                  active
+                    ? 'bg-accent-soft/80 dark:bg-accent-soft/90 text-ink'
+                    : 'text-ink hover:bg-subtle dark:hover:bg-canvas/55'
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
@@ -359,7 +361,7 @@ export default function QuickSearchModal({ onClose }: QuickSearchModalProps) {
                       <bdi>{item.title}</bdi>
                     </p>
                     {item.subtitle && (
-                      <p className="text-xs text-ink-muted truncate">
+                      <p className="text-xs text-ink-muted truncate tabular-nums">
                         <bdi>{item.subtitle}</bdi>
                       </p>
                     )}
@@ -367,7 +369,7 @@ export default function QuickSearchModal({ onClose }: QuickSearchModalProps) {
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   {item.kind === 'play' && item.badge && (
-                    <span className="text-xs text-ink-muted">{item.badge}</span>
+                    <span className="text-xs text-ink-muted tabular-nums">{item.badge}</span>
                   )}
                   <ChevronLeft
                     className={`w-4 h-4 shrink-0 ${active ? 'text-accent' : 'text-ink-muted/60'}`}
@@ -452,7 +454,7 @@ export default function QuickSearchModal({ onClose }: QuickSearchModalProps) {
               'جست‌وجوی نمایشنامه یا نویسنده…',
               'جست‌وجوی سریع…',
             ])}
-            className="flex-1 min-w-0 bg-transparent text-sm text-ink placeholder:text-ink-muted focus:outline-none py-1"
+            className="flex-1 min-w-0 min-h-[40px] bg-transparent text-sm text-ink placeholder:text-ink-muted focus:outline-none py-1.5"
           />
           {query && (
             <button
@@ -463,7 +465,7 @@ export default function QuickSearchModal({ onClose }: QuickSearchModalProps) {
                 inputRef.current?.focus();
               }}
               aria-label="پاک کردن عبارت"
-              className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-subtle transition-colors cursor-pointer shrink-0"
+              className="w-10 h-10 sm:w-8 sm:h-8 inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-subtle transition-colors cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
             </button>
@@ -473,7 +475,7 @@ export default function QuickSearchModal({ onClose }: QuickSearchModalProps) {
             onClick={onClose}
             aria-label="بستن جست‌وجوی سریع"
             title="بستن (Esc)"
-            className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-border text-ink-muted hover:text-ink hover:border-border-strong transition-colors cursor-pointer shrink-0"
+            className="w-10 h-10 sm:w-8 sm:h-8 inline-flex items-center justify-center rounded-lg border border-border bg-surface dark:bg-elevated text-ink-muted hover:text-ink hover:border-border-strong transition-colors cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
           </button>
@@ -501,8 +503,10 @@ export default function QuickSearchModal({ onClose }: QuickSearchModalProps) {
                     onMouseDown={(e) => e.preventDefault()}
                     onMouseEnter={() => setActiveIndex(idx)}
                     onClick={() => selectItem(sc)}
-                    className={`w-full px-4 py-2.5 text-start flex items-center justify-between gap-3 transition-colors duration-100 cursor-pointer ${
-                      active ? 'bg-accent-soft text-ink' : 'text-ink hover:bg-subtle'
+                    className={`w-full min-h-[48px] sm:min-h-[44px] px-4 py-2.5 text-start flex items-center justify-between gap-3 transition-colors duration-100 cursor-pointer ${
+                      active
+                        ? 'bg-accent-soft/80 dark:bg-accent-soft/90 text-ink'
+                        : 'text-ink hover:bg-subtle dark:hover:bg-canvas/55'
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
@@ -537,7 +541,7 @@ export default function QuickSearchModal({ onClose }: QuickSearchModalProps) {
                     <button
                       type="button"
                       onClick={() => refetch()}
-                      className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface text-xs font-semibold text-ink hover:border-accent hover:text-accent transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-lg border border-border-strong bg-surface dark:bg-elevated text-xs font-semibold text-ink hover:border-accent hover:text-accent transition-colors cursor-pointer"
                     >
                       <RotateCcw className="w-3.5 h-3.5 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
                       <span>تلاش مجدد</span>
@@ -563,10 +567,10 @@ export default function QuickSearchModal({ onClose }: QuickSearchModalProps) {
                     onMouseDown={(e) => e.preventDefault()}
                     onMouseEnter={() => setActiveIndex(allResultsIdx)}
                     onClick={() => selectItem(allResultsItem)}
-                    className={`w-full px-4 py-2.5 text-start flex items-center justify-between gap-3 text-xs font-semibold transition-colors duration-100 cursor-pointer ${
+                    className={`w-full min-h-[48px] sm:min-h-[44px] px-4 py-2.5 text-start flex items-center justify-between gap-3 text-xs font-semibold transition-colors duration-100 cursor-pointer ${
                       allResultsIdx === clampedIndex
-                        ? 'bg-accent-soft text-accent'
-                        : 'text-accent hover:bg-subtle'
+                        ? 'bg-accent-soft/80 dark:bg-accent-soft/90 text-accent'
+                        : 'text-accent hover:bg-subtle dark:hover:bg-canvas/55'
                     }`}
                   >
                     <span className="inline-flex items-center gap-2 min-w-0 truncate">
@@ -582,7 +586,7 @@ export default function QuickSearchModal({ onClose }: QuickSearchModalProps) {
         </div>
 
         {/* Subtle Keyboard Footer */}
-        <div className="px-4 py-2 border-t border-border bg-subtle/40 flex items-center justify-between gap-3 text-xs text-ink-muted">
+        <div className="px-4 py-2 border-t border-border bg-subtle/40 dark:bg-canvas/55 flex items-center justify-between gap-3 text-xs text-ink-muted">
           <span>برای جست‌وجو از هر صفحه، کلید «/» را بزنید</span>
           <span className="hidden sm:inline">↑↓ جابه‌جایی · Enter انتخاب · Esc بستن</span>
         </div>

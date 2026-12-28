@@ -10,7 +10,7 @@ import {
 
 export function ModerationSkeleton() {
   return (
-    <main className="surface-card rounded-xl p-5 sm:p-6" dir="rtl">
+    <main className="surface-card rounded-xl p-4 sm:p-6" dir="rtl">
       <div role="status" aria-live="polite" className="space-y-6">
         <div className="space-y-2">
           <div className="h-7 w-40 rounded-lg bg-subtle animate-pulse" />
@@ -96,7 +96,7 @@ export function ModerationHeader({
           type="button"
           onClick={onRefreshAll}
           disabled={isRefreshing}
-          className="min-h-[38px] px-3.5 py-1.5 rounded-lg border border-border-strong bg-surface text-ink text-xs font-semibold hover:border-accent hover:text-accent disabled:opacity-60 inline-flex items-center gap-1.5 transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
+          className="min-h-[44px] sm:min-h-[38px] px-3.5 py-1.5 rounded-lg border border-border-strong bg-surface dark:bg-elevated text-ink text-xs font-semibold hover:border-accent hover:text-accent disabled:opacity-60 inline-flex items-center gap-1.5 transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
         >
           <RefreshCw
             className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`}
@@ -139,10 +139,10 @@ export function ModerationTabNav({
           aria-selected={isSelected}
           onClick={() => onSelectTab(tab.key)}
           onKeyDown={(e) => onTabKeyDown(e, tab.key)}
-          className={`min-h-[40px] px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors duration-150 cursor-pointer ${
+          className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors duration-150 cursor-pointer ${
             isSelected
               ? 'bg-accent text-accent-fg'
-              : 'bg-subtle text-ink-muted hover:text-ink'
+              : 'bg-subtle dark:bg-canvas/70 text-ink-muted hover:text-ink'
           }`}
         >
           <Icon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -171,7 +171,7 @@ export function ModerationTabNav({
         className={`w-full min-h-[40px] px-3 py-2 rounded-lg text-sm font-medium flex items-center justify-between gap-2 text-start transition-colors duration-150 cursor-pointer whitespace-nowrap ${
           isSelected
             ? 'bg-accent-soft text-accent font-semibold'
-            : 'text-ink-muted hover:text-ink hover:bg-subtle'
+            : 'text-ink-muted hover:text-ink hover:bg-subtle dark:hover:bg-elevated'
         }`}
       >
         <span className="inline-flex items-center gap-2 min-w-0 truncate">

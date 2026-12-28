@@ -155,4 +155,34 @@ describe('CompareEditionsModal', () => {
     expect(screen.queryByText('ناشر:')).not.toBeInTheDocument();
     expect(screen.getAllByText('سال چاپ اول:')).toHaveLength(2);
   });
+
+  it('renders current indicator, age groups, and tags cleanly without rounded-full pills', async () => {
+    const editions: ComparisonEditionRow[] = [
+      makeEdition({
+        id: 'ed-1',
+        cast_age_groups: ['adult', 'young_adult'],
+        edition_tags: [
+          { taxonomy: { id: 't-1', label_fa: 'تراژدی' } },
+          { taxonomy: { id: 't-2', label_fa: 'کلاسیک' } },
+        ],
+      }),
+      makeEdition({
+        id: 'ed-2',
+        translator_fa: ['مصطفی رحیمی'],
+      }),
+    ];
+
+    mockFetchWorkEditionsForComparison.mockResolvedValue(editions);
+
+    const { container } = renderModal('ed-1');
+
+    await waitFor(() => {
+      expect(screen.getAllByRole('article')).toHaveLength(2);
+    });
+
+    expect(screen.getByText('انتخاب‌شده')).toBeInTheDocument();
+    expect(screen.getByText('تراژدی · کلاسیک')).toBeInTheDocument();
+    expect(container.querySelector('.rounded-full')).toBeNull();
+  });
 });
+

@@ -90,7 +90,7 @@ export default function LibraryGoalCard({
   };
 
   return (
-    <section className="surface-card rounded-xl p-5 space-y-4 print-avoid-break" aria-labelledby="reading-goal-heading">
+    <section className="surface-card rounded-xl p-4 sm:p-5 space-y-4 print-avoid-break" aria-labelledby="reading-goal-heading">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="reading-goal-heading" className="text-sm sm:text-base font-bold text-ink flex items-center gap-2">
           <Target className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -101,7 +101,7 @@ export default function LibraryGoalCard({
           <button
             type="button"
             onClick={openGoalEditor}
-            className="min-h-[36px] px-3 py-1 rounded-lg border border-border-strong bg-surface hover:bg-subtle text-xs font-semibold text-ink inline-flex items-center gap-1.5 cursor-pointer print:hidden"
+            className="min-h-[44px] sm:min-h-[36px] px-3 py-1 rounded-lg border border-border-strong bg-surface dark:bg-elevated hover:bg-subtle text-xs font-semibold text-ink inline-flex items-center gap-1.5 transition-colors cursor-pointer print:hidden"
           >
             <Pencil className="w-3.5 h-3.5 text-accent" strokeWidth={1.75} aria-hidden="true" />
             <span>{goalProgress ? 'ویرایش هدف' : 'تعیین هدف سالانه'}</span>
@@ -124,7 +124,7 @@ export default function LibraryGoalCard({
                 onChange={(e) => setGoalPlaysInput(e.target.value)}
                 placeholder="مثلاً ۲۴"
                 required
-                className="w-full min-h-[40px] px-3 py-2 text-sm border border-border-strong rounded-lg bg-surface text-ink tabular-nums focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+                className="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 text-sm border border-border-strong rounded-lg bg-surface dark:bg-canvas/65 text-ink tabular-nums focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
               />
             </div>
             <div>
@@ -138,7 +138,7 @@ export default function LibraryGoalCard({
                 value={goalPagesInput}
                 onChange={(e) => setGoalPagesInput(e.target.value)}
                 placeholder="مثلاً ۲۵۰۰"
-                className="w-full min-h-[40px] px-3 py-2 text-sm border border-border-strong rounded-lg bg-surface text-ink tabular-nums focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+                className="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 text-sm border border-border-strong rounded-lg bg-surface dark:bg-canvas/65 text-ink tabular-nums focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
               />
             </div>
           </div>
@@ -148,7 +148,7 @@ export default function LibraryGoalCard({
                 type="button"
                 disabled={savingGoal}
                 onClick={handleDeleteGoal}
-                className="min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold text-danger hover:bg-danger-soft inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                className="min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold text-danger hover:bg-danger-soft inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
               >
                 <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                 <span>حذف هدف</span>
@@ -160,14 +160,14 @@ export default function LibraryGoalCard({
               <button
                 type="button"
                 onClick={() => setEditingGoal(false)}
-                className="min-h-[38px] px-3.5 py-1.5 rounded-lg border border-border text-xs font-semibold text-ink-muted hover:text-ink cursor-pointer"
+                className="min-h-[44px] sm:min-h-[38px] px-3.5 py-1.5 rounded-lg border border-border-strong bg-surface dark:bg-elevated hover:bg-subtle text-xs font-semibold text-ink-muted hover:text-ink transition-colors cursor-pointer"
               >
                 انصراف
               </button>
               <button
                 type="submit"
                 disabled={savingGoal}
-                className="min-h-[38px] px-4 py-1.5 rounded-lg bg-accent text-accent-fg hover:bg-accent-hover text-xs font-bold cursor-pointer disabled:opacity-50"
+                className="min-h-[44px] sm:min-h-[38px] px-4 py-1.5 rounded-lg bg-accent text-accent-fg hover:bg-accent-hover text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
               >
                 {savingGoal ? 'در حال ذخیره...' : 'ذخیرهٔ هدف'}
               </button>
@@ -219,7 +219,7 @@ export default function LibraryGoalCard({
 
           {/* Single-elevation clean progress bar */}
           <div
-            className="h-2.5 w-full rounded-full bg-subtle overflow-hidden"
+            className="h-2.5 w-full rounded-full bg-subtle dark:bg-canvas/70 overflow-hidden"
             role="progressbar"
             aria-valuenow={goalProgress.playsPercent}
             aria-valuemin={0}

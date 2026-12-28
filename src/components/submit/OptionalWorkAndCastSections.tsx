@@ -138,7 +138,7 @@ export default function OptionalWorkAndCastSections({
         <div>
           <p className="text-sm font-semibold text-ink mb-2">تعداد بازیگران</p>
 
-          <label className="flex items-center gap-2 cursor-pointer mb-3">
+          <label className="min-h-[44px] sm:min-h-0 flex items-center gap-2 cursor-pointer mb-3">
             <input
               type="checkbox"
               {...register('cast_unknown', {
@@ -240,7 +240,7 @@ export default function OptionalWorkAndCastSections({
           {castWarning && (
             <p
               role="alert"
-              className="mt-2 text-xs text-warning bg-warning-soft border border-warning/25 rounded-lg p-2 flex items-center gap-1.5"
+              className="mt-2 text-xs text-warning bg-warning-soft border border-warning/25 dark:border-warning/45 rounded-lg p-2.5 flex items-center gap-1.5"
             >
               <AlertTriangle className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
               <span>{castWarning}</span>
@@ -290,10 +290,10 @@ export default function OptionalWorkAndCastSections({
                       disabled={isLocked('cast_age_groups')}
                       onClick={() => toggleAgeGroup(opt.value)}
                       aria-pressed={checked}
-                      className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors inline-flex items-center gap-1.5 ${
+                      className={`min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors inline-flex items-center gap-1.5 ${
                         checked
-                          ? 'bg-accent-soft text-accent border-accent font-semibold'
-                          : 'bg-surface text-ink border-border-strong hover:bg-subtle'
+                          ? 'bg-accent-soft text-accent border-accent dark:border-accent/60 font-semibold'
+                          : 'bg-surface dark:bg-elevated text-ink border-border-strong hover:bg-subtle'
                       } ${isLocked('cast_age_groups') ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
                     >
                       {checked && <Check className="w-3.5 h-3.5 shrink-0" strokeWidth={2.25} aria-hidden="true" />}

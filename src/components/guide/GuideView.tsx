@@ -280,7 +280,7 @@ export default function GuideView() {
           <button
             type="button"
             onClick={() => void refetch()}
-            className="inline-flex items-center justify-center min-h-[38px] px-4 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[38px] px-4 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold transition-colors cursor-pointer"
           >
             تلاش دوباره
           </button>
@@ -320,7 +320,7 @@ export default function GuideView() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Link
             to="/"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted hover:text-accent transition-colors"
+            className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] text-xs font-medium text-ink-muted hover:text-accent transition-colors"
           >
             <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
             <span>بازگشت به صفحهٔ نخست</span>
@@ -349,7 +349,7 @@ export default function GuideView() {
               type="button"
               onClick={narration.toggleAudio}
               aria-pressed={narration.audioEnabled}
-              className={`inline-flex items-center gap-2 min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-2 min-h-[44px] sm:min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
                 narration.audioEnabled
                   ? 'border-accent bg-accent-soft text-accent hover:border-accent-hover'
                   : 'border-accent bg-accent hover:bg-accent-hover text-accent-fg'
@@ -383,7 +383,7 @@ export default function GuideView() {
                   ? 'حالت کاهش حرکت سیستم فعال است؛ می‌توانید گام‌ها را دستی ورق بزنید.'
                   : undefined
               }
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl border border-border-strong bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3.5 py-2 rounded-xl border border-border-strong bg-surface dark:bg-elevated hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {state.isPlaying ? (
                 <>
@@ -401,7 +401,7 @@ export default function GuideView() {
             <button
               type="button"
               onClick={() => setInviteOpen(true)}
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl border border-border bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink-muted transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3.5 py-2 rounded-xl border border-border bg-surface dark:bg-elevated hover:border-accent hover:text-accent text-xs font-semibold text-ink-muted transition-colors cursor-pointer"
             >
               <Share2 className="w-3.5 h-3.5" strokeWidth={1.85} aria-hidden="true" />
               <span>دعوت دوستان</span>
@@ -536,7 +536,7 @@ export default function GuideView() {
                       type="button"
                       aria-pressed={active}
                       onClick={() => narration.setSpeed(spd)}
-                      className={`min-h-[28px] px-2 py-0.5 rounded-md text-xs font-semibold tabular-nums transition-colors cursor-pointer ${
+                      className={`min-h-[36px] sm:min-h-[28px] px-2.5 sm:px-2 py-0.5 rounded-md text-xs font-semibold tabular-nums transition-colors cursor-pointer ${
                         active
                           ? 'bg-accent text-accent-fg'
                           : 'text-ink-muted hover:text-ink'
@@ -553,7 +553,7 @@ export default function GuideView() {
                 type="button"
                 onClick={narration.toggleCaptions}
                 aria-pressed={narration.showCaptions}
-                className={`inline-flex items-center gap-1 min-h-[32px] px-2 py-1 rounded-md border text-xs font-medium transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1 min-h-[40px] sm:min-h-[32px] px-2.5 sm:px-2 py-1 rounded-md border text-xs font-medium transition-colors cursor-pointer ${
                   narration.showCaptions
                     ? 'border-accent/50 bg-accent-soft/75 dark:bg-accent-soft text-accent'
                     : 'border-border bg-surface dark:bg-canvas/60 text-ink-muted hover:text-ink'
@@ -567,7 +567,7 @@ export default function GuideView() {
               <button
                 type="button"
                 onClick={handleReplayCurrentStep}
-                className="inline-flex items-center gap-1 min-h-[32px] px-2 py-1 rounded-md hover:bg-subtle dark:hover:bg-canvas/60 hover:text-ink transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 min-h-[40px] sm:min-h-[32px] px-2.5 sm:px-2 py-1 rounded-md hover:bg-subtle dark:hover:bg-canvas/60 hover:text-ink transition-colors cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.8} aria-hidden="true" />
                 <span>تکرار گام</span>
@@ -693,7 +693,7 @@ export default function GuideView() {
                 type="button"
                 disabled={isAtVeryStart}
                 onClick={() => dispatch({ type: 'PREV_STEP' })}
-                className="inline-flex items-center gap-1 min-h-[40px] px-3 py-2 rounded-xl border border-border bg-surface hover:border-border-strong text-xs font-semibold text-ink transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[40px] px-3.5 sm:px-3 py-2 rounded-xl border border-border bg-surface dark:bg-elevated hover:border-border-strong text-xs font-semibold text-ink transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <ChevronRight className="w-4 h-4" strokeWidth={1.9} aria-hidden="true" />
                 <span>گام قبلی</span>
@@ -702,7 +702,7 @@ export default function GuideView() {
               <button
                 type="button"
                 onClick={() => dispatch({ type: 'NEXT_STEP' })}
-                className="inline-flex items-center gap-1 min-h-[40px] px-3.5 py-2 rounded-xl bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[40px] px-4 sm:px-3.5 py-2 rounded-xl bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold transition-colors cursor-pointer"
               >
                 <span>{isAtVeryEnd ? 'پایان راهنما' : 'گام بعدی'}</span>
                 <ChevronLeft className="w-4 h-4" strokeWidth={1.9} aria-hidden="true" />
@@ -710,7 +710,7 @@ export default function GuideView() {
             </div>
 
             {state.isCompleted && (
-              <div className="guide-item-enter p-3 rounded-xl border border-success/40 bg-success-soft/70 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="guide-item-enter p-3 rounded-xl border border-success/40 dark:border-success/55 bg-success-soft/70 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="font-semibold text-success">
                   همهٔ پنج فصل راهنما مرور شد.
                 </span>
@@ -718,14 +718,14 @@ export default function GuideView() {
                   <button
                     type="button"
                     onClick={() => setInviteOpen(true)}
-                    className="text-accent font-semibold underline underline-offset-4 hover:text-accent-hover cursor-pointer"
+                    className="inline-flex items-center min-h-[44px] sm:min-h-[32px] text-accent font-semibold underline underline-offset-4 hover:text-accent-hover cursor-pointer"
                   >
                     معرفی به دوستان
                   </button>
                   <button
                     type="button"
                     onClick={() => dispatch({ type: 'REPLAY_ALL' })}
-                    className="text-ink font-semibold underline underline-offset-4 hover:text-accent cursor-pointer"
+                    className="inline-flex items-center min-h-[44px] sm:min-h-[32px] text-ink font-semibold underline underline-offset-4 hover:text-accent cursor-pointer"
                   >
                     مرور دوباره
                   </button>
@@ -737,7 +737,7 @@ export default function GuideView() {
             <div className="pt-2 border-t border-border/80 flex flex-wrap items-center gap-2">
               <Link
                 to={activeChapter.ctaTo}
-                className="flex-1 inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 rounded-xl border border-border-strong bg-surface hover:border-accent hover:text-accent text-xs sm:text-sm font-semibold text-ink transition-colors whitespace-nowrap"
+                className="flex-1 inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[42px] px-4 py-2 rounded-xl border border-border-strong bg-surface dark:bg-elevated hover:border-accent hover:text-accent text-xs sm:text-sm font-semibold text-ink transition-colors whitespace-nowrap"
               >
                 <span>{activeChapter.ctaLabel}</span>
                 <ArrowLeft className="w-4 h-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
@@ -746,7 +746,7 @@ export default function GuideView() {
               {activeChapter.secondaryCtaTo && activeChapter.secondaryCtaLabel && (
                 <Link
                   to={activeChapter.secondaryCtaTo}
-                  className="inline-flex items-center justify-center min-h-[42px] px-3.5 py-2 rounded-xl border border-border bg-subtle/60 hover:border-border-strong text-xs font-medium text-ink-muted hover:text-ink transition-colors whitespace-nowrap"
+                  className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[42px] px-3.5 py-2 rounded-xl border border-border bg-subtle/60 dark:bg-canvas/60 hover:border-border-strong text-xs font-medium text-ink-muted hover:text-ink transition-colors whitespace-nowrap"
                 >
                   {activeChapter.secondaryCtaLabel}
                 </Link>

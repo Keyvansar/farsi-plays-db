@@ -115,10 +115,10 @@ export default function FirstPrintSqlComposerPanel({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onChangeRules({ ...preset.rules })}
-                className={`text-start px-3 py-2 rounded-lg border text-xs transition-colors cursor-pointer ${
+                className={`min-h-[44px] text-start px-3 py-2 rounded-lg border text-xs transition-colors cursor-pointer ${
                   active
-                    ? 'bg-accent-soft border-accent/40 text-ink font-semibold'
-                    : 'bg-canvas border-border text-ink-muted hover:text-ink hover:border-border-strong'
+                    ? 'bg-accent-soft border-accent/40 dark:border-accent/50 text-ink font-semibold'
+                    : 'bg-canvas dark:bg-canvas/60 border-border text-ink-muted hover:text-ink hover:border-border-strong'
                 }`}
               >
                 <span className="block">{preset.label}</span>
@@ -135,7 +135,7 @@ export default function FirstPrintSqlComposerPanel({
         <legend className="text-xs font-medium text-ink-muted mb-1">
           انواع تغییرات مجاز در SQL
         </legend>
-        <label className="min-h-[36px] flex items-center gap-2.5 cursor-pointer text-ink">
+        <label className="min-h-[44px] sm:min-h-[36px] flex items-center gap-2.5 cursor-pointer text-ink">
           <input
             type="checkbox"
             checked={rules.includeFillMissing}
@@ -144,7 +144,7 @@ export default function FirstPrintSqlComposerPanel({
           />
           <span>تکمیل سال‌های خالی</span>
         </label>
-        <label className="min-h-[36px] flex items-center gap-2.5 cursor-pointer text-ink">
+        <label className="min-h-[44px] sm:min-h-[36px] flex items-center gap-2.5 cursor-pointer text-ink">
           <input
             type="checkbox"
             checked={rules.includeEarlierFirstPrint}
@@ -155,7 +155,7 @@ export default function FirstPrintSqlComposerPanel({
           />
           <span>جایگزینی با سال چاپ اول زودتر</span>
         </label>
-        <label className="min-h-[36px] flex items-center gap-2.5 cursor-pointer text-ink">
+        <label className="min-h-[44px] sm:min-h-[36px] flex items-center gap-2.5 cursor-pointer text-ink">
           <input
             type="checkbox"
             checked={rules.includeLaterOrManual}
@@ -176,7 +176,7 @@ export default function FirstPrintSqlComposerPanel({
             onChange={(e) =>
               onChangeRules((r) => ({ ...r, minConfidence: e.target.value as MinConfidenceRule }))
             }
-            className="w-full min-h-[38px] px-2.5 rounded-lg border border-border-strong bg-surface text-ink text-xs focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+            className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded-lg border border-border-strong bg-surface dark:bg-canvas/65 text-ink text-xs focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           >
             <option value="any">همهٔ سطوح اطمینان</option>
             <option value="title_publisher">حداقل عنوان + ناشر</option>
@@ -194,7 +194,7 @@ export default function FirstPrintSqlComposerPanel({
                 maxYearJump: Number(e.target.value) as MaxYearJumpRule,
               }))
             }
-            className="w-full min-h-[38px] px-2.5 rounded-lg border border-border-strong bg-surface text-ink text-xs focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+            className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded-lg border border-border-strong bg-surface dark:bg-canvas/65 text-ink text-xs focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           >
             <option value={0}>بدون محدودیت</option>
             <option value={10}>حداکثر ۱۰ سال</option>
@@ -212,7 +212,7 @@ export default function FirstPrintSqlComposerPanel({
             onChange={(e) =>
               onChangeRules((r) => ({ ...r, targetScope: e.target.value as TargetScope }))
             }
-            className="w-full min-h-[38px] px-2.5 rounded-lg border border-border-strong bg-surface text-ink text-xs focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+            className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded-lg border border-border-strong bg-surface dark:bg-canvas/65 text-ink text-xs focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           >
             <option value="both">هر دو جدول (farsi_editions و books)</option>
             <option value="editions_only">فقط نسخه‌های نمایشنامه (farsi_editions)</option>
@@ -230,7 +230,7 @@ export default function FirstPrintSqlComposerPanel({
                 transactionMode: e.target.value as TransactionMode,
               }))
             }
-            className="w-full min-h-[38px] px-2.5 rounded-lg border border-border-strong bg-surface text-ink text-xs focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+            className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded-lg border border-border-strong bg-surface dark:bg-canvas/65 text-ink text-xs focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           >
             <option value="commit">اعمال واقعی (COMMIT)</option>
             <option value="rollback">اجرای آزمایشی بدون ذخیره (ROLLBACK)</option>
@@ -238,7 +238,7 @@ export default function FirstPrintSqlComposerPanel({
         </label>
 
         <div className="space-y-0.5 pt-1">
-          <label className="min-h-[36px] flex items-center gap-2.5 cursor-pointer text-ink">
+          <label className="min-h-[44px] sm:min-h-[36px] flex items-center gap-2.5 cursor-pointer text-ink">
             <input
               type="checkbox"
               checked={rules.skipSuspiciousIsbn}
@@ -249,7 +249,7 @@ export default function FirstPrintSqlComposerPanel({
             />
             <span>حذف رکوردهای دارای شابک غیرمعمول</span>
           </label>
-          <label className="min-h-[36px] flex items-center gap-2.5 cursor-pointer text-ink">
+          <label className="min-h-[44px] sm:min-h-[36px] flex items-center gap-2.5 cursor-pointer text-ink">
             <input
               type="checkbox"
               checked={rules.skipFetchErrors}
@@ -260,7 +260,7 @@ export default function FirstPrintSqlComposerPanel({
             />
             <span>حذف رکوردهای دارای خطای دریافت</span>
           </label>
-          <label className="min-h-[36px] flex items-center gap-2.5 cursor-pointer text-ink">
+          <label className="min-h-[44px] sm:min-h-[36px] flex items-center gap-2.5 cursor-pointer text-ink">
             <input
               type="checkbox"
               checked={rules.includeComments}
@@ -278,7 +278,7 @@ export default function FirstPrintSqlComposerPanel({
         <p className="text-xs font-medium text-ink-muted">پیش‌نمایش لحظه‌ای دستورهای SQL</p>
         <pre
           dir="ltr"
-          className="rounded-lg border border-border bg-canvas p-2.5 text-xs font-mono text-ink overflow-x-auto whitespace-pre leading-relaxed max-h-40"
+          className="rounded-lg border border-border bg-canvas dark:bg-canvas/75 p-2.5 text-xs font-mono text-ink overflow-x-auto whitespace-pre leading-relaxed max-h-40"
         >
           {sqlSnippetLines}
         </pre>
@@ -288,7 +288,7 @@ export default function FirstPrintSqlComposerPanel({
         <button
           type="button"
           onClick={onOpenFullSqlModal}
-          className="min-h-[40px] px-3 rounded-lg border border-border bg-surface text-xs font-semibold text-ink hover:bg-subtle inline-flex items-center justify-center gap-1.5 cursor-pointer"
+          className="min-h-[44px] sm:min-h-[40px] px-3 rounded-lg border border-border-strong bg-surface dark:bg-elevated text-xs font-semibold text-ink hover:bg-subtle inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
         >
           <Eye className="w-3.5 h-3.5" aria-hidden="true" />
           <span>SQL کامل</span>
@@ -298,7 +298,7 @@ export default function FirstPrintSqlComposerPanel({
           disabled={!hasSqlUpdates}
           title={!hasSqlUpdates ? 'هیچ تغییری برای کپی در SQL وجود ندارد' : undefined}
           onClick={onCopySql}
-          className="min-h-[40px] px-3 rounded-lg border border-border bg-surface text-xs font-semibold text-ink hover:bg-subtle inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+          className="min-h-[44px] sm:min-h-[40px] px-3 rounded-lg border border-border-strong bg-surface dark:bg-elevated text-xs font-semibold text-ink hover:bg-subtle inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
         >
           <Copy className="w-3.5 h-3.5" aria-hidden="true" />
           <span>کپی SQL</span>
@@ -306,7 +306,7 @@ export default function FirstPrintSqlComposerPanel({
         <button
           type="button"
           onClick={onDownloadJson}
-          className="min-h-[40px] px-3 rounded-lg border border-border bg-surface text-xs font-semibold text-ink hover:bg-subtle inline-flex items-center justify-center gap-1.5 cursor-pointer col-span-2"
+          className="min-h-[44px] sm:min-h-[40px] px-3 rounded-lg border border-border-strong bg-surface dark:bg-elevated text-xs font-semibold text-ink hover:bg-subtle inline-flex items-center justify-center gap-1.5 cursor-pointer col-span-2 transition-colors"
         >
           <Download className="w-3.5 h-3.5" aria-hidden="true" />
           <span>دانلود JSON بازبینی‌شده</span>
@@ -316,7 +316,7 @@ export default function FirstPrintSqlComposerPanel({
           disabled={!hasSqlUpdates}
           title={!hasSqlUpdates ? 'هیچ تغییری برای تولید فایل SQL وجود ندارد' : undefined}
           onClick={onDownloadSql}
-          className="min-h-[42px] px-4 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer col-span-2 disabled:opacity-45 disabled:cursor-not-allowed"
+          className="min-h-[44px] sm:min-h-[42px] px-4 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer col-span-2 disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
         >
           <Download className="w-3.5 h-3.5" aria-hidden="true" />
           <span>دانلود فایل SQL نهایی</span>
@@ -325,7 +325,7 @@ export default function FirstPrintSqlComposerPanel({
           <button
             type="button"
             onClick={() => onMarkExportedDone(sqlOutput.exportedEditionIds)}
-            className="min-h-[38px] px-3 rounded-lg border border-accent/30 bg-accent-soft/40 hover:bg-accent-soft text-accent text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer col-span-2 transition-colors"
+            className="min-h-[44px] sm:min-h-[38px] px-3 rounded-lg border border-accent/30 dark:border-accent/45 bg-accent-soft/40 hover:bg-accent-soft text-accent text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer col-span-2 transition-colors tabular-nums"
           >
             <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
             <span>
@@ -371,7 +371,7 @@ export function FirstPrintSqlPreviewModal({
               <button
                 type="button"
                 onClick={() => onMarkExportedDoneAndClose(sqlOutput.exportedEditionIds)}
-                className="min-h-[40px] px-3.5 rounded-lg border border-accent/35 bg-accent-soft/50 hover:bg-accent-soft text-accent text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[44px] sm:min-h-[40px] px-3.5 rounded-lg border border-accent/35 dark:border-accent/45 bg-accent-soft/50 hover:bg-accent-soft text-accent text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>انتقال این موارد به انجام‌شده</span>
@@ -383,7 +383,7 @@ export function FirstPrintSqlPreviewModal({
               type="button"
               disabled={!hasSqlUpdates}
               onClick={onCopySql}
-              className="min-h-[40px] px-4 rounded-lg border border-border bg-surface text-xs font-semibold text-ink hover:bg-subtle inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+              className="min-h-[44px] sm:min-h-[40px] px-4 rounded-lg border border-border-strong bg-surface dark:bg-elevated text-xs font-semibold text-ink hover:bg-subtle inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
             >
               <Copy className="w-3.5 h-3.5" aria-hidden="true" />
               <span>کپی SQL</span>
@@ -392,7 +392,7 @@ export function FirstPrintSqlPreviewModal({
               type="button"
               disabled={!hasSqlUpdates}
               onClick={onDownloadSql}
-              className="min-h-[40px] px-4 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+              className="min-h-[44px] sm:min-h-[40px] px-4 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" />
               <span>دانلود فایل SQL</span>
@@ -401,11 +401,11 @@ export function FirstPrintSqlPreviewModal({
         </div>
       }
     >
-      <div className="p-5 space-y-3">
+      <div className="p-4 sm:p-5 space-y-3">
         {exportPromptBanner}
         <pre
           dir="ltr"
-          className="rounded-xl border border-border bg-canvas p-4 text-xs font-mono text-ink overflow-x-auto max-h-[60vh] whitespace-pre leading-relaxed"
+          className="rounded-xl border border-border bg-canvas dark:bg-canvas/75 p-4 text-xs font-mono text-ink overflow-x-auto max-h-[60vh] whitespace-pre leading-relaxed"
         >
           {sqlOutput.sql}
         </pre>

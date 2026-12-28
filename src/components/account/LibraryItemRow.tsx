@@ -244,7 +244,7 @@ export default function LibraryItemRow({
                 onQuickBookStatusChange(item.entry, nextVal);
               }
             }}
-            className="min-h-[36px] px-2.5 py-1 text-xs font-medium border border-border-strong rounded-lg bg-surface text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+            className="min-h-[44px] sm:min-h-[36px] px-2.5 py-1 text-xs font-medium border border-border-strong rounded-lg bg-surface dark:bg-canvas/65 text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           >
             <option value="">بدون وضعیت</option>
             {READING_STATUS_OPTIONS.map((opt) => (
@@ -261,10 +261,10 @@ export default function LibraryItemRow({
               isPlay ? onTogglePlayOwned(item.entry) : onToggleBookOwned(item.entry)
             }
             aria-pressed={item.entry.is_owned}
-            className={`min-h-[36px] px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
+            className={`min-h-[44px] sm:min-h-[36px] px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
               item.entry.is_owned
-                ? 'bg-success-soft text-success border-success/30'
-                : 'bg-surface text-ink-muted border-border-strong hover:text-ink'
+                ? 'bg-success-soft text-success border-success/30 dark:border-success/45'
+                : 'bg-surface dark:bg-elevated text-ink-muted border-border-strong hover:text-ink'
             }`}
           >
             {item.entry.is_owned ? 'دارم ✓' : 'دارم'}
@@ -273,7 +273,7 @@ export default function LibraryItemRow({
           <button
             type="button"
             onClick={() => (isPlay ? onEditPlay(item.entry) : onEditBook(item.entry))}
-            className="min-h-[36px] px-2.5 py-1 rounded-lg border border-border-strong bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink inline-flex items-center gap-1 cursor-pointer"
+            className="min-h-[44px] sm:min-h-[36px] px-2.5 py-1 rounded-lg border border-border-strong bg-surface dark:bg-elevated hover:border-accent hover:text-accent text-xs font-semibold text-ink inline-flex items-center gap-1 transition-colors cursor-pointer"
           >
             <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
             <span>{isPlay ? 'برچسب، تاریخ و امانت' : 'دسته‌بندی، برچسب و تاریخ'}</span>
@@ -281,7 +281,7 @@ export default function LibraryItemRow({
 
           <Link
             to={detailHref}
-            className="min-h-[36px] px-2.5 py-1 rounded-lg bg-subtle hover:bg-accent-soft text-xs font-semibold text-ink hover:text-accent inline-flex items-center gap-1 transition-colors"
+            className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] px-2.5 py-1 rounded-lg bg-subtle dark:bg-canvas/60 hover:bg-accent-soft text-xs font-semibold text-ink hover:text-accent inline-flex items-center justify-center gap-1 transition-colors"
             aria-label={`مشاهدهٔ صفحهٔ ${item.entry.title_fa}`}
           >
             <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -290,7 +290,7 @@ export default function LibraryItemRow({
       </div>
 
       {item.entry.personal_note && (
-        <div className="flex items-start gap-2 p-2.5 rounded-lg bg-subtle/60 border border-border text-xs text-ink">
+        <div className="flex items-start gap-2 p-2.5 rounded-lg bg-subtle/60 dark:bg-canvas/55 border border-border text-xs text-ink">
           <StickyNote className="w-3.5 h-3.5 text-accent shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
           <p className="leading-relaxed whitespace-pre-wrap min-w-0 [overflow-wrap:anywhere]">
             <bdi>{item.entry.personal_note}</bdi>

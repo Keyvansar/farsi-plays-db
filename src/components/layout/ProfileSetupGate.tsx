@@ -68,11 +68,11 @@ export default function ProfileSetupGate({ onSignOut }: ProfileSetupGateProps) {
       maxWidth="max-w-md"
       hideClose
     >
-      <div className="p-6">
+      <div className="p-4 sm:p-6">
         {profileSetupError && (
           <div
             role="alert"
-            className="p-3 mb-4 bg-danger-soft text-danger rounded-lg text-sm border border-border"
+            className="p-3 mb-4 bg-danger-soft text-danger rounded-lg text-sm border border-danger/25 dark:border-danger/45"
           >
             {profileSetupError}
           </div>
@@ -89,7 +89,7 @@ export default function ProfileSetupGate({ onSignOut }: ProfileSetupGateProps) {
               required
               value={setupName}
               onChange={(e) => setSetupName(e.target.value)}
-              className="w-full px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors"
+              className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface dark:bg-canvas/65 text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors"
               placeholder="مثال: بهرام بیضایی"
             />
           </div>
@@ -106,7 +106,7 @@ export default function ProfileSetupGate({ onSignOut }: ProfileSetupGateProps) {
               minLength={8}
               value={setupPassword}
               onChange={(e) => setSetupPassword(e.target.value)}
-              className="w-full px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors"
+              className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface dark:bg-canvas/65 text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors"
               placeholder="حداقل ۸ کاراکتر"
               dir="ltr"
             />
@@ -124,7 +124,7 @@ export default function ProfileSetupGate({ onSignOut }: ProfileSetupGateProps) {
               minLength={8}
               value={setupPasswordConfirm}
               onChange={(e) => setSetupPasswordConfirm(e.target.value)}
-              className="w-full px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors"
+              className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface dark:bg-canvas/65 text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors"
               placeholder="تکرار رمز عبور"
               dir="ltr"
             />
@@ -143,7 +143,7 @@ export default function ProfileSetupGate({ onSignOut }: ProfileSetupGateProps) {
             type="button"
             onClick={() => void onSignOut()}
             disabled={isUpdatingProfile}
-            className="w-full min-h-[40px] py-2 text-xs font-medium text-ink-muted hover:text-danger transition-colors cursor-pointer disabled:opacity-60"
+            className="w-full min-h-[44px] sm:min-h-[40px] py-2 text-xs font-medium text-ink-muted hover:text-danger transition-colors cursor-pointer disabled:opacity-60"
           >
             خروج از این حساب کاربری
           </button>

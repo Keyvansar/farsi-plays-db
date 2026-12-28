@@ -63,7 +63,7 @@ interface CollectionSubmitFormProps {
 }
 
 const inputCls =
-  'w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface text-ink focus:border-accent focus:ring-2 focus:ring-accent/20 placeholder:text-ink-muted transition-colors text-sm';
+  'w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface dark:bg-canvas/65 text-ink focus:border-accent focus:ring-2 focus:ring-accent/20 placeholder:text-ink-muted transition-colors text-sm';
 
 export default function CollectionSubmitForm({ user, canModerate }: CollectionSubmitFormProps) {
   const queryClient = useQueryClient();
@@ -316,7 +316,7 @@ export default function CollectionSubmitForm({ user, canModerate }: CollectionSu
       <FormErrorSummary items={validationErrors} focusTrigger={errorFocusTrigger} />
 
       {draftRestored && (
-        <div className="p-3 rounded-xl border border-accent/25 bg-accent-soft/50 text-xs text-ink flex items-center justify-between gap-3 flex-wrap">
+        <div className="p-3 rounded-xl border border-accent/25 dark:border-accent/45 bg-accent-soft/50 text-xs text-ink flex items-center justify-between gap-3 flex-wrap">
           <span>پیش‌نویس ذخیره‌شدهٔ کتاب مجموعه بازیابی شد.</span>
           <button
             type="button"
@@ -324,7 +324,7 @@ export default function CollectionSubmitForm({ user, canModerate }: CollectionSu
               clearCollectionForm();
               toast.info('پیش‌نویس پاک شد.');
             }}
-            className="inline-flex items-center gap-1 text-accent font-semibold hover:underline cursor-pointer"
+            className="min-h-[44px] sm:min-h-[32px] inline-flex items-center gap-1 text-accent font-semibold hover:underline cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
             <span>پاک کردن پیش‌نویس</span>
@@ -332,7 +332,7 @@ export default function CollectionSubmitForm({ user, canModerate }: CollectionSu
         </div>
       )}
 
-      <div className="p-4 rounded-xl bg-accent-soft/40 border border-accent/20 flex items-start gap-3">
+      <div className="p-4 rounded-xl bg-accent-soft/40 border border-accent/20 dark:border-accent/35 flex items-start gap-3">
         <Library className="w-5 h-5 text-accent shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
         <div className="text-xs sm:text-sm text-ink space-y-1">
           <p className="font-bold text-accent">ثبت کتاب مجموعه و ساخت خودکار کارت‌های نمایشنامه</p>
@@ -343,7 +343,7 @@ export default function CollectionSubmitForm({ user, canModerate }: CollectionSu
       </div>
 
       {/* Section 1: Book shared metadata */}
-      <div className="space-y-4 p-4 sm:p-5 rounded-xl bg-subtle/40 border border-border">
+      <div className="space-y-4 p-4 sm:p-5 rounded-xl bg-subtle/40 dark:bg-canvas/55 border border-border">
         <h3 className="text-sm font-bold text-accent">۱. مشخصات مشترک کتاب مجموعه</h3>
 
         <div>
@@ -369,13 +369,13 @@ export default function CollectionSubmitForm({ user, canModerate }: CollectionSu
         </div>
 
         {dup.duplicateMatches.length > 0 && (
-          <div className="p-3.5 rounded-xl border border-warning/35 bg-warning-soft/60 space-y-2">
+          <div className="p-3.5 rounded-xl border border-warning/35 dark:border-warning/50 bg-warning-soft/60 space-y-2">
             <p className="text-xs font-bold text-warning">
               آثار مشابهی با این عنوان در پایگاه داده ثبت شده است:
             </p>
             <ul className="space-y-1.5">
               {dup.duplicateMatches.slice(0, 4).map((m) => (
-                <li key={m.id} className="flex items-center justify-between gap-2 text-xs bg-surface/80 px-3 py-2 rounded-lg border border-border">
+                <li key={m.id} className="flex items-center justify-between gap-2 text-xs bg-surface/80 dark:bg-elevated px-3 py-2 rounded-lg border border-border">
                   <span className="min-w-0 truncate text-ink">
                     <strong><bdi>{m.title_fa}</bdi></strong>
                     {m.publisher ? (
@@ -386,7 +386,7 @@ export default function CollectionSubmitForm({ user, canModerate }: CollectionSu
                     to={m.book_id ? `/book/${m.book_id}` : `/play/${m.id}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-accent font-semibold hover:underline shrink-0"
+                    className="min-h-[44px] sm:min-h-0 inline-flex items-center gap-1 text-accent font-semibold hover:underline shrink-0"
                   >
                     <span>مشاهده</span>
                     <ExternalLink className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />
@@ -533,13 +533,13 @@ export default function CollectionSubmitForm({ user, canModerate }: CollectionSu
       </div>
 
       {/* Section 2: Optional default author/translator */}
-      <div className="space-y-3 p-4 rounded-xl bg-subtle/40 border border-border">
+      <div className="space-y-3 p-4 rounded-xl bg-subtle/40 dark:bg-canvas/55 border border-border">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-bold text-accent">۲. نویسنده و مترجم پیش‌فرض (اختیاری — برای پرکردن سریع)</h3>
           <button
             type="button"
             onClick={applyDefaultsToPlays}
-            className="text-xs font-semibold text-accent hover:underline cursor-pointer"
+            className="min-h-[44px] sm:min-h-[32px] inline-flex items-center text-xs font-semibold text-accent hover:underline cursor-pointer"
           >
             اعمال روی ردیف‌های خالی
           </button>
@@ -611,7 +611,7 @@ export default function CollectionSubmitForm({ user, canModerate }: CollectionSu
 
       {/* Guest Attribution */}
       {!user && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-warning-soft border border-warning/25 rounded-xl">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-warning-soft border border-warning/25 dark:border-warning/45 rounded-xl">
           <div>
             <label htmlFor="col-guest-name" className="block text-sm font-semibold text-ink mb-1.5">
               نام شما (اختیاری)
@@ -646,14 +646,14 @@ export default function CollectionSubmitForm({ user, canModerate }: CollectionSu
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+      <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 pt-4 border-t border-border">
         <button
           type="button"
           onClick={() => {
             clearCollectionForm();
             toast.info('فرم پاک شد.');
           }}
-          className="min-h-[44px] px-4 py-2.5 bg-surface hover:bg-subtle border border-border-strong text-ink-muted hover:text-ink rounded-xl text-sm font-semibold transition-colors cursor-pointer"
+          className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 bg-surface dark:bg-elevated hover:bg-subtle border border-border-strong text-ink-muted hover:text-ink rounded-xl text-sm font-semibold transition-colors cursor-pointer"
         >
           پاک کردن فرم
         </button>
@@ -661,9 +661,9 @@ export default function CollectionSubmitForm({ user, canModerate }: CollectionSu
         <button
           type="submit"
           disabled={submitting}
-          className="flex-1 sm:flex-initial min-h-[48px] inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-accent text-accent-fg font-bold text-sm hover:bg-accent-hover disabled:opacity-50 transition-colors cursor-pointer shadow-sm"
+          className="w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-accent text-accent-fg font-bold text-sm hover:bg-accent-hover disabled:opacity-50 transition-colors cursor-pointer shadow-sm"
         >
-          <Send className="w-4 h-4 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
+          <Send className="w-4 h-4 icon-mirror shrink-0" strokeWidth={1.75} aria-hidden="true" />
           <span>
             {submitting
               ? 'در حال ثبت...'

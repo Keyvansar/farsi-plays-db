@@ -109,10 +109,10 @@ export default function LibraryTaxonomyFilters({
           <button
             type="button"
             onClick={() => onSelectListId(null)}
-            className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+            className={`min-h-[44px] sm:min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
               activeListId === null
                 ? 'bg-accent text-accent-fg'
-                : 'bg-subtle text-ink-muted hover:text-ink'
+                : 'bg-subtle dark:bg-elevated text-ink-muted hover:text-ink'
             }`}
           >
             همهٔ فهرست‌ها
@@ -125,10 +125,10 @@ export default function LibraryTaxonomyFilters({
                   type="button"
                   title={list.name}
                   onClick={() => onSelectListId(active ? null : list.id)}
-                  className={`min-h-[34px] max-w-full sm:max-w-[240px] min-w-0 px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1 tabular-nums ${
+                  className={`min-h-[44px] sm:min-h-[34px] max-w-full sm:max-w-[240px] min-w-0 px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1 tabular-nums ${
                     active
                       ? 'bg-accent text-accent-fg'
-                      : 'bg-subtle text-ink hover:bg-accent-soft hover:text-accent'
+                      : 'bg-subtle dark:bg-elevated text-ink hover:bg-accent-soft hover:text-accent'
                   }`}
                 >
                   <span className="truncate">
@@ -146,7 +146,7 @@ export default function LibraryTaxonomyFilters({
                       }}
                       title="تغییر نام دسته‌بندی"
                       aria-label={`تغییر نام فهرست ${list.name}`}
-                      className="p-1.5 text-ink-muted hover:text-accent cursor-pointer shrink-0"
+                      className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] sm:min-w-[32px] sm:min-h-[32px] rounded-lg text-ink-muted hover:text-accent hover:bg-subtle transition-colors cursor-pointer shrink-0"
                     >
                       <Pencil className="w-3.5 h-3.5" />
                     </button>
@@ -155,7 +155,7 @@ export default function LibraryTaxonomyFilters({
                       onClick={() => void handleDeleteList(list)}
                       title="حذف دسته‌بندی"
                       aria-label={`حذف فهرست ${list.name}`}
-                      className="p-1.5 text-ink-muted hover:text-danger cursor-pointer shrink-0"
+                      className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] sm:min-w-[32px] sm:min-h-[32px] rounded-lg text-ink-muted hover:text-danger hover:bg-danger-soft/60 transition-colors cursor-pointer shrink-0"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -170,7 +170,7 @@ export default function LibraryTaxonomyFilters({
       {editingList && (
         <form
           onSubmit={(e) => void handleRenameList(e)}
-          className="p-3 rounded-xl bg-subtle/60 border border-border flex flex-wrap items-center gap-2"
+          className="p-3 rounded-xl bg-subtle/60 dark:bg-canvas/55 border border-border flex flex-wrap items-center gap-2"
         >
           <span className="text-xs font-semibold text-ink-muted">تغییر نام دسته‌بندی:</span>
           <input
@@ -178,19 +178,19 @@ export default function LibraryTaxonomyFilters({
             value={editListName}
             onChange={(e) => setEditListName(e.target.value)}
             maxLength={100}
-            className="flex-1 min-w-[160px] min-h-[36px] px-3 py-1 text-xs border border-border-strong rounded-lg bg-surface text-ink"
+            className="flex-1 min-w-[160px] min-h-[44px] sm:min-h-[36px] px-3 py-1 text-xs border border-border-strong rounded-lg bg-surface dark:bg-canvas/70 text-ink"
           />
           <button
             type="submit"
             disabled={savingList || !editListName.trim()}
-            className="min-h-[36px] px-3 py-1 rounded-lg bg-accent text-accent-fg text-xs font-bold cursor-pointer disabled:opacity-50"
+            className="min-h-[44px] sm:min-h-[36px] px-3 py-1 rounded-lg bg-accent text-accent-fg text-xs font-bold cursor-pointer disabled:opacity-50"
           >
             ذخیره
           </button>
           <button
             type="button"
             onClick={() => setEditingList(null)}
-            className="min-h-[36px] px-3 py-1 rounded-lg text-xs text-ink-muted hover:text-ink cursor-pointer"
+            className="min-h-[44px] sm:min-h-[36px] px-3 py-1 rounded-lg text-xs text-ink-muted hover:text-ink cursor-pointer"
           >
             انصراف
           </button>
@@ -206,10 +206,10 @@ export default function LibraryTaxonomyFilters({
           <button
             type="button"
             onClick={() => onSelectTagId(null)}
-            className={`min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+            className={`min-h-[44px] sm:min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
               activeTagId === null
                 ? 'bg-accent text-accent-fg'
-                : 'bg-subtle text-ink-muted hover:text-ink'
+                : 'bg-subtle dark:bg-elevated text-ink-muted hover:text-ink'
             }`}
           >
             همهٔ برچسب‌ها
@@ -223,10 +223,10 @@ export default function LibraryTaxonomyFilters({
                   type="button"
                   title={`#${tag.name}`}
                   onClick={() => onSelectTagId(active ? null : tag.id)}
-                  className={`min-h-[32px] max-w-full sm:max-w-[240px] min-w-0 px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 tabular-nums ${
+                  className={`min-h-[44px] sm:min-h-[32px] max-w-full sm:max-w-[240px] min-w-0 px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 tabular-nums ${
                     active
                       ? colorMeta.activeClass
-                      : 'bg-surface border-border text-ink hover:border-border-strong'
+                      : 'bg-surface dark:bg-elevated border-border text-ink hover:border-border-strong'
                   }`}
                 >
                   <span
@@ -251,7 +251,7 @@ export default function LibraryTaxonomyFilters({
                       }}
                       title="ویرایش برچسب"
                       aria-label={`ویرایش برچسب ${tag.name}`}
-                      className="p-1.5 text-ink-muted hover:text-accent cursor-pointer shrink-0"
+                      className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] sm:min-w-[32px] sm:min-h-[32px] rounded-lg text-ink-muted hover:text-accent hover:bg-subtle transition-colors cursor-pointer shrink-0"
                     >
                       <Pencil className="w-3.5 h-3.5" />
                     </button>
@@ -260,7 +260,7 @@ export default function LibraryTaxonomyFilters({
                       onClick={() => void handleDeleteTag(tag)}
                       title="حذف برچسب"
                       aria-label={`حذف برچسب ${tag.name}`}
-                      className="p-1.5 text-ink-muted hover:text-danger cursor-pointer shrink-0"
+                      className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] sm:min-w-[32px] sm:min-h-[32px] rounded-lg text-ink-muted hover:text-danger hover:bg-danger-soft/60 transition-colors cursor-pointer shrink-0"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -275,7 +275,7 @@ export default function LibraryTaxonomyFilters({
       {editingTag && (
         <form
           onSubmit={(e) => void handleUpdateTag(e)}
-          className="p-3 rounded-xl bg-subtle/60 border border-border flex flex-wrap items-center gap-2"
+          className="p-3 rounded-xl bg-subtle/60 dark:bg-canvas/55 border border-border flex flex-wrap items-center gap-2"
         >
           <span className="text-xs font-semibold text-ink-muted">ویرایش برچسب:</span>
           <input
@@ -283,7 +283,7 @@ export default function LibraryTaxonomyFilters({
             value={editTagName}
             onChange={(e) => setEditTagName(e.target.value)}
             maxLength={50}
-            className="flex-1 min-w-[140px] min-h-[36px] px-3 py-1 text-xs border border-border-strong rounded-lg bg-surface text-ink"
+            className="flex-1 min-w-[140px] min-h-[44px] sm:min-h-[36px] px-3 py-1 text-xs border border-border-strong rounded-lg bg-surface dark:bg-canvas/70 text-ink"
           />
           <div className="inline-flex items-center gap-1" role="radiogroup" aria-label="تغییر رنگ برچسب">
             {PERSONAL_TAG_COLORS.map((c) => (
@@ -294,7 +294,7 @@ export default function LibraryTaxonomyFilters({
                 aria-checked={editTagColor === c.value}
                 aria-label={`رنگ ${c.label}`}
                 onClick={() => setEditTagColor(c.value)}
-                className={`w-6 h-6 rounded-full inline-flex items-center justify-center cursor-pointer ${
+                className={`min-w-[36px] min-h-[36px] sm:min-w-0 sm:min-h-0 sm:w-6 sm:h-6 rounded-full inline-flex items-center justify-center cursor-pointer ${
                   editTagColor === c.value ? 'ring-2 ring-offset-1 ring-ink' : 'opacity-70'
                 }`}
               >
@@ -305,14 +305,14 @@ export default function LibraryTaxonomyFilters({
           <button
             type="submit"
             disabled={savingTag || !editTagName.replace(/^#+/, '').trim()}
-            className="min-h-[36px] px-3 py-1 rounded-lg bg-accent text-accent-fg text-xs font-bold cursor-pointer disabled:opacity-50"
+            className="min-h-[44px] sm:min-h-[36px] px-3 py-1 rounded-lg bg-accent text-accent-fg text-xs font-bold cursor-pointer disabled:opacity-50"
           >
             ذخیره
           </button>
           <button
             type="button"
             onClick={() => setEditingTag(null)}
-            className="min-h-[36px] px-3 py-1 rounded-lg text-xs text-ink-muted hover:text-ink cursor-pointer"
+            className="min-h-[44px] sm:min-h-[36px] px-3 py-1 rounded-lg text-xs text-ink-muted hover:text-ink cursor-pointer"
           >
             انصراف
           </button>

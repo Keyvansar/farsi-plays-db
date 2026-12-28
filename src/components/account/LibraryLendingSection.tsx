@@ -221,7 +221,7 @@ export default function LibraryLendingSection({
         <div
           role="tablist"
           aria-label="بخش‌های داشبورد امانت"
-          className="w-full sm:w-auto grid grid-cols-2 sm:inline-flex items-center rounded-xl bg-subtle border border-border p-1 gap-1"
+          className="w-full sm:w-auto grid grid-cols-2 sm:inline-flex items-center rounded-xl bg-subtle dark:bg-canvas/75 border border-border p-1 gap-1"
         >
           <button
             id="lending-subtab-lent"
@@ -235,9 +235,9 @@ export default function LibraryLendingSection({
             tabIndex={activeSubView === 'lent' ? 0 : -1}
             onClick={() => setActiveSubView('lent')}
             onKeyDown={(e) => handleSubTabKeyDown(e, 0)}
-            className={`min-h-[40px] sm:min-h-[38px] px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
+            className={`min-h-[44px] sm:min-h-[38px] px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
               activeSubView === 'lent'
-                ? 'bg-surface text-ink shadow-xs'
+                ? 'bg-surface dark:bg-elevated text-ink shadow-xs'
                 : 'text-ink-muted hover:text-ink'
             }`}
           >
@@ -268,9 +268,9 @@ export default function LibraryLendingSection({
             tabIndex={activeSubView === 'borrowed' ? 0 : -1}
             onClick={() => setActiveSubView('borrowed')}
             onKeyDown={(e) => handleSubTabKeyDown(e, 1)}
-            className={`min-h-[40px] sm:min-h-[38px] px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
+            className={`min-h-[44px] sm:min-h-[38px] px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
               activeSubView === 'borrowed'
-                ? 'bg-surface text-ink shadow-xs'
+                ? 'bg-surface dark:bg-elevated text-ink shadow-xs'
                 : 'text-ink-muted hover:text-ink'
             }`}
           >
@@ -338,7 +338,7 @@ export default function LibraryLendingSection({
                 />
               </div>
               <p
-                className={`text-2xl font-extrabold ${
+                className={`text-2xl font-extrabold tabular-nums ${
                   summary.checkedOutCount > 0 ? 'text-warning' : 'text-ink'
                 }`}
               >
@@ -365,7 +365,7 @@ export default function LibraryLendingSection({
                 />
               </div>
               <p
-                className={`text-2xl font-extrabold ${
+                className={`text-2xl font-extrabold tabular-nums ${
                   summary.availableCount > 0 ? 'text-success' : 'text-ink'
                 }`}
               >
@@ -390,7 +390,7 @@ export default function LibraryLendingSection({
                 />
               </div>
               <p
-                className={`text-2xl font-extrabold ${
+                className={`text-2xl font-extrabold tabular-nums ${
                   summary.pendingIncomingBorrowCount > 0 ? 'text-accent' : 'text-ink'
                 }`}
               >
@@ -415,7 +415,7 @@ export default function LibraryLendingSection({
                 <span className="text-xs font-medium text-ink-muted">کل نسخه‌های شخصی</span>
                 <Library className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
               </div>
-              <p className="text-2xl font-extrabold text-ink">
+              <p className="text-2xl font-extrabold text-ink tabular-nums">
                 {formatPersianNumber(summary.totalOwnedCount)}
               </p>
               <p className="text-xs text-ink-muted tabular-nums">
@@ -447,7 +447,7 @@ export default function LibraryLendingSection({
 
               <Link
                 to="/account?tab=contacts"
-                className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto"
+                className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface dark:bg-elevated hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto"
               >
                 <Inbox className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 <span>صندوق درخواست‌های امانت</span>
@@ -468,7 +468,7 @@ export default function LibraryLendingSection({
                     onChange={(e) => setCheckoutSearch(e.target.value)}
                     placeholder="جست‌وجو در عنوان، نویسنده، نام امانت‌گیرنده یا یادداشت…"
                     aria-label="جست‌وجو در نسخه‌های امانت‌داده‌شده"
-                    className="w-full min-h-[40px] ps-9 pe-3 py-1.5 text-xs sm:text-sm border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+                    className="w-full min-h-[44px] sm:min-h-[40px] ps-9 pe-3 py-1.5 text-xs sm:text-sm border border-border-strong rounded-xl bg-surface dark:bg-canvas/65 text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
                   />
                 </div>
 
@@ -478,7 +478,7 @@ export default function LibraryLendingSection({
                     aria-label="مرتب‌سازی نسخه‌های امانت‌داده‌شده"
                     value={checkoutSort}
                     onChange={(e) => setCheckoutSort(e.target.value as LendingCheckoutSort)}
-                    className="flex-1 sm:flex-initial min-h-[40px] sm:min-h-[36px] ps-2.5 py-1 text-xs font-medium border border-border-strong rounded-lg bg-surface text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+                    className="flex-1 sm:flex-initial min-h-[44px] sm:min-h-[36px] ps-2.5 py-1 text-xs font-medium border border-border-strong rounded-lg bg-surface dark:bg-canvas/65 text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
                   >
                     <option value="longest_out">طولانی‌ترین مدت امانت</option>
                     <option value="recent">جدیدترین امانت</option>
@@ -503,7 +503,7 @@ export default function LibraryLendingSection({
                   <button
                     type="button"
                     onClick={() => jumpToInventory('all')}
-                    className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl bg-accent text-accent-fg text-xs font-bold hover:bg-accent-hover transition-colors cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-xl bg-accent text-accent-fg text-xs font-bold hover:bg-accent-hover transition-colors cursor-pointer"
                   >
                     <Handshake className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
                     <span>ثبت امانت از میان نسخه‌های شخصی</span>
@@ -513,13 +513,13 @@ export default function LibraryLendingSection({
                     <button
                       type="button"
                       onClick={onSwitchToLibraryList}
-                      className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl border border-border-strong bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors cursor-pointer"
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-xl border border-border-strong bg-surface dark:bg-elevated hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors cursor-pointer"
                     >
                       <span>مشاهدهٔ فهرست کتابخانه</span>
                     </button>
                     <Link
                       to="/works"
-                      className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl bg-accent text-accent-fg text-xs font-bold hover:bg-accent-hover transition-colors"
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-xl bg-accent text-accent-fg text-xs font-bold hover:bg-accent-hover transition-colors"
                     >
                       <span>جست‌وجو در کاتالوگ</span>
                     </Link>
@@ -527,14 +527,14 @@ export default function LibraryLendingSection({
                 )}
               </div>
             ) : visibleCheckedOut.length === 0 ? (
-              <div className="py-8 text-center space-y-2">
+              <div className="py-8 text-center space-y-3">
                 <p className="text-sm text-ink-muted">
                   نسخهٔ امانت‌داده‌شده‌ای مطابق عبارت جست‌وجو یافت نشد.
                 </p>
                 <button
                   type="button"
                   onClick={() => setCheckoutSearch('')}
-                  className="text-xs font-semibold text-accent hover:underline cursor-pointer"
+                  className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-lg border border-border-strong bg-surface dark:bg-elevated hover:border-accent text-xs font-semibold text-accent transition-colors cursor-pointer"
                 >
                   پاک کردن جست‌وجو
                 </button>
@@ -581,7 +581,7 @@ export default function LibraryLendingSection({
                 </div>
                 <Link
                   to="/account?tab=contacts"
-                  className="inline-flex items-center gap-1 min-h-[38px] px-3 py-1.5 rounded-lg bg-accent text-accent-fg text-xs font-bold hover:bg-accent-hover transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-lg bg-accent text-accent-fg text-xs font-bold hover:bg-accent-hover transition-colors whitespace-nowrap shrink-0"
                 >
                   <span>پاسخ در صندوق</span>
                   <ArrowUpRight className="w-3.5 h-3.5 shrink-0 rtl:-scale-x-100" strokeWidth={2} aria-hidden="true" />

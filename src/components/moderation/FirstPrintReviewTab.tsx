@@ -52,7 +52,7 @@ export default function FirstPrintReviewTab({
       <div
         role="region"
         aria-label="تأیید انتقال موارد خروجی‌گرفته‌شده به انجام‌شده"
-        className="editorial-drawer-enter px-4 py-3 rounded-xl border border-accent/35 bg-accent-soft/60 flex flex-wrap items-center justify-between gap-3 text-xs"
+        className="editorial-drawer-enter px-4 py-3 rounded-xl border border-accent/35 dark:border-accent/45 bg-accent-soft/60 flex flex-wrap items-center justify-between gap-3 text-xs"
       >
         <div className="flex items-start gap-2 text-ink">
           <CheckCircle2 className="w-4 h-4 text-accent shrink-0 mt-0.5" aria-hidden="true" />
@@ -63,18 +63,18 @@ export default function FirstPrintReviewTab({
             تا در خروجی بعدی تکرار نشوند؟
           </p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => wb.handleMarkItemsDone(editionIds)}
-            className="min-h-[40px] px-3.5 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg font-semibold cursor-pointer transition-colors"
+            className="min-h-[44px] sm:min-h-[40px] px-3.5 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg font-semibold cursor-pointer transition-colors"
           >
             انتقال به انجام‌شده
           </button>
           <button
             type="button"
             onClick={() => wb.setPendingExportPrompt(null)}
-            className="min-h-[40px] px-3 rounded-lg border border-border bg-surface text-ink-muted hover:text-ink font-medium cursor-pointer transition-colors"
+            className="min-h-[44px] sm:min-h-[40px] px-3 rounded-lg border border-border-strong bg-surface dark:bg-elevated text-ink-muted hover:text-ink font-medium cursor-pointer transition-colors"
           >
             فعلاً بماند
           </button>
@@ -186,7 +186,7 @@ export default function FirstPrintReviewTab({
                     <button
                       type="button"
                       onClick={() => wb.setPinnedIds(new Set())}
-                      className="inline-flex items-center gap-1 min-h-[36px] text-accent hover:underline font-medium cursor-pointer"
+                      className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[36px] text-accent hover:underline font-medium cursor-pointer"
                     >
                       <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>مرتب‌سازی دوباره بر اساس فهرست فعلی</span>
@@ -213,7 +213,7 @@ export default function FirstPrintReviewTab({
                       <button
                         type="button"
                         onClick={wb.handleClearFilters}
-                        className="min-h-[40px] px-4 rounded-lg border border-border bg-surface text-xs font-semibold text-accent hover:bg-accent-soft cursor-pointer"
+                        className="min-h-[44px] sm:min-h-[40px] px-4 rounded-lg border border-border-strong bg-surface dark:bg-elevated text-xs font-semibold text-accent hover:bg-accent-soft cursor-pointer transition-colors"
                       >
                         پاک کردن فیلترها
                       </button>

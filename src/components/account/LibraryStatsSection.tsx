@@ -145,7 +145,7 @@ export default function LibraryStatsSection({
               setSelectedYear(v === 'all' ? 'all' : Number(v));
               setHighlightedMonthKey(null);
             }}
-            className="min-h-[40px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface text-xs sm:text-sm font-semibold text-ink tabular-nums focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+            className="min-h-[44px] sm:min-h-[40px] px-3 py-1.5 rounded-lg border border-border-strong bg-surface dark:bg-canvas/65 text-xs sm:text-sm font-semibold text-ink tabular-nums focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           >
             {report.availableYears.map((y) => (
               <option key={y} value={String(y)}>
@@ -162,7 +162,7 @@ export default function LibraryStatsSection({
             <button
               type="button"
               onClick={handleExportCsv}
-              className="min-h-[40px] px-3.5 py-1.5 rounded-lg border border-border-strong bg-surface hover:bg-subtle text-xs font-semibold text-ink inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="min-h-[44px] sm:min-h-[40px] px-3.5 py-1.5 rounded-lg border border-border-strong bg-surface dark:bg-elevated hover:bg-subtle text-xs font-semibold text-ink inline-flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <Download className="w-3.5 h-3.5 text-accent" strokeWidth={1.75} aria-hidden="true" />
               <span>خروجی CSV</span>
@@ -171,7 +171,7 @@ export default function LibraryStatsSection({
           <button
             type="button"
             onClick={handlePrint}
-            className="min-h-[40px] px-3.5 py-1.5 rounded-lg border border-border-strong bg-surface hover:bg-subtle text-xs font-semibold text-ink inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+            className="min-h-[44px] sm:min-h-[40px] px-3.5 py-1.5 rounded-lg border border-border-strong bg-surface dark:bg-elevated hover:bg-subtle text-xs font-semibold text-ink inline-flex items-center gap-1.5 cursor-pointer transition-colors"
           >
             <Printer className="w-3.5 h-3.5 text-accent" strokeWidth={1.75} aria-hidden="true" />
             <span>چاپ / PDF</span>
@@ -183,18 +183,18 @@ export default function LibraryStatsSection({
       {mode === 'owner' &&
         typeof selectedYear === 'number' &&
         report.totals.undatedReadCount > 0 && (
-          <div className="surface-card rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 bg-subtle/50 text-xs print:hidden">
+          <div className="surface-card rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 bg-subtle/50 dark:bg-canvas/55 text-xs print:hidden">
             <p className="text-ink-muted">
               <strong className="font-bold text-ink tabular-nums">
                 {formatPersianNumber(report.totals.undatedReadCount)} نمایشنامهٔ خوانده‌شده
               </strong>{' '}
               هنوز تاریخ مطالعه ندارند و فقط در نمای «همهٔ سال‌ها» شمارش می‌شوند.
             </p>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 onClick={() => setSelectedYear('all')}
-                className="font-semibold text-accent hover:underline cursor-pointer"
+                className="inline-flex items-center min-h-[44px] sm:min-h-[32px] font-semibold text-accent hover:underline cursor-pointer"
               >
                 مشاهدهٔ همهٔ سال‌ها
               </button>
@@ -202,7 +202,7 @@ export default function LibraryStatsSection({
                 <button
                   type="button"
                   onClick={onJumpToUndated}
-                  className="font-semibold text-ink hover:text-accent hover:underline cursor-pointer"
+                  className="inline-flex items-center min-h-[44px] sm:min-h-[32px] font-semibold text-ink hover:text-accent hover:underline cursor-pointer"
                 >
                   تکمیل تاریخ‌ها
                 </button>

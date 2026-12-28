@@ -45,7 +45,7 @@ export function SubmitterInfoBox({
 }) {
   if (!submitterName && !submitterEmail) return null;
   return (
-    <div className="bg-accent-soft rounded-lg p-3 border border-accent/25">
+    <div className="bg-accent-soft rounded-lg p-3 border border-accent/25 dark:border-accent/45">
       <p className="text-xs font-bold text-accent mb-2">ثبت‌کننده</p>
       <PayloadField label="نام" value={submitterName} />
       {submitterEmail && <PayloadField label="ایمیل" value={submitterEmail} dir="ltr" />}
@@ -77,13 +77,13 @@ export function PersonProfileEditDetails({ payload }: { payload: Record<string, 
       <div className="space-y-2">
         {displayFields.map((f) => (
           <div key={f.key} className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-            <div className="p-2.5 bg-danger-soft rounded-lg border border-danger/25">
+            <div className="p-2.5 bg-danger-soft rounded-lg border border-danger/25 dark:border-danger/45">
               <p className="text-danger font-medium mb-0.5">{f.label} (فعلی):</p>
               <p className="text-ink break-words" dir={f.dir}>
                 {formatPersonDiffValue(current[f.key])}
               </p>
             </div>
-            <div className="p-2.5 bg-success-soft rounded-lg border border-success/25">
+            <div className="p-2.5 bg-success-soft rounded-lg border border-success/25 dark:border-success/45">
               <p className="text-success font-medium mb-0.5">{f.label} (پیشنهادی):</p>
               <p className="text-ink break-words" dir={f.dir}>
                 {formatPersonDiffValue(proposed[f.key])}
@@ -112,8 +112,8 @@ export function CollectionSubmissionDetails({
   const colTotalPages = asNumber(book.total_page_count);
   return (
     <div className="mt-3 space-y-3">
-      <div className="bg-accent-soft/40 rounded-lg p-3 border border-accent/25">
-        <p className="text-xs font-bold text-accent mb-2">
+      <div className="bg-accent-soft/40 rounded-lg p-3 border border-accent/25 dark:border-accent/45">
+        <p className="text-xs font-bold text-accent mb-2 tabular-nums">
           کتاب مجموعه ({formatPersianNumber(plays.length)} نمایشنامهٔ مجزا ساخته می‌شود)
         </p>
         <PayloadField label="عنوان کتاب" value={book.title_fa} />
@@ -124,12 +124,12 @@ export function CollectionSubmissionDetails({
           <PayloadField label="کل صفحات" value={formatPersianNumber(colTotalPages)} />
         )}
       </div>
-      <div className="bg-subtle rounded-lg p-3 border border-border space-y-2">
+      <div className="bg-subtle dark:bg-canvas/55 rounded-lg p-3 border border-border space-y-2">
         <p className="text-xs font-bold text-accent">نمایشنامه‌های داخل کتاب:</p>
         <ol className="space-y-1.5 text-sm">
           {plays.map((pl, idx) => (
-            <li key={idx} className="p-2 rounded-lg bg-surface border border-border/70">
-              <span className="font-bold text-ink">
+            <li key={idx} className="p-2 rounded-lg bg-surface dark:bg-elevated border border-border/70">
+              <span className="font-bold text-ink tabular-nums">
                 {formatPersianNumber(idx + 1)}. {String(pl.title_fa || '')}
               </span>
               <div className="text-xs text-ink-muted mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5">
@@ -163,8 +163,8 @@ export function StagedPlaySubmissionDetails({
 }) {
   return (
     <div className="mt-3 space-y-3">
-      <div className="bg-accent-soft/40 rounded-lg p-3 border border-accent/25">
-        <p className="text-xs font-bold text-accent mb-2">
+      <div className="bg-accent-soft/40 rounded-lg p-3 border border-accent/25 dark:border-accent/45">
+        <p className="text-xs font-bold text-accent mb-2 tabular-nums">
           نمایشنامهٔ اجراشدهٔ چاپ‌نشده ({formatPersianNumber(productions.length)} اجرا)
         </p>
         <PayloadField label="عنوان نمایشنامه" value={play.title_fa} />
@@ -180,7 +180,7 @@ export function StagedPlaySubmissionDetails({
         )}
         {Boolean(play.synopsis) && <PayloadField label="خلاصه" value={play.synopsis} />}
       </div>
-      <div className="bg-subtle rounded-lg p-3 border border-border space-y-2">
+      <div className="bg-subtle dark:bg-canvas/55 rounded-lg p-3 border border-border space-y-2">
         <p className="text-xs font-bold text-accent">اجراهای ثبت‌شده:</p>
         <ol className="space-y-1.5 text-sm">
           {productions.map((prod, idx) => {
@@ -197,10 +197,10 @@ export function StagedPlaySubmissionDetails({
             return (
               <li
                 key={idx}
-                className="p-2.5 rounded-lg bg-surface border border-border/70 space-y-1"
+                className="p-2.5 rounded-lg bg-surface dark:bg-elevated border border-border/70 space-y-1"
               >
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-bold text-ink">
+                  <span className="font-bold text-ink tabular-nums">
                     {formatPersianNumber(idx + 1)}. کارگردان:{' '}
                     {Array.isArray(prod.director_fa)
                       ? (prod.director_fa as string[]).join('، ')
@@ -210,7 +210,7 @@ export function StagedPlaySubmissionDetails({
                     <span className="text-accent text-xs font-semibold">· نخستین اجرا</span>
                   )}
                 </div>
-                <div className="text-xs text-ink-muted flex flex-wrap gap-x-3 gap-y-0.5">
+                <div className="text-xs text-ink-muted flex flex-wrap gap-x-3 gap-y-0.5 tabular-nums">
                   {Boolean(prod.venue) && <span>سالن: {String(prod.venue)}</span>}
                   {Boolean(prod.city) && <span>شهر: {String(prod.city)}</span>}
                   {prodYear !== null && <span>سال: {formatPersianYear(prodYear)}</span>}
@@ -271,7 +271,7 @@ export function UnproducedPlaySubmissionDetails({
   const unpDuration = asNumber(play.duration_minutes);
   return (
     <div className="mt-3 space-y-3">
-      <div className="bg-accent-soft/40 rounded-lg p-3 border border-accent/25">
+      <div className="bg-accent-soft/40 rounded-lg p-3 border border-accent/25 dark:border-accent/45">
         <p className="text-xs font-bold text-accent mb-2">
           نمایشنامهٔ اجرانشده (ویترین نمایشنامه‌نویسان)
         </p>

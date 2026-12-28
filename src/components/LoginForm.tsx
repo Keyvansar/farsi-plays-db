@@ -204,7 +204,7 @@ function LoginForm() {
 
   if (signupConfirmationEmail) {
     return (
-      <main className="max-w-md mx-auto surface-card p-6 sm:p-8 rounded-2xl text-center space-y-4" dir="rtl">
+      <main className="max-w-md mx-auto surface-card p-5 sm:p-8 rounded-2xl text-center space-y-4" dir="rtl">
         <div className="w-12 h-12 rounded-full bg-success-soft text-success inline-flex items-center justify-center mx-auto">
           <MailCheck className="w-6 h-6" strokeWidth={1.75} aria-hidden="true" />
         </div>
@@ -221,7 +221,7 @@ function LoginForm() {
             type="button"
             onClick={handleResendConfirmation}
             disabled={resending}
-            className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 py-2 px-4 rounded-lg border border-border-strong bg-surface hover:bg-subtle text-sm font-semibold text-ink transition-colors cursor-pointer disabled:opacity-60"
+            className="w-full min-h-[44px] sm:min-h-[42px] inline-flex items-center justify-center gap-2 py-2 px-4 rounded-lg border border-border-strong bg-surface dark:bg-elevated hover:bg-subtle text-sm font-semibold text-ink transition-colors cursor-pointer disabled:opacity-60"
           >
             <RefreshCw className={`w-4 h-4 ${resending ? 'animate-spin' : ''}`} strokeWidth={1.75} aria-hidden="true" />
             <span>{resending ? 'در حال ارسال مجدد…' : 'ارسال مجدد ایمیل تأیید'}</span>
@@ -232,7 +232,7 @@ function LoginForm() {
               setSignupConfirmationEmail('');
               setMode('login');
             }}
-            className="w-full min-h-[42px] py-2 bg-accent hover:bg-accent-hover text-accent-fg font-semibold rounded-lg text-sm transition-colors cursor-pointer"
+            className="w-full min-h-[44px] sm:min-h-[42px] py-2 bg-accent hover:bg-accent-hover text-accent-fg font-semibold rounded-lg text-sm transition-colors cursor-pointer"
           >
             بازگشت به صفحه ورود
           </button>
@@ -243,7 +243,7 @@ function LoginForm() {
 
   if (mode === 'reset') {
     return (
-      <main className="max-w-md mx-auto surface-card p-6 sm:p-8 rounded-2xl" dir="rtl">
+      <main className="max-w-md mx-auto surface-card p-5 sm:p-8 rounded-2xl" dir="rtl">
         <h1 className="text-xl font-bold text-ink mb-2 text-center">بازیابی رمز عبور</h1>
         <p className="text-sm text-ink-muted mb-6 text-center">
           نشانی ایمیل حساب خود را وارد کنید تا لینک تغییر رمز عبور برای شما ارسال شود.
@@ -254,7 +254,7 @@ function LoginForm() {
             <div
               role="status"
               aria-live="polite"
-              className="p-3.5 rounded-xl text-sm border bg-success-soft text-success border-success/25 text-center leading-relaxed"
+              className="p-3.5 rounded-xl text-sm border bg-success-soft text-success border-success/25 dark:border-success/45 text-center leading-relaxed"
             >
               در صورتی که حسابی با این ایمیل ثبت شده باشد، لینک بازیابی رمز عبور ارسال شد. لطفاً صندوق ورودی یا پوشهٔ هرزنامهٔ خود را بررسی کنید.
             </div>
@@ -284,7 +284,7 @@ function LoginForm() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors duration-150 text-start"
+                className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface dark:bg-canvas/65 text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors duration-150 text-start"
               />
             </div>
 
@@ -303,7 +303,7 @@ function LoginForm() {
                 setMode('login');
                 setResetSent(false);
               }}
-              className="w-full min-h-[40px] py-2 text-sm font-medium text-ink-muted hover:text-ink transition-colors cursor-pointer"
+              className="w-full min-h-[44px] sm:min-h-[40px] py-2 text-sm font-medium text-ink-muted hover:text-ink transition-colors cursor-pointer"
             >
               بازگشت به صفحه ورود
             </button>
@@ -335,11 +335,11 @@ function LoginForm() {
   };
 
   return (
-    <main className="max-w-md mx-auto surface-card p-6 sm:p-8 rounded-2xl" dir="rtl">
+    <main className="max-w-md mx-auto surface-card p-5 sm:p-8 rounded-2xl" dir="rtl">
       <div
         role="tablist"
         aria-label="ورود یا ثبت‌نام"
-        className="grid grid-cols-2 gap-1.5 p-1 bg-subtle rounded-xl border border-border mb-6"
+        className="grid grid-cols-2 gap-1.5 p-1 bg-subtle dark:bg-canvas/75 rounded-xl border border-border mb-6"
       >
         <button
           ref={loginTabRef}
@@ -351,8 +351,8 @@ function LoginForm() {
           tabIndex={!isSignup ? 0 : -1}
           onClick={() => setMode('login')}
           onKeyDown={handleTabKeyDown}
-          className={`min-h-[40px] rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
-            !isSignup ? 'bg-surface text-accent shadow-sm' : 'text-ink-muted hover:text-ink'
+          className={`min-h-[44px] sm:min-h-[40px] rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
+            !isSignup ? 'bg-surface dark:bg-elevated text-accent shadow-sm' : 'text-ink-muted hover:text-ink'
           }`}
         >
           ورود
@@ -367,8 +367,8 @@ function LoginForm() {
           tabIndex={isSignup ? 0 : -1}
           onClick={() => setMode('signup')}
           onKeyDown={handleTabKeyDown}
-          className={`min-h-[40px] rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
-            isSignup ? 'bg-surface text-accent shadow-sm' : 'text-ink-muted hover:text-ink'
+          className={`min-h-[44px] sm:min-h-[40px] rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
+            isSignup ? 'bg-surface dark:bg-elevated text-accent shadow-sm' : 'text-ink-muted hover:text-ink'
           }`}
         >
           ثبت‌نام مشارکت‌کننده
@@ -407,7 +407,7 @@ function LoginForm() {
               required
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors duration-150"
+              className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface dark:bg-canvas/65 text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors duration-150"
             />
           </div>
         )}
@@ -425,7 +425,7 @@ function LoginForm() {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors duration-150 text-start"
+            className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface dark:bg-canvas/65 text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors duration-150 text-start"
           />
         </div>
 
@@ -441,7 +441,7 @@ function LoginForm() {
                   setMode('reset');
                   setResetSent(false);
                 }}
-                className="min-h-[40px] px-1.5 inline-flex items-center text-xs font-medium text-accent hover:underline cursor-pointer"
+                className="min-h-[44px] sm:min-h-[40px] px-1.5 inline-flex items-center text-xs font-medium text-accent hover:underline cursor-pointer"
               >
                 فراموشی رمز عبور؟
               </button>
@@ -457,7 +457,7 @@ function LoginForm() {
             minLength={isSignup ? 8 : undefined}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors duration-150 text-start"
+            className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface dark:bg-canvas/65 text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors duration-150 text-start"
           />
         </div>
 
@@ -476,7 +476,7 @@ function LoginForm() {
               minLength={8}
               value={passwordConfirm}
               onChange={(e) => setPasswordConfirm(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors duration-150 text-start"
+              className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-lg bg-surface dark:bg-canvas/65 text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-colors duration-150 text-start"
             />
           </div>
         )}

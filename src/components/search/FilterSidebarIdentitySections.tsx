@@ -4,13 +4,13 @@ import { SOURCE_LANGUAGE_OPTIONS } from '../../constants/editionConstants';
 import type { SearchFilters } from '../../types';
 
 const TEXT_INPUT_CLASS =
-  'w-full min-h-[38px] px-3 py-1.5 border border-border-strong rounded-lg text-sm bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25';
+  'w-full min-h-[44px] sm:min-h-[38px] px-3 py-1.5 border border-border-strong rounded-lg text-sm bg-surface dark:bg-canvas/65 text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25';
 
 const COMPACT_TEXT_INPUT_CLASS =
-  'w-full min-h-[38px] px-2.5 py-1.5 border border-border-strong rounded-lg text-sm bg-surface text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25';
+  'w-full min-h-[44px] sm:min-h-[38px] px-2.5 py-1.5 border border-border-strong rounded-lg text-sm bg-surface dark:bg-canvas/65 text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25';
 
 const SELECT_CLASS =
-  'w-full min-h-[40px] px-3 py-2 border border-border-strong rounded-lg text-sm bg-surface text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25';
+  'w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 border border-border-strong rounded-lg text-sm bg-surface dark:bg-canvas/65 text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25';
 
 interface FilterStageProductionInputsProps {
   filters: SearchFilters;
@@ -155,10 +155,10 @@ export function FilterSourceLanguageSection({
               type="button"
               aria-pressed={filters.sourceType === opt.value}
               onClick={() => handleSourceTypeChange(opt.value)}
-              className={`flex-1 min-h-[36px] py-1.5 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
+              className={`flex-1 min-h-[44px] sm:min-h-[36px] py-1.5 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
                 filters.sourceType === opt.value
                   ? 'bg-accent text-accent-fg border-accent'
-                  : 'bg-surface text-ink-muted border-border hover:border-border-strong hover:text-ink'
+                  : 'bg-surface dark:bg-elevated text-ink-muted border-border hover:border-border-strong hover:text-ink'
               }`}
             >
               {opt.label}
@@ -187,7 +187,7 @@ export function FilterSourceLanguageSection({
           </select>
         </div>
 
-        <label className="relative flex items-center gap-2.5 min-h-[36px] py-1 px-1.5 -mx-1.5 rounded-lg cursor-pointer text-sm text-ink hover:bg-subtle/60 transition-colors">
+        <label className="relative flex items-center gap-2.5 min-h-[44px] sm:min-h-[36px] py-1 px-1.5 -mx-1.5 rounded-lg cursor-pointer text-sm text-ink hover:bg-subtle/60 transition-colors">
           <input
             type="checkbox"
             checked={Boolean(filters.relayTranslationOnly)}
@@ -199,7 +199,7 @@ export function FilterSourceLanguageSection({
             className={`w-4 h-4 rounded border inline-flex items-center justify-center shrink-0 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-accent/40 peer-focus-visible:ring-offset-1 ${
               filters.relayTranslationOnly
                 ? 'bg-accent border-accent text-accent-fg'
-                : 'bg-surface border-border-strong text-transparent'
+                : 'bg-surface dark:bg-canvas/70 border-border-strong text-transparent'
             }`}
           >
             <Check className="w-3 h-3" strokeWidth={2.5} />
@@ -216,7 +216,7 @@ export function FilterSourceLanguageSection({
               id={relayLangId}
               value={filters.translatedFromLanguage || 'all'}
               onChange={(e) => updateFilter('translatedFromLanguage', e.target.value)}
-              className="w-full min-h-[38px] px-3 py-1.5 border border-border-strong rounded-lg text-sm bg-surface text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+              className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-1.5 border border-border-strong rounded-lg text-sm bg-surface dark:bg-canvas/65 text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
             >
               <option value="all">همهٔ زبان‌های واسط</option>
               {SOURCE_LANGUAGE_OPTIONS.filter(

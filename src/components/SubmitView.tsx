@@ -284,14 +284,14 @@ export default function SubmitView({ user }: SubmitViewProps) {
         {!user && !publicSettings.guestSubmissionsEnabled && (
           <div
             role="alert"
-            className="mb-5 p-4 rounded-xl border border-warning/40 bg-warning-soft/40 text-sm text-ink flex flex-wrap items-center justify-between gap-3"
+            className="mb-5 p-4 rounded-xl border border-warning/40 dark:border-warning/50 bg-warning-soft/40 dark:bg-warning-soft/75 text-sm text-ink flex flex-wrap items-center justify-between gap-3"
           >
             <p className="leading-6">
               ثبت اثر توسط کاربران مهمان موقتاً غیرفعال شده است. برای ارسال اثر لطفاً وارد حساب کاربری خود شوید.
             </p>
             <Link
               to="/login"
-              className="min-h-[40px] px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold inline-flex items-center whitespace-nowrap"
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold inline-flex items-center justify-center whitespace-nowrap"
             >
               ورود / ثبت‌نام
             </Link>
@@ -345,7 +345,7 @@ export default function SubmitView({ user }: SubmitViewProps) {
                 />
 
                 {dup.isNewEdition && dup.selectedMergeTarget && (
-                  <div className="p-4 bg-success-soft border border-success/30 rounded-xl">
+                  <div className="p-4 bg-success-soft border border-success/30 dark:border-success/45 rounded-xl">
                     <p className="text-sm font-bold text-success">
                       این نسخه به اثر زیر متصل خواهد شد:
                     </p>
@@ -364,7 +364,7 @@ export default function SubmitView({ user }: SubmitViewProps) {
                 )}
 
                 {dup.isCompletingDuplicate && dup.selectedMergeTarget && (
-                  <div className="p-4 bg-accent-soft border border-accent/30 rounded-xl">
+                  <div className="p-4 bg-accent-soft border border-accent/30 dark:border-accent/45 rounded-xl">
                     <p className="text-sm font-bold text-accent">
                       در حال تکمیل رکورد: «{dup.selectedMergeTarget.title_fa}»
                     </p>
@@ -385,7 +385,7 @@ export default function SubmitView({ user }: SubmitViewProps) {
                     {...methods.register('synopsis')}
                     rows={4}
                     disabled={!!dup.lockedFields.synopsis}
-                    className={`w-full px-3.5 py-2.5 border border-border-strong rounded-xl focus:border-accent focus:ring-2 focus:ring-accent/20 placeholder:text-ink-muted transition-colors ${dup.lockedFields.synopsis ? 'bg-subtle text-ink-muted cursor-not-allowed' : 'bg-surface text-ink'}`}
+                    className={`w-full px-3.5 py-2.5 border border-border-strong rounded-xl focus:border-accent focus:ring-2 focus:ring-accent/20 placeholder:text-ink-muted transition-colors ${dup.lockedFields.synopsis ? 'bg-subtle dark:bg-canvas/40 text-ink-muted cursor-not-allowed' : 'bg-surface dark:bg-canvas/65 text-ink'}`}
                     placeholder="خلاصه‌ای از داستان..."
                   />
                   <FieldError id="synopsis-error" message={methods.formState.errors.synopsis?.message} />
@@ -395,7 +395,7 @@ export default function SubmitView({ user }: SubmitViewProps) {
                   type="button"
                   aria-expanded={showOptional}
                   onClick={() => setShowOptional(!showOptional)}
-                  className="w-full min-h-[42px] py-2 px-4 bg-subtle hover:bg-accent-soft border border-border rounded-xl text-sm font-medium text-ink-muted hover:text-ink transition-colors duration-150 inline-flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full min-h-[44px] py-2 px-4 bg-subtle dark:bg-elevated hover:bg-accent-soft border border-border rounded-xl text-sm font-medium text-ink-muted hover:text-ink transition-colors duration-150 inline-flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <span>{showOptional ? 'بستن فیلدهای اختیاری' : 'فیلدهای اختیاری'}</span>
                   <ChevronDown
@@ -408,7 +408,7 @@ export default function SubmitView({ user }: SubmitViewProps) {
                 {showOptional && <OptionalFields castWarning={castWarning} lockedFields={dup.lockedFields} />}
 
                 {!user && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-warning-soft border border-warning/25 rounded-xl">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-warning-soft border border-warning/25 dark:border-warning/45 rounded-xl">
                     <div>
                       <label htmlFor="submit-guest-name" className="block text-sm font-semibold text-ink mb-1.5">
                         نام شما (اختیاری)
@@ -417,7 +417,7 @@ export default function SubmitView({ user }: SubmitViewProps) {
                         id="submit-guest-name"
                         type="text"
                         {...methods.register('submitter_name')}
-                        className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors"
+                        className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface dark:bg-canvas/65 text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors"
                         placeholder="نام و نام خانوادگی"
                       />
                     </div>
@@ -429,7 +429,7 @@ export default function SubmitView({ user }: SubmitViewProps) {
                         id="submit-guest-email"
                         type="email"
                         {...methods.register('submitter_email')}
-                        className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors"
+                        className="w-full min-h-[44px] px-3.5 py-2.5 border border-border-strong rounded-xl bg-surface dark:bg-canvas/65 text-ink placeholder:text-ink-muted focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors"
                         placeholder="example@email.com"
                         dir="ltr"
                       />
@@ -441,7 +441,7 @@ export default function SubmitView({ user }: SubmitViewProps) {
                   <button
                     type="button"
                     onClick={handleClearForm}
-                    className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 bg-surface hover:bg-subtle border border-border-strong text-ink-muted hover:text-ink rounded-xl text-sm font-semibold transition-colors cursor-pointer"
+                    className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 bg-surface dark:bg-elevated hover:bg-subtle border border-border-strong text-ink-muted hover:text-ink rounded-xl text-sm font-semibold transition-colors cursor-pointer"
                   >
                     پاک کردن فرم
                   </button>
