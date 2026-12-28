@@ -248,4 +248,26 @@ describe('PlayCard', () => {
     await userEvent.keyboard(' ');
     expect(mockOnClick).toHaveBeenCalledTimes(1);
   });
+
+  it('renders unproduced play metadata including duration, PDF sample, and secure contact indicator', () => {
+    const unproducedEdition: Edition = {
+      ...mockEdition,
+      publication_status: 'unproduced',
+      publisher: null,
+      publication_year_solar: null,
+      page_count: null,
+      duration_minutes: 65,
+      script_sample_path: 'samples/ed-1.pdf',
+      script_sample_page_count: 10,
+      allow_contact_requests: true,
+    };
+
+    render(<PlayCard edition={unproducedEdition} onClick={vi.fn()} />);
+
+    expect(screen.getByText('اجرانشده')).toBeInTheDocument();
+    expect(screen.getByText('۶۵ دقیقه')).toBeInTheDocument();
+    expect(screen.getByText('نمونهٔ متن PDF (۱۰ ص)')).toBeInTheDocument();
+    expect(screen.getByText('امکان تماس امن با نویسنده')).toBeInTheDocument();
+  });
 });
+

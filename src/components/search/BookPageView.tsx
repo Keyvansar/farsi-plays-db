@@ -123,7 +123,7 @@ export default function BookPageView({ user = null, canModerate = false }: BookP
           <button
             type="button"
             onClick={() => refetch()}
-            className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 rounded-xl bg-accent text-accent-fg text-sm font-semibold hover:bg-accent-hover cursor-pointer"
+            className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[42px] px-4 py-2 rounded-xl bg-accent text-accent-fg text-sm font-semibold hover:bg-accent-hover cursor-pointer transition-colors"
           >
             <RotateCcw className="w-4 h-4 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
             <span>تلاش مجدد</span>
@@ -140,7 +140,7 @@ export default function BookPageView({ user = null, canModerate = false }: BookP
         <p className="text-sm text-ink-muted">این کتاب در کاتالوگ وجود ندارد.</p>
         <Link
           to="/"
-          className="inline-flex items-center justify-center min-h-[42px] px-5 py-2.5 rounded-xl bg-accent text-accent-fg text-sm font-bold hover:bg-accent-hover transition-colors"
+          className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[42px] px-5 py-2.5 rounded-xl bg-accent text-accent-fg text-sm font-bold hover:bg-accent-hover transition-colors"
         >
           بازگشت به صفحه اصلی
         </Link>
@@ -161,6 +161,10 @@ export default function BookPageView({ user = null, canModerate = false }: BookP
             <Link to="/" className="hover:text-accent transition-colors">صفحه اصلی</Link>
           </li>
           <li aria-hidden="true">/</li>
+          <li>
+            <Link to="/works?view=books" className="hover:text-accent transition-colors">کتاب‌ها</Link>
+          </li>
+          <li aria-hidden="true">/</li>
           <li aria-current="page" className="text-ink font-semibold break-words">
             <bdi>{book.title_fa}</bdi>
           </li>
@@ -169,10 +173,10 @@ export default function BookPageView({ user = null, canModerate = false }: BookP
 
       <article className="surface-card rounded-2xl overflow-hidden">
         <header className="p-4 sm:p-6 border-b border-border flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-          <div className="min-w-0 space-y-2">
-            <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-accent-soft text-accent">
-              <Library className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-              <span>{book.is_collection ? `مجموعه • ${formatPersianNumber(plays.length)} نمایشنامه` : 'کتاب تک‌نمایشنامه'}</span>
+          <div className="min-w-0 space-y-1.5">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-accent tabular-nums">
+              <Library className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>{book.is_collection ? `مجموعه · ${formatPersianNumber(plays.length)} نمایشنامه` : 'کتاب تک‌نمایشنامه'}</span>
             </span>
             <h1 className="text-xl sm:text-3xl font-extrabold leading-snug text-ink break-words [text-wrap:balance]">
               <bdi>{book.title_fa}</bdi>
@@ -184,10 +188,10 @@ export default function BookPageView({ user = null, canModerate = false }: BookP
               <button
                 type="button"
                 onClick={() => setShowLibraryModal(true)}
-                className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[42px] sm:min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+                className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
                   libraryEntry
-                    ? 'bg-accent-soft text-accent border-accent/35 hover:bg-accent hover:text-accent-fg'
-                    : 'border-border-strong bg-surface hover:border-accent text-ink hover:text-accent'
+                    ? 'bg-accent-soft text-accent border-accent/35 dark:border-accent/45 hover:bg-accent hover:text-accent-fg'
+                    : 'border-border-strong bg-surface dark:bg-elevated hover:border-accent text-ink hover:text-accent'
                 }`}
               >
                 {libraryEntry ? (
@@ -208,7 +212,7 @@ export default function BookPageView({ user = null, canModerate = false }: BookP
             ) : (
               <Link
                 to="/login"
-                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[42px] sm:min-h-[40px] px-3.5 py-2 rounded-xl border border-border-strong bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors"
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3.5 py-2 rounded-xl border border-border-strong bg-surface dark:bg-elevated hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors"
               >
                 <BookAddIcon className="w-4 h-4 shrink-0" />
                 <span className="truncate">افزودن به کتابخانه</span>
@@ -218,7 +222,7 @@ export default function BookPageView({ user = null, canModerate = false }: BookP
             <button
               type="button"
               onClick={handleCopyPermalink}
-              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[42px] sm:min-h-[40px] px-3.5 py-2 rounded-xl border border-border-strong bg-surface hover:bg-subtle text-xs font-semibold text-ink transition-colors cursor-pointer shrink-0"
+              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3.5 py-2 rounded-xl border border-border-strong bg-surface dark:bg-elevated hover:bg-subtle text-xs font-semibold text-ink transition-colors cursor-pointer shrink-0"
             >
               {copied ? (
                 <Check className="w-4 h-4 text-success shrink-0" strokeWidth={2} aria-hidden="true" />
@@ -241,7 +245,7 @@ export default function BookPageView({ user = null, canModerate = false }: BookP
 
           {/* Table of Contents */}
           <section className="pt-4 border-t border-border">
-            <h2 className="text-sm font-bold text-accent mb-3 flex items-center gap-1.5">
+            <h2 className="text-sm font-bold text-accent mb-3 flex items-center gap-1.5 tabular-nums">
               <BookOpen className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
               <span>فهرست نمایشنامه‌های این کتاب ({formatPersianNumber(plays.length)})</span>
             </h2>
@@ -250,18 +254,18 @@ export default function BookPageView({ user = null, canModerate = false }: BookP
                 <Link
                   key={play.edition_id}
                   to={`/play/${play.edition_id}`}
-                  className="flex items-start justify-between gap-3 p-3.5 rounded-xl bg-subtle hover:bg-accent-soft border border-border hover:border-accent/30 transition-colors"
+                  className="flex items-start justify-between gap-3 p-3.5 rounded-xl bg-subtle/60 dark:bg-canvas/60 hover:bg-accent-soft/70 dark:hover:bg-accent-soft/80 border border-border hover:border-accent/40 transition-colors"
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex items-start gap-2">
-                      <span className="text-xs font-bold text-ink-muted shrink-0 pt-0.5">
+                      <span className="text-xs font-bold text-ink-muted shrink-0 pt-0.5 tabular-nums">
                         {formatPersianNumber(play.position_in_book ?? idx + 1)}.
                       </span>
                       <span className="text-sm font-bold text-ink leading-snug break-words">
                         <bdi>{play.title_fa}</bdi>
                       </span>
                     </div>
-                    <p className="text-xs text-ink-muted leading-relaxed">
+                    <p className="text-xs text-ink-muted leading-relaxed tabular-nums">
                       {[
                         play.playwright_fa?.length ? joinNamesFromArray(play.playwright_fa) : null,
                         play.translator_fa?.length ? `ترجمهٔ ${joinNamesFromArray(play.translator_fa)}` : null,
@@ -269,7 +273,7 @@ export default function BookPageView({ user = null, canModerate = false }: BookP
                         play.cast_total ? `${formatPersianNumber(play.cast_total)} بازیگر` : null,
                       ]
                         .filter(Boolean)
-                        .join(' • ')}
+                        .join(' · ')}
                     </p>
                   </div>
                   <ChevronLeft className="w-4 h-4 text-ink-muted shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
@@ -284,13 +288,13 @@ export default function BookPageView({ user = null, canModerate = false }: BookP
         </div>
 
         {/* Action Footer (aligned with PlayPageView) */}
-        <footer className="px-4 py-3.5 sm:px-6 sm:py-4 border-t border-border bg-subtle/40 flex flex-wrap items-center justify-between gap-2.5">
+        <footer className="px-4 py-3.5 sm:px-6 sm:py-4 border-t border-border bg-subtle/40 dark:bg-canvas/55 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2 flex-wrap">
             {canModerate ? (
               <button
                 type="button"
                 onClick={() => setShowEditBook(true)}
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl bg-accent text-accent-fg hover:bg-accent-hover text-xs font-bold transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-xl bg-accent text-accent-fg hover:bg-accent-hover text-xs font-bold transition-colors cursor-pointer"
               >
                 <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                 <span>ویرایش کتاب</span>
@@ -299,7 +303,7 @@ export default function BookPageView({ user = null, canModerate = false }: BookP
               <button
                 type="button"
                 onClick={() => setShowSuggestBook(true)}
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl border border-border-strong bg-surface hover:bg-subtle text-xs font-semibold text-ink hover:text-accent transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3.5 py-2 rounded-xl border border-border-strong bg-surface dark:bg-elevated hover:bg-subtle text-xs font-semibold text-ink hover:text-accent transition-colors cursor-pointer"
               >
                 <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                 <span>پیشنهاد ویرایش کتاب</span>
@@ -319,7 +323,7 @@ export default function BookPageView({ user = null, canModerate = false }: BookP
                     toast.error('خطا در باز کردن فرم گزارش.');
                   }
                 }}
-                className="inline-flex items-center gap-1 min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium text-warning hover:bg-warning-soft transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium text-warning hover:bg-warning-soft transition-colors cursor-pointer"
               >
                 <Flag className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                 <span>گزارش خطا / تفکیک مجموعه</span>

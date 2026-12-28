@@ -1,5 +1,5 @@
 import React from 'react';
-import { Clock, FileText } from 'lucide-react';
+import { Clock, FileText, Mail } from 'lucide-react';
 import { joinNamesFromArray } from '../../utils/textUtils';
 import { formatPersianNumber, formatPersianYear } from '../../utils/bilingual';
 import type { Edition } from '../../types';
@@ -10,6 +10,7 @@ export interface PlayCardMetadataProps {
 
 export default function PlayCardMetadata({ edition }: PlayCardMetadataProps) {
   const isStagedUnpublished = edition.publication_status === 'staged_unpublished';
+  const isUnproduced = edition.publication_status === 'unproduced';
   const hasScriptSample = Boolean(edition.script_sample_path);
   const productions = Array.isArray(edition.productions) ? edition.productions : [];
   const premiere = productions.find((p) => p.is_premiere) || productions[0] || null;
@@ -82,7 +83,7 @@ export default function PlayCardMetadata({ edition }: PlayCardMetadataProps) {
     metaItems.push({
       key: 'dur',
       node: (
-        <span className="inline-flex items-center gap-1">
+        <span className="inline-flex items-center gap-1 tabular-nums">
           <Clock className="w-3 h-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           {formatPersianNumber(edition.duration_minutes)} دقیقه
         </span>
@@ -93,7 +94,7 @@ export default function PlayCardMetadata({ edition }: PlayCardMetadataProps) {
     metaItems.push({
       key: 'pdf-sample',
       node: (
-        <span className="inline-flex items-center gap-1 font-medium text-accent">
+        <span className="inline-flex items-center gap-1 font-medium text-accent tabular-nums">
           <FileText className="w-3 h-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           <span>
             نمونهٔ متن PDF
@@ -101,6 +102,17 @@ export default function PlayCardMetadata({ edition }: PlayCardMetadataProps) {
               ? ` (${formatPersianNumber(edition.script_sample_page_count)} ص)`
               : ''}
           </span>
+        </span>
+      ),
+    });
+  }
+  if (isUnproduced && edition.allow_contact_requests) {
+    metaItems.push({
+      key: 'contact-relay',
+      node: (
+        <span className="inline-flex items-center gap-1 font-medium text-ink-muted">
+          <Mail className="w-3 h-3 shrink-0 text-accent" strokeWidth={1.75} aria-hidden="true" />
+          <span>امکان تماس امن با نویسنده</span>
         </span>
       ),
     });

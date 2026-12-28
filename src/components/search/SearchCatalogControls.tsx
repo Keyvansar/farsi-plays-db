@@ -94,7 +94,7 @@ export function SearchCatalogControls({
           <div
             role="tablist"
             aria-label="نحوهٔ نمایش نتایج"
-            className="w-full sm:w-auto sm:self-start grid grid-cols-3 sm:inline-flex bg-surface border border-border p-0.5 sm:p-1 rounded-xl gap-1"
+            className="w-full sm:w-auto sm:self-start grid grid-cols-3 sm:inline-flex bg-surface dark:bg-canvas/75 border border-border p-0.5 sm:p-1 rounded-xl gap-1"
           >
             {VIEW_MODES.map(({ id, label, Icon }, idx) => {
               const active = viewMode === id;
@@ -112,10 +112,10 @@ export function SearchCatalogControls({
                   tabIndex={active ? 0 : -1}
                   onClick={() => onChangeViewMode(id)}
                   onKeyDown={(e) => handleViewTabKeyDown(e, idx)}
-                  className={`inline-flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-[36px] px-2 sm:px-3 py-1 rounded-lg text-xs font-semibold transition-colors duration-150 cursor-pointer ${
+                  className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-2 sm:px-3 py-1 rounded-lg text-xs font-semibold transition-colors duration-150 cursor-pointer ${
                     active
                       ? 'bg-accent text-accent-fg'
-                      : 'text-ink-muted hover:text-ink hover:bg-subtle'
+                      : 'text-ink-muted hover:text-ink hover:bg-subtle dark:hover:bg-elevated'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -154,7 +154,7 @@ export function SearchCatalogControls({
                 <button
                   type="button"
                   onClick={onRequestSaveSearch}
-                  className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-3 py-1 rounded-lg border border-border bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 py-1 rounded-lg border border-border bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <BookmarkPlus className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <span>ذخیرهٔ جست‌وجو</span>
@@ -179,9 +179,9 @@ export function SearchCatalogControls({
                 ? 'در حالت روشن، ترجمه‌ها و چاپ‌های هر نمایشنامه در یک کارت ادغام می‌شوند؛ برای دیدن جداگانهٔ همهٔ نسخه‌ها خاموش کنید'
                 : 'همهٔ ترجمه‌ها و چاپ‌ها جداگانه نمایش داده می‌شوند؛ برای تجمیع نسخه‌های هر نمایشنامه روشن کنید'
             }
-            className={`inline-flex items-center gap-1.5 sm:gap-2 min-h-[38px] sm:min-h-[36px] ps-2.5 sm:ps-3 pe-2 sm:pe-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 sm:gap-2 min-h-[44px] sm:min-h-[36px] ps-2.5 sm:ps-3 pe-2 sm:pe-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
               groupByWork
-                ? 'bg-accent-soft border-accent/35 text-accent'
+                ? 'bg-accent-soft border-accent/35 dark:border-accent/45 text-accent'
                 : 'bg-surface border-border text-ink-muted hover:text-ink hover:border-border-strong'
             }`}
           >
@@ -256,7 +256,7 @@ export function SearchResultsFooter({
           id="page-size-select"
           value={pageSize}
           onChange={(e) => onPageSizeChange(Number(e.target.value))}
-          className="min-h-[36px] px-2.5 py-1 border border-border rounded-lg text-xs font-semibold bg-surface text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 cursor-pointer"
+          className="min-h-[44px] sm:min-h-[36px] px-2.5 py-1 border border-border rounded-lg text-xs font-semibold bg-surface text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 cursor-pointer"
         >
           {PAGE_SIZE_OPTIONS.map((opt) => (
             <option key={opt} value={opt}>

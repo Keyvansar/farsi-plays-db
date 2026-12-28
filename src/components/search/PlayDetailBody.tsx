@@ -114,24 +114,40 @@ export default function PlayDetailBody({
     );
   };
 
+  const isUnproduced = edition.publication_status === 'unproduced';
+  const isStagedUnpublished = edition.publication_status === 'staged_unpublished';
+
   // Modal hero byline + key facts strip (page variant displays these in PlayPageView header)
+  const hasPrintYear = Boolean(edition.publication_year_solar || edition.publication_year_gregorian);
   const primaryYear = edition.publication_year_solar
     ? formatPersianYear(edition.publication_year_solar)
     : edition.publication_year_gregorian
       ? formatPersianYear(edition.publication_year_gregorian)
       : writtenYearLabel || null;
 
-  const modalFacts: Array<{ label: string; value: string }> = [
-    primaryYear ? { label: 'سال ثبت / چاپ', value: primaryYear } : null,
+  const castBreakdownParts = [
+    edition.cast_women ? `${formatPersianNumber(edition.cast_women)} زن` : null,
+    edition.cast_men ? `${formatPersianNumber(edition.cast_men)} مرد` : null,
+    edition.cast_nonspecific ? `${formatPersianNumber(edition.cast_nonspecific)} نامشخص` : null,
+  ].filter((part): part is string => Boolean(part));
+
+  const castModalValue =
     edition.cast_total != null && edition.cast_total > 0
+      ? edition.cast_total === 1
+        ? 'مونولوگ (۱ نفر)'
+        : castBreakdownParts.length > 0
+          ? `${formatPersianNumber(edition.cast_total)} نفر (${castBreakdownParts.join(' · ')})`
+          : `${formatPersianNumber(edition.cast_total)} نفر`
+      : null;
+
+  const modalFacts: Array<{ label: string; value: string }> = [
+    primaryYear
       ? {
-          label: 'بازیگران',
-          value:
-            edition.cast_total === 1
-              ? 'مونولوگ (۱ نفر)'
-              : `${formatPersianNumber(edition.cast_total)} نفر`,
+          label: hasPrintYear ? 'سال چاپ' : 'سال نگارش',
+          value: primaryYear,
         }
       : null,
+    castModalValue ? { label: 'بازیگران', value: castModalValue } : null,
     edition.duration_minutes != null && edition.duration_minutes > 0
       ? { label: 'مدت تقریبی', value: `${formatPersianNumber(edition.duration_minutes)} دقیقه` }
       : null,
@@ -140,7 +156,14 @@ export default function PlayDetailBody({
           label: 'حجم کتاب',
           value: `${formatPersianNumber(edition.page_count || edition.book_total_page_count || 0)} صفحه`,
         }
-      : null,
+      : edition.script_sample_path
+        ? {
+            label: 'نمونهٔ متن',
+            value: edition.script_sample_page_count
+              ? `PDF (${formatPersianNumber(edition.script_sample_page_count)} صفحه)`
+              : 'PDF موجود',
+          }
+        : null,
   ].filter((item): item is { label: string; value: string } => Boolean(item));
 
   const synopsisSection = (
@@ -165,7 +188,7 @@ export default function PlayDetailBody({
   const unverifiedStrip = !edition.is_verified ? (
     <div
       role="status"
-      className="px-4 py-2.5 rounded-lg bg-warning-soft text-warning text-xs flex items-start sm:items-center justify-between gap-3"
+      className="px-4 py-2.5 rounded-lg bg-warning-soft/85 dark:bg-warning-soft/90 border border-warning/30 dark:border-warning/45 text-warning text-xs flex items-start sm:items-center justify-between gap-3"
     >
       <span className="inline-flex items-start sm:items-center gap-2 font-medium leading-relaxed">
         <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 sm:mt-0" strokeWidth={2} aria-hidden="true" />
@@ -175,7 +198,7 @@ export default function PlayDetailBody({
         <button
           type="button"
           onClick={onOpenDirectEdit}
-          className="text-xs font-semibold underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center min-h-[44px] sm:min-h-[32px] -my-2 sm:my-0 text-xs font-semibold underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
         >
           بررسی اطلاعات
         </button>
@@ -212,7 +235,7 @@ export default function PlayDetailBody({
           </div>
 
           {/* Sticky Bibliographic Specification Rail */}
-          <aside className="lg:sticky lg:top-20 rounded-xl border border-border bg-subtle/45 p-4 space-y-4">
+          <aside className="lg:sticky lg:top-20 rounded-xl border border-border bg-subtle/50 dark:bg-canvas/60 p-4 space-y-4">
             <div>
               <Heading className="text-xs font-bold text-ink mb-2.5">شناسنامهٔ کتاب‌شناختی</Heading>
               <PlayDetailSpecList
@@ -250,7 +273,15 @@ export default function PlayDetailBody({
       <div className="pb-4 border-b border-border space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-ink-muted">
-            <span>{translatorNames.length > 0 ? 'نمایشنامهٔ ترجمه‌شده' : 'نمایشنامه'}</span>
+            <span className={isUnproduced ? 'font-semibold text-accent' : undefined}>
+              {isUnproduced
+                ? 'نمایشنامهٔ اجرانشده'
+                : isStagedUnpublished
+                  ? 'نمایشنامهٔ اجراشده (چاپ‌نشده)'
+                  : translatorNames.length > 0
+                    ? 'نمایشنامهٔ ترجمه‌شده'
+                    : 'نمایشنامه'}
+            </span>
             {work?.source_language && (
               <>
                 <span aria-hidden="true">·</span>
@@ -299,7 +330,7 @@ export default function PlayDetailBody({
             {modalFacts.map((fact) => (
               <div key={fact.label} className="min-w-0">
                 <dt className="text-xs text-ink-muted">{fact.label}</dt>
-                <dd className="text-sm font-semibold text-ink mt-0.5 break-words">
+                <dd className="text-sm font-semibold text-ink mt-0.5 break-words leading-snug tabular-nums">
                   {fact.value}
                 </dd>
               </div>

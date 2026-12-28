@@ -25,7 +25,7 @@ export default function DirectedProductionCard({
     .join(' / ');
 
   return (
-    <article className="surface-card rounded-xl p-5 space-y-2.5">
+    <article className="surface-card rounded-xl p-4 sm:p-5 space-y-2.5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -33,7 +33,7 @@ export default function DirectedProductionCard({
               <button
                 type="button"
                 onClick={() => onOpenPlay(production.edition_id)}
-                className="text-start hover:text-accent transition-colors cursor-pointer"
+                className="inline-block text-start min-h-[40px] sm:min-h-0 py-1 sm:py-0 hover:text-accent transition-colors cursor-pointer"
               >
                 <bdi>{production.title_fa}</bdi>
               </button>
@@ -79,14 +79,14 @@ export default function DirectedProductionCard({
 
         <div className="flex items-center gap-2 shrink-0">
           {yearText && (
-            <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink-muted">
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink-muted tabular-nums">
               <Calendar className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
               <span>{yearText}</span>
             </span>
           )}
           <Link
             to={`/play/${production.edition_id}`}
-            className="text-xs font-semibold text-accent hover:underline whitespace-nowrap"
+            className="inline-flex items-center min-h-[40px] sm:min-h-0 text-xs font-semibold text-accent hover:underline whitespace-nowrap"
           >
             صفحهٔ نمایشنامه
           </Link>
@@ -142,7 +142,7 @@ export default function DirectedProductionCard({
       )}
 
       {production.notes && (
-        <p className="text-xs text-ink-muted leading-relaxed">
+        <p className="text-xs text-ink-muted leading-relaxed [overflow-wrap:anywhere]">
           <bdi>{production.notes}</bdi>
         </p>
       )}
@@ -152,7 +152,7 @@ export default function DirectedProductionCard({
           href={safeSource}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
+          className="inline-flex items-center gap-1 min-h-[40px] sm:min-h-0 text-xs font-medium text-accent hover:underline"
         >
           <ExternalLink className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           <span>منبع اجرا</span>

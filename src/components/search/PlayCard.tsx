@@ -114,7 +114,7 @@ function PlayCard({
         <div
           aria-hidden="true"
           data-testid="grouped-card-stack-edge"
-          className="catalog-stack-edge pointer-events-none mx-3.5 h-1.5 rounded-b-lg border-x border-b border-border bg-subtle/80"
+          className="catalog-stack-edge pointer-events-none mx-3.5 h-1.5 rounded-b-lg border-x border-b border-border bg-subtle/80 dark:bg-canvas/70"
         />
       )}
     </div>

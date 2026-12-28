@@ -90,7 +90,7 @@ export default function PersonRoleTabs({
     <div
       role="tablist"
       aria-label="نقش‌های این هنرمند"
-      className="inline-flex flex-wrap bg-subtle border border-border p-1 rounded-xl gap-1"
+      className="inline-flex flex-wrap max-w-full bg-subtle dark:bg-canvas/75 border border-border p-1 rounded-xl gap-1"
     >
       {roleTabs.map(({ id, label, count, Icon }, idx) => {
         const active = effectiveRoleTab === id;
@@ -106,13 +106,15 @@ export default function PersonRoleTabs({
             tabIndex={active ? 0 : -1}
             onClick={() => onSelectTab(id)}
             onKeyDown={(e) => handleRoleTabKeyDown(e, idx)}
-            className={`inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-lg text-sm font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer ${
-              active ? 'bg-accent text-accent-fg' : 'text-ink-muted hover:text-ink'
+            className={`inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3.5 py-1.5 rounded-lg text-sm font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer ${
+              active
+                ? 'bg-accent text-accent-fg'
+                : 'text-ink-muted hover:text-ink hover:bg-surface/70 dark:hover:bg-elevated'
             }`}
           >
             <Icon className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span>{label}</span>
-            <span className={`text-xs ${active ? 'opacity-90' : 'text-ink-muted'}`}>
+            <span className={`text-xs tabular-nums ${active ? 'opacity-90' : 'text-ink-muted'}`}>
               ({formatPersianNumber(count)})
             </span>
           </button>

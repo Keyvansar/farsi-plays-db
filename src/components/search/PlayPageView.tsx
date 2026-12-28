@@ -218,30 +218,45 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
     );
   }
 
+  const isUnproduced = edition.publication_status === 'unproduced';
+  const isStagedUnpublished = edition.publication_status === 'staged_unpublished';
   const libraryEntry = libraryEntryMap.get(edition.id) || null;
   const writtenYearLabel = formatWrittenYear(
     edition.original_year,
     work?.source_language,
     edition.original_year_calendar
   );
+  const hasPrintYear = Boolean(edition.publication_year_solar || edition.publication_year_gregorian);
   const primaryYear = edition.publication_year_solar
     ? formatPersianYear(edition.publication_year_solar)
     : edition.publication_year_gregorian
       ? formatPersianYear(edition.publication_year_gregorian)
       : writtenYearLabel || null;
 
+  const castBreakdownParts = [
+    edition.cast_women ? `${formatPersianNumber(edition.cast_women)} زن` : null,
+    edition.cast_men ? `${formatPersianNumber(edition.cast_men)} مرد` : null,
+    edition.cast_nonspecific ? `${formatPersianNumber(edition.cast_nonspecific)} نامشخص` : null,
+  ].filter((part): part is string => Boolean(part));
+
+  const castHeroValue =
+    edition.cast_total != null && edition.cast_total > 0
+      ? edition.cast_total === 1
+        ? 'مونولوگ (۱ نفر)'
+        : castBreakdownParts.length > 0
+          ? `${formatPersianNumber(edition.cast_total)} نفر (${castBreakdownParts.join(' · ')})`
+          : `${formatPersianNumber(edition.cast_total)} نفر`
+      : null;
+
   const heroFacts: Array<{ label: string; value: string }> = [
-    primaryYear ? { label: 'سال ثبت / چاپ', value: primaryYear } : null,
-    edition.cast_total != null
+    primaryYear
       ? {
-          label: 'بازیگران',
-          value:
-            edition.cast_total === 1
-              ? 'مونولوگ (۱ نفر)'
-              : `${formatPersianNumber(edition.cast_total)} نفر`,
+          label: hasPrintYear ? 'سال چاپ' : 'سال نگارش',
+          value: primaryYear,
         }
       : null,
-    edition.duration_minutes != null
+    castHeroValue ? { label: 'بازیگران', value: castHeroValue } : null,
+    edition.duration_minutes != null && edition.duration_minutes > 0
       ? { label: 'مدت تقریبی اجرا', value: `${formatPersianNumber(edition.duration_minutes)} دقیقه` }
       : null,
     edition.page_count || edition.book_total_page_count
@@ -249,7 +264,14 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
           label: 'حجم کتاب',
           value: `${formatPersianNumber(edition.page_count || edition.book_total_page_count || 0)} صفحه`,
         }
-      : null,
+      : edition.script_sample_path
+        ? {
+            label: 'نمونهٔ متن',
+            value: edition.script_sample_page_count
+              ? `PDF (${formatPersianNumber(edition.script_sample_page_count)} صفحه)`
+              : 'PDF موجود',
+          }
+        : null,
   ].filter((item): item is { label: string; value: string } => Boolean(item));
 
   const subtitleParts = [work?.original_title, work?.title_en].filter(
@@ -336,6 +358,16 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
               صفحه اصلی
             </Link>
           </li>
+          {isUnproduced && (
+            <>
+              <li aria-hidden="true">/</li>
+              <li>
+                <Link to="/works?pub=unproduced" className="hover:text-ink transition-colors">
+                  ویترین آثار اجرانشده
+                </Link>
+              </li>
+            </>
+          )}
           <li aria-hidden="true">/</li>
           <li aria-current="page" className="text-ink font-medium break-words">
             <bdi>{edition.title_fa}</bdi>
@@ -344,11 +376,19 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
       </nav>
 
       {/* Main Archival Dossier Sheet */}
-      <article className="surface-card rounded-2xl p-5 sm:p-8 space-y-6">
+      <article className="surface-card rounded-2xl p-4 sm:p-8 space-y-6">
         {/* Hero Header with unified actions, byline, and key facts strip */}
         <header className="pb-5 border-b border-border space-y-4">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-ink-muted">
-            <span>{translatorNames.length > 0 ? 'نمایشنامهٔ ترجمه‌شده' : 'نمایشنامه'}</span>
+            <span className={isUnproduced ? 'font-semibold text-accent' : undefined}>
+              {isUnproduced
+                ? 'نمایشنامهٔ اجرانشده'
+                : isStagedUnpublished
+                  ? 'نمایشنامهٔ اجراشده (چاپ‌نشده)'
+                  : translatorNames.length > 0
+                    ? 'نمایشنامهٔ ترجمه‌شده'
+                    : 'نمایشنامه'}
+            </span>
             {work?.source_language && (
               <>
                 <span aria-hidden="true">·</span>
@@ -433,9 +473,9 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
                 <button
                   type="button"
                   onClick={() => setShowLibraryModal(true)}
-                  className={`inline-flex items-center justify-center gap-1.5 sm:gap-2 min-h-[40px] px-3 sm:px-4 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
+                  className={`inline-flex items-center justify-center gap-1.5 sm:gap-2 min-h-[44px] sm:min-h-[40px] px-3 sm:px-4 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
                     libraryEntry
-                      ? 'border-accent/35 bg-accent-soft text-accent hover:border-accent'
+                      ? 'border-accent/35 dark:border-accent/45 bg-accent-soft text-accent hover:border-accent'
                       : 'border-transparent bg-accent text-accent-fg hover:bg-accent-hover'
                   }`}
                 >
@@ -449,7 +489,7 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
               ) : (
                 <Link
                   to="/login"
-                  className="inline-flex items-center justify-center gap-1.5 sm:gap-2 min-h-[40px] px-3 sm:px-4 rounded-lg bg-accent text-accent-fg hover:bg-accent-hover text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center justify-center gap-1.5 sm:gap-2 min-h-[44px] sm:min-h-[40px] px-3 sm:px-4 rounded-lg bg-accent text-accent-fg hover:bg-accent-hover text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
                 >
                   <BookAddIcon className="w-4 h-4 shrink-0" />
                   <span>افزودن به کتابخانه</span>
@@ -461,7 +501,7 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
                   <button
                     type="button"
                     onClick={() => setShowEditModal(true)}
-                    className="inline-flex items-center gap-1.5 min-h-[40px] px-3 sm:px-3.5 rounded-lg border border-border bg-surface text-ink text-xs font-medium hover:bg-subtle transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3 sm:px-3.5 rounded-lg border border-border bg-surface dark:bg-elevated text-ink text-xs font-medium hover:bg-subtle transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Pencil className="w-3.5 h-3.5 text-ink-muted shrink-0" strokeWidth={1.75} aria-hidden="true" />
                     <span>ویرایش</span>
@@ -472,7 +512,7 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
                   <button
                     type="button"
                     onClick={() => setShowOwnerEditModal(true)}
-                    className="inline-flex items-center gap-1.5 min-h-[40px] px-3 sm:px-3.5 rounded-lg border border-border bg-surface text-ink text-xs font-medium hover:bg-subtle transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3 sm:px-3.5 rounded-lg border border-border bg-surface dark:bg-elevated text-ink text-xs font-medium hover:bg-subtle transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Pencil className="w-3.5 h-3.5 text-ink-muted shrink-0" strokeWidth={1.75} aria-hidden="true" />
                     <span>ویرایش</span>
@@ -483,7 +523,7 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
                   type="button"
                   onClick={handleCopyPermalink}
                   aria-label={copied ? 'لینک مستقیم کپی شد' : 'کپی لینک مستقیم'}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 sm:px-3.5 rounded-lg border border-border bg-surface text-ink-muted hover:text-ink hover:bg-subtle text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3 sm:px-3.5 rounded-lg border border-border bg-surface dark:bg-elevated text-ink-muted hover:text-ink hover:bg-subtle text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {copied ? (
                     <Check className="w-4 h-4 text-success shrink-0" strokeWidth={2} aria-hidden="true" />
@@ -505,11 +545,11 @@ export default function PlayPageView({ user, canModerate = false }: PlayPageView
           </div>
 
           {heroFacts.length > 0 && (
-            <dl className="pt-4 border-t border-border grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-3">
+            <dl className="pt-4 border-t border-border grid grid-cols-2 sm:grid-cols-4 gap-x-5 gap-y-3">
               {heroFacts.map((fact) => (
                 <div key={fact.label} className="min-w-0">
                   <dt className="text-xs text-ink-muted">{fact.label}</dt>
-                  <dd className="text-sm font-semibold text-ink mt-0.5 truncate">
+                  <dd className="text-sm font-semibold text-ink mt-0.5 break-words leading-snug tabular-nums">
                     {fact.value}
                   </dd>
                 </div>

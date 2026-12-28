@@ -75,7 +75,7 @@ export default function PlayCardActions({
                   e.stopPropagation();
                   onToggleCast();
                 }}
-                className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-3 py-1 bg-subtle text-ink rounded-lg text-xs font-semibold hover:bg-accent-soft hover:text-accent transition-colors duration-150 cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 py-1 bg-subtle dark:bg-elevated border border-border/70 text-ink rounded-lg text-xs font-semibold hover:bg-accent-soft hover:text-accent hover:border-accent/30 transition-colors duration-150 cursor-pointer"
               >
                 <Users className="w-3.5 h-3.5 shrink-0 text-accent" strokeWidth={1.75} aria-hidden="true" />
                 <span>{castLabel}</span>
@@ -107,10 +107,10 @@ export default function PlayCardActions({
                   e.stopPropagation();
                   onToggleVersions();
                 }}
-                className={`inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
                   versionsExpanded
                     ? 'bg-accent text-accent-fg border-accent'
-                    : 'bg-accent-soft text-accent border-accent/30 hover:border-accent'
+                    : 'bg-accent-soft text-accent border-accent/30 dark:border-accent/45 hover:border-accent'
                 }`}
               >
                 <BookCopy className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -141,7 +141,7 @@ export default function PlayCardActions({
                     onToggleVersions();
                   }
                 }}
-                className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-2 py-1 rounded-lg text-xs font-medium text-ink-muted hover:text-accent hover:bg-subtle transition-colors duration-150 cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-medium text-ink-muted hover:text-accent hover:bg-subtle transition-colors duration-150 cursor-pointer"
               >
                 <Columns2 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 <span>مقایسه با {formatPersianNumber(otherEditionCount)} نسخهٔ دیگر</span>
@@ -176,10 +176,10 @@ export default function PlayCardActions({
             e.stopPropagation();
             onOpenLibrary(edition);
           }}
-          className={`relative z-10 ms-auto shrink-0 inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
+          className={`relative z-10 ms-auto shrink-0 inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
             libraryEntry
-              ? 'border-accent/35 bg-accent-soft text-accent hover:border-accent'
-              : 'border-border bg-surface text-ink-muted hover:border-accent hover:text-accent'
+              ? 'border-accent/35 dark:border-accent/45 bg-accent-soft text-accent hover:border-accent'
+              : 'border-border bg-surface dark:bg-elevated text-ink-muted hover:border-accent hover:text-accent'
           }`}
         >
           {libraryEntry ? (

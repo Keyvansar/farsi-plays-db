@@ -7,6 +7,7 @@ import { CONTACT_SUBJECT_OPTIONS, getPersonRoleLabel } from '../../constants/edi
 import { submitPersonContactRequest } from './accountActions';
 import { invalidateAccountQueries } from '../../utils/cacheInvalidation';
 import { extractErrorMessage } from '../../utils/formErrorUtils';
+import { formatPersianNumber } from '../../utils/bilingual';
 import type { ContactSubjectType, PersonRole } from '../../types';
 
 interface ContactRequestModalProps {
@@ -84,6 +85,15 @@ export default function ContactRequestModal({
     }
   };
 
+  const trimmedMessageLen = message.trim().length;
+  const isMessageReady = trimmedMessageLen >= 10;
+  const messagePlaceholder =
+    subjectType === 'read_script'
+      ? 'معرفی کوتاهی از خود یا گروه تئاتری‌تان و دلیل تمایل به مطالعهٔ متن کامل نمایشنامه بنویسید…'
+      : subjectType === 'stage_rights'
+        ? 'دربارهٔ گروه اجرایی، شهر، زمان یا سالن پیشنهادی و جزئیات اجرای مورد نظرتان بنویسید…'
+        : 'توضیح مختصری دربارهٔ خود، هدف تماس، زمان یا شهر اجرا و اطلاعاتی که لازم دارید بنویسید…';
+
   return (
     <Modal
       onClose={onClose}
@@ -95,8 +105,8 @@ export default function ContactRequestModal({
       }
       maxWidth="max-w-lg"
     >
-      <form onSubmit={handleSubmit} className="p-6 space-y-5">
-        <div className="p-3.5 rounded-xl bg-subtle border border-border flex items-start gap-2.5 text-xs text-ink-muted leading-relaxed">
+      <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 sm:space-y-5">
+        <div className="p-3.5 rounded-xl bg-subtle/60 dark:bg-canvas/65 border border-border flex items-start gap-2.5 text-xs text-ink-muted leading-relaxed">
           <ShieldCheck className="w-4 h-4 text-accent shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
           <div className="space-y-1">
             <p className="text-ink font-medium">
@@ -110,16 +120,18 @@ export default function ContactRequestModal({
         </div>
 
         {contactGuidance && (
-          <div className="p-3.5 rounded-xl bg-accent-soft/50 border border-accent/20 text-xs text-ink space-y-1">
+          <div className="p-3.5 rounded-xl bg-accent-soft/55 dark:bg-accent-soft/85 border border-accent/25 dark:border-accent/45 text-xs text-ink space-y-1">
             <p className="font-semibold text-accent">یادداشت {roleLabel} برای تماس‌گیرندگان:</p>
-            <p className="leading-relaxed">{contactGuidance}</p>
+            <p className="leading-relaxed">
+              <bdi>{contactGuidance}</bdi>
+            </p>
           </div>
         )}
 
         {error && (
           <div
             role="alert"
-            className="p-3 rounded-xl bg-danger-soft/70 border border-danger/25 text-xs text-danger"
+            className="p-3 rounded-xl bg-danger-soft/75 dark:bg-danger-soft/90 border border-danger/30 dark:border-danger/45 text-xs text-danger leading-relaxed"
           >
             {error}
           </div>
@@ -133,7 +145,7 @@ export default function ContactRequestModal({
             id="contact-subject"
             value={subjectType}
             onChange={(e) => setSubjectType(e.target.value as ContactSubjectType)}
-            className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+            className="w-full min-h-[44px] sm:min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface dark:bg-canvas/70 text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           >
             {CONTACT_SUBJECT_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -156,7 +168,7 @@ export default function ContactRequestModal({
               value={requesterName}
               onChange={(e) => setRequesterName(e.target.value)}
               placeholder="مثلاً سارا کریمی"
-              className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+              className="w-full min-h-[44px] sm:min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface dark:bg-canvas/70 text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
             />
           </div>
 
@@ -171,7 +183,7 @@ export default function ContactRequestModal({
               value={requesterGroup}
               onChange={(e) => setRequesterGroup(e.target.value)}
               placeholder="مثلاً گروه تئاتر صحنه"
-              className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+              className="w-full min-h-[44px] sm:min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface dark:bg-canvas/70 text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
             />
           </div>
         </div>
@@ -188,9 +200,9 @@ export default function ContactRequestModal({
             value={requesterContact}
             onChange={(e) => setRequesterContact(e.target.value)}
             placeholder="ایمیل یا شناسهٔ ارتباطی شما"
-            className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+            className="w-full min-h-[44px] sm:min-h-[42px] px-3 py-2 rounded-xl border border-border-strong bg-surface dark:bg-canvas/70 text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
           />
-          <p className="text-xs text-ink-muted mt-1">
+          <p className="text-xs text-ink-muted mt-1 leading-relaxed">
             پاسخ علاوه بر این مسیر، در داشبورد حساب کاربری شما نیز ثبت می‌شود.
           </p>
         </div>
@@ -206,30 +218,34 @@ export default function ContactRequestModal({
             maxLength={2000}
             value={message}
             onChange={(e) => setMessage(e.target.value)}
-            placeholder="توضیح مختصری دربارهٔ خود، هدف تماس، زمان یا شهر اجرا و اطلاعاتی که لازم دارید بنویسید…"
-            className="w-full px-3 py-2.5 rounded-xl border border-border-strong bg-surface text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 resize-y"
+            placeholder={messagePlaceholder}
+            className="w-full px-3 py-2.5 rounded-xl border border-border-strong bg-surface dark:bg-canvas/70 text-sm text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 resize-y leading-relaxed"
           />
-          <div className="flex justify-between text-xs text-ink-muted mt-1 tabular-nums">
-            <span>دست‌کم ۱۰ کاراکتر</span>
-            <span>{message.length} / 2000</span>
+          <div className="flex items-center justify-between gap-2 text-xs text-ink-muted mt-1 tabular-nums">
+            <span className={isMessageReady ? 'text-success font-medium' : undefined}>
+              {isMessageReady ? 'حداقل طول متن تکمیل شد' : 'دست‌کم ۱۰ کاراکتر'}
+            </span>
+            <span>
+              {formatPersianNumber(message.length)} / {formatPersianNumber(2000)}
+            </span>
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-border">
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 pt-3 border-t border-border">
           <button
             type="button"
             onClick={onClose}
             disabled={submitting}
-            className="min-h-[40px] px-4 py-2 rounded-xl border border-border-strong bg-surface text-sm font-medium text-ink hover:bg-subtle transition-colors cursor-pointer disabled:opacity-50"
+            className="w-full sm:w-auto inline-flex items-center justify-center min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-xl border border-border-strong bg-surface dark:bg-elevated text-sm font-medium text-ink hover:bg-subtle transition-colors cursor-pointer disabled:opacity-50"
           >
             انصراف
           </button>
           <button
             type="submit"
             disabled={submitting}
-            className="min-h-[40px] px-5 py-2 rounded-xl bg-accent text-accent-fg text-sm font-semibold inline-flex items-center gap-2 hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-50"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[40px] px-5 py-2 rounded-xl bg-accent text-accent-fg text-sm font-semibold hover:bg-accent-hover transition-colors cursor-pointer disabled:opacity-50"
           >
-            <Send className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+            <Send className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span>{submitting ? 'در حال ارسال…' : 'ارسال درخواست تماس'}</span>
           </button>
         </div>

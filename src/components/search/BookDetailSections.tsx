@@ -39,7 +39,7 @@ export function ExternalReferencesSection({
               href={safeHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl bg-subtle hover:bg-accent-soft border border-border hover:border-accent/30 transition-colors group"
+              className="flex items-center justify-between gap-3 min-h-[44px] px-3 py-2.5 rounded-xl bg-subtle/60 dark:bg-canvas/60 hover:bg-accent-soft/70 dark:hover:bg-accent-soft/80 border border-border hover:border-accent/40 transition-colors group"
             >
               <span className="inline-flex items-center gap-2 min-w-0">
                 <ExternalLink className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -89,7 +89,7 @@ export function BookBibliographicSection({
         {showBookType && (
           <div>
             <span className="text-ink-muted">نوع کتاب:</span>{' '}
-            <strong className="text-ink">
+            <strong className="text-ink tabular-nums">
               {book.is_collection
                 ? `مجموعه (${formatPersianNumber(playCount)} نمایشنامه)`
                 : 'تک‌نمایشنامه'}
@@ -117,20 +117,20 @@ export function BookBibliographicSection({
         </div>
         <div>
           <span className="text-ink-muted">سال چاپ اول (شمسی):</span>{' '}
-          <strong className="text-ink">
+          <strong className="text-ink tabular-nums">
             {book.publication_year_solar ? formatPersianYear(book.publication_year_solar) : '—'}
           </strong>
         </div>
         <div>
           <span className="text-ink-muted">تعداد کل صفحات کتاب:</span>{' '}
-          <strong className="text-ink">
+          <strong className="text-ink tabular-nums">
             {book.total_page_count ? `${formatPersianNumber(book.total_page_count)} صفحه` : '—'}
           </strong>
         </div>
         <div>
           <span className="text-ink-muted">شابک:</span>{' '}
-          <strong className="text-ink" dir="ltr">
-            {book.isbn || '—'}
+          <strong className="text-ink font-mono text-xs tabular-nums" dir="ltr">
+            <bdi>{book.isbn || '—'}</bdi>
           </strong>
         </div>
         <div>

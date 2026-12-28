@@ -102,4 +102,57 @@ describe('PlayPageView', () => {
 
     expect(await screen.findByRole('heading', { name: 'نمایشنامه یافت نشد' })).toBeInTheDocument();
   });
+
+  it('renders unproduced showcase breadcrumb, written year, cast breakdown, and PDF sample hero fact', async () => {
+    getEditionFullMock.mockResolvedValue({
+      id: 'ed-unp-1',
+      work_id: 'w-unp-1',
+      title_fa: 'پنجرهٔ رو به باران',
+      publisher: null,
+      publication_status: 'unproduced',
+      publication_year_solar: null,
+      publication_year_gregorian: null,
+      original_year: 1403,
+      original_year_calendar: 'solar',
+      page_count: null,
+      isbn: null,
+      synopsis: 'نمایشنامه‌ای تألیفی دربارهٔ دو همسایه در شبی بارانی.',
+      cast_men: 2,
+      cast_women: 2,
+      cast_nonspecific: 0,
+      cast_total: 4,
+      duration_minutes: 75,
+      script_sample_path: 'samples/ed-unp-1.pdf',
+      script_sample_page_count: 12,
+      script_sample_note: 'پردهٔ اول تا پایان صحنهٔ سوم',
+      allow_contact_requests: true,
+      is_in_collection: false,
+      collection_title: null,
+      translator_fa: [],
+      is_verified: true,
+      flag_count: 0,
+      works: {
+        id: 'w-unp-1',
+        original_title: null,
+        playwright_fa: ['نگار تهرانی'],
+        source_language: 'fa',
+        alternative_titles: [],
+      },
+      edition_tags: [],
+      external_references: [],
+    });
+
+    renderAt('/play/ed-unp-1');
+
+    expect(await screen.findByRole('heading', { name: 'پنجرهٔ رو به باران' })).toBeInTheDocument();
+    const showcaseLink = screen.getByRole('link', { name: 'ویترین آثار اجرانشده' });
+    expect(showcaseLink).toHaveAttribute('href', '/works?pub=unproduced');
+    expect(screen.getByText('نمایشنامهٔ اجرانشده')).toBeInTheDocument();
+    expect(screen.getByText('سال نگارش')).toBeInTheDocument();
+    expect(screen.getByText('۴ نفر (۲ زن · ۲ مرد)')).toBeInTheDocument();
+    expect(screen.getByText('۷۵ دقیقه')).toBeInTheDocument();
+    expect(screen.getByText('نمونهٔ متن')).toBeInTheDocument();
+    expect(screen.getByText('PDF (۱۲ صفحه)')).toBeInTheDocument();
+  });
 });
+

@@ -199,7 +199,7 @@ export default function PublishersDirectoryView() {
   return (
     <main className="space-y-6" dir="rtl">
       {/* Header & Search */}
-      <div className="surface-card rounded-xl p-5 sm:p-6 space-y-5">
+      <div className="surface-card rounded-xl p-4 sm:p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-xl sm:text-2xl font-bold text-ink flex items-center gap-2">
@@ -211,13 +211,13 @@ export default function PublishersDirectoryView() {
             </p>
           </div>
 
-          <div className="shrink-0">
+          <div className="w-full sm:w-auto shrink-0">
             <label htmlFor="publishers-sort" className="sr-only">مرتب‌سازی ناشران</label>
             <select
               id="publishers-sort"
               value={sortBy}
               onChange={(e) => handleSortChange(e.target.value as PublisherSortKey)}
-              className="min-h-[40px] px-3 py-2 border border-border-strong rounded-xl bg-surface text-ink text-xs font-semibold focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 cursor-pointer"
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3 py-2 border border-border-strong rounded-xl bg-surface dark:bg-canvas/65 text-ink text-xs font-semibold focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 cursor-pointer"
             >
               {SORT_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -234,7 +234,7 @@ export default function PublishersDirectoryView() {
             e.preventDefault();
             refetch();
           }}
-          className="flex items-center gap-1 p-1 border border-border-strong rounded-xl bg-surface focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/25 transition-colors duration-150"
+          className="flex items-center gap-1 p-1 border border-border-strong rounded-xl bg-surface dark:bg-canvas/65 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/25 transition-colors duration-150"
         >
           <label htmlFor="publishers-search" className="sr-only">جست‌وجوی نام ناشر</label>
           <input
@@ -244,7 +244,7 @@ export default function PublishersDirectoryView() {
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="جست‌وجوی نام نشر یا شهر…"
-            className="flex-1 min-w-0 h-9 ps-3 pe-1 bg-transparent text-ink text-start placeholder:text-ink-muted text-sm focus:outline-none focus-visible:outline-none"
+            className="flex-1 min-w-0 h-11 sm:h-9 ps-3 pe-1 bg-transparent text-ink text-start placeholder:text-ink-muted text-sm focus:outline-none focus-visible:outline-none"
           />
           {searchTerm && (
             <>
@@ -253,7 +253,7 @@ export default function PublishersDirectoryView() {
                 onClick={() => setSearchTerm('')}
                 aria-label="پاک کردن عبارت جست‌وجو"
                 title="پاک کردن"
-                className="w-9 h-9 inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-subtle transition-colors duration-150 shrink-0 cursor-pointer"
+                className="w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-subtle transition-colors duration-150 shrink-0 cursor-pointer"
               >
                 <X className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
               </button>
@@ -264,7 +264,7 @@ export default function PublishersDirectoryView() {
             type="submit"
             aria-label="انجام جست‌وجو"
             title="جست‌وجو"
-            className={`w-9 h-9 inline-flex items-center justify-center rounded-lg transition-colors duration-150 shrink-0 cursor-pointer ${
+            className={`w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-lg transition-colors duration-150 shrink-0 cursor-pointer ${
               searchTerm
                 ? 'bg-accent hover:bg-accent-hover text-accent-fg'
                 : 'text-ink-muted hover:text-accent hover:bg-accent-soft'
@@ -276,7 +276,7 @@ export default function PublishersDirectoryView() {
       </div>
 
       {/* Count */}
-      <p className="text-sm text-ink-muted" role="status" aria-live="polite">
+      <p className="text-sm text-ink-muted tabular-nums" role="status" aria-live="polite">
         {isLoading
           ? 'در حال بارگذاری فهرست ناشران…'
           : totalPages > 1
@@ -285,12 +285,15 @@ export default function PublishersDirectoryView() {
       </p>
 
       {error && (
-        <div role="alert" className="surface-card p-5 rounded-xl flex items-center justify-between gap-4 border-danger">
+        <div
+          role="alert"
+          className="surface-card p-4 sm:p-5 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-danger/35 dark:border-danger/45 bg-danger-soft/50 dark:bg-danger-soft/85"
+        >
           <p className="text-sm text-danger">خطا در بارگذاری فهرست ناشران. لطفاً دوباره تلاش کنید.</p>
           <button
             type="button"
             onClick={() => refetch()}
-            className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg bg-accent text-accent-fg text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 w-full sm:w-auto min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-semibold cursor-pointer transition-colors"
           >
             <RotateCcw className="w-3.5 h-3.5 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
             <span>تلاش مجدد</span>
@@ -306,8 +309,8 @@ export default function PublishersDirectoryView() {
           ))}
         </div>
       ) : publishers.length === 0 ? (
-        <div className="surface-card rounded-xl p-10 text-center space-y-3">
-          <div className="w-11 h-11 rounded-full bg-subtle text-ink-muted inline-flex items-center justify-center mx-auto">
+        <div className="surface-card rounded-xl p-8 sm:p-10 text-center space-y-3">
+          <div className="w-11 h-11 rounded-full bg-subtle dark:bg-canvas/75 text-ink-muted inline-flex items-center justify-center mx-auto">
             <SearchX className="w-5 h-5" strokeWidth={1.5} aria-hidden="true" />
           </div>
           <p className="text-sm text-ink-muted font-medium">
@@ -325,7 +328,7 @@ export default function PublishersDirectoryView() {
                     key={item.suggestion}
                     type="button"
                     onClick={() => setSearchTerm(item.suggestion)}
-                    className="min-h-[34px] px-3 py-1 rounded-xl border border-border-strong bg-surface hover:border-accent hover:bg-accent-soft text-xs font-semibold text-ink hover:text-accent transition-colors cursor-pointer"
+                    className="min-h-[44px] sm:min-h-[36px] px-3 py-1 rounded-xl border border-border-strong bg-surface dark:bg-elevated hover:border-accent hover:bg-accent-soft text-xs font-semibold text-ink hover:text-accent transition-colors cursor-pointer"
                   >
                     <bdi>{item.suggestion}</bdi>
                   </button>
@@ -337,7 +340,7 @@ export default function PublishersDirectoryView() {
             <button
               type="button"
               onClick={() => setSearchTerm('')}
-              className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-2 rounded-lg bg-accent-soft text-accent text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3.5 py-2 rounded-lg bg-accent-soft text-accent border border-accent/25 dark:border-accent/45 text-xs font-semibold cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5 icon-mirror" strokeWidth={1.75} aria-hidden="true" />
               <span>پاک کردن جست‌وجو</span>
@@ -369,19 +372,23 @@ export default function PublishersDirectoryView() {
                   {pub.description && (
                     <p className="text-xs text-ink-muted line-clamp-2">{pub.description}</p>
                   )}
-                  <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
-                    <span className="px-2 py-0.5 bg-accent-soft text-accent rounded-full font-semibold">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1 text-xs text-ink-muted tabular-nums">
+                    <span className="font-semibold text-accent">
                       {formatPersianNumber(pub.edition_count)} نمایشنامه
                     </span>
                     {pub.book_count > 0 && (
-                      <span className="px-2 py-0.5 bg-subtle text-ink-muted rounded-full font-medium">
-                        {formatPersianNumber(pub.book_count)} کتاب
-                      </span>
+                      <>
+                        <span aria-hidden="true" className="text-border-strong">·</span>
+                        <span className="font-medium text-ink">
+                          {formatPersianNumber(pub.book_count)} کتاب
+                        </span>
+                      </>
                     )}
                     {pub.latest_year && (
-                      <span className="text-ink-muted">
-                        تا {formatPersianYear(pub.latest_year)}
-                      </span>
+                      <>
+                        <span aria-hidden="true" className="text-border-strong">·</span>
+                        <span>تا {formatPersianYear(pub.latest_year)}</span>
+                      </>
                     )}
                   </div>
                 </div>
