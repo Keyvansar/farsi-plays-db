@@ -42,7 +42,6 @@ const ResetPasswordView = lazyWithRetry(() => import('./components/ResetPassword
 const LoginForm = lazyWithRetry(() => import('./components/LoginForm'), 'LoginForm');
 const QuickSearchModal = lazyWithRetry(() => import('./components/search/QuickSearchModal'), 'QuickSearchModal');
 const FirstPrintReviewTab = lazyWithRetry(() => import('./components/moderation/FirstPrintReviewTab'), 'FirstPrintReviewTab');
-const NotificationsPreviewView = lazyWithRetry(() => import('./components/notifications/NotificationsPreviewView'), 'NotificationsPreviewView');
 
 // ===== ROUTE LOADING FALLBACK =====
 function RouteLoader() {
@@ -295,14 +294,6 @@ function AppContent() {
                 ) : (
                   <Navigate to="/" replace />
                 )
-              }
-            />
-            <Route
-              path="/notifications-preview"
-              element={
-                <ErrorBoundary boundaryName="NotificationsPreviewView" resetKeys={[location.pathname, location.search]}>
-                  <NotificationsPreviewView />
-                </ErrorBoundary>
               }
             />
             <Route

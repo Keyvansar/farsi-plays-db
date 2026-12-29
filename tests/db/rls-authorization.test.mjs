@@ -2584,6 +2584,323 @@ test('Runtime PostgreSQL Authorization & RLS Matrix', async (t) => {
       await adminClient.auth.admin.deleteUser(invitedUserId).catch(() => {});
     }
   });
+
+  await t.test('20. Notifications system: user_notifications, user_notification_preferences, and lending_due_at RLS & isolation', async () => {
+    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+
+    // Ensure owner owns verifiedEdition so lending_due_at can be set via RPC
+    const { error: upsertLibErr } = await owner.client
+      .from('user_library_entries')
+      .upsert(
+        {
+          user_id: owner.userId,
+          edition_id: verifiedEdition.id,
+          reading_status: 'read',
+          is_owned: true,
+        },
+        { onConflict: 'user_id,edition_id' },
+      );
+    assert.equal(upsertLibErr, null, `Failed upserting owner library entry: ${upsertLibErr?.message}`);
+
+    // 1. lending_due_at set via set_edition_lending_status(), visible to owner, hidden from anon/contributor
+    const { data: lentRes, error: lentErr } = await owner.client.rpc('set_edition_lending_status', {
+      p_edition_id: verifiedEdition.id,
+      p_lending_status: 'lent',
+      p_lending_terms: 'امانت دو هفته‌ای',
+      p_borrower_note: 'یادداشت خصوصی امانت‌گیرنده',
+      p_update_lending_terms: true,
+      p_update_borrower_note: true,
+      p_lending_due_at: yesterday,
+      p_update_lending_due_at: true,
+    });
+    assert.equal(lentErr, null, `set_edition_lending_status failed: ${lentErr?.message}`);
+    assert.equal(lentRes?.success, true, `set_edition_lending_status returned failure: ${JSON.stringify(lentRes)}`);
+    assert.equal(lentRes?.lending_due_at, yesterday, 'lending_due_at must persist when status is lent');
+
+    const { data: ownerLib, error: ownerLibErr } = await owner.client.rpc('get_my_library');
+    assert.equal(ownerLibErr, null, `get_my_library failed: ${ownerLibErr?.message}`);
+    const ownerEntry = (ownerLib?.entries || []).find((e) => e.edition_id === verifiedEdition.id);
+    assert.equal(ownerEntry?.lending_due_at, yesterday, 'Owner get_my_library must expose lending_due_at');
+
+    // Cross-user and anonymous direct SELECT of lending_due_at must be blocked / return 0 rows
+    const { data: anonDueRows, error: anonDueErr } = await guest
+      .from('user_library_entries')
+      .select('lending_due_at')
+      .eq('user_id', owner.userId);
+    assert.ok(
+      anonDueErr !== null || (anonDueRows || []).length === 0,
+      'Anon must not read owner lending_due_at',
+    );
+
+    const { data: otherDueRows, error: otherDueErr } = await contributor.client
+      .from('user_library_entries')
+      .select('lending_due_at')
+      .eq('user_id', owner.userId);
+    assert.equal(otherDueErr, null);
+    assert.deepEqual(otherDueRows || [], [], 'Contributor must not read owner lending_due_at');
+
+    // 2. Notification preferences: anon blocked, direct writes blocked, RPC updates respected
+    const { error: anonPrefRpcErr } = await guest.rpc('get_notification_preferences');
+    assert.notEqual(anonPrefRpcErr, null, 'Anon must not execute get_notification_preferences');
+
+    const { error: anonPrefUpdErr } = await guest.rpc('update_notification_preferences', {
+      p_lending_reminder: false,
+    });
+    assert.notEqual(anonPrefUpdErr, null, 'Anon must not execute update_notification_preferences');
+
+    const { error: directPrefWriteErr } = await owner.client
+      .from('user_notification_preferences')
+      .insert({ user_id: owner.userId, lending_reminder: false });
+    assert.notEqual(
+      directPrefWriteErr,
+      null,
+      'Authenticated users must not INSERT directly into user_notification_preferences',
+    );
+
+    const { data: prefOffRes, error: prefOffErr } = await owner.client.rpc(
+      'update_notification_preferences',
+      {
+        p_lending_reminder: false,
+        p_realtime_toasts: false,
+      },
+    );
+    assert.equal(prefOffErr, null, `update_notification_preferences failed: ${prefOffErr?.message}`);
+    assert.equal(prefOffRes?.success, true);
+    assert.equal(prefOffRes?.preferences?.lending_reminder, false);
+    assert.equal(prefOffRes?.preferences?.realtime_toasts, false);
+
+    // Contributor cannot read owner's preferences row
+    const { data: crossPrefRows, error: crossPrefErr } = await contributor.client
+      .from('user_notification_preferences')
+      .select('user_id, lending_reminder')
+      .eq('user_id', owner.userId);
+    assert.equal(crossPrefErr, null);
+    assert.deepEqual(crossPrefRows || [], [], 'Contributor must not read owner notification preferences');
+
+    // Direct UPDATE on preferences blocked even after row exists
+    const { error: directPrefUpdErr } = await owner.client
+      .from('user_notification_preferences')
+      .update({ lending_reminder: true })
+      .eq('user_id', owner.userId);
+    assert.notEqual(
+      directPrefUpdErr,
+      null,
+      'Authenticated users must not UPDATE user_notification_preferences directly',
+    );
+
+    // With lending_reminder=false, sync_lending_due_notifications must suppress notification creation
+    const { data: syncMutedRes, error: syncMutedErr } = await owner.client.rpc(
+      'sync_lending_due_notifications',
+    );
+    assert.equal(syncMutedErr, null, `sync_lending_due_notifications failed: ${syncMutedErr?.message}`);
+    assert.equal(syncMutedRes?.created_count, 0, 'Muted lending_reminder preference must suppress overdue alerts');
+
+    // Re-enable lending_reminder and verify exactly 1 overdue notification is created & deduped
+    const { data: prefOnRes, error: prefOnErr } = await owner.client.rpc(
+      'update_notification_preferences',
+      { p_lending_reminder: true, p_realtime_toasts: true },
+    );
+    assert.equal(prefOnErr, null);
+    assert.equal(prefOnRes?.preferences?.lending_reminder, true);
+
+    const { data: syncRes1, error: syncErr1 } = await owner.client.rpc(
+      'sync_lending_due_notifications',
+    );
+    assert.equal(syncErr1, null);
+    assert.equal(syncRes1?.created_count, 1, 'Overdue lent entry must create exactly 1 notification');
+
+    const { data: syncRes2, error: syncErr2 } = await owner.client.rpc(
+      'sync_lending_due_notifications',
+    );
+    assert.equal(syncErr2, null);
+    assert.equal(syncRes2?.created_count, 0, 'Repeat sync_lending_due_notifications must dedupe');
+
+    // 3. user_notifications isolation, write-lock, URL CHECK constraint, and lifecycle RPCs
+    const { error: anonNotifRpcErr } = await guest.rpc('get_my_notifications');
+    assert.notEqual(anonNotifRpcErr, null, 'Anon must not execute get_my_notifications');
+
+    const { data: anonNotifRows, error: anonNotifErr } = await guest
+      .from('user_notifications')
+      .select('id')
+      .eq('user_id', owner.userId);
+    assert.ok(
+      anonNotifErr !== null || (anonNotifRows || []).length === 0,
+      'Anon must not read user_notifications',
+    );
+
+    const { error: badUrlNotifErr } = await adminClient.from('user_notifications').insert({
+      user_id: owner.userId,
+      category: 'lending_reminder',
+      event_type: 'bad_url_test',
+      title: 'تست آدرس نامعتبر',
+      action_url: 'javascript:alert(1)',
+    });
+    assert.notEqual(
+      badUrlNotifErr,
+      null,
+      'user_notifications action_url CHECK constraint must reject non-relative URLs',
+    );
+
+    const { error: directNotifInsertErr } = await owner.client.from('user_notifications').insert({
+      user_id: owner.userId,
+      category: 'lending_reminder',
+      event_type: 'spoofed',
+      title: 'اعلان جعلی',
+    });
+    assert.notEqual(
+      directNotifInsertErr,
+      null,
+      'Authenticated users must not INSERT directly into user_notifications',
+    );
+
+    const { data: ownerNotifs, error: ownerNotifsErr } = await owner.client.rpc(
+      'get_my_notifications',
+      { p_limit: 20, p_offset: 0, p_category: 'lending_reminder', p_unread_only: true },
+    );
+    assert.equal(ownerNotifsErr, null, `get_my_notifications failed: ${ownerNotifsErr?.message}`);
+    assert.equal(ownerNotifs?.success, true);
+    assert.ok(
+      (ownerNotifs?.items || []).length >= 1,
+      'Owner must see the overdue lending notification',
+    );
+    const overdueNotif = ownerNotifs.items.find((n) => n.event_type === 'lending_overdue');
+    assert.ok(overdueNotif?.id, 'Expected lending_overdue notification');
+
+    // Direct SELECT, UPDATE, and DELETE by another user must fail or affect 0 rows
+    const { data: crossNotifs, error: crossNotifsErr } = await contributor.client
+      .from('user_notifications')
+      .select('id')
+      .eq('id', overdueNotif.id);
+    assert.equal(crossNotifsErr, null);
+    assert.deepEqual(crossNotifs || [], [], 'Contributor must not read owner notification');
+
+    const { data: crossMarkRes } = await contributor.client.rpc('mark_notification_read', {
+      p_notification_id: overdueNotif.id,
+      p_is_read: true,
+    });
+    assert.equal(crossMarkRes?.success, false, 'Contributor must not mark owner notification read');
+
+    const { data: crossDelRes } = await contributor.client.rpc('delete_notification', {
+      p_notification_id: overdueNotif.id,
+    });
+    assert.equal(crossDelRes?.deleted, false, 'Contributor must not delete owner notification');
+
+    const { error: directNotifUpdateErr } = await owner.client
+      .from('user_notifications')
+      .update({ is_read: true })
+      .eq('id', overdueNotif.id);
+    assert.notEqual(
+      directNotifUpdateErr,
+      null,
+      'Authenticated users must not UPDATE user_notifications directly',
+    );
+
+    const { error: directNotifDeleteErr } = await owner.client
+      .from('user_notifications')
+      .delete()
+      .eq('id', overdueNotif.id);
+    assert.notEqual(
+      directNotifDeleteErr,
+      null,
+      'Authenticated users must not DELETE user_notifications directly',
+    );
+
+    // Owner marks notification read via RPC and deletes it cleanly
+    const { data: markRes, error: markErr } = await owner.client.rpc('mark_notification_read', {
+      p_notification_id: overdueNotif.id,
+      p_is_read: true,
+    });
+    assert.equal(markErr, null);
+    assert.equal(markRes?.success, true);
+    assert.equal(markRes?.is_read, true);
+
+    const { data: delRes, error: delErr } = await owner.client.rpc('delete_notification', {
+      p_notification_id: overdueNotif.id,
+    });
+    assert.equal(delErr, null);
+    assert.equal(delRes?.success, true);
+    assert.equal(delRes?.deleted, true);
+
+    // 4. Changing lending_status away from lent clears lending_due_at via reset trigger
+    const { data: availRes, error: availErr } = await owner.client.rpc('set_edition_lending_status', {
+      p_edition_id: verifiedEdition.id,
+      p_lending_status: 'available',
+    });
+    assert.equal(availErr, null);
+    assert.equal(availRes?.success, true);
+    assert.equal(
+      availRes?.lending_due_at,
+      null,
+      'Transitioning from lent to available must clear lending_due_at via trigger',
+    );
+
+    // 5. Contact request trigger creates a contact_borrow notification for the target user
+    const { error: contactNotifTriggerErr } = await adminClient
+      .from('person_contact_requests')
+      .insert({
+        requester_user_id: contributor.userId,
+        target_user_id: owner.userId,
+        person_name: 'نویسنده تست اعلان',
+        person_name_norm: 'نویسنده تست اعلان',
+        person_role: 'playwright',
+        subject_type: 'read_script',
+        requester_name: 'کاربر تست اعلان',
+        message: 'پیام تست برای راستی‌آزمایی تریگر اعلان درخواست تماس.',
+      });
+    assert.equal(
+      contactNotifTriggerErr,
+      null,
+      `Failed inserting contact request for trigger test: ${contactNotifTriggerErr?.message}`,
+    );
+
+    const { data: contactNotifs, error: contactNotifsErr } = await owner.client.rpc(
+      'get_my_notifications',
+      { p_limit: 10, p_offset: 0, p_category: 'contact_borrow', p_unread_only: true },
+    );
+    assert.equal(contactNotifsErr, null);
+    assert.ok(
+      (contactNotifs?.items || []).length >= 1,
+      'Incoming contact request must trigger a contact_borrow notification for target_user_id',
+    );
+    const { data: markAllRes, error: markAllErr } = await owner.client.rpc(
+      'mark_all_notifications_read',
+      { p_category: 'contact_borrow' },
+    );
+    assert.equal(markAllErr, null);
+    assert.equal(markAllRes?.success, true);
+    assert.ok((markAllRes?.updated_count || 0) >= 1, 'mark_all_notifications_read must update unread notifications');
+
+    // 6. Orphaned moderator row in user_roles (no auth.users row) must NOT break
+    //    pending_submissions / moderator_queue notifications
+    const orphanModId = crypto.randomUUID();
+    const { error: orphanRoleErr } = await adminClient
+      .from('user_roles')
+      .insert({ user_id: orphanModId, role: 'moderator' });
+    assert.equal(orphanRoleErr, null, `Failed seeding orphan moderator role: ${orphanRoleErr?.message}`);
+    let orphanSubId = null;
+    try {
+      const { data: orphanSub, error: orphanSubErr } = await adminClient
+        .from('pending_submissions')
+        .insert({
+          action_type: 'new_submission',
+          submitted_by: contributor.userId,
+          payload: { title_fa: 'تست رگرسیون نقش یتیم' },
+        })
+        .select('id')
+        .single();
+      assert.equal(
+        orphanSubErr,
+        null,
+        `Orphaned moderator role must not break pending_submissions trigger: ${orphanSubErr?.message}`,
+      );
+      orphanSubId = orphanSub?.id || null;
+    } finally {
+      if (orphanSubId) {
+        await adminClient.from('pending_submissions').delete().eq('id', orphanSubId);
+      }
+      await adminClient.from('user_roles').delete().eq('user_id', orphanModId);
+    }
+  });
 });
 
 

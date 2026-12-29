@@ -1,6 +1,6 @@
 # چشم‌انداز، تاریخچه و نقشهٔ راه | Vision, History & Roadmap (`farsi-plays-db`)
 
-> **Last updated:** 2026-12-28 · **Current state:** Phase 1, Phase 2, Phase 3, User Account Hub & Personal Library (with Reading Dates, Analytics, Personal Tags & Privacy-Preserving Book Lending), Curated Lists, Interactive Audio Guide, Unified Multi-Role Creator Management, Admin Console, Stage 3 Catalog Expansion (`2,834` editions across `67` profiled publishers), Shared JSONB Search RPC Optimization, and Full Security/RLS Hardening are all implemented (`100%` TypeScript `src/`, 0 lint/type errors, **94 migrations**, **92 Vitest files / 565 tests** + 20 runtime PostgreSQL RLS tests).
+> **Last updated:** 2026-12-29 · **Current state:** Phase 1, Phase 2, Phase 3, User Account Hub & Personal Library (with Reading Dates, Analytics, Personal Tags & Privacy-Preserving Book Lending + Due-Date Reminders), Realtime Persian Notifications System (verified end-to-end incl. orphan-user trigger guard), Curated Lists, Interactive Audio Guide, Unified Multi-Role Creator Management, Admin Console, Stage 3 Catalog Expansion (**`3,198` editions / `2,850` works / `2,221` books / `368` productions / `68` profiled publishers**), Shared JSONB Search RPC Optimization, Backup Restore Drill & Search Benchmark, and Full Security/RLS Hardening are all implemented (`100%` TypeScript `src/`, 0 lint/type errors, **98 migrations**, **101 Vitest files / 601 tests** + **21** runtime PostgreSQL RLS tests).
 >
 > For technical architecture, repository map, RPC inventory, and React Query cache keys, see [`PROJECT_STATE.md`](./PROJECT_STATE.md) and [`docs/canonical-rpcs.md`](./docs/canonical-rpcs.md).
 
@@ -81,7 +81,7 @@
 
 ### ✅ اسپرینت ۷ — سخت‌سازی امنیتی، توسعهٔ کاتالوگ فاز ۳، یکپارچه‌سازی جست‌وجو و آمادگی عملیاتی (`2026-12-25` تا `2026-12-28`)
 - [x] **سخت‌سازی امنیتی و حریم خصوصی**: انتقال بارگذاری PDF فاز ۳ به Edge Function اختصاصی `upload-script-sample` (سقف ۵ مگابایت + بررسی امضای بایتی `%PDF-` و `%%EOF` + لغو دسترسی مستقیم کلاینت به باکت `script-samples`)، محدودیت نرخ سمت سرور برای مهمانان در `submit-guest-intake` (با پشتیبانی IPv4 و IPv6 `/64`)، سیاست نقش پیش‌فرض `fail-closed` برای حساب‌های دعوت‌شده، تفکیک حریم خصوصی یادداشت‌های امانت، و آزمون یکپارچهٔ PostgreSQL RLS (`tests/db/rls-authorization.test.mjs` — ۲۰ آزمون).
-- [x] **توسعهٔ کاتالوگ (Stage 3) و خط لولهٔ استاندارد ورود داده (`scripts/imports/`)**: گسترش کاتالوگ به **۲٬۵۱۷ اثر**، **۲٬۰۹۵ کتاب**، **۲٬۸۳۴ نسخه** (`۲٬۵۳۳` چاپی + `۳۰۱` اجراشدهٔ چاپ‌نشده)، **۳۶۸ اجرای صحنه‌ای** و **۶۷ پروفایل ناشر** با محافظت `fail-closed` در برابر نوشتن ناخواسته روی محیط تولید (`--allow-production`).
+- [x] **توسعهٔ کاتالوگ (Stage 3) و خط لولهٔ استاندارد ورود داده (`scripts/imports/`)**: گسترش کاتالوگ به **۲٬۸۵۰ اثر**، **۲٬۲۲۱ کتاب**، **۳٬۱۹۸ نسخه** (`۲٬۸۹۷` چاپی + `۳۰۱` اجراشدهٔ چاپ‌نشده)، **۳۶۸ اجرای صحنه‌ای** و **۶۸ پروفایل ناشر** با محافظت `fail-closed` در برابر نوشتن ناخواسته روی محیط تولید (`--allow-production`).
 - [x] **بازآرایی و بهینه‌سازی RPCهای جست‌وجو (`20261227040000` و `20261227050000`)**: یکپارچه‌سازی `search_editions_json`، `search_books_json` و `search_productions_json` روی هستهٔ مشترک `_search_filter_editions` با ۱۵ شاخص GIN تری‌گرام جدید، آزمون جامع تطابق و رگرسیون، و ابزار بنچمارک و راستی‌آزمایی `EXPLAIN` / `auto_explain` (`scripts/benchmark-search-rpcs.mjs`).
 - [x] **تاب‌آوری، دسترس‌پذیری و بازیابی پشتیبان**: آزمون‌های خودکار Playwright + `axe-core` (WCAG 2.2 AA)، بهبود ابعاد لمسی کنترل‌های صفحهٔ آثار، راهنمای تمرین بازیابی پشتیبان (`docs/backup-restore-drill-runbook.md`)، همگام‌سازی و راستی‌آزمایی پشتیبان (`sync-script-samples-backup.mjs`, `verify-backup-restore.mjs`) با گارد مشترک ممانعت از اجرای تصادفی روی تولید (`restoreTargetGuard.mjs`).
 
@@ -90,8 +90,9 @@
 ## ۴. آنچه در برنامهٔ آینده است | Remaining Roadmap & Backlog
 
 ### ⏳ عملیات پیش از انتشار نهایی و غنی‌سازی کاتالوگ | Pre-Launch Ops & Catalog Enrichment
-- [ ] تکمیل چک‌لیست عملیاتی پیش از انتشار در [`docs/pre-launch-checklist.md`](./docs/pre-launch-checklist.md) (پاک‌سازی تاریخچهٔ قدیمی CSV، تنظیم `GUEST_RATE_LIMIT_SALT`، بررسی `pg_cron`، اولین تمرین بازیابی پشتیبان و ثبت نتایج `benchmark-search-rpcs.mjs`).
-- [ ] تکمیل موج غنی‌سازی **Track 3C** در [`docs/stage3-catalog-expansion-plan.md`](./docs/stage3-catalog-expansion-plan.md) (خلاصه‌های باقی‌مانده، سال نگارش آثار فارسی، زندگی‌نامهٔ پدیدآورندگان باقی‌مانده و پروفایل ناشر نهایی).
+- [x] تکمیل بخش‌های ۲ و ۴ چک‌لیست عملیاتی پیش از انتشار در [`docs/pre-launch-checklist.md`](./docs/pre-launch-checklist.md) (`GUEST_RATE_LIMIT_SALT`، ۵ Edge Function فعال، `pg_cron`، اولین تمرین کامل بازیابی پشتیبان و ثبت نتایج `benchmark-search-rpcs.mjs`).
+- [ ] تکمیل گیت‌های GitHub (بخش‌های ۱ و ۳ در [`docs/pre-launch-checklist.md`](./docs/pre-launch-checklist.md): تأیید HTTP 404 کش CSVهای قدیمی و بازبینی ruleset / CODEOWNERS / bypass actors).
+- [ ] تکمیل موج غنی‌سازی باقی‌ماندهٔ **Track 3C** در [`docs/stage3-catalog-expansion-plan.md`](./docs/stage3-catalog-expansion-plan.md) (`305` خلاصهٔ باقی‌مانده، سال نگارش آثار فارسی و TOCهای ایندکس‌نشده).
 
 ### ⏳ بهبودهای فنی و تجربهٔ کاربری | Engineering & UX Backlog
 - [ ] **رابط کاربری انگلیسی (Bilingual UI Toggle)**: پشتیبانی اختیاری از نمایش انگلیسی رابط کاربری برای پژوهشگران بین‌المللی.

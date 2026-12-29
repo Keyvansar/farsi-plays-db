@@ -3,7 +3,7 @@
 > Auto-generated from `supabase/migrations/*.sql` by `node scripts/generate-canonical-rpc-index.mjs`.
 > Use this index to locate the **latest active definition** of any RPC or trigger function without grepping across all migrations.
 
-- **Total migrations scanned:** 97
+- **Total migrations scanned:** 98
 - **Active `public.*` functions:** 176
 - **SECURITY DEFINER functions:** 128
 
@@ -46,10 +46,10 @@
 | `public._admin_escape_like` | 1 | `20261218030000_admin_console_rpcs.sql` | `supabase/migrations/20261218030000_admin_console_rpcs.sql` | INVOKER |
 | `public._approve_edition_field_edit` | 2 | `20261226030000_refactor_search_and_moderation_rpcs.sql` | `supabase/migrations/20261227020000_approve_cast_breakdown_suggestion.sql` | INVOKER |
 | `public._approve_new_edition_submission` | 1 | `20261226030000_refactor_search_and_moderation_rpcs.sql` | `supabase/migrations/20261226030000_refactor_search_and_moderation_rpcs.sql` | INVOKER |
-| `public._enqueue_user_notification` | 1 | `20261229010000_user_notifications_system.sql` | `supabase/migrations/20261229010000_user_notifications_system.sql` | SECURITY DEFINER |
+| `public._enqueue_user_notification` | 2 | `20261229010000_user_notifications_system.sql` | `supabase/migrations/20261229020000_guard_notification_orphan_users.sql` | SECURITY DEFINER |
 | `public._get_app_setting_bool` | 1 | `20261223020000_admin_controls_and_settings.sql` | `supabase/migrations/20261223020000_admin_controls_and_settings.sql` | SECURITY DEFINER |
 | `public._get_app_setting_int` | 1 | `20261223020000_admin_controls_and_settings.sql` | `supabase/migrations/20261223020000_admin_controls_and_settings.sql` | SECURITY DEFINER |
-| `public._notify_active_moderators` | 1 | `20261229010000_user_notifications_system.sql` | `supabase/migrations/20261229010000_user_notifications_system.sql` | SECURITY DEFINER |
+| `public._notify_active_moderators` | 2 | `20261229010000_user_notifications_system.sql` | `supabase/migrations/20261229020000_guard_notification_orphan_users.sql` | SECURITY DEFINER |
 | `public._search_filter_editions` | 1 | `20261227050000_optimize_shared_search_rpc_filtering.sql` | `supabase/migrations/20261227050000_optimize_shared_search_rpc_filtering.sql` | INVOKER |
 | `public._search_is_edition_visible` | 1 | `20261227040000_share_search_rpc_filtering.sql` | `supabase/migrations/20261227040000_share_search_rpc_filtering.sql` | INVOKER |
 | `public._search_jsonb_text_array` | 1 | `20261226030000_refactor_search_and_moderation_rpcs.sql` | `supabase/migrations/20261226030000_refactor_search_and_moderation_rpcs.sql` | INVOKER |

@@ -1,8 +1,8 @@
 # Handoff — Persian Plays Database (بانک اطلاعات نمایشنامه‌های فارسی)
-*Updated: 2026-12-29 19:20*
+*Updated: 2026-12-29 23:12*
 
 ## 1. Current Goal
-**Pre-Launch Operations (`docs/pre-launch-checklist.md`):** Sections **2** and **4** (live Supabase checks + full local Backup Restoration Drill & Search Benchmark) are **COMPLETE & VERIFIED GREEN**. Two tooling bugs found during the drill (`verify-backup-restore.mjs` & `benchmark-search-rpcs.mjs`) are fixed and unit-tested, scratch drill artifacts are cleaned up, and local Docker is stopped. Remaining operator-only items before launch: Section 1 (GitHub Support cached CSV 404 verification) and Section 3 (GitHub ruleset/CODEOWNERS enforcement).
+**Notifications Feature (`a5b2c0d`) Verification & Repo Hygiene — COMPLETE (incl. P0 prod fix pushed live).** Removed public `/notifications-preview`, added `user_notifications` / `user_notification_preferences` / `lending_due_at` + orphan-role regression coverage to `tests/db/rls-authorization.test.mjs` (**21/21 PASS**), ran full local Realtime + trigger smoke test (which caught & fixed a P0 FK crash from `69` orphaned `user_roles` rows on live prod via migration `20261229020000_guard_notification_orphan_users.sql`, **pushed live** — now **`98` migrations**), and synced `ROADMAP.md` & `PROJECT_STATE.md`. Remaining operator-only items before launch: GitHub ruleset/CODEOWNERS & CSV cache 404 check (`docs/pre-launch-checklist.md` §§1 & 3), plus optional manual signed-in browser UI check on `https://farsiplays.netlify.app`.
 
 ## 2. Completed & Verified
 - **Stage 0 (Applied unapplied local backups):** `cast_total`: `558` → **835** · `duration_minutes`: `101` → **262** · `publication_year_solar`: `1,182` → **1,544** · `books.publication_year_solar`: `905` → **1,182** · `external_references`: `2,297` → **2,647**.
@@ -65,7 +65,7 @@
   - `person_profiles`: **656** (**654** w/ objective bio, **99.7%**) · `publisher_profiles`: **68 / 68** (all profiled)
   - `missing_synopses`: **305** (`2,893 / 3,198` have synopses, **90.5%**) · `persian_missing_written_year`: **1,158** (`with_written_year`: **1,229 / 2,850**)
   - Hygiene: `bad_ext_urls=0` · `bad_pub_urls=0` · `bad_prod_urls=0` · **`bad_isbns=0`**
-- **Repo checks:** `oxlint` (`0` warnings/`0` errors), `typecheck`, `check:migrations` (`92` migrations, `86` RPCs, `28` indexes), `check:unused` (incl. architectural boundary checks), canonical RPC index, and full `vitest` (`89` files / `545` tests, including `scripts/imports`: `17` tests) all pass after merging `origin/main` (`0764e03`) with the post-review security hardening pass.
+- **Repo checks (post-`a5b2c0d` + `a37fdd7` + preview removal + orphan fix, 2026-12-29):** `oxlint` (`0` warnings / `0` errors on `428` files), `typecheck` (`tsconfig.json` + `tsconfig.e2e.json`), `check:migrations` (**`98` migrations, `99` RPCs, `32` required indexes**), `check:unused` (all deps used, all security/boundary checks pass; `57` unreferenced exports outside tests), `canonical-rpcs.md` (**`176` active functions / `98` migrations**), `build` (`1.24s`), `vitest` (**`101` files / `601` tests passed**), and `tests/db/rls-authorization.test.mjs` (**`21/21` passed**, incl. new test `20`).
 
 ## 3. Key Files & Symbols
 - `docs/stage3-catalog-expansion-plan.md` — Stage 3 blueprint (Tracks 3A–3D & checklist).
@@ -98,7 +98,18 @@
     - `tests/db/rls-authorization.test.mjs`: **PASS** (`20/20`).
     - Fixed 2 real script bugs caught by the drill: `scripts/verify-backup-restore.mjs` (`try/catch` instead of `.catch()` on `PostgrestFilterBuilder`, `select('id')` instead of `select('*')` for column-level privacy, `--min-editions` checked against privileged totals) and `scripts/benchmark-search-rpcs.mjs` (non-superuser `access to library .* is not allowed` handling).
     - GoTrue version-skew logged: `auth.custom_oauth_providers` (`client_auth_method`, `client_assertion_audience`) and `auth.mfa_recovery_code_sets` / `auth.mfa_recovery_codes` exist on hosted Supabase but are missing in local Docker image.
-- **Deferred (operator-only):** GitHub Support CSV cache 404 check (needs old SHA/filename from support ticket), GitHub ruleset/bypass-actor review, optional CAPTCHA hardening. *(Completed 2026-12-28: `fix/flag-type-enum` deleted, `/break-ui` Waves 1–3 + tail sweep fixed, negative cast counts fixed + `20261228020000_check_non_negative_cast_counts.sql` pushed.)*
+- **Notifications Feature (`a5b2c0d`) — Live Push, P0 Fix & Verification (2026-12-29 — COMPLETE):**
+  - Pushed `20261229010000_user_notifications_system.sql` + forward-only P0 fix **`20261229020000_guard_notification_orphan_users.sql`** to `fznjnpbomymaufuskeyt` (**`98` applied migrations**).
+  - **P0 bug caught & fixed:** Local Realtime + trigger smoke test failed with `user_notifications_user_id_fkey` because `public.user_roles` has **`69` orphaned rows** on live prod (`57` contributor, `6` moderator, `6` admin whose `auth.users` rows no longer exist). Hardened `_enqueue_user_notification()` (early `auth.users` existence check) and `_notify_active_moderators()` (`INNER JOIN auth.users`) so triggers never break submissions, claims, contact requests, or auto-hide.
+  - **Verified locally after `db reset` (`98` migrations) + fix:** All `3` Realtime `INSERT` events delivered live over WebSocket (`moderation_submission_queued`, `person_claim_queued`, `edition_auto_hidden`), plus user outcome triggers (`submission_rejected`, `person_claim_approved`), plus `tests/db/rls-authorization.test.mjs` **21/21 PASS** (new test `20` covers `user_notifications`, `user_notification_preferences`, `lending_due_at`, preference gating, dedupe, reset trigger, contact trigger, and orphan-role regression).
+  - **Removed `/notifications-preview`** (`src/App.tsx` + `src/components/notifications/NotificationsPreviewView.tsx`, dropping the `26.16 kB` mock chunk).
+  - **Doc counts synced** across `ROADMAP.md`, `PROJECT_STATE.md`, and `docs/canonical-rpcs.md` (**`98` migrations, `176` active public functions, `99` critical RPCs, `32` required indexes, `101` Vitest files / `601` tests, `21` RLS tests, `3,198` editions / `2,850` works / `68` publishers**).
+  - *Note:* Live hosted prod still retains the `69` orphaned `public.user_roles` rows (now harmless to notifications, optionally clean up separately after review).
+- **Deferred (operator-only / later backlog):**
+  - Pre-launch GitHub gates: Section 1 CSV cache 404 check (`docs/pre-launch-checklist.md`) and Section 3 ruleset/CODEOWNERS/bypass-actor review (note: push `a37fdd7` printed a rule-bypass notice for 4 required checks + PR rule on `main`).
+  - Optional guest intake CAPTCHA (Turnstile/hCaptcha).
+  - Re-run `docs/backup-restore-drill-runbook.md` once real PDFs exist in `script-samples` (include `20261229010000` and consider upgrading local Docker GoTrue image).
+  - Minor catalog polish (`حسین فدایی‌حسین` → `سیدحسین فدایی‌حسین`, `1,334` unverified editions review, bilingual FA/EN UI toggle). *(Completed 2026-12-28: `fix/flag-type-enum` deleted, `/break-ui` Waves 1–3 + tail sweep fixed, negative cast counts fixed + `20261228020000_check_non_negative_cast_counts.sql` pushed.)*
 
 ## 5. Run / Test Commands
 - `bun run import:snapshot` — refresh `backups/imports/catalog-snapshot.json` (0 PII)
@@ -112,5 +123,6 @@
 - Prefer Python scripts for structured fetching on known URLs/APIs; reserve `search_web` for discovery.
 
 ## 7. Immediate Next Step
-1. Complete **Section 1** of `docs/pre-launch-checklist.md` (GitHub Support cached CSV raw URL 404 verification) and **Section 3** (GitHub ruleset & CODEOWNERS enforcement on `main`).
-2. Re-run `docs/backup-restore-drill-runbook.md` including `sync-script-samples-backup.mjs --export/--restore` once real PDFs exist in `script-samples` (or quarterly pre-release).
+1. Commit & push these verification/fix changes (`20261229020000_guard_notification_orphan_users.sql`, `tests/db/rls-authorization.test.mjs`, removed `NotificationsPreviewView.tsx`, `src/App.tsx`, `docs/canonical-rpcs.md`, `ROADMAP.md`, `PROJECT_STATE.md`, `HANDOFF.md`).
+2. Complete **Sections 1 & 3** of `docs/pre-launch-checklist.md` (GitHub Support cached CSV 404 check & GitHub ruleset/CODEOWNERS/bypass-actor tightening on `main`), plus a quick signed-in browser check of the bell popover on `https://farsiplays.netlify.app`.
+3. Optionally review & remove the `69` orphaned `public.user_roles` rows on live prod (`user_id` missing from `auth.users`).
