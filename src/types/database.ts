@@ -1013,6 +1013,77 @@ export type Database = {
         };
         Relationships: [];
       };
+      user_notifications: {
+        Row: {
+          id: string;
+          user_id: string;
+          category: string;
+          event_type: string;
+          title: string;
+          body: string | null;
+          action_url: string | null;
+          entity_type: string | null;
+          entity_id: string | null;
+          metadata: Record<string, unknown>;
+          dedupe_key: string | null;
+          is_read: boolean;
+          read_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          category: string;
+          event_type: string;
+          title: string;
+          body?: string | null;
+          action_url?: string | null;
+          entity_type?: string | null;
+          entity_id?: string | null;
+          metadata?: JsonInput;
+          dedupe_key?: string | null;
+          is_read?: boolean;
+          read_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          is_read?: boolean;
+          read_at?: string | null;
+        };
+        Relationships: [];
+      };
+      user_notification_preferences: {
+        Row: {
+          user_id: string;
+          contact_borrow: boolean;
+          moderation_outcome: boolean;
+          person_claim: boolean;
+          moderator_queue: boolean;
+          lending_reminder: boolean;
+          realtime_toasts: boolean;
+          updated_at: string;
+        };
+        Insert: {
+          user_id: string;
+          contact_borrow?: boolean;
+          moderation_outcome?: boolean;
+          person_claim?: boolean;
+          moderator_queue?: boolean;
+          lending_reminder?: boolean;
+          realtime_toasts?: boolean;
+          updated_at?: string;
+        };
+        Update: {
+          contact_borrow?: boolean;
+          moderation_outcome?: boolean;
+          person_claim?: boolean;
+          moderator_queue?: boolean;
+          lending_reminder?: boolean;
+          realtime_toasts?: boolean;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       user_profiles: {
         Row: {
           user_id: string;
@@ -1323,6 +1394,10 @@ export type Database = {
         Args: { p_claim_id: string };
         Returns: RpcMutationResult;
       };
+      delete_notification: {
+        Args: { p_notification_id: string };
+        Returns: RpcMutationResult;
+      };
       delete_personal_tag: {
         Args: { p_tag_id: string };
         Returns: RpcMutationResult;
@@ -1393,6 +1468,19 @@ export type Database = {
         Returns: unknown;
       };
       get_my_library: {
+        Args: Record<PropertyKey, never>;
+        Returns: unknown;
+      };
+      get_my_notifications: {
+        Args: {
+          p_limit?: number;
+          p_offset?: number;
+          p_category?: string | null;
+          p_unread_only?: boolean;
+        };
+        Returns: unknown;
+      };
+      get_notification_preferences: {
         Args: Record<PropertyKey, never>;
         Returns: unknown;
       };
@@ -1643,6 +1731,14 @@ export type Database = {
         Args: { search_term?: string; limit_val?: number };
         Returns: Array<{ name: string }>;
       };
+      mark_all_notifications_read: {
+        Args: { p_category?: string | null };
+        Returns: RpcMutationResult;
+      };
+      mark_notification_read: {
+        Args: { p_notification_id: string; p_is_read?: boolean };
+        Returns: RpcMutationResult;
+      };
       set_edition_lending_status: {
         Args: {
           p_edition_id: string;
@@ -1651,7 +1747,13 @@ export type Database = {
           p_borrower_note?: string | null;
           p_update_lending_terms?: boolean;
           p_update_borrower_note?: boolean;
+          p_lending_due_at?: string | null;
+          p_update_lending_due_at?: boolean;
         };
+        Returns: RpcMutationResult;
+      };
+      sync_lending_due_notifications: {
+        Args: Record<PropertyKey, never>;
         Returns: RpcMutationResult;
       };
       submit_borrow_request: {
@@ -1726,6 +1828,17 @@ export type Database = {
           p_history?: JsonInput;
         };
         Returns: RpcMutationResult;
+      };
+      update_notification_preferences: {
+        Args: {
+          p_contact_borrow?: boolean | null;
+          p_moderation_outcome?: boolean | null;
+          p_person_claim?: boolean | null;
+          p_moderator_queue?: boolean | null;
+          p_lending_reminder?: boolean | null;
+          p_realtime_toasts?: boolean | null;
+        };
+        Returns: unknown;
       };
       update_personal_tag: {
         Args: { p_tag_id: string; p_name: string; p_color?: string };

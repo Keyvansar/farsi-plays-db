@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { User } from '@supabase/supabase-js';
 import {
   AlertCircle,
+  Bell,
   BookmarkCheck,
   FileText,
   LayoutDashboard,
@@ -16,10 +17,12 @@ import { supabase } from '../lib/supabase';
 import { useUserRole } from '../hooks/useUserRole';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { useAccountOverview, useMyLibrary } from '../hooks/useUserAccount';
+import { useNotificationPopoverFeed } from '../hooks/useNotifications';
 import { isAccountMigrationMissingError } from './account/accountActions';
 import { applyThemePreference, type ThemeMode } from '../utils/theme';
 import { formatPersianNumber } from '../utils/bilingual';
 import AccountOverviewSection, { type AccountTabId } from './account/AccountOverviewSection';
+import NotificationsSection from './account/NotificationsSection';
 import PersonalLibrarySection from './account/PersonalLibrarySection';
 import ContactRequestsSection from './account/ContactRequestsSection';
 import SavedSearchesSection from './account/SavedSearchesSection';
@@ -34,6 +37,7 @@ export interface AccountViewProps {
 
 const VALID_TABS: AccountTabId[] = [
   'overview',
+  'notifications',
   'library',
   'contacts',
   'searches',
@@ -63,9 +67,10 @@ export default function AccountView({ user, onThemeApplied }: AccountViewProps) 
   const claimRoleParam: 'playwright' | 'translator' | 'director' =
     rawClaimRole === 'translator' || rawClaimRole === 'director' ? rawClaimRole : 'playwright';
 
-  const { role: userRole, isLoading: roleLoading } = useUserRole(user);
+  const { role: userRole, canModerate, isLoading: roleLoading } = useUserRole(user);
   const overviewQuery = useAccountOverview(user.id);
   const libraryQuery = useMyLibrary(user.id);
+  const notificationsFeedQuery = useNotificationPopoverFeed(user.id);
 
   const overview = overviewQuery.data || null;
   const migrationMissing =
@@ -77,6 +82,7 @@ export default function AccountView({ user, onThemeApplied }: AccountViewProps) 
   );
 
   const pendingIncomingContacts = overview?.contacts?.pending_incoming || 0;
+  const unreadNotificationsCount = notificationsFeedQuery.data?.unread_count || 0;
 
   // Sync saved theme preference once loaded from Supabase
   const savedThemePref = overview?.profile?.theme_preference;
@@ -97,6 +103,9 @@ export default function AccountView({ user, onThemeApplied }: AccountViewProps) 
       next.delete('claimPerson');
       next.delete('claimRole');
     }
+    if (tab !== 'notifications') {
+      next.delete('view');
+    }
     setSearchParams(next, { replace: false });
   };
 
@@ -115,6 +124,12 @@ export default function AccountView({ user, onThemeApplied }: AccountViewProps) 
     count?: number;
   }> = [
     { id: 'overview', label: 'نمای کلی', icon: LayoutDashboard },
+    {
+      id: 'notifications',
+      label: 'اعلان‌ها',
+      icon: Bell,
+      count: unreadNotificationsCount > 0 ? unreadNotificationsCount : undefined,
+    },
     {
       id: 'library',
       label: 'کتابخانهٔ من',
@@ -252,7 +267,9 @@ export default function AccountView({ user, onThemeApplied }: AccountViewProps) 
                   {typeof item.count === 'number' && item.count > 0 && (
                     <span
                       className={`text-xs tabular-nums shrink-0 ${
-                        item.id === 'contacts' ? 'font-bold text-accent' : 'text-ink-muted'
+                        item.id === 'contacts' || item.id === 'notifications'
+                          ? 'font-bold text-accent'
+                          : 'text-ink-muted'
                       }`}
                     >
                       {formatPersianNumber(item.count)}
@@ -275,6 +292,10 @@ export default function AccountView({ user, onThemeApplied }: AccountViewProps) 
               approvedClaims={approvedClaims}
               onNavigateTab={setActiveTab}
             />
+          )}
+
+          {activeTab === 'notifications' && (
+            <NotificationsSection userId={user.id} canModerate={canModerate} />
           )}
 
           {activeTab === 'library' && (

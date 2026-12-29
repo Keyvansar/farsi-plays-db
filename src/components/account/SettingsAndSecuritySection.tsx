@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  Bell,
   CheckCircle2,
   KeyRound,
   LogOut,
@@ -349,6 +351,25 @@ export default function SettingsAndSecuritySection({
             </button>
           </div>
         </form>
+      </section>
+
+      {/* Notification Preferences Shortcut */}
+      <section className="surface-card rounded-xl p-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-0.5 min-w-0">
+          <h2 className="text-sm font-bold text-ink flex items-center gap-2">
+            <Bell className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>تنظیمات دریافت اعلان‌ها</span>
+          </h2>
+          <p className="text-xs text-ink-muted leading-relaxed">
+            انتخاب دسته‌های اعلان (تماس و امانت، بررسی مشارکت‌ها، پروفایل هنری و یادآوری امانت) و پیام‌های لحظه‌ای.
+          </p>
+        </div>
+        <Link
+          to="/account?tab=notifications&view=preferences"
+          className="min-h-[44px] sm:min-h-[38px] px-4 py-1.5 rounded-xl border border-border-strong bg-surface hover:border-accent hover:text-accent text-xs font-semibold text-ink inline-flex items-center justify-center transition-colors whitespace-nowrap shrink-0"
+        >
+          مدیریت اعلان‌ها
+        </Link>
       </section>
 
       {/* Account Security */}

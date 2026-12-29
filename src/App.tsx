@@ -11,6 +11,7 @@ import { lazyWithRetry } from './utils/lazyWithRetry';
 import { applyTheme, getPreferredTheme, subscribeToSystemTheme, syncThemeColorMeta } from './utils/theme';
 import { installResponsivePlaceholders } from './utils/responsivePlaceholders';
 import { useUserRole } from './hooks/useUserRole';
+import { useNotificationRealtime } from './hooks/useNotifications';
 import ErrorBoundary from './components/ui/ErrorBoundary';
 import AppHeader from './components/layout/AppHeader';
 import SiteAnnouncementBanner from './components/layout/SiteAnnouncementBanner';
@@ -41,6 +42,7 @@ const ResetPasswordView = lazyWithRetry(() => import('./components/ResetPassword
 const LoginForm = lazyWithRetry(() => import('./components/LoginForm'), 'LoginForm');
 const QuickSearchModal = lazyWithRetry(() => import('./components/search/QuickSearchModal'), 'QuickSearchModal');
 const FirstPrintReviewTab = lazyWithRetry(() => import('./components/moderation/FirstPrintReviewTab'), 'FirstPrintReviewTab');
+const NotificationsPreviewView = lazyWithRetry(() => import('./components/notifications/NotificationsPreviewView'), 'NotificationsPreviewView');
 
 // ===== ROUTE LOADING FALLBACK =====
 function RouteLoader() {
@@ -143,6 +145,15 @@ function AppContent() {
   const handleOpenQuickSearch = useCallback(() => {
     setQuickSearchOpen(true);
   }, []);
+
+  const handleNavigateNotification = useCallback(
+    (path: string) => {
+      navigate(path);
+    },
+    [navigate],
+  );
+
+  useNotificationRealtime(user?.id, handleNavigateNotification);
 
   const displayName = typeof user?.user_metadata?.display_name === 'string'
     ? user.user_metadata.display_name.trim()
@@ -284,6 +295,14 @@ function AppContent() {
                 ) : (
                   <Navigate to="/" replace />
                 )
+              }
+            />
+            <Route
+              path="/notifications-preview"
+              element={
+                <ErrorBoundary boundaryName="NotificationsPreviewView" resetKeys={[location.pathname, location.search]}>
+                  <NotificationsPreviewView />
+                </ErrorBoundary>
               }
             />
             <Route

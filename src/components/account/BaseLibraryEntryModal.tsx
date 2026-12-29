@@ -42,6 +42,7 @@ export interface LibraryEntryFormState {
   lendingStatus: LendingStatus;
   lendingTerms: string | null;
   borrowerNote: string | null;
+  lendingDueAt?: string | null;
   clearLegacyNote?: boolean;
   personalNote: string | null;
   listIds: string[];
@@ -56,6 +57,7 @@ export interface LibraryEntryInitialData {
   lending_status?: LendingStatus;
   lending_terms?: string | null;
   borrower_note?: string | null;
+  lending_due_at?: string | null;
   legacy_lending_note?: string | null;
   started_at?: string | null;
   finished_at?: string | null;
@@ -135,6 +137,9 @@ export default function BaseLibraryEntryModal({
   );
   const [lendingTerms, setLendingTerms] = useState<string>(initialEntry?.lending_terms || '');
   const [borrowerNote, setBorrowerNote] = useState<string>(initialEntry?.borrower_note || '');
+  const [lendingDueAt, setLendingDueAt] = useState<string | null>(
+    initialEntry?.lending_due_at ?? null
+  );
   const [legacyNoteDismissed, setLegacyNoteDismissed] = useState<boolean>(false);
   const quarantinedLegacyNote =
     !legacyNoteDismissed && initialEntry?.legacy_lending_note?.trim()
@@ -231,6 +236,7 @@ export default function BaseLibraryEntryModal({
         lendingStatus: effectiveLendingStatus,
         lendingTerms: effectiveLendingStatus === 'private' ? null : lendingTerms.trim() || null,
         borrowerNote: effectiveLendingStatus === 'lent' ? borrowerNote.trim() || null : null,
+        lendingDueAt: effectiveLendingStatus === 'lent' ? lendingDueAt : null,
         clearLegacyNote: legacyNoteDismissed && Boolean(initialEntry?.legacy_lending_note),
         personalNote: personalNote.trim() || null,
         listIds: selectedListIds,
@@ -260,6 +266,7 @@ export default function BaseLibraryEntryModal({
         lendingStatus: 'private',
         lendingTerms: null,
         borrowerNote: null,
+        lendingDueAt: null,
         personalNote: null,
         listIds: [],
         tagIds: [],
@@ -513,28 +520,43 @@ export default function BaseLibraryEntryModal({
                   )}
 
                   {lendingStatus === 'lent' && (
-                    <div>
-                      <label
-                        htmlFor={`${idPrefix}-borrower-note`}
-                        className="flex items-center gap-1.5 text-xs font-semibold text-ink mb-1"
-                      >
-                        <Lock className="w-3.5 h-3.5 text-warning shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                        <span>یادداشت خصوصی امانت‌گیرنده (فقط برای شما، اختیاری)</span>
-                      </label>
-                      <input
-                        id={`${idPrefix}-borrower-note`}
-                        type="text"
-                        maxLength={200}
-                        value={borrowerNote}
-                        onChange={(e) => setBorrowerNote(e.target.value)}
-                        placeholder="مثلاً: امانت نزد سارا (گروه تئاتر)، بازگشت تا ۲۵ بهمن"
-                        className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-1.5 text-xs border border-border-strong rounded-lg bg-surface dark:bg-canvas/70 text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
-                      />
-                      <div className="flex items-center justify-between gap-2 text-xs text-ink-muted mt-1">
-                        <span>این یادداشت هرگز به دیگران نمایش داده نمی‌شود و با ثبت بازگشت پاک می‌شود.</span>
-                        <span className="tabular-nums shrink-0">
-                          {formatPersianNumber(borrowerNote.length)} / {formatPersianNumber(200)}
-                        </span>
+                    <div className="space-y-3">
+                      <div>
+                        <label
+                          htmlFor={`${idPrefix}-borrower-note`}
+                          className="flex items-center gap-1.5 text-xs font-semibold text-ink mb-1"
+                        >
+                          <Lock className="w-3.5 h-3.5 text-warning shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                          <span>یادداشت خصوصی امانت‌گیرنده (فقط برای شما، اختیاری)</span>
+                        </label>
+                        <input
+                          id={`${idPrefix}-borrower-note`}
+                          type="text"
+                          maxLength={200}
+                          value={borrowerNote}
+                          onChange={(e) => setBorrowerNote(e.target.value)}
+                          placeholder="مثلاً: امانت نزد سارا (گروه تئاتر)، بازگشت تا ۲۵ بهمن"
+                          className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-1.5 text-xs border border-border-strong rounded-lg bg-surface dark:bg-canvas/70 text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+                        />
+                        <div className="flex items-center justify-between gap-2 text-xs text-ink-muted mt-1">
+                          <span>این یادداشت هرگز به دیگران نمایش داده نمی‌شود و با ثبت بازگشت پاک می‌شود.</span>
+                          <span className="tabular-nums shrink-0">
+                            {formatPersianNumber(borrowerNote.length)} / {formatPersianNumber(200)}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="pt-2 border-t border-border/70 space-y-1.5">
+                        <JalaliDateInput
+                          id={`${idPrefix}-lending-due-at`}
+                          label="موعد بازگشت امانت (شمسی، اختیاری)"
+                          value={lendingDueAt}
+                          onChange={setLendingDueAt}
+                          disabled={saving}
+                        />
+                        <p className="text-xs text-ink-muted leading-relaxed">
+                          با ثبت تاریخ بازگشت، در روزهای پایانی و در صورت تأخیر، یادآور امانت در اعلان‌های شما ثبت می‌شود.
+                        </p>
                       </div>
                     </div>
                   )}

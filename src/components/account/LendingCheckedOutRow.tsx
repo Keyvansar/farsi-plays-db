@@ -15,6 +15,7 @@ import {
 } from '../../utils/lendingDashboard';
 import { formatPersianNumber } from '../../utils/bilingual';
 import { formatJalaliDate } from '../../utils/jalaliDate';
+import { getLendingDueState } from '../../utils/notifications';
 import type { LendingStatus, UserLibraryEntry } from '../../types';
 
 function formatDaysOutLabel(daysOut: number): string {
@@ -47,6 +48,7 @@ export default function LendingCheckedOutRow({
   const [noteDraft, setNoteDraft] = useState(entry.borrower_note || '');
   const bibLine = formatBibliographicLine(entry);
   const isoDay = checkedOutAt ? checkedOutAt.slice(0, 10) : '';
+  const dueState = getLendingDueState(entry.lending_due_at);
 
   const handleOpenNoteEditor = () => {
     setNoteDraft(entry.borrower_note || '');
@@ -89,7 +91,23 @@ export default function LendingCheckedOutRow({
                 </span>
               </>
             )}
-            {isLongLoan && (
+            {entry.lending_due_at && dueState.kind !== 'none' && (
+              <>
+                <span className="text-ink-muted" aria-hidden="true">·</span>
+                <span
+                  className={
+                    dueState.kind === 'overdue'
+                      ? 'font-semibold text-danger'
+                      : dueState.kind === 'due_soon'
+                        ? 'font-semibold text-warning'
+                        : 'text-ink-muted'
+                  }
+                >
+                  {dueState.label}
+                </span>
+              </>
+            )}
+            {isLongLoan && dueState.kind !== 'overdue' && (
               <>
                 <span className="text-ink-muted" aria-hidden="true">·</span>
                 <span className="font-semibold text-warning">نیاز به پیگیری بازگشت</span>

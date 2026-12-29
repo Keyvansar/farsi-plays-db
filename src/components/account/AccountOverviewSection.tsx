@@ -28,6 +28,7 @@ import type {
 
 export type AccountTabId =
   | 'overview'
+  | 'notifications'
   | 'library'
   | 'contacts'
   | 'searches'

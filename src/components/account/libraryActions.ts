@@ -364,17 +364,21 @@ export async function updateEditionLendingStatus(input: {
   lendingStatus: LendingStatus;
   lendingTerms?: string | null;
   borrowerNote?: string | null;
+  lendingDueAt?: string | null;
   updateLendingTerms?: boolean;
   updateBorrowerNote?: boolean;
+  updateLendingDueAt?: boolean;
 }): Promise<{
   edition_id: string;
   lending_status: LendingStatus;
   lending_terms: string | null;
   borrower_note: string | null;
+  lending_due_at: string | null;
 }> {
   const client = requireSupabase();
   const updateTerms = Boolean(input.updateLendingTerms ?? input.lendingTerms !== undefined);
   const updateBorrower = Boolean(input.updateBorrowerNote ?? input.borrowerNote !== undefined);
+  const updateDueAt = Boolean(input.updateLendingDueAt ?? input.lendingDueAt !== undefined);
   const cleanTerms =
     input.lendingStatus === 'private' || !updateTerms
       ? null
@@ -383,15 +387,40 @@ export async function updateEditionLendingStatus(input: {
     input.lendingStatus !== 'lent' || !updateBorrower
       ? null
       : normalizeFarsi(input.borrowerNote || '') || null;
+  const rawDueAt = typeof input.lendingDueAt === 'string' ? input.lendingDueAt.trim() : '';
+  const cleanDueAt =
+    input.lendingStatus !== 'lent' || !updateDueAt
+      ? null
+      : /^\d{4}-\d{2}-\d{2}$/.test(rawDueAt)
+        ? rawDueAt
+        : null;
 
-  const { data, error } = await client.rpc('set_edition_lending_status', {
+  const baseRpcArgs = {
     p_edition_id: input.editionId,
     p_lending_status: input.lendingStatus,
     p_lending_terms: cleanTerms,
     p_borrower_note: cleanBorrowerNote,
     p_update_lending_terms: updateTerms,
     p_update_borrower_note: updateBorrower,
-  });
+  };
+
+  let { data, error } = await client.rpc(
+    'set_edition_lending_status',
+    updateDueAt
+      ? {
+          ...baseRpcArgs,
+          p_lending_due_at: cleanDueAt,
+          p_update_lending_due_at: true,
+        }
+      : baseRpcArgs
+  );
+
+  // Graceful fallback if the 8-argument migration (20261229010000) is not applied yet on remote DB
+  if (error && updateDueAt && isAccountMigrationMissingError(error)) {
+    const fallback = await client.rpc('set_edition_lending_status', baseRpcArgs);
+    data = fallback.data;
+    error = fallback.error;
+  }
 
   if (error) {
     if (isAccountMigrationMissingError(error)) {
@@ -408,6 +437,7 @@ export async function updateEditionLendingStatus(input: {
     lending_status?: LendingStatus;
     lending_terms?: string | null;
     borrower_note?: string | null;
+    lending_due_at?: string | null;
     error?: string;
   } | null;
 
@@ -420,6 +450,7 @@ export async function updateEditionLendingStatus(input: {
     lending_status: res.lending_status || input.lendingStatus,
     lending_terms: res.lending_terms ?? null,
     borrower_note: res.borrower_note ?? null,
+    lending_due_at: res.lending_due_at ?? null,
   };
 }
 

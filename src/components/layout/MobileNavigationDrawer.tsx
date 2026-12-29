@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import type { User as SupabaseUser } from '@supabase/supabase-js';
 import {
   BarChart3,
+  Bell,
   BookMarked,
   BookOpen,
   ClipboardCheck,
@@ -22,6 +23,7 @@ export interface MobileNavigationDrawerProps {
   open: boolean;
   pathname: string;
   currentViewParam: string | null;
+  currentTabParam?: string | null;
   user: SupabaseUser | null;
   canModerate: boolean;
   isAdmin: boolean;
@@ -35,6 +37,7 @@ export default function MobileNavigationDrawer({
   open,
   pathname,
   currentViewParam,
+  currentTabParam = null,
   user,
   canModerate,
   isAdmin,
@@ -44,6 +47,8 @@ export default function MobileNavigationDrawer({
 }: MobileNavigationDrawerProps) {
   const isActive = (path: string) => pathname === path;
   const submitActive = isActive('/submit');
+  const isNotificationsTabActive = isActive('/account') && currentTabParam === 'notifications';
+  const isAccountMainActive = isActive('/account') && currentTabParam !== 'notifications';
 
   return (
     <div
@@ -142,10 +147,20 @@ export default function MobileNavigationDrawer({
               </Link>
 
               <Link
+                to="/account?tab=notifications"
+                onClick={onClose}
+                aria-current={isNotificationsTabActive ? 'page' : undefined}
+                className={`${mobileDrawerLinkClass(isNotificationsTabActive)} mobile-drawer-item`}
+              >
+                <Bell className="w-4 h-4 text-ink-muted shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>اعلان‌ها</span>
+              </Link>
+
+              <Link
                 to="/account"
                 onClick={onClose}
-                aria-current={isActive('/account') ? 'page' : undefined}
-                className={`${mobileDrawerLinkClass(isActive('/account'))} mobile-drawer-item`}
+                aria-current={isAccountMainActive ? 'page' : undefined}
+                className={`${mobileDrawerLinkClass(isAccountMainActive)} mobile-drawer-item`}
               >
                 <User className="w-4 h-4 text-ink-muted shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 <span className="truncate" title={accountLabel}><bdi>{accountLabel}</bdi></span>

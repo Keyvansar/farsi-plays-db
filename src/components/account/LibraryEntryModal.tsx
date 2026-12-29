@@ -69,6 +69,7 @@ export default function LibraryEntryModal({
         lendingStatus,
         lendingTerms,
         borrowerNote,
+        lendingDueAt,
         clearLegacyNote,
         ...entryPayload
       }) => {
@@ -81,14 +82,17 @@ export default function LibraryEntryModal({
         const prevStatus = initialEntry?.lending_status ?? 'private';
         const prevTerms = initialEntry?.lending_terms ?? null;
         const prevBorrowerNote = initialEntry?.borrower_note ?? null;
+        const prevDueAt = initialEntry?.lending_due_at ?? null;
         const nextTerms = lendingStatus === 'private' ? null : lendingTerms;
         const nextBorrowerNote = lendingStatus === 'lent' ? borrowerNote : null;
+        const nextDueAt = lendingStatus === 'lent' ? (lendingDueAt ?? null) : null;
         const termsChanged = nextTerms !== prevTerms || Boolean(clearLegacyNote);
         const borrowerNoteChanged = nextBorrowerNote !== prevBorrowerNote;
+        const dueAtChanged = nextDueAt !== prevDueAt;
         const lendingChanged =
           !res.removed &&
           entryPayload.isOwned &&
-          (lendingStatus !== prevStatus || termsChanged || borrowerNoteChanged);
+          (lendingStatus !== prevStatus || termsChanged || borrowerNoteChanged || dueAtChanged);
 
         if (lendingChanged) {
           try {
@@ -99,6 +103,12 @@ export default function LibraryEntryModal({
               borrowerNote: nextBorrowerNote,
               updateLendingTerms: lendingStatus === 'available' || termsChanged,
               updateBorrowerNote: lendingStatus === 'lent' || borrowerNoteChanged,
+              ...(dueAtChanged
+                ? {
+                    lendingDueAt: nextDueAt,
+                    updateLendingDueAt: true,
+                  }
+                : {}),
             });
           } catch (err) {
             // Library row was already persisted above — refresh UI state before surfacing the partial error.

@@ -553,6 +553,7 @@ export interface UserLibraryEntry {
   lending_terms?: string | null;
   borrower_note?: string | null;
   legacy_lending_note?: string | null;
+  lending_due_at?: string | null;
   personal_note: string | null;
   started_at?: string | null;
   finished_at?: string | null;
@@ -761,4 +762,47 @@ export interface AccountOverviewResponse {
     outgoing_total: number;
   };
 }
+
+export type NotificationCategory =
+  | 'contact_borrow'
+  | 'moderation_outcome'
+  | 'person_claim'
+  | 'moderator_queue'
+  | 'lending_reminder';
+
+export interface UserNotification {
+  id: string;
+  user_id: string;
+  category: NotificationCategory;
+  event_type: string;
+  title: string;
+  body: string | null;
+  action_url: string | null;
+  entity_type: string | null;
+  entity_id: string | null;
+  metadata: Record<string, unknown>;
+  is_read: boolean;
+  read_at: string | null;
+  created_at: string;
+}
+
+export interface NotificationPreferences {
+  contact_borrow: boolean;
+  moderation_outcome: boolean;
+  person_claim: boolean;
+  moderator_queue: boolean;
+  lending_reminder: boolean;
+  realtime_toasts: boolean;
+  updated_at?: string | null;
+}
+
+export interface NotificationsPageResponse {
+  success: boolean;
+  items: UserNotification[];
+  unread_count: number;
+  scoped_unread_count?: number;
+  total_count: number;
+  has_more: boolean;
+}
+
 

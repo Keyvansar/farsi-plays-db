@@ -64,6 +64,15 @@ export const adminKeys = {
   auditLog: (source = 'all', search = '') => ['admin', 'audit_log', source, search] as const,
 } as const;
 
+export const notificationKeys = {
+  all: ['notifications'] as const,
+  feed: (userId?: string | null, category?: string | null, unreadOnly?: boolean) =>
+    ['notifications', 'feed', userId || 'anon', category || 'all', Boolean(unreadOnly)] as const,
+  popover: (userId?: string | null) => ['notifications', 'popover', userId || 'anon'] as const,
+  preferences: (userId?: string | null) =>
+    ['notifications', 'preferences', userId || 'anon'] as const,
+} as const;
+
 export const CATALOG_ROOT_KEYS: readonly QueryKey[] = [
   catalogKeys.searchEditions,
   catalogKeys.searchProductions,
@@ -111,7 +120,12 @@ export const MODERATION_ROOT_KEYS: readonly QueryKey[] = [
  * whenever the authenticated user changes or signs out.
  */
 export function clearAuthDependentQueries(queryClient: QueryClient): void {
-  for (const queryKey of [...ACCOUNT_ROOT_KEYS, ...MODERATION_ROOT_KEYS, adminKeys.all]) {
+  for (const queryKey of [
+    ...ACCOUNT_ROOT_KEYS,
+    ...MODERATION_ROOT_KEYS,
+    adminKeys.all,
+    notificationKeys.all,
+  ]) {
     queryClient.removeQueries({ queryKey });
   }
 }

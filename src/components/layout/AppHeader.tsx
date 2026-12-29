@@ -6,6 +6,7 @@ import { getFocusableElements, trapTabKeyInElements } from '../../utils/menuKeyb
 import DesktopNavigation from './DesktopNavigation';
 import ProfileMenu from './ProfileMenu';
 import MobileNavigationDrawer from './MobileNavigationDrawer';
+import NotificationBellPopover from '../notifications/NotificationBellPopover';
 
 interface AppHeaderProps {
   user: SupabaseUser | null;
@@ -29,23 +30,32 @@ export default function AppHeader({
   onSignOut,
 }: AppHeaderProps) {
   const location = useLocation();
+  const routeKey = `${location.pathname}${location.search}`;
   const [menuOpenPath, setMenuOpenPath] = useState<string | null>(null);
-  const mobileMenuOpen = menuOpenPath === location.pathname;
+  const mobileMenuOpen = menuOpenPath === routeKey;
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
   const mobileDrawerRef = useRef<HTMLDivElement | null>(null);
   const [profileMenuOpenPath, setProfileMenuOpenPath] = useState<string | null>(null);
-  const profileMenuOpen = profileMenuOpenPath === location.pathname;
+  const profileMenuOpen = profileMenuOpenPath === routeKey;
+  const [notificationsOpenPath, setNotificationsOpenPath] = useState<string | null>(null);
+  const notificationsOpen = notificationsOpenPath === routeKey;
 
   const closeMobileMenu = useCallback(() => setMenuOpenPath(null), []);
   const closeProfileMenu = useCallback(() => setProfileMenuOpenPath(null), []);
-  const openProfileMenu = useCallback(
-    () => setProfileMenuOpenPath(location.pathname),
-    [location.pathname],
-  );
-  const toggleProfileMenu = useCallback(
-    () => setProfileMenuOpenPath((prev) => (prev === location.pathname ? null : location.pathname)),
-    [location.pathname],
-  );
+  const closeNotifications = useCallback(() => setNotificationsOpenPath(null), []);
+  const openProfileMenu = useCallback(() => {
+    setNotificationsOpenPath(null);
+    setProfileMenuOpenPath(routeKey);
+  }, [routeKey]);
+  const toggleProfileMenu = useCallback(() => {
+    setNotificationsOpenPath(null);
+    setProfileMenuOpenPath((prev) => (prev === routeKey ? null : routeKey));
+  }, [routeKey]);
+  const toggleNotifications = useCallback(() => {
+    setProfileMenuOpenPath(null);
+    setMenuOpenPath(null);
+    setNotificationsOpenPath((prev) => (prev === routeKey ? null : routeKey));
+  }, [routeKey]);
 
   const isActive = (path: string) => location.pathname === path;
   const isHomePage = location.pathname === '/';
@@ -107,6 +117,7 @@ export default function AppHeader({
 
       event.preventDefault();
       setProfileMenuOpenPath(null);
+      setNotificationsOpenPath(null);
       setMenuOpenPath(null);
       onOpenQuickSearch();
     };
@@ -118,11 +129,14 @@ export default function AppHeader({
   const handleTopBarSearchClick = () => {
     closeMobileMenu();
     closeProfileMenu();
+    closeNotifications();
     onOpenQuickSearch();
   };
 
   const accountLabel = displayName || user?.email?.split('@')[0] || 'حساب کاربری';
-  const currentViewParam = new URLSearchParams(location.search).get('view');
+  const searchParams = new URLSearchParams(location.search);
+  const currentViewParam = searchParams.get('view');
+  const currentTabParam = searchParams.get('tab');
 
   return (
     <>
@@ -162,6 +176,16 @@ export default function AppHeader({
               >
                 <Search className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
               </button>
+            )}
+
+            {user && (
+              <NotificationBellPopover
+                userId={user.id}
+                isHomePage={isHomePage}
+                open={notificationsOpen}
+                onClose={closeNotifications}
+                onToggle={toggleNotifications}
+              />
             )}
 
             {user && (
@@ -220,6 +244,7 @@ export default function AppHeader({
             ) : (
               <ProfileMenu
                 pathname={location.pathname}
+                currentTabParam={currentTabParam}
                 isHomePage={isHomePage}
                 accountLabel={accountLabel}
                 canModerate={canModerate}
@@ -236,7 +261,10 @@ export default function AppHeader({
             <button
               ref={menuButtonRef}
               type="button"
-              onClick={() => setMenuOpenPath((prev) => (prev === location.pathname ? null : location.pathname))}
+              onClick={() => {
+                setNotificationsOpenPath(null);
+                setMenuOpenPath((prev) => (prev === routeKey ? null : routeKey));
+              }}
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav-drawer"
               aria-label={mobileMenuOpen ? 'بستن منو' : 'باز کردن منو'}
@@ -265,6 +293,7 @@ export default function AppHeader({
           open={mobileMenuOpen}
           pathname={location.pathname}
           currentViewParam={currentViewParam}
+          currentTabParam={currentTabParam}
           user={user}
           canModerate={canModerate}
           isAdmin={isAdmin}

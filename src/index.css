@@ -794,6 +794,70 @@ dialog.app-dialog::backdrop {
       transform 155ms var(--ease-drawer),
       visibility 0ms linear 0ms;
   }
+
+  /* Notification bell chime, unread counter pop, and staggered popover row reveal */
+  @keyframes notification-bell-ring {
+    0% { transform: rotate(0deg); }
+    18% { transform: rotate(-13deg); }
+    38% { transform: rotate(10deg); }
+    58% { transform: rotate(-6deg); }
+    78% { transform: rotate(3deg); }
+    100% { transform: rotate(0deg); }
+  }
+
+  @keyframes notification-badge-pop {
+    0% {
+      opacity: 0;
+      transform: scale(0.72);
+    }
+    65% {
+      opacity: 1;
+      transform: scale(1.08);
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes notification-row-enter {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 4px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  .notification-bell-chime {
+    transform-origin: top center;
+    will-change: transform;
+    animation: notification-bell-ring 420ms var(--ease-out) both;
+  }
+
+  .notification-badge-pop {
+    will-change: transform, opacity;
+    animation: notification-badge-pop 185ms var(--ease-out) both;
+  }
+
+  .notification-list-stage > .notification-row-item {
+    animation: notification-row-enter 165ms var(--ease-out) both;
+  }
+
+  .notification-list-stage > .notification-row-item:nth-child(1) { animation-delay: 0ms; }
+  .notification-list-stage > .notification-row-item:nth-child(2) { animation-delay: 18ms; }
+  .notification-list-stage > .notification-row-item:nth-child(3) { animation-delay: 36ms; }
+  .notification-list-stage > .notification-row-item:nth-child(4) { animation-delay: 54ms; }
+  .notification-list-stage > .notification-row-item:nth-child(5) { animation-delay: 72ms; }
+  .notification-list-stage > .notification-row-item:nth-child(n + 6) { animation-delay: 90ms; }
+
+  .notification-row-surface {
+    transition:
+      background-color 180ms var(--ease-out),
+      border-color 180ms var(--ease-out);
+  }
 }
 
 /* Reduced motion discipline */

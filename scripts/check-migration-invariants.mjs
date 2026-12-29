@@ -1332,6 +1332,51 @@ const RPC_INVARIANTS = [
       { label: 'append-only SQLSTATE 42501 exception', pattern: /RAISE\s+EXCEPTION[\s\S]*?ERRCODE\s*=\s*'42501'/i },
     ],
   },
+  {
+    fn: '_enqueue_user_notification',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'SECURITY DEFINER', pattern: /\bSECURITY\s+DEFINER\b/i },
+      { label: 'relative internal action_url allowlist', pattern: /\^\/\[a-zA-Z0-9\/_\?&=%\.-]\*\$/ },
+      { label: 'idempotent dedupe conflict guard', pattern: /ON\s+CONFLICT\s*\(user_id,\s*dedupe_key\)\s*WHERE\s+dedupe_key\s+IS\s+NOT\s+NULL\s+DO\s+NOTHING/i },
+    ],
+  },
+  {
+    fn: 'get_my_notifications',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'strict auth.uid() scoping', pattern: /v_user_id\s*:=\s*auth\.uid\(\)[\s\S]*?WHERE\s+n\.user_id\s*=\s*v_user_id/i },
+      { label: 'pagination limit upper bound (LEAST)', pattern: /LEAST\(/i },
+    ],
+  },
+  {
+    fn: 'mark_notification_read',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'strict auth.uid() ownership scoping', pattern: /WHERE\s+id\s*=\s*p_notification_id[\s\S]*?AND\s+user_id\s*=\s*v_user_id/i },
+    ],
+  },
+  {
+    fn: 'mark_all_notifications_read',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'strict auth.uid() ownership scoping', pattern: /WHERE\s+user_id\s*=\s*v_user_id[\s\S]*?AND\s+is_read\s*=\s*false/i },
+    ],
+  },
+  {
+    fn: 'delete_notification',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'strict auth.uid() ownership scoping', pattern: /DELETE\s+FROM\s+public\.user_notifications[\s\S]*?WHERE\s+id\s*=\s*p_notification_id[\s\S]*?AND\s+user_id\s*=\s*v_user_id/i },
+    ],
+  },
+  {
+    fn: 'sync_lending_due_notifications',
+    rules: [
+      { label: 'explicit search_path', pattern: /SET\s+search_path\s+TO\s+'public'/i },
+      { label: 'strict auth.uid() scoping', pattern: /v_user_id\s*:=\s*auth\.uid\(\)[\s\S]*?WHERE\s+le\.user_id\s*=\s*v_user_id/i },
+    ],
+  },
 ];
 
 const REQUIRED_INDEXES = [
@@ -1363,6 +1408,10 @@ const REQUIRED_INDEXES = [
   'idx_edition_interaction_throttle_window',
   'idx_user_suspensions_expires_at',
   'idx_enrichment_manual_reviews_idempotent',
+  'idx_user_notifications_user_created',
+  'idx_user_notifications_user_unread',
+  'idx_user_notifications_user_dedupe',
+  'idx_user_library_entries_lent_due',
 ];
 
 const REQUIRED_RLS_TABLES = [
@@ -1388,6 +1437,8 @@ const REQUIRED_RLS_TABLES = [
   'public.person_profiles',
   'public.publisher_profiles',
   'public.enrichment_manual_reviews',
+  'public.user_notifications',
+  'public.user_notification_preferences',
 ];
 
 function extractLatestPolicy(allSql, policyName, tableName) {

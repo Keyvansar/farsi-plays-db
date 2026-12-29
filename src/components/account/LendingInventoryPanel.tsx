@@ -7,6 +7,7 @@ import {
   type LendingInventoryFilter,
 } from '../../utils/lendingDashboard';
 import { formatPersianNumber } from '../../utils/bilingual';
+import { getLendingDueState } from '../../utils/notifications';
 import { LENDING_STATUS_OPTIONS, getLendingStatusLabel } from '../../constants/editionConstants';
 import type { LendingStatus, UserLibraryEntry } from '../../types';
 
@@ -195,6 +196,23 @@ export default function LendingInventoryPanel({
                       {bibLine && (
                         <p className="text-xs text-ink-muted tabular-nums">{bibLine}</p>
                       )}
+                      {status === 'lent' && entry.lending_due_at && (() => {
+                        const dueState = getLendingDueState(entry.lending_due_at);
+                        if (dueState.kind === 'none') return null;
+                        return (
+                          <p
+                            className={`text-xs tabular-nums ${
+                              dueState.kind === 'overdue'
+                                ? 'font-semibold text-danger'
+                                : dueState.kind === 'due_soon'
+                                  ? 'font-semibold text-warning'
+                                  : 'text-ink-muted'
+                            }`}
+                          >
+                            {dueState.label}
+                          </p>
+                        );
+                      })()}
                       {status === 'lent' && entry.borrower_note && (
                         <p className="text-xs text-ink-muted">
                           <span className="font-semibold text-ink me-1">یادداشت خصوصی:</span>

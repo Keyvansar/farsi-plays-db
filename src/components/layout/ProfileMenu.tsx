@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  Bell,
   ChevronDown,
   ClipboardCheck,
   Library,
@@ -16,6 +17,7 @@ import {
 
 export interface ProfileMenuProps {
   pathname: string;
+  currentTabParam?: string | null;
   isHomePage: boolean;
   accountLabel: string;
   canModerate: boolean;
@@ -29,6 +31,7 @@ export interface ProfileMenuProps {
 
 export default function ProfileMenu({
   pathname,
+  currentTabParam = null,
   isHomePage,
   accountLabel,
   canModerate,
@@ -45,6 +48,8 @@ export default function ProfileMenu({
   const pendingProfileFocusRef = useRef<'first' | 'last' | null>(null);
 
   const isActive = (path: string) => pathname === path;
+  const isNotificationsTabActive = isActive('/account') && currentTabParam === 'notifications';
+  const isAccountMainActive = isActive('/account') && currentTabParam !== 'notifications';
 
   useEffect(() => {
     if (!open) {
@@ -167,10 +172,25 @@ export default function ProfileMenu({
         </Link>
 
         <Link
+          to="/account?tab=notifications"
+          onClick={onClose}
+          aria-current={isNotificationsTabActive ? 'page' : undefined}
+          className={`flex items-center gap-2.5 px-3.5 py-2.5 text-sm font-medium transition-colors ${
+            isNotificationsTabActive
+              ? 'bg-accent-soft text-accent font-semibold'
+              : 'text-ink hover:bg-subtle'
+          }`}
+        >
+          <Bell className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <span>اعلان‌ها</span>
+        </Link>
+
+        <Link
           to="/account"
           onClick={onClose}
+          aria-current={isAccountMainActive ? 'page' : undefined}
           className={`flex items-center gap-2.5 px-3.5 py-2.5 text-sm font-medium transition-colors ${
-            isActive('/account')
+            isAccountMainActive
               ? 'bg-accent-soft text-accent font-semibold'
               : 'text-ink hover:bg-subtle'
           }`}
