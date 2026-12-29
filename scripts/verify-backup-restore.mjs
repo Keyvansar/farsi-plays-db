@@ -128,28 +128,47 @@ export async function verifyRestoredDatabase(anonClient, options = {}) {
   }
   const startedAt = Date.now();
   const tableCounts = {};
+  const privilegedTableCounts = {};
   const failures = [];
   const warnings = [];
 
   for (const table of CORE_TABLES) {
+    // Select `id` (not `*`) because column-level privacy revokes `anon` SELECT
+    // on private columns of core tables (e.g. `farsi_editions.submitter_email`).
     const { count, error } = await anonClient
       .from(table)
-      .select('*', { count: 'exact', head: true });
+      .select('id', { count: 'exact', head: true });
     if (error) {
-      failures.push(`Core table "${table}" query failed: ${error.message}`);
+      failures.push(`Core table "${table}" query failed: ${error.message || error.code || 'unknown error'}`);
       tableCounts[table] = null;
     } else {
       tableCounts[table] = typeof count === 'number' ? count : 0;
     }
+
+    if (adminClient) {
+      const priv = await queryPrivilegedCount(adminClient, table);
+      if (priv.error) {
+        failures.push(`Privileged core table "${table}" query failed: ${priv.error.message || priv.error.code || 'unknown error'}`);
+        privilegedTableCounts[table] = null;
+      } else {
+        privilegedTableCounts[table] = priv.count;
+      }
+    }
   }
 
-  if ((tableCounts.farsi_editions ?? 0) < minEditions) {
+  const verifiedEditionsCount = adminClient
+    ? (privilegedTableCounts.farsi_editions ?? 0)
+    : (tableCounts.farsi_editions ?? 0);
+  if (verifiedEditionsCount < minEditions) {
     failures.push(
-      `farsi_editions count (${tableCounts.farsi_editions ?? 0}) is below required minimum (${minEditions})`,
+      `farsi_editions count (${verifiedEditionsCount}) is below required minimum (${minEditions})`,
     );
   }
-  if ((tableCounts.works ?? 0) < 1) {
-    failures.push(`works table is empty (${tableCounts.works ?? 0})`);
+  const verifiedWorksCount = adminClient
+    ? (privilegedTableCounts.works ?? 0)
+    : (tableCounts.works ?? 0);
+  if (verifiedWorksCount < 1) {
+    failures.push(`works table is empty (${verifiedWorksCount})`);
   }
 
   // Verify core catalog stats RPC
@@ -385,11 +404,19 @@ export async function verifyRestoredDatabase(anonClient, options = {}) {
   } finally {
     if (adminClient) {
       for (const row of seededRows.reverse()) {
-        await adminClient.from(row.table).delete().eq('id', row.id).catch(() => {});
+        try {
+          await adminClient.from(row.table).delete().eq('id', row.id);
+        } catch {
+          // Best-effort sentinel cleanup
+        }
       }
       if (adminClient.auth?.admin?.deleteUser) {
         for (const uid of createdAuthUserIds) {
-          await adminClient.auth.admin.deleteUser(uid).catch(() => {});
+          try {
+            await adminClient.auth.admin.deleteUser(uid);
+          } catch {
+            // Best-effort ephemeral auth user cleanup
+          }
         }
       }
     }
@@ -418,6 +445,7 @@ export async function verifyRestoredDatabase(anonClient, options = {}) {
     durationMs: Date.now() - startedAt,
     minEditions,
     tableCounts,
+    privilegedTableCounts,
     rpcChecks: {
       get_catalog_stats: statsOk ? 'ok' : 'failed',
       search_editions_json: searchOk ? `ok (${searchRowCount} sample rows)` : 'failed',
@@ -431,6 +459,8 @@ export async function verifyRestoredDatabase(anonClient, options = {}) {
 }
 
 export function formatDrillSummaryMarkdown(report) {
+  const hasPrivCounts =
+    report.privilegedTableCounts && Object.keys(report.privilegedTableCounts).length > 0;
   const lines = [
     `## Backup-Restore Verification Summary (${report.ok ? 'PASS' : 'FAIL'})`,
     `- **Checked at:** ${report.checkedAt}`,
@@ -438,11 +468,17 @@ export function formatDrillSummaryMarkdown(report) {
     `- **Minimum editions threshold:** ${report.minEditions}`,
     '',
     '### Core Table Counts',
-    '| Table | Visible Rows |',
-    '| --- | ---: |',
-    ...Object.entries(report.tableCounts).map(
-      ([table, count]) => `| \`${table}\` | ${count === null ? 'ERROR' : count} |`,
-    ),
+    hasPrivCounts
+      ? '| Table | Anon-Visible Rows | Total Restored Rows |'
+      : '| Table | Visible Rows |',
+    hasPrivCounts ? '| --- | ---: | ---: |' : '| --- | ---: |',
+    ...Object.entries(report.tableCounts).map(([table, count]) => {
+      const anonVal = count === null ? 'ERROR' : count;
+      if (!hasPrivCounts) return `| \`${table}\` | ${anonVal} |`;
+      const privCount = report.privilegedTableCounts[table];
+      const privVal = privCount === null || privCount === undefined ? 'ERROR' : privCount;
+      return `| \`${table}\` | ${anonVal} | ${privVal} |`;
+    }),
     '',
     '### RPC, RLS & Storage Checks',
     `- \`get_catalog_stats\`: ${report.rpcChecks.get_catalog_stats}`,

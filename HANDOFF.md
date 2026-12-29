@@ -1,8 +1,8 @@
 # Handoff — Persian Plays Database (بانک اطلاعات نمایشنامه‌های فارسی)
-*Updated: 2026-12-28 23:18*
+*Updated: 2026-12-29 19:20*
 
 ## 1. Current Goal
-Stages 0, 1, 2, Stage 3 catalog expansion (Tracks 3A, 3B, 3D, Wave 3D-2, 44-play homonym import, Track 3C duplicate/typo cleanup), **Track 3C Synopsis Enrichment Waves 0–5 (`1,277` editions filled)**, **Track 3C strict HIGH-confidence `written_year` Waves 1–4 (`220` solar years filled — full pass over all `1,101` queued Persian works)**, **Track 3C `person_profiles` Fill & Objectivity Audit (`126` objective bios added → `654 / 656`, `219` existing bios cleaned)**, **Wave 2A post-expansion tag backfill (`+136` links)**, **Track 3C dedup/typo/ZWNJ cleanup**, **Wave 3E-1/3E-2/3E-3 Anthology, Series & Deep-TOC Expansion (`+365` editions, `+334` works, `+111` books, `+1,251` tags → `3,198` editions, `11,188` tags)**, **Wave 3E-1/3E-2/3E-3 Synopsis Backfill (`+146` edition synopses + `+79` work metadata enrichments → `2,893 / 3,198`, `90.5%`)**, the **`اولئانا` / `مرگ و استعاره` + `ناتان خردمند` ISBN fixes (`bad_isbns=0`)**, the **`انتشارات اشرافی` → `گروه تئاتر پیاده` rename + profile (`68 / 68` publishers)**, the **relay translation audit & push (`111` verified relay translations, `same_lang=0`, `fa_non_null=0`)**, the **negative cast count fix + `CHECK` constraint (`farsi_editions_cast_counts_non_negative`, `neg_cast_rows=0`)**, **stale branch `fix/flag-type-enum` deletion**, and the **full `/break-ui` Waves 1–3 + final repo-wide tail sweep** are complete, verified, and pushed to `origin/main` (`77138af`).
+**Pre-Launch Operations (`docs/pre-launch-checklist.md`):** Sections **2** and **4** (live Supabase checks + full local Backup Restoration Drill & Search Benchmark) are **COMPLETE & VERIFIED GREEN**. Two tooling bugs found during the drill (`verify-backup-restore.mjs` & `benchmark-search-rpcs.mjs`) are fixed and unit-tested, scratch drill artifacts are cleaned up, and local Docker is stopped. Remaining operator-only items before launch: Section 1 (GitHub Support cached CSV 404 verification) and Section 3 (GitHub ruleset/CODEOWNERS enforcement).
 
 ## 2. Completed & Verified
 - **Stage 0 (Applied unapplied local backups):** `cast_total`: `558` → **835** · `duration_minutes`: `101` → **262** · `publication_year_solar`: `1,182` → **1,544** · `books.publication_year_solar`: `905` → **1,182** · `external_references`: `2,297` → **2,647**.
@@ -87,7 +87,18 @@ Stages 0, 1, 2, Stage 3 catalog expansion (Tracks 3A, 3B, 3D, Wave 3D-2, 44-play
 - **Track 3B `source_url`:** `0/366` productions carry direct URLs because `search_web` returns grounding proxy URLs only.
 - **Remaining unindexed TOC gaps (web-exhausted unless physical book scans / ketab.ir detail pages used):** `نمایشنامه‌های آسان` vols 10, 11, 14, 15, 18, 20, 22, 24, 25, 28, 29, 30; `کمدی جنایی` & `بچه‌های مسجد` remaining vols; `گویا` vols 24, 26, 34, 38 & remaining 20 of 24 short plays in vol 8; `ناظران` (vol 32 author unverified); `نمایش` `یک دختر، یک سرباز` / `ملک جمشید` (conflicting author attribution between `gisoom.com` & `ibna.ir`).
 - **Remaining missing synopses (`305`):** predominantly unindexed short school/mosque plays (`نمایشنامه‌های آسان`, `بچه‌های مسجد`) and earlier unverified Persian plays — intentionally left `null` per strict non-fabrication rule.
-- **Deferred:** local Docker stopped. *(Completed 2026-12-28: `fix/flag-type-enum` deleted, `/break-ui` Waves 1–3 + tail sweep fixed, negative cast counts fixed + `20261228020000_check_non_negative_cast_counts.sql` pushed.)*
+- **Pre-Launch Checks & Backup Restore Drill (2026-12-29 — COMPLETE):**
+  - `origin/main` pushed at **`e373bb6`** (incl. `77138af` `/break-ui` sweep + `28b28f7` + `a9ba118` non-negative cast `CHECK` migration + regenerated `docs/canonical-rpcs.md` for `96` migrations).
+  - Verified live on `fznjnpbomymaufuskeyt` (`docs/pre-launch-checklist.md` Section 2 checked off): `GUEST_RATE_LIMIT_SALT` set (`ALLOWED_ORIGINS` & `APP_PUBLIC_URL` also set); all 5 Edge Functions `ACTIVE`; all `96` migrations pushed; `pg_cron` job `cleanup_edition_interaction_throttle` (`17 3 * * *`) `active: true`; local git history has `0` `backups/*.csv` objects (`git rev-list --all --objects`).
+  - **Local Backup Restore Drill logged in `docs/backup-restore-drill-runbook.md` (`docs/pre-launch-checklist.md` Section 4 checked off):**
+    - `public` & core `auth` restored (`3,198` editions / `1,864` anon-visible, `2,850` works / `1,662` anon, `2,221` books, `656` person profiles, `68` publisher profiles, `368` productions / `2` anon; `7` auth users, `7` identities, `6` sessions).
+    - Prod `storage.objects` (`script-samples`) has `0` objects (`0` edition refs); bucket verified `public = false` on both prod and local.
+    - `benchmark-search-rpcs.mjs --runs 3 --max-median-ms 250 --max-ms 500` (`supabase_admin`): **PASS** (all 9 RPCs under 250 ms median / 500 ms max; 5/5 direct + all nested `auto_explain` GIN indexes hit; 32 trgm indexes = `30.29 MB`; rolled-back writes `12.61` / `20.80 ms`).
+    - `verify-backup-restore.mjs --min-editions 2000 --require-rls-proof`: **PASS** (all 3 private tables `verified_permission_denied`, sentinels cleaned).
+    - `tests/db/rls-authorization.test.mjs`: **PASS** (`20/20`).
+    - Fixed 2 real script bugs caught by the drill: `scripts/verify-backup-restore.mjs` (`try/catch` instead of `.catch()` on `PostgrestFilterBuilder`, `select('id')` instead of `select('*')` for column-level privacy, `--min-editions` checked against privileged totals) and `scripts/benchmark-search-rpcs.mjs` (non-superuser `access to library .* is not allowed` handling).
+    - GoTrue version-skew logged: `auth.custom_oauth_providers` (`client_auth_method`, `client_assertion_audience`) and `auth.mfa_recovery_code_sets` / `auth.mfa_recovery_codes` exist on hosted Supabase but are missing in local Docker image.
+- **Deferred (operator-only):** GitHub Support CSV cache 404 check (needs old SHA/filename from support ticket), GitHub ruleset/bypass-actor review, optional CAPTCHA hardening. *(Completed 2026-12-28: `fix/flag-type-enum` deleted, `/break-ui` Waves 1–3 + tail sweep fixed, negative cast counts fixed + `20261228020000_check_non_negative_cast_counts.sql` pushed.)*
 
 ## 5. Run / Test Commands
 - `bun run import:snapshot` — refresh `backups/imports/catalog-snapshot.json` (0 PII)
@@ -101,4 +112,5 @@ Stages 0, 1, 2, Stage 3 catalog expansion (Tracks 3A, 3B, 3D, Wave 3D-2, 44-play
 - Prefer Python scripts for structured fetching on known URLs/APIs; reserve `search_web` for discovery.
 
 ## 7. Immediate Next Step
-1. All queued DB, migration, cleanup, and `/break-ui` items are pushed (`origin/main` at `77138af`). Optional follow-up: live visual browser pass (`320px`, `200%` zoom, dark mode, RTL) on extreme catalog records, or next feature/data wave.
+1. Complete **Section 1** of `docs/pre-launch-checklist.md` (GitHub Support cached CSV raw URL 404 verification) and **Section 3** (GitHub ruleset & CODEOWNERS enforcement on `main`).
+2. Re-run `docs/backup-restore-drill-runbook.md` including `sync-script-samples-backup.mjs --export/--restore` once real PDFs exist in `script-samples` (or quarterly pre-release).

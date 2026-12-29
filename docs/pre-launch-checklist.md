@@ -16,11 +16,11 @@ This checklist tracks all remote/operator-only controls that cannot be executed 
 ---
 
 ## 2. P1 / P2 — Hosted Supabase Secrets, Deploy Order & Cron Verification
-- [ ] **Provision `GUEST_RATE_LIMIT_SALT`** (eliminates service-role-key fallback in `submit-guest-intake`):
+- [x] **Provision `GUEST_RATE_LIMIT_SALT`** (eliminates service-role-key fallback in `submit-guest-intake`) — *verified present via `supabase secrets list` (`updated_at: 2026-12-27T14:31:53.140Z`), along with `ALLOWED_ORIGINS` and `APP_PUBLIC_URL`.*
   ```bash
   supabase secrets set --project-ref fznjnpbomymaufuskeyt GUEST_RATE_LIMIT_SALT="$(openssl rand -hex 32)"
   ```
-- [ ] **Deploy Edge Functions FIRST (important before pushing migration `20261227030000`):**
+- [x] **Deploy Edge Functions FIRST (important before pushing migration `20261227030000`):** — *all 5 verified `ACTIVE` via `supabase functions list` (`get-script-sample-url` v9, `notify-contact-request` v11, `upload-script-sample` v3, `admin-user-ops` v6, `submit-guest-intake` v8).*
   Migration `20261227030000_lock_direct_script_samples_uploads.sql` revokes direct client `INSERT`/`UPDATE` on `script-samples`. Deploy `upload-script-sample` (and all updated Edge Functions) **before** running `supabase db push` so uploads stay uninterrupted:
   ```bash
   supabase functions deploy upload-script-sample
@@ -29,11 +29,11 @@ This checklist tracks all remote/operator-only controls that cannot be executed 
   supabase functions deploy get-script-sample-url
   supabase functions deploy notify-contact-request
   ```
-- [ ] **Push pending database migrations:**
+- [x] **Push pending database migrations:** — *all 96 migrations pushed to `fznjnpbomymaufuskeyt` (`2026-12-28`).*
   ```bash
   supabase db push
   ```
-- [ ] **Verify `pg_cron` retention schedules** on hosted Supabase SQL Editor:
+- [x] **Verify `pg_cron` retention schedules** on hosted Supabase SQL Editor: — *verified `cleanup_edition_interaction_throttle` (`17 3 * * *`) is `active: true` (`2026-12-28`).*
   ```sql
   SELECT jobid, jobname, schedule, active FROM cron.job ORDER BY jobname;
   ```
@@ -54,9 +54,9 @@ This checklist tracks all remote/operator-only controls that cannot be executed 
 ---
 
 ## 4. P2 — Backup Restoration Drill & Search Performance Verification
-- [ ] Executed `docs/backup-restore-drill-runbook.md` against an isolated scratch database (covering `public`, `auth`, and `script-samples` Storage objects; both `sync-script-samples-backup.mjs --restore` and `verify-backup-restore.mjs` fail closed against production `fznjnpbomymaufuskeyt`).
-- [ ] Ran `node scripts/verify-backup-restore.mjs --min-editions 2000 --require-rls-proof` against the restored scratch DB and logged the RTO & result in the runbook table.
-- [ ] Ran `DATABASE_URL="postgresql://..." node scripts/benchmark-search-rpcs.mjs --runs 3 --max-median-ms 250 --max-ms 500` on the restored catalog to verify end-to-end `EXPLAIN (ANALYZE, BUFFERS)` latencies (median + max), nested RPC `auto_explain` GIN trigram index usage, direct index probes, index disk footprint, and rolled-back write overhead.
+- [x] Executed `docs/backup-restore-drill-runbook.md` against an isolated scratch database (covering `public`, `auth`, and `script-samples` Storage bucket check; prod currently has `0` `script-samples` PDFs / `0` edition references, bucket verified `public = false`; both `sync-script-samples-backup.mjs --restore` and `verify-backup-restore.mjs` fail closed against production `fznjnpbomymaufuskeyt`). — *completed 2026-12-29 on local Docker; GoTrue skew & script fixes logged in runbook.*
+- [x] Ran `node scripts/verify-backup-restore.mjs --min-editions 2000 --require-rls-proof` against the restored scratch DB and logged the RTO & result in the runbook table. — *PASS (`3,198` total / `1,864` anon-visible editions; all 3 private tables `verified_permission_denied`; sentinels cleaned).*
+- [x] Ran `DATABASE_URL="postgresql://..." node scripts/benchmark-search-rpcs.mjs --runs 3 --max-median-ms 250 --max-ms 500` on the restored catalog to verify end-to-end `EXPLAIN (ANALYZE, BUFFERS)` latencies (median + max), nested RPC `auto_explain` GIN trigram index usage, direct index probes, index disk footprint, and rolled-back write overhead. — *PASS via `supabase_admin` (all 9 RPCs under 250 ms median / 500 ms max; 5/5 direct + all nested `auto_explain` GIN indexes hit; 32 trgm indexes = `30.29 MB`).*
 
 ---
 

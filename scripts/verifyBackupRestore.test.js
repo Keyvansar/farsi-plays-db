@@ -32,11 +32,13 @@ function createMockClients({
   const deletedUsers = [];
   let idSeq = 0;
 
+  const anonSelectCols = [];
   const anonClient = {
     from(table) {
       return {
-        select(_cols, opts) {
+        select(cols, opts) {
           if (opts?.head) {
+            anonSelectCols.push({ table, cols });
             return Promise.resolve({
               count: counts[table] ?? 0,
               error: null,
@@ -130,9 +132,14 @@ function createMockClients({
         delete() {
           return {
             eq(_col, val) {
-              activeSentinels.get(table)?.delete(val);
-              cleanedTables.add(table);
-              return Promise.resolve({ error: null });
+              // Mirror @supabase/supabase-js PostgrestFilterBuilder: thenable without `.catch()`.
+              return {
+                then(onFulfilled, onRejected) {
+                  activeSentinels.get(table)?.delete(val);
+                  cleanedTables.add(table);
+                  return Promise.resolve({ error: null }).then(onFulfilled, onRejected);
+                },
+              };
             },
           };
         },
@@ -151,6 +158,7 @@ function createMockClients({
     getCleanedTables: () => Array.from(cleanedTables).sort(),
     getCreatedUsers: () => [...createdUsers],
     getDeletedUsers: () => [...deletedUsers],
+    getAnonSelectCols: () => [...anonSelectCols],
   };
 }
 
@@ -269,6 +277,46 @@ describe('verify-backup-restore.mjs', () => {
     expect(report.failures.join(' ')).toContain('get_catalog_stats');
     expect(report.failures.join(' ')).toContain('RLS regression');
     expect(report.failures.join(' ')).toContain('RESTORE_TARGET_SERVICE_ROLE_KEY');
+  });
+
+  it('selects id (not *) on anon core-table counts and checks minEditions against privileged totals', async () => {
+    const anonCounts = {
+      works: 1662,
+      books: 1357,
+      farsi_editions: 1864,
+      taxonomy: 70,
+      person_profiles: 656,
+      publisher_profiles: 68,
+      productions: 2,
+      pending_submissions: 0,
+      user_library_entries: 0,
+      person_contact_requests: 0,
+    };
+    const privCounts = {
+      works: 2850,
+      books: 2221,
+      farsi_editions: 3198,
+      taxonomy: 70,
+      person_profiles: 656,
+      publisher_profiles: 68,
+      productions: 368,
+      pending_submissions: 150,
+      user_library_entries: 2,
+      person_contact_requests: 0,
+    };
+    const { anonClient, getAnonSelectCols } = createMockClients({ counts: anonCounts });
+    const { adminClient } = createMockClients({ counts: privCounts });
+
+    const report = await verifyRestoredDatabase(anonClient, {
+      minEditions: 2000,
+      adminClient,
+      requireRlsProof: true,
+    });
+    expect(report.ok).toBe(true);
+    expect(getAnonSelectCols().every((entry) => entry.cols === 'id')).toBe(true);
+    expect(report.tableCounts.farsi_editions).toBe(1864);
+    expect(report.privilegedTableCounts.farsi_editions).toBe(3198);
+    expect(formatDrillSummaryMarkdown(report)).toContain('Total Restored Rows');
   });
 
   it('parses CLI flags cleanly, rejects invalid --min-editions, and blocks production targets', async () => {

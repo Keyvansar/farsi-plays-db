@@ -436,7 +436,7 @@ function captureNestedRpcPlan(dbUrl, querySql) {
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    if (/permission denied|must be superuser/i.test(msg)) {
+    if (/permission denied|must be superuser|access to library .* is not allowed/i.test(msg)) {
       return {
         status: 'unavailable_non_superuser',
         nestedStatementCount: 0,
