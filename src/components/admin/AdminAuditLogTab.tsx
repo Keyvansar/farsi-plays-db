@@ -82,6 +82,20 @@ function describeAction(entry: AdminAuditLogEntry): string {
   if (entry.source === 'admin' && entry.action_code === 'notification_retry_queued') {
     return `صف‌بندی مجدد اعلان ارتباط امن (${String(details.person_name || 'درخواست')})`;
   }
+  if (entry.source === 'admin' && entry.action_code === 'site_feedback_updated') {
+    const statusLabels: Record<string, string> = {
+      new: 'جدید',
+      reviewing: 'در حال بررسی',
+      planned: 'برنامه‌ریزی‌شده',
+      done: 'انجام‌شده',
+      declined: 'ردشده',
+    };
+    const nextStatus = statusLabels[String(details.new_status || '')] || String(details.new_status || '—');
+    return `به‌روزرسانی وضعیت بازخورد «${String(details.title || 'بازخورد')}» به «${nextStatus}»`;
+  }
+  if (entry.source === 'admin' && entry.action_code === 'site_feedback_deleted') {
+    return `حذف بازخورد «${String(details.title || 'بازخورد')}»`;
+  }
   if (entry.source === 'submission') {
     const status = String(details.status || '');
     const statusLabel = status === 'approved' ? 'تأیید' : status === 'rejected' ? 'رد' : status;

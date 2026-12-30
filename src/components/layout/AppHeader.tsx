@@ -16,6 +16,7 @@ interface AppHeaderProps {
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
   onOpenQuickSearch: () => void;
+  onOpenFeedback?: () => void;
   onSignOut: () => Promise<void>;
 }
 
@@ -27,6 +28,7 @@ export default function AppHeader({
   theme,
   onToggleTheme,
   onOpenQuickSearch,
+  onOpenFeedback,
   onSignOut,
 }: AppHeaderProps) {
   const location = useLocation();
@@ -299,6 +301,7 @@ export default function AppHeader({
           isAdmin={isAdmin}
           accountLabel={accountLabel}
           onClose={closeMobileMenu}
+          onOpenFeedback={onOpenFeedback}
           onSignOut={onSignOut}
         />
       </header>

@@ -692,3 +692,125 @@ export async function retryContactNotification(requestId: string): Promise<{
   return { success: true, dispatched, reason };
 }
 
+export type AdminFeedbackStatus = 'new' | 'reviewing' | 'planned' | 'done' | 'declined';
+export type AdminFeedbackCategory = 'feature_request' | 'bug_report' | 'general_idea';
+
+export interface AdminSiteFeedbackItem {
+  id: string;
+  category: AdminFeedbackCategory;
+  title: string;
+  description: string;
+  page_path: string | null;
+  status: AdminFeedbackStatus;
+  user_id: string | null;
+  submitter_name: string;
+  submitter_email: string;
+  guest_contact: string | null;
+  admin_reply: string | null;
+  internal_notes: string | null;
+  reviewed_by: string | null;
+  reviewer_name: string;
+  reviewed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AdminSiteFeedbackCounts {
+  total: number;
+  new: number;
+  reviewing: number;
+  planned: number;
+  done: number;
+  declined: number;
+}
+
+export interface AdminSiteFeedbackResponse {
+  success: boolean;
+  total: number;
+  counts: AdminSiteFeedbackCounts;
+  items: AdminSiteFeedbackItem[];
+}
+
+export function isFeedbackMigrationMissingError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const errObj = error as { code?: string; message?: string };
+  const msg = String(errObj.message || '');
+  return (
+    errObj.code === '42883' ||
+    errObj.code === 'PGRST202' ||
+    msg.includes('admin_list_site_feedback') ||
+    msg.includes('site_feedback')
+  );
+}
+
+export async function fetchAdminSiteFeedback(params: {
+  status?: 'all' | AdminFeedbackStatus;
+  category?: 'all' | AdminFeedbackCategory;
+  search?: string;
+  limit?: number;
+  offset?: number;
+} = {}): Promise<AdminSiteFeedbackResponse> {
+  if (!supabase) {
+    throw new Error('اتصال به سرور برقرار نیست.');
+  }
+  const { data, error } = await supabase.rpc('admin_list_site_feedback', {
+    p_status: params.status || 'all',
+    p_category: params.category || 'all',
+    p_search: params.search?.trim() || null,
+    p_limit: params.limit ?? 50,
+    p_offset: params.offset ?? 0,
+  });
+  if (error) throw error;
+  return data as AdminSiteFeedbackResponse;
+}
+
+export async function updateAdminSiteFeedback(params: {
+  id: string;
+  status: AdminFeedbackStatus;
+  adminReply?: string | null;
+  internalNotes?: string | null;
+}): Promise<{ success: boolean; status: AdminFeedbackStatus; notified_user: boolean }> {
+  if (!supabase) {
+    throw new Error('اتصال به سرور برقرار نیست.');
+  }
+  const { data, error } = await supabase.rpc('admin_update_site_feedback', {
+    p_id: params.id,
+    p_status: params.status,
+    p_admin_reply: params.adminReply?.trim() || null,
+    p_internal_notes: params.internalNotes?.trim() || null,
+  });
+  if (error) throw error;
+  const result = (data || {}) as {
+    success?: boolean;
+    status?: AdminFeedbackStatus;
+    notified_user?: boolean;
+    error?: string;
+  };
+  if (!result.success) {
+    throw new Error(result.error || 'ذخیرهٔ وضعیت بازخورد انجام نشد.');
+  }
+  return {
+    success: true,
+    status: result.status || params.status,
+    notified_user: Boolean(result.notified_user),
+  };
+}
+
+export async function deleteAdminSiteFeedback(params: {
+  id: string;
+  reason?: string | null;
+}): Promise<{ success: boolean }> {
+  if (!supabase) {
+    throw new Error('اتصال به سرور برقرار نیست.');
+  }
+  const { data, error } = await supabase.rpc('admin_delete_site_feedback', {
+    p_id: params.id,
+    p_reason: params.reason?.trim() || null,
+  });
+  if (error) throw error;
+  const result = (data || {}) as { success?: boolean; error?: string };
+  if (!result.success) {
+    throw new Error(result.error || 'حذف بازخورد انجام نشد.');
+  }
+  return { success: true };
+}

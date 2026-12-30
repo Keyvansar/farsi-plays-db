@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
@@ -10,6 +10,7 @@ import {
   History,
   ListChecks,
   Merge,
+  MessageSquarePlus,
   RefreshCw,
   SlidersHorizontal,
   Users,
@@ -23,10 +24,14 @@ import {
   fetchAdminDataQualitySummary,
   fetchAdminOperationsHealth,
   fetchAdminSettings,
+  fetchAdminSiteFeedback,
   fetchAdminUsers,
   isAdminControlsMigrationMissingError,
   isAdminMigrationMissingError,
+  isFeedbackMigrationMissingError,
   type AdminDuplicateGroup,
+  type AdminFeedbackCategory,
+  type AdminFeedbackStatus,
   type AuditLogSource,
 } from './admin/adminActions';
 import AdminDataQualityTab from './admin/AdminDataQualityTab';
@@ -36,12 +41,21 @@ import AdminMergeTab, { type MergeInitialDraft } from './admin/AdminMergeTab';
 import AdminCuratedListsTab from './admin/AdminCuratedListsTab';
 import AdminSettingsTab from './admin/AdminSettingsTab';
 import AdminOperationsTab from './admin/AdminOperationsTab';
+import AdminFeedbackTab from './admin/AdminFeedbackTab';
 
 interface AdminViewProps {
   user: SupabaseUser;
 }
 
-type AdminTabKey = 'quality' | 'merge' | 'lists' | 'users' | 'operations' | 'settings' | 'audit';
+type AdminTabKey =
+  | 'quality'
+  | 'feedback'
+  | 'merge'
+  | 'lists'
+  | 'users'
+  | 'operations'
+  | 'settings'
+  | 'audit';
 
 interface AdminTabItem {
   key: AdminTabKey;
@@ -51,6 +65,7 @@ interface AdminTabItem {
 
 const ADMIN_TABS: AdminTabItem[] = [
   { key: 'quality', label: 'کیفیت داده و سلامت', icon: Activity },
+  { key: 'feedback', label: 'پیشنهادها و بازخورد', icon: MessageSquarePlus },
   { key: 'merge', label: 'ادغام تکراری‌ها', icon: Merge },
   { key: 'lists', label: 'فهرست‌های برگزیده', icon: ListChecks },
   { key: 'users', label: 'کاربران و نقش‌ها', icon: Users },
@@ -59,7 +74,9 @@ const ADMIN_TABS: AdminTabItem[] = [
   { key: 'audit', label: 'تاریخچهٔ تغییرات', icon: History },
 ];
 
+const VALID_ADMIN_TAB_KEYS = new Set<AdminTabKey>(ADMIN_TABS.map((t) => t.key));
 const USERS_PAGE_SIZE = 50;
+const FEEDBACK_PAGE_SIZE = 30;
 
 const DESKTOP_MEDIA_QUERY = '(min-width: 1024px)';
 
@@ -87,17 +104,42 @@ function useIsDesktop(): boolean {
 export default function AdminView({ user }: AdminViewProps) {
   const isDesktop = useIsDesktop();
   const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   usePageMeta({
     title: 'مدیریت سیستم',
-    description: 'پنل مدیریت کیفیت داده، ادغام تکراری‌ها، کاربران و تاریخچهٔ تغییرات.',
+    description: 'پنل مدیریت کیفیت داده، پیشنهادها و بازخوردها، ادغام تکراری‌ها، کاربران و تاریخچهٔ تغییرات.',
   });
 
-  const [activeTab, setActiveTab] = useState<AdminTabKey>('quality');
+  const rawTabParam = searchParams.get('tab');
+  const activeTab: AdminTabKey =
+    rawTabParam && VALID_ADMIN_TAB_KEYS.has(rawTabParam as AdminTabKey)
+      ? (rawTabParam as AdminTabKey)
+      : 'quality';
+
+  const setActiveTab = (nextTab: AdminTabKey) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (nextTab === 'quality') {
+          next.delete('tab');
+        } else {
+          next.set('tab', nextTab);
+        }
+        return next;
+      },
+      { replace: false },
+    );
+  };
+
   const [mergeDraft, setMergeDraft] = useState<{ key: number; draft: MergeInitialDraft } | null>(null);
   const [userSearch, setUserSearch] = useState('');
   const [userRoleFilter, setUserRoleFilter] = useState('all');
   const [userPage, setUserPage] = useState(1);
+  const [feedbackStatusFilter, setFeedbackStatusFilter] = useState<'all' | AdminFeedbackStatus>('all');
+  const [feedbackCategoryFilter, setFeedbackCategoryFilter] = useState<'all' | AdminFeedbackCategory>('all');
+  const [feedbackSearch, setFeedbackSearch] = useState('');
+  const [feedbackPage, setFeedbackPage] = useState(1);
   const [auditSourceFilter, setAuditSourceFilter] = useState<AuditLogSource>('all');
   const [auditSearch, setAuditSearch] = useState('');
   const mainRef = useRef<HTMLElement | null>(null);
@@ -111,6 +153,21 @@ export default function AdminView({ user }: AdminViewProps) {
   const handleUserRoleFilterChange = (val: string) => {
     setUserRoleFilter(val);
     setUserPage(1);
+  };
+
+  const handleFeedbackStatusFilterChange = (val: 'all' | AdminFeedbackStatus) => {
+    setFeedbackStatusFilter(val);
+    setFeedbackPage(1);
+  };
+
+  const handleFeedbackCategoryFilterChange = (val: 'all' | AdminFeedbackCategory) => {
+    setFeedbackCategoryFilter(val);
+    setFeedbackPage(1);
+  };
+
+  const handleFeedbackSearchChange = (val: string) => {
+    setFeedbackSearch(val);
+    setFeedbackPage(1);
   };
 
   const handleStartMergeFromGroup = (group: AdminDuplicateGroup) => {
@@ -184,6 +241,34 @@ export default function AdminView({ user }: AdminViewProps) {
     retry: (count, err) => !isAdminControlsMigrationMissingError(err) && count < 1,
   });
 
+  const feedbackSummaryQuery = useQuery({
+    queryKey: ['admin', 'feedback', 'summary'],
+    queryFn: () => fetchAdminSiteFeedback({ limit: 1, offset: 0 }),
+    enabled: activeTab !== 'feedback',
+    retry: (count, err) => !isFeedbackMigrationMissingError(err) && count < 1,
+  });
+
+  const feedbackQuery = useQuery({
+    queryKey: [
+      'admin',
+      'feedback',
+      feedbackStatusFilter,
+      feedbackCategoryFilter,
+      feedbackSearch,
+      feedbackPage,
+    ],
+    queryFn: () =>
+      fetchAdminSiteFeedback({
+        status: feedbackStatusFilter,
+        category: feedbackCategoryFilter,
+        search: feedbackSearch,
+        limit: FEEDBACK_PAGE_SIZE,
+        offset: (feedbackPage - 1) * FEEDBACK_PAGE_SIZE,
+      }),
+    enabled: activeTab === 'feedback',
+    retry: (count, err) => !isFeedbackMigrationMissingError(err) && count < 1,
+  });
+
   const auditQuery = useQuery({
     queryKey: ['admin', 'audit_log', auditSourceFilter, auditSearch],
     queryFn: () => fetchAdminAuditLog({ source: auditSourceFilter, search: auditSearch }),
@@ -198,6 +283,8 @@ export default function AdminView({ user }: AdminViewProps) {
 
   const isRefreshing =
     qualityQuery.isFetching ||
+    feedbackSummaryQuery.isFetching ||
+    feedbackQuery.isFetching ||
     usersQuery.isFetching ||
     settingsQuery.isFetching ||
     operationsQuery.isFetching ||
@@ -206,6 +293,8 @@ export default function AdminView({ user }: AdminViewProps) {
   const handleRefreshAll = () => {
     void Promise.all([
       qualityQuery.refetch(),
+      activeTab !== 'feedback' ? feedbackSummaryQuery.refetch() : Promise.resolve(),
+      activeTab === 'feedback' ? feedbackQuery.refetch() : Promise.resolve(),
       activeTab === 'users' ? usersQuery.refetch() : Promise.resolve(),
       activeTab === 'settings' ? settingsQuery.refetch() : Promise.resolve(),
       activeTab === 'operations' ? operationsQuery.refetch() : Promise.resolve(),
@@ -228,6 +317,11 @@ export default function AdminView({ user }: AdminViewProps) {
   const handleOperationsUpdated = () => {
     void queryClient.invalidateQueries({ queryKey: ['admin', 'operations'] });
     void queryClient.invalidateQueries({ queryKey: ['admin', 'data_quality'] });
+    void queryClient.invalidateQueries({ queryKey: ['admin', 'audit_log'] });
+  };
+
+  const handleFeedbackUpdated = () => {
+    void queryClient.invalidateQueries({ queryKey: ['admin', 'feedback'] });
     void queryClient.invalidateQueries({ queryKey: ['admin', 'audit_log'] });
   };
 
@@ -262,10 +356,13 @@ export default function AdminView({ user }: AdminViewProps) {
   const totals = qualityQuery.data?.totals;
   const queue = qualityQuery.data?.queue;
   const gaps = qualityQuery.data?.gaps;
+  const newFeedbackCount =
+    feedbackQuery.data?.counts.new ?? feedbackSummaryQuery.data?.counts.new ?? 0;
 
   const renderTabButton = (tab: AdminTabItem, layout: 'sidebar' | 'mobile') => {
     const isSelected = activeTab === tab.key;
     const Icon = tab.icon;
+    const showNewFeedbackCount = tab.key === 'feedback' && newFeedbackCount > 0;
 
     if (layout === 'mobile') {
       return (
@@ -290,6 +387,15 @@ export default function AdminView({ user }: AdminViewProps) {
         >
           <Icon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           <span>{tab.label}</span>
+          {showNewFeedbackCount && (
+            <span
+              className={`tabular-nums text-[11px] font-bold ${
+                isSelected ? 'text-accent-fg/95' : 'text-accent'
+              }`}
+            >
+              ({formatPersianNumber(newFeedbackCount)})
+            </span>
+          )}
         </button>
       );
     }
@@ -308,14 +414,21 @@ export default function AdminView({ user }: AdminViewProps) {
         tabIndex={isSelected ? 0 : -1}
         onClick={() => setActiveTab(tab.key)}
         onKeyDown={(e) => handleTabKeyDown(e, tab.key)}
-        className={`w-full min-h-[40px] px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-2 text-start transition-colors cursor-pointer whitespace-nowrap ${
+        className={`w-full min-h-[40px] px-3 py-2 rounded-lg text-sm font-medium flex items-center justify-between gap-2 text-start transition-colors cursor-pointer whitespace-nowrap ${
           isSelected
             ? 'bg-accent-soft text-accent font-semibold'
             : 'text-ink-muted hover:text-ink hover:bg-subtle'
         }`}
       >
-        <Icon className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-        <span className="truncate">{tab.label}</span>
+        <span className="flex items-center gap-2 min-w-0">
+          <Icon className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <span className="truncate">{tab.label}</span>
+        </span>
+        {showNewFeedbackCount && (
+          <span className="tabular-nums text-xs font-bold text-accent shrink-0">
+            {formatPersianNumber(newFeedbackCount)}
+          </span>
+        )}
       </button>
     );
   };
@@ -452,6 +565,24 @@ export default function AdminView({ user }: AdminViewProps) {
                   isError={qualityQuery.isError}
                   onRefetch={() => void qualityQuery.refetch()}
                   onStartMerge={handleStartMergeFromGroup}
+                />
+              ) : activeTab === 'feedback' ? (
+                <AdminFeedbackTab
+                  data={feedbackQuery.data}
+                  loading={feedbackQuery.isLoading}
+                  isError={feedbackQuery.isError}
+                  error={feedbackQuery.error}
+                  statusFilter={feedbackStatusFilter}
+                  categoryFilter={feedbackCategoryFilter}
+                  searchQuery={feedbackSearch}
+                  page={feedbackPage}
+                  pageSize={FEEDBACK_PAGE_SIZE}
+                  onStatusFilterChange={handleFeedbackStatusFilterChange}
+                  onCategoryFilterChange={handleFeedbackCategoryFilterChange}
+                  onSearchChange={handleFeedbackSearchChange}
+                  onPageChange={setFeedbackPage}
+                  onRefetch={() => void feedbackQuery.refetch()}
+                  onUpdated={handleFeedbackUpdated}
                 />
               ) : activeTab === 'merge' ? (
                 <AdminMergeTab

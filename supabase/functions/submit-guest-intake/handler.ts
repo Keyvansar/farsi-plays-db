@@ -18,13 +18,25 @@ export const ALLOWED_GUEST_ACTION_TYPES = [
   'edit_suggestion',
   'delete_suggestion',
   'flag',
+  'site_feedback',
 ] as const;
 
 export type GuestActionType = (typeof ALLOWED_GUEST_ACTION_TYPES)[number];
 
+export const ALLOWED_FEEDBACK_CATEGORIES = [
+  'feature_request',
+  'bug_report',
+  'general_idea',
+] as const;
+
+export type SiteFeedbackCategory = (typeof ALLOWED_FEEDBACK_CATEGORIES)[number];
+
 export const MAX_GUEST_PAYLOAD_BYTES = 32_768;
 export const MAX_GUEST_REQUEST_BYTES = 40_960;
 export const DUPLICATE_WINDOW_SECONDS = 60;
+export const FEEDBACK_DUPLICATE_WINDOW_SECONDS = 120;
+
+const SAFE_PAGE_PATH_RE = /^\/(?:[^/][a-zA-Z0-9/_?&=%+.-]*)?$/;
 
 export const GUEST_RATE_LIMITS = {
   submission: {
@@ -37,7 +49,20 @@ export const GUEST_RATE_LIMITS = {
     unknownIp: { maxHits: 5, windowSeconds: 600 },
     global: { maxHits: 100, windowSeconds: 300 },
   },
+  feedback: {
+    perIp: { maxHits: 3, windowSeconds: 900 },
+    unknownIp: { maxHits: 2, windowSeconds: 900 },
+    global: { maxHits: 60, windowSeconds: 300 },
+  },
 } as const;
+
+export interface GuestFeedbackPayload {
+  category: SiteFeedbackCategory;
+  title: string;
+  description: string;
+  pagePath: string | null;
+  guestContact: string | null;
+}
 
 export interface GuestIntakeAdminClient {
   isGuestSubmissionsEnabled: () => Promise<{
@@ -50,18 +75,27 @@ export interface GuestIntakeAdminClient {
     windowSeconds: number;
   }) => Promise<{ allowed: boolean | null; error: { message?: string } | null }>;
   hasRecentDuplicate: (params: {
-    actionType: GuestActionType;
+    actionType: Exclude<GuestActionType, 'site_feedback'>;
     editionId: string | null;
     fieldName: string | null;
     payload: Record<string, unknown>;
     windowSeconds: number;
   }) => Promise<{ duplicate: boolean; error: { message?: string } | null }>;
   insertGuestSubmission: (params: {
-    actionType: GuestActionType;
+    actionType: Exclude<GuestActionType, 'site_feedback'>;
     editionId: string | null;
     fieldName: string | null;
     payload: Record<string, unknown>;
   }) => Promise<{ error: { message?: string } | null }>;
+  hasRecentFeedbackDuplicate?: (params: {
+    category: SiteFeedbackCategory;
+    title: string;
+    description: string;
+    windowSeconds: number;
+  }) => Promise<{ duplicate: boolean; error: { message?: string } | null }>;
+  insertGuestFeedback?: (
+    params: GuestFeedbackPayload,
+  ) => Promise<{ error: { message?: string } | null }>;
 }
 
 export interface SubmitGuestIntakeDeps {
@@ -202,6 +236,69 @@ function isAllowedActionType(value: unknown): value is GuestActionType {
   );
 }
 
+function isAllowedFeedbackCategory(value: unknown): value is SiteFeedbackCategory {
+  return (
+    typeof value === 'string' &&
+    (ALLOWED_FEEDBACK_CATEGORIES as readonly string[]).includes(value)
+  );
+}
+
+function parseGuestFeedbackPayload(
+  payload: Record<string, unknown>,
+):
+  | { ok: true; honeypotTripped: true }
+  | { ok: true; honeypotTripped: false; feedback: GuestFeedbackPayload }
+  | { ok: false; error: string } {
+  const honeypot = typeof payload.website === 'string' ? payload.website.trim() : '';
+  if (honeypot.length > 0) {
+    return { ok: true, honeypotTripped: true };
+  }
+
+  const rawCategory = typeof payload.category === 'string' ? payload.category.trim() : '';
+  if (!isAllowedFeedbackCategory(rawCategory)) {
+    return { ok: false, error: 'دسته‌بندی بازخورد معتبر نیست.' };
+  }
+
+  const title = typeof payload.title === 'string' ? payload.title.trim() : '';
+  if (title.length < 4 || title.length > 120) {
+    return { ok: false, error: 'عنوان باید بین ۴ تا ۱۲۰ نویسه باشد.' };
+  }
+
+  const description = typeof payload.description === 'string' ? payload.description.trim() : '';
+  if (description.length < 10 || description.length > 2000) {
+    return { ok: false, error: 'توضیحات باید بین ۱۰ تا ۲۰۰۰ نویسه باشد.' };
+  }
+
+  let pagePath: string | null = null;
+  if (typeof payload.page_path === 'string') {
+    const trimmedPath = payload.page_path.trim();
+    if (trimmedPath && trimmedPath.length <= 300 && SAFE_PAGE_PATH_RE.test(trimmedPath)) {
+      pagePath = trimmedPath;
+    }
+  }
+
+  let guestContact: string | null = null;
+  if (typeof payload.guest_contact === 'string') {
+    const trimmedContact = payload.guest_contact.trim();
+    if (trimmedContact.length > 160) {
+      return { ok: false, error: 'نشانی تماس نباید بیش از ۱۶۰ نویسه باشد.' };
+    }
+    guestContact = trimmedContact || null;
+  }
+
+  return {
+    ok: true,
+    honeypotTripped: false,
+    feedback: {
+      category: rawCategory,
+      title,
+      description,
+      pagePath,
+      guestContact,
+    },
+  };
+}
+
 export function createSubmitGuestIntakeHandler(deps: SubmitGuestIntakeDeps) {
   const getEnv = deps.getEnv ?? defaultGetEnv;
   const hashIp = deps.hashIp ?? defaultHashClientIp;
@@ -303,6 +400,19 @@ export function createSubmitGuestIntakeHandler(deps: SubmitGuestIntakeDeps) {
       );
     }
 
+    let parsedFeedback: GuestFeedbackPayload | null = null;
+    if (actionType === 'site_feedback') {
+      const parsed = parseGuestFeedbackPayload(payload);
+      if (!parsed.ok) {
+        return jsonResponse({ ok: false, error: parsed.error }, 400, corsHeaders);
+      }
+      if (parsed.honeypotTripped) {
+        // Silently accept honeypot-tripped automated submissions without persisting.
+        return jsonResponse({ ok: true }, 200, corsHeaders);
+      }
+      parsedFeedback = parsed.feedback;
+    }
+
     const adminClient = deps.createAdminClient(supabaseUrl, serviceRoleKey);
 
     // 1. Respect admin kill switch for guest submissions — FAIL CLOSED on read error
@@ -331,7 +441,10 @@ export function createSubmitGuestIntakeHandler(deps: SubmitGuestIntakeDeps) {
         {
           ok: false,
           reason: 'guest_submissions_disabled',
-          error: 'ثبت اثر توسط مهمان موقتاً غیرفعال است. لطفاً وارد حساب کاربری خود شوید.',
+          error:
+            actionType === 'site_feedback'
+              ? 'ثبت بازخورد توسط مهمان موقتاً غیرفعال است. لطفاً وارد حساب کاربری خود شوید.'
+              : 'ثبت اثر توسط مهمان موقتاً غیرفعال است. لطفاً وارد حساب کاربری خود شوید.',
         },
         403,
         corsHeaders,
@@ -340,7 +453,12 @@ export function createSubmitGuestIntakeHandler(deps: SubmitGuestIntakeDeps) {
 
     // 2. Per-IP hashed rate limit (isolates each visitor IP so one abuser cannot
     //    exhaust the quota for other guests) — FAIL CLOSED on DB error
-    const scope = actionType === 'flag' ? 'flag' : 'submission';
+    const scope =
+      actionType === 'flag'
+        ? 'flag'
+        : actionType === 'site_feedback'
+          ? 'feedback'
+          : 'submission';
     const limits = GUEST_RATE_LIMITS[scope];
     const clientIp = extractClientIp(req, connInfo?.remoteAddr?.hostname ?? null);
     const configuredSalt = (getEnv('GUEST_RATE_LIMIT_SALT') || '').trim();
@@ -401,7 +519,9 @@ export function createSubmitGuestIntakeHandler(deps: SubmitGuestIntakeDeps) {
           error:
             scope === 'flag'
               ? 'تعداد گزارش‌های شما از حد مجاز گذشته است. لطفاً چند دقیقه صبر کنید یا وارد حساب کاربری خود شوید.'
-              : 'تعداد درخواست‌های شما از حد مجاز گذشته است. لطفاً چند دقیقه صبر کنید یا وارد حساب کاربری خود شوید.',
+              : scope === 'feedback'
+                ? 'تعداد بازخوردهای ارسالی شما از حد مجاز گذشته است. لطفاً دقایقی دیگر تلاش کنید یا وارد حساب کاربری خود شوید.'
+                : 'تعداد درخواست‌های شما از حد مجاز گذشته است. لطفاً چند دقیقه صبر کنید یا وارد حساب کاربری خود شوید.',
         },
         429,
         { ...corsHeaders, 'Retry-After': String(perIpRule.windowSeconds) },
@@ -442,16 +562,92 @@ export function createSubmitGuestIntakeHandler(deps: SubmitGuestIntakeDeps) {
           error:
             scope === 'flag'
               ? 'تعداد گزارش‌های مهمان در حال حاضر بسیار زیاد است. لطفاً لحظاتی دیگر تلاش کنید یا وارد حساب کاربری خود شوید.'
-              : 'تعداد درخواست‌های مهمان در حال حاضر بسیار زیاد است. لطفاً لحظاتی دیگر تلاش کنید یا وارد حساب کاربری خود شوید.',
+              : scope === 'feedback'
+                ? 'تعداد بازخوردهای مهمان در حال حاضر بسیار زیاد است. لطفاً لحظاتی دیگر تلاش کنید یا وارد حساب کاربری خود شوید.'
+                : 'تعداد درخواست‌های مهمان در حال حاضر بسیار زیاد است. لطفاً لحظاتی دیگر تلاش کنید یا وارد حساب کاربری خود شوید.',
         },
         429,
         { ...corsHeaders, 'Retry-After': String(limits.global.windowSeconds) },
       );
     }
 
-    // 4. Duplicate suppression within 60 seconds
+    // 4 & 5. Feedback intake branch
+    if (actionType === 'site_feedback' && parsedFeedback) {
+      if (!adminClient.hasRecentFeedbackDuplicate || !adminClient.insertGuestFeedback) {
+        return jsonResponse(
+          {
+            ok: false,
+            reason: 'service_unavailable',
+            error: 'سرویس ثبت بازخورد مهمان موقتاً در دسترس نیست.',
+          },
+          503,
+          { ...corsHeaders, 'Retry-After': '60' },
+        );
+      }
+
+      const { duplicate: fbDuplicate, error: fbDupErr } =
+        await adminClient.hasRecentFeedbackDuplicate({
+          category: parsedFeedback.category,
+          title: parsedFeedback.title,
+          description: parsedFeedback.description,
+          windowSeconds: FEEDBACK_DUPLICATE_WINDOW_SECONDS,
+        });
+
+      if (fbDupErr) {
+        logError(
+          JSON.stringify({
+            event: 'guest_feedback_duplicate_check_failed',
+            error: fbDupErr.message || 'duplicate_check_error',
+          }),
+        );
+        return jsonResponse(
+          {
+            ok: false,
+            reason: 'service_unavailable',
+            error: 'سرویس ثبت بازخورد مهمان موقتاً در دسترس نیست. لطفاً لحظاتی دیگر تلاش کنید.',
+          },
+          503,
+          { ...corsHeaders, 'Retry-After': '60' },
+        );
+      }
+
+      if (fbDuplicate) {
+        return jsonResponse(
+          {
+            ok: false,
+            reason: 'duplicate_submission',
+            error: 'این بازخورد لحظاتی پیش ثبت شده است.',
+          },
+          409,
+          corsHeaders,
+        );
+      }
+
+      const { error: fbInsertErr } = await adminClient.insertGuestFeedback(parsedFeedback);
+      if (fbInsertErr) {
+        logError(
+          JSON.stringify({
+            event: 'guest_feedback_insert_failed',
+            error: fbInsertErr.message || 'insert_failed',
+          }),
+        );
+        return jsonResponse(
+          {
+            ok: false,
+            reason: 'insert_failed',
+            error: 'خطا در ثبت بازخورد. لطفاً لحظاتی دیگر دوباره تلاش کنید.',
+          },
+          500,
+          corsHeaders,
+        );
+      }
+
+      return jsonResponse({ ok: true }, 200, corsHeaders);
+    }
+
+    // 4. Duplicate suppression within 60 seconds (catalog submissions & flags)
     const { duplicate, error: dupErr } = await adminClient.hasRecentDuplicate({
-      actionType,
+      actionType: actionType as Exclude<GuestActionType, 'site_feedback'>,
       editionId,
       fieldName,
       payload,
@@ -491,7 +687,7 @@ export function createSubmitGuestIntakeHandler(deps: SubmitGuestIntakeDeps) {
 
     // 5. Persist pending submission as anonymous guest (`submitted_by: null`, `status: 'pending'`)
     const { error: insertErr } = await adminClient.insertGuestSubmission({
-      actionType,
+      actionType: actionType as Exclude<GuestActionType, 'site_feedback'>,
       editionId,
       fieldName,
       payload,

@@ -1,10 +1,14 @@
 import React, { Suspense, lazy, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { BarChart3, Compass, Info, Share2 } from 'lucide-react';
+import { BarChart3, Compass, Info, MessageSquarePlus, Share2 } from 'lucide-react';
 
 const InviteModal = lazy(() => import('../ui/InviteModal'));
 
-export default function AppFooter() {
+export interface AppFooterProps {
+  onOpenFeedback?: () => void;
+}
+
+export default function AppFooter({ onOpenFeedback }: AppFooterProps) {
   const { pathname } = useLocation();
   const [inviteOpen, setInviteOpen] = useState(false);
 
@@ -43,6 +47,16 @@ export default function AppFooter() {
             <Share2 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span>دعوت دوستان</span>
           </button>
+          {onOpenFeedback && (
+            <button
+              type="button"
+              onClick={onOpenFeedback}
+              className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] py-1.5 px-2 rounded-lg whitespace-nowrap hover:text-accent transition-colors cursor-pointer"
+            >
+              <MessageSquarePlus className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>پیشنهاد و بازخورد</span>
+            </button>
+          )}
           <Link
             to="/stats"
             aria-current={isStats ? 'page' : undefined}

@@ -4,8 +4,8 @@
 > Use this index to locate the **latest active definition** of any RPC or trigger function without grepping across all migrations.
 
 - **Total migrations scanned:** 98
-- **Active `public.*` functions:** 176
-- **SECURITY DEFINER functions:** 128
+- **Active `public.*` functions:** 180
+- **SECURITY DEFINER functions:** 134
 
 ## Most Frequently Redefined Functions (High-Churn Reference)
 
@@ -49,6 +49,7 @@
 | `public._enqueue_user_notification` | 2 | `20261229010000_user_notifications_system.sql` | `supabase/migrations/20261229020000_guard_notification_orphan_users.sql` | SECURITY DEFINER |
 | `public._get_app_setting_bool` | 1 | `20261223020000_admin_controls_and_settings.sql` | `supabase/migrations/20261223020000_admin_controls_and_settings.sql` | SECURITY DEFINER |
 | `public._get_app_setting_int` | 1 | `20261223020000_admin_controls_and_settings.sql` | `supabase/migrations/20261223020000_admin_controls_and_settings.sql` | SECURITY DEFINER |
+| `public._notify_active_admins` | 1 | `20261230010000_site_feedback_and_feature_requests.sql` | `supabase/migrations/20261230010000_site_feedback_and_feature_requests.sql` | SECURITY DEFINER |
 | `public._notify_active_moderators` | 2 | `20261229010000_user_notifications_system.sql` | `supabase/migrations/20261229020000_guard_notification_orphan_users.sql` | SECURITY DEFINER |
 | `public._search_filter_editions` | 1 | `20261227050000_optimize_shared_search_rpc_filtering.sql` | `supabase/migrations/20261227050000_optimize_shared_search_rpc_filtering.sql` | INVOKER |
 | `public._search_is_edition_visible` | 1 | `20261227040000_share_search_rpc_filtering.sql` | `supabase/migrations/20261227040000_share_search_rpc_filtering.sql` | INVOKER |
@@ -65,12 +66,15 @@
 | `public._search_normalize_text_array` | 1 | `20261226030000_refactor_search_and_moderation_rpcs.sql` | `supabase/migrations/20261226030000_refactor_search_and_moderation_rpcs.sql` | INVOKER |
 | `public._search_parse_common_filters` | 1 | `20261227040000_share_search_rpc_filtering.sql` | `supabase/migrations/20261227040000_share_search_rpc_filtering.sql` | INVOKER |
 | `public._search_parse_term` | 1 | `20261227040000_share_search_rpc_filtering.sql` | `supabase/migrations/20261227040000_share_search_rpc_filtering.sql` | INVOKER |
+| `public._trg_notify_site_feedback_insert` | 1 | `20261230010000_site_feedback_and_feature_requests.sql` | `supabase/migrations/20261230010000_site_feedback_and_feature_requests.sql` | SECURITY DEFINER |
 | `public.add_staged_production` | 4 | `20261212030000_sprint3_phase2_productions_and_trust.sql` | `supabase/migrations/20261224010000_suspension_enforcement_and_privacy_hardening.sql` | SECURITY DEFINER |
+| `public.admin_delete_site_feedback` | 1 | `20261230010000_site_feedback_and_feature_requests.sql` | `supabase/migrations/20261230010000_site_feedback_and_feature_requests.sql` | SECURITY DEFINER |
 | `public.admin_get_data_quality_summary` | 1 | `20261218030000_admin_console_rpcs.sql` | `supabase/migrations/20261218030000_admin_console_rpcs.sql` | SECURITY DEFINER |
 | `public.admin_get_merge_record_details` | 1 | `20261218050000_admin_merge_fields_and_publishers.sql` | `supabase/migrations/20261218050000_admin_merge_fields_and_publishers.sql` | SECURITY DEFINER |
 | `public.admin_get_settings` | 1 | `20261223020000_admin_controls_and_settings.sql` | `supabase/migrations/20261223020000_admin_controls_and_settings.sql` | SECURITY DEFINER |
 | `public.admin_list_audit_log` | 1 | `20261218030000_admin_console_rpcs.sql` | `supabase/migrations/20261218030000_admin_console_rpcs.sql` | SECURITY DEFINER |
 | `public.admin_list_operations_health` | 1 | `20261223020000_admin_controls_and_settings.sql` | `supabase/migrations/20261223020000_admin_controls_and_settings.sql` | SECURITY DEFINER |
+| `public.admin_list_site_feedback` | 1 | `20261230010000_site_feedback_and_feature_requests.sql` | `supabase/migrations/20261230010000_site_feedback_and_feature_requests.sql` | SECURITY DEFINER |
 | `public.admin_list_users` | 2 | `20261218030000_admin_console_rpcs.sql` | `supabase/migrations/20261223020000_admin_controls_and_settings.sql` | SECURITY DEFINER |
 | `public.admin_merge_books` | 2 | `20261218040000_admin_merge_tools.sql` | `supabase/migrations/20261218050000_admin_merge_fields_and_publishers.sql` | SECURITY DEFINER |
 | `public.admin_merge_editions` | 2 | `20261218040000_admin_merge_tools.sql` | `supabase/migrations/20261218050000_admin_merge_fields_and_publishers.sql` | SECURITY DEFINER |
@@ -82,6 +86,7 @@
 | `public.admin_set_user_role` | 1 | `20261218030000_admin_console_rpcs.sql` | `supabase/migrations/20261218030000_admin_console_rpcs.sql` | SECURITY DEFINER |
 | `public.admin_set_user_suspension` | 1 | `20261223020000_admin_controls_and_settings.sql` | `supabase/migrations/20261223020000_admin_controls_and_settings.sql` | SECURITY DEFINER |
 | `public.admin_update_setting` | 1 | `20261223020000_admin_controls_and_settings.sql` | `supabase/migrations/20261223020000_admin_controls_and_settings.sql` | SECURITY DEFINER |
+| `public.admin_update_site_feedback` | 1 | `20261230010000_site_feedback_and_feature_requests.sql` | `supabase/migrations/20261230010000_site_feedback_and_feature_requests.sql` | SECURITY DEFINER |
 | `public.approve_pending_submission` | 16 | `20260822194312_remote_schema.sql` | `supabase/migrations/20261226030000_refactor_search_and_moderation_rpcs.sql` | SECURITY DEFINER |
 | `public.block_suspended_writes` | 1 | `20261224010000_suspension_enforcement_and_privacy_hardening.sql` | `supabase/migrations/20261224010000_suspension_enforcement_and_privacy_hardening.sql` | SECURITY DEFINER |
 | `public.canonicalize_publisher_name` | 2 | `20261209020000_canonicalize_publishers.sql` | `supabase/migrations/20261214020000_seed_publishers_and_import_bidgol_mahi_elmi.sql` | SECURITY DEFINER |
@@ -125,8 +130,6 @@
 | `public.get_user_role` | 3 | `20260822194312_remote_schema.sql` | `supabase/migrations/20261224010000_suspension_enforcement_and_privacy_hardening.sql` | SECURITY DEFINER |
 | `public.get_work_editions_for_comparison` | 3 | `20261215015000_fix_rls_visibility_and_unlimited_profiles.sql` | `supabase/migrations/20261216060000_phase3_unproduced_scripts_and_contact_relay.sql` | SECURITY DEFINER |
 | `public.guard_shared_work_year` | 1 | `20261222010000_audit_security_and_relay_hardening.sql` | `supabase/migrations/20261222010000_audit_security_and_relay_hardening.sql` | SECURITY DEFINER |
-| `public.guard_translated_from_language` | 1 | `20261228010000_guard_relay_translation_language.sql` | `supabase/migrations/20261228010000_guard_relay_translation_language.sql` | INVOKER |
-| `public.guard_work_source_language_against_relay` | 1 | `20261228010000_guard_relay_translation_language.sql` | `supabase/migrations/20261228010000_guard_relay_translation_language.sql` | INVOKER |
 | `public.handle_new_user` | 3 | `20260822194312_remote_schema.sql` | `supabase/migrations/20261226060000_fail_closed_invites_column_grants_and_rls_initplan.sql` | SECURITY DEFINER |
 | `public.immutable_array_to_string` | 1 | `20260822194312_remote_schema.sql` | `supabase/migrations/20260822194312_remote_schema.sql` | INVOKER |
 | `public.is_edition_publicly_visible` | 3 | `20261215015000_fix_rls_visibility_and_unlimited_profiles.sql` | `supabase/migrations/20261217030000_security_audit_hardening.sql` | SECURITY DEFINER |
@@ -177,6 +180,7 @@
 | `public.submit_person_claim` | 3 | `20261216000000_user_account_hub.sql` | `supabase/migrations/20261224010000_suspension_enforcement_and_privacy_hardening.sql` | SECURITY DEFINER |
 | `public.submit_person_contact_request` | 5 | `20261216000000_user_account_hub.sql` | `supabase/migrations/20261223020000_admin_controls_and_settings.sql` | SECURITY DEFINER |
 | `public.submit_person_profile_suggestion` | 2 | `20261217010000_advanced_person_management_and_linking.sql` | `supabase/migrations/20261224010000_suspension_enforcement_and_privacy_hardening.sql` | SECURITY DEFINER |
+| `public.submit_site_feedback` | 1 | `20261230010000_site_feedback_and_feature_requests.sql` | `supabase/migrations/20261230010000_site_feedback_and_feature_requests.sql` | SECURITY DEFINER |
 | `public.suggest_search_terms` | 2 | `20261209040000_farsi_search_key_and_fuzzy_suggestions.sql` | `supabase/migrations/20261213040000_fix_collections_and_fuzzy_search.sql` | SECURITY DEFINER |
 | `public.sync_books_canonical_dates` | 1 | `20261218010000_canonical_dates_sync.sql` | `supabase/migrations/20261218010000_canonical_dates_sync.sql` | INVOKER |
 | `public.sync_farsi_editions_canonical_dates` | 1 | `20261218010000_canonical_dates_sync.sql` | `supabase/migrations/20261218010000_canonical_dates_sync.sql` | INVOKER |

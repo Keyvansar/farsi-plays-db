@@ -85,7 +85,11 @@ function formatLatestDate(iso: string | null | undefined): string | null {
   }
 }
 
-export default function HomePage() {
+export interface HomePageProps {
+  onOpenFeedback?: () => void;
+}
+
+export default function HomePage({ onOpenFeedback }: HomePageProps = {}) {
   const location = useLocation();
   const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -544,6 +548,18 @@ export default function HomePage() {
             >
               دعوت دوستان
             </button>
+            {onOpenFeedback && (
+              <>
+                <span aria-hidden="true" className="hidden sm:inline text-border-strong">·</span>
+                <button
+                  type="button"
+                  onClick={onOpenFeedback}
+                  className="inline-flex items-center min-h-[44px] sm:min-h-[32px] py-1 px-1.5 hover:text-accent transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  پیشنهاد و بازخورد
+                </button>
+              </>
+            )}
             <span aria-hidden="true" className="hidden sm:inline text-border-strong">·</span>
             <Link
               to="/stats"

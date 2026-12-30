@@ -1013,6 +1013,54 @@ export type Database = {
         };
         Relationships: [];
       };
+      site_feedback: {
+        Row: {
+          id: string;
+          category: string;
+          title: string;
+          description: string;
+          page_path: string | null;
+          status: string;
+          user_id: string | null;
+          guest_contact: string | null;
+          admin_reply: string | null;
+          internal_notes: string | null;
+          reviewed_by: string | null;
+          reviewed_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          category: string;
+          title: string;
+          description: string;
+          page_path?: string | null;
+          status?: string;
+          user_id?: string | null;
+          guest_contact?: string | null;
+          admin_reply?: string | null;
+          internal_notes?: string | null;
+          reviewed_by?: string | null;
+          reviewed_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          category?: string;
+          title?: string;
+          description?: string;
+          page_path?: string | null;
+          status?: string;
+          guest_contact?: string | null;
+          admin_reply?: string | null;
+          internal_notes?: string | null;
+          reviewed_by?: string | null;
+          reviewed_at?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       user_notifications: {
         Row: {
           id: string;
@@ -1280,8 +1328,25 @@ export type Database = {
         };
         Returns: unknown;
       };
+      admin_delete_site_feedback: {
+        Args: {
+          p_id: string;
+          p_reason?: string | null;
+        };
+        Returns: unknown;
+      };
       admin_list_operations_health: {
         Args: { p_limit?: number };
+        Returns: unknown;
+      };
+      admin_list_site_feedback: {
+        Args: {
+          p_status?: string;
+          p_category?: string;
+          p_search?: string | null;
+          p_limit?: number;
+          p_offset?: number;
+        };
         Returns: unknown;
       };
       admin_list_users: {
@@ -1290,6 +1355,15 @@ export type Database = {
           p_role?: string | null;
           p_limit?: number;
           p_offset?: number;
+        };
+        Returns: unknown;
+      };
+      admin_update_site_feedback: {
+        Args: {
+          p_id: string;
+          p_status: string;
+          p_admin_reply?: string | null;
+          p_internal_notes?: string | null;
         };
         Returns: unknown;
       };
@@ -1793,6 +1867,15 @@ export type Database = {
           p_person_name: string;
           p_proposed: JsonInput;
           p_note?: string | null;
+        };
+        Returns: RpcMutationResult;
+      };
+      submit_site_feedback: {
+        Args: {
+          p_category: string;
+          p_title: string;
+          p_description: string;
+          p_page_path?: string | null;
         };
         Returns: RpcMutationResult;
       };

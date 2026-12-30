@@ -918,6 +918,14 @@ function makeGuestIntakeHarness(options?: {
     payload: Record<string, unknown>;
   }> = [];
 
+  const insertedFeedback: Array<{
+    category: string;
+    title: string;
+    description: string;
+    pagePath: string | null;
+    guestContact: string | null;
+  }> = [];
+
   const adminClient: GuestIntakeAdminClient = {
     async isGuestSubmissionsEnabled() {
       return {
@@ -955,6 +963,27 @@ function makeGuestIntakeHarness(options?: {
       insertedRows.push(row);
       return { error: null };
     },
+    async hasRecentFeedbackDuplicate({ category, title, description }) {
+      if (options?.duplicateError) {
+        return { duplicate: false, error: options.duplicateError };
+      }
+      const normTitle = title.trim().toLowerCase();
+      const normDesc = description.trim().toLowerCase();
+      const duplicate = insertedFeedback.some(
+        (r) =>
+          r.category === category &&
+          r.title.trim().toLowerCase() === normTitle &&
+          r.description.trim().toLowerCase() === normDesc,
+      );
+      return { duplicate, error: null };
+    },
+    async insertGuestFeedback(row) {
+      if (options?.insertError) {
+        return { error: options.insertError };
+      }
+      insertedFeedback.push(row);
+      return { error: null };
+    },
   };
 
   const errorLogs: string[] = [];
@@ -987,7 +1016,7 @@ function makeGuestIntakeHarness(options?: {
       remoteAddr ? { remoteAddr: { hostname: remoteAddr } } : undefined,
     );
 
-  return { handler, post, insertedRows, checkedBucketKeys, buckets, errorLogs };
+  return { handler, post, insertedRows, insertedFeedback, checkedBucketKeys, buckets, errorLogs };
 }
 
 export const SUBMIT_GUEST_INTAKE_TESTS: EdgeTestCase[] = [
@@ -1472,6 +1501,132 @@ export const SUBMIT_GUEST_INTAKE_TESTS: EdgeTestCase[] = [
         200,
         'A distinct IPv6 /64 subnet must have an isolated rate-limit bucket',
       );
+    },
+  },
+  {
+    name: 'handles site_feedback with validation, honeypot suppression, per-IP rate limiting, and duplicate detection',
+    async run() {
+      const harness = makeGuestIntakeHarness();
+
+      // 1. Invalid category or short title -> 400
+      const invalidCat = await harness.post(
+        {
+          action_type: 'site_feedback',
+          payload: {
+            category: 'invalid_cat',
+            title: 'عنوان تستی معتبر',
+            description: 'توضیحات کامل و معتبر برای آزمایش سیستم بازخورد',
+          },
+        },
+        { 'cf-connecting-ip': '203.0.113.50' },
+      );
+      assertEqual(invalidCat.status, 400, 'Invalid feedback category must be rejected with 400');
+
+      const shortTitle = await harness.post(
+        {
+          action_type: 'site_feedback',
+          payload: {
+            category: 'feature_request',
+            title: 'کم',
+            description: 'توضیحات کامل و معتبر برای آزمایش سیستم بازخورد',
+          },
+        },
+        { 'cf-connecting-ip': '203.0.113.50' },
+      );
+      assertEqual(shortTitle.status, 400, 'Too-short feedback title must be rejected with 400');
+
+      // 2. Honeypot tripped -> 200 silently without inserting or burning throttle
+      const honeypotRes = await harness.post(
+        {
+          action_type: 'site_feedback',
+          payload: {
+            category: 'feature_request',
+            title: 'پیشنهاد اسپم',
+            description: 'متن خودکار تولیدشده توسط ربات برای تست تله',
+            website: 'https://spam.example.com',
+          },
+        },
+        { 'cf-connecting-ip': '203.0.113.50' },
+      );
+      assertEqual(honeypotRes.status, 200, 'Honeypot-tripped feedback returns 200 silently');
+      assertEqual(harness.insertedFeedback.length, 0, 'Honeypot-tripped feedback must never persist');
+
+      // 3. Valid feedback persists and strips unsafe external/protocol-relative page_path
+      const valid1 = await harness.post(
+        {
+          action_type: 'site_feedback',
+          payload: {
+            category: 'feature_request',
+            title: 'افزودن فیلتر مدت‌زمان',
+            description: 'امکان فیلتر نمایشنامه‌ها بر اساس مدت‌زمان اجرای صحنه‌ای بسیار مفید است.',
+            page_path: '//evil.example/phish',
+            guest_contact: 'reader@example.com',
+          },
+        },
+        { 'cf-connecting-ip': '203.0.113.50' },
+      );
+      assertEqual(valid1.status, 200, 'Valid guest feedback must succeed');
+      assertEqual(harness.insertedFeedback.length, 1, 'Feedback row should be inserted');
+      assertEqual(harness.insertedFeedback[0].pagePath, null, 'Protocol-relative page_path must be stripped');
+      assertEqual(harness.insertedFeedback[0].guestContact, 'reader@example.com', 'Optional guest contact should be saved');
+
+      // 4. Duplicate feedback -> 409
+      const dup = await harness.post(
+        {
+          action_type: 'site_feedback',
+          payload: {
+            category: 'feature_request',
+            title: 'افزودن فیلتر مدت‌زمان',
+            description: 'امکان فیلتر نمایشنامه‌ها بر اساس مدت‌زمان اجرای صحنه‌ای بسیار مفید است.',
+          },
+        },
+        { 'cf-connecting-ip': '203.0.113.50' },
+      );
+      assertEqual(dup.status, 409, 'Identical guest feedback within window must be rejected with 409');
+
+      // 5. Exhaust per-IP feedback limit (maxHits = 3; valid1 + dup already consumed 2 hits)
+      const valid2 = await harness.post(
+        {
+          action_type: 'site_feedback',
+          payload: {
+            category: 'bug_report',
+            title: 'گزارش خطای جست‌وجو',
+            description: 'هنگام فیلتر هم‌زمان ناشر و سال انتشار نتایج خالی برمی‌گردد.',
+            page_path: '/works?q=a+b',
+          },
+        },
+        { 'cf-connecting-ip': '203.0.113.50' },
+      );
+      assertEqual(valid2.status, 200, 'Third hit within feedback IP window should succeed');
+      assertEqual(harness.insertedFeedback[1].pagePath, '/works?q=a+b', 'Valid relative page_path with + must be preserved');
+
+      const rateLimited = await harness.post(
+        {
+          action_type: 'site_feedback',
+          payload: {
+            category: 'general_idea',
+            title: 'ایدهٔ چهارم از همان آی‌پی',
+            description: 'این درخواست باید به دلیل عبور از سقف مجاز مسدود شود.',
+          },
+        },
+        { 'cf-connecting-ip': '203.0.113.50' },
+      );
+      assertEqual(rateLimited.status, 429, 'Fourth feedback from same IP must return 429');
+
+      // 6. Respect guest_submissions_enabled kill switch
+      const disabledHarness = makeGuestIntakeHarness({ guestEnabled: false });
+      const disabledRes = await disabledHarness.post(
+        {
+          action_type: 'site_feedback',
+          payload: {
+            category: 'general_idea',
+            title: 'پیشنهاد هنگام غیرفعال بودن مهمان',
+            description: 'وقتی ثبت مهمان غیرفعال است نباید این پیام ثبت شود.',
+          },
+        },
+        { 'cf-connecting-ip': '198.51.100.20' },
+      );
+      assertEqual(disabledRes.status, 403, 'Disabled guest_submissions_enabled must reject guest feedback with 403');
     },
   },
 ];

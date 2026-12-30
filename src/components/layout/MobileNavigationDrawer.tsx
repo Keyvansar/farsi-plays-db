@@ -11,6 +11,7 @@ import {
   Library,
   LogIn,
   LogOut,
+  MessageSquarePlus,
   PlusCircle,
   ShieldCheck,
   Theater,
@@ -29,6 +30,7 @@ export interface MobileNavigationDrawerProps {
   isAdmin: boolean;
   accountLabel: string;
   onClose: () => void;
+  onOpenFeedback?: () => void;
   onSignOut: () => Promise<void>;
 }
 
@@ -43,6 +45,7 @@ export default function MobileNavigationDrawer({
   isAdmin,
   accountLabel,
   onClose,
+  onOpenFeedback,
   onSignOut,
 }: MobileNavigationDrawerProps) {
   const isActive = (path: string) => pathname === path;
@@ -234,6 +237,20 @@ export default function MobileNavigationDrawer({
               <BarChart3 className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
               <span>آمار کاتالوگ</span>
             </Link>
+
+            {onOpenFeedback && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenFeedback();
+                }}
+                className="flex items-center gap-2.5 min-h-[44px] px-2.5 py-1.5 rounded-lg text-sm font-medium w-full text-start text-ink-muted hover:text-ink hover:bg-subtle transition-colors cursor-pointer mobile-drawer-item"
+              >
+                <MessageSquarePlus className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>پیشنهاد و بازخورد</span>
+              </button>
+            )}
 
             <Link
               to="/about"

@@ -5,6 +5,7 @@ import {
   FileCheck2,
   Mail,
   MailOpen,
+  MessageSquarePlus,
   ShieldAlert,
   Trash2,
   UserCheck,
@@ -48,13 +49,18 @@ function getCategoryAccentTextClass(category: NotificationCategory): string {
 
 function CategoryIcon({
   category,
+  eventType,
   unread,
 }: {
   category: NotificationCategory;
+  eventType: string;
   unread: boolean;
 }) {
   const baseClass = 'w-4 h-4 shrink-0 transition-transform duration-150 group-hover:scale-105';
   const strokeWidth = unread ? 2 : 1.65;
+  if (eventType === 'site_feedback_submitted' || eventType === 'site_feedback_updated') {
+    return <MessageSquarePlus className={baseClass} strokeWidth={strokeWidth} aria-hidden="true" />;
+  }
   switch (category) {
     case 'contact_borrow':
       return <Mail className={baseClass} strokeWidth={strokeWidth} aria-hidden="true" />;
@@ -112,7 +118,11 @@ export default function NotificationRow({
             unread,
           )}`}
         >
-          <CategoryIcon category={notification.category} unread={unread} />
+          <CategoryIcon
+            category={notification.category}
+            eventType={notification.event_type}
+            unread={unread}
+          />
         </span>
 
         <span className="min-w-0 flex-1 block space-y-0.5">

@@ -41,6 +41,7 @@ const PublicReaderProfileView = lazyWithRetry(() => import('./components/account
 const ResetPasswordView = lazyWithRetry(() => import('./components/ResetPasswordView'), 'ResetPasswordView');
 const LoginForm = lazyWithRetry(() => import('./components/LoginForm'), 'LoginForm');
 const QuickSearchModal = lazyWithRetry(() => import('./components/search/QuickSearchModal'), 'QuickSearchModal');
+const FeedbackModal = lazyWithRetry(() => import('./components/ui/FeedbackModal'), 'FeedbackModal');
 const FirstPrintReviewTab = lazyWithRetry(() => import('./components/moderation/FirstPrintReviewTab'), 'FirstPrintReviewTab');
 
 // ===== ROUTE LOADING FALLBACK =====
@@ -65,6 +66,7 @@ function AppContent() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [quickSearchOpen, setQuickSearchOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const pathnameRef = useRef(location.pathname);
 
   useEffect(() => {
@@ -145,6 +147,10 @@ function AppContent() {
     setQuickSearchOpen(true);
   }, []);
 
+  const handleOpenFeedback = useCallback(() => {
+    setFeedbackOpen(true);
+  }, []);
+
   const handleNavigateNotification = useCallback(
     (path: string) => {
       navigate(path);
@@ -194,6 +200,7 @@ function AppContent() {
         theme={theme}
         onToggleTheme={handleToggleTheme}
         onOpenQuickSearch={handleOpenQuickSearch}
+        onOpenFeedback={handleOpenFeedback}
         onSignOut={handleSignOut}
       />
 
@@ -212,7 +219,7 @@ function AppContent() {
 
         <Suspense fallback={<RouteLoader />}>
           <Routes>
-            <Route path="/" element={<ErrorBoundary boundaryName="HomePage" resetKeys={[location.pathname, location.search]}><HomePage /></ErrorBoundary>} />
+            <Route path="/" element={<ErrorBoundary boundaryName="HomePage" resetKeys={[location.pathname, location.search]}><HomePage onOpenFeedback={handleOpenFeedback} /></ErrorBoundary>} />
             <Route path="/works" element={<ErrorBoundary boundaryName="SearchView" resetKeys={[location.pathname, location.search]}><SearchView user={user} canModerate={canModerate} /></ErrorBoundary>} />
             <Route path="/lists" element={<ErrorBoundary boundaryName="CuratedListsView" resetKeys={[location.pathname, location.search]}><CuratedListsView user={user} canModerate={canModerate} /></ErrorBoundary>} />
             <Route path="/lists/:slug" element={<ErrorBoundary boundaryName="CuratedListDetailView" resetKeys={[location.pathname, location.search]}><CuratedListDetailView user={user} canModerate={canModerate} /></ErrorBoundary>} />
@@ -327,11 +334,21 @@ function AppContent() {
         </Suspense>
       </div>
 
-      <AppFooter />
+      <AppFooter onOpenFeedback={handleOpenFeedback} />
 
       {quickSearchOpen && (
         <Suspense fallback={null}>
           <QuickSearchModal onClose={() => setQuickSearchOpen(false)} />
+        </Suspense>
+      )}
+
+      {feedbackOpen && (
+        <Suspense fallback={null}>
+          <FeedbackModal
+            user={user}
+            currentPath={`${location.pathname}${location.search}`}
+            onClose={() => setFeedbackOpen(false)}
+          />
         </Suspense>
       )}
     </div>

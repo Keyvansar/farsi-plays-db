@@ -86,6 +86,42 @@ function buildAdminClient(supabaseUrl: string, serviceRoleKey: string): GuestInt
       });
       return { error };
     },
+
+    async hasRecentFeedbackDuplicate({ category, title, description, windowSeconds }) {
+      const cutoff = new Date(Date.now() - windowSeconds * 1000).toISOString();
+      const { data, error } = await client
+        .from('site_feedback')
+        .select('id, title, description')
+        .is('user_id', null)
+        .eq('category', category)
+        .gte('created_at', cutoff)
+        .limit(20);
+      if (error) {
+        return { duplicate: false, error };
+      }
+      const normTitle = title.trim().toLowerCase();
+      const normDesc = description.trim().toLowerCase();
+      const duplicate = Array.isArray(data)
+        ? data.some(
+            (row) =>
+              String(row.title ?? '').trim().toLowerCase() === normTitle &&
+              String(row.description ?? '').trim().toLowerCase() === normDesc,
+          )
+        : false;
+      return { duplicate, error: null };
+    },
+
+    async insertGuestFeedback({ category, title, description, pagePath, guestContact }) {
+      const { error } = await client.from('site_feedback').insert({
+        category,
+        title,
+        description,
+        page_path: pagePath,
+        guest_contact: guestContact,
+        user_id: null,
+      });
+      return { error };
+    },
   };
 }
 
