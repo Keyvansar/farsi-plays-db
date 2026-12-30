@@ -357,7 +357,7 @@ export default function AdminView({ user }: AdminViewProps) {
   const queue = qualityQuery.data?.queue;
   const gaps = qualityQuery.data?.gaps;
   const newFeedbackCount =
-    feedbackQuery.data?.counts.new ?? feedbackSummaryQuery.data?.counts.new ?? 0;
+    feedbackQuery.data?.counts?.new ?? feedbackSummaryQuery.data?.counts?.new ?? 0;
 
   const renderTabButton = (tab: AdminTabItem, layout: 'sidebar' | 'mobile') => {
     const isSelected = activeTab === tab.key;

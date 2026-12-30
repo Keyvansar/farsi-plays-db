@@ -573,6 +573,19 @@ async function mockCatalogEndpoints(
       });
       return;
     }
+    if (url.includes('/rpc/admin_list_site_feedback')) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          success: true,
+          total: 0,
+          counts: { total: 0, new: 0, reviewing: 0, planned: 0, done: 0, declined: 0 },
+          items: [],
+        }),
+      });
+      return;
+    }
     if (url.includes('/rpc/get_catalog_stats')) {
       await route.fulfill({
         status: 200,

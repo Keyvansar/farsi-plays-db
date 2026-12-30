@@ -1,8 +1,8 @@
 # Handoff — Persian Plays Database (بانک اطلاعات نمایشنامه‌های فارسی)
-*Updated: 2026-12-29 23:12*
+*Updated: 2026-12-30 14:16*
 
 ## 1. Current Goal
-**Notifications Feature (`a5b2c0d`) Verification & Repo Hygiene — COMPLETE (incl. P0 prod fix pushed live).** Removed public `/notifications-preview`, added `user_notifications` / `user_notification_preferences` / `lending_due_at` + orphan-role regression coverage to `tests/db/rls-authorization.test.mjs` (**21/21 PASS**), ran full local Realtime + trigger smoke test (which caught & fixed a P0 FK crash from `69` orphaned `user_roles` rows on live prod via migration `20261229020000_guard_notification_orphan_users.sql`, **pushed live** — now **`98` migrations**), and synced `ROADMAP.md` & `PROJECT_STATE.md`. Remaining operator-only items before launch: GitHub ruleset/CODEOWNERS & CSV cache 404 check (`docs/pre-launch-checklist.md` §§1 & 3), plus optional manual signed-in browser UI check on `https://farsiplays.netlify.app`.
+**Latest `origin/main`: `9a46d60` (`f984f3a` site feedback system + `9a46d60` canonical RPC index; `99` migrations live on `fznjnpbomymaufuskeyt`).** Backup-restore drill (`docs/pre-launch-checklist.md` §4), live Supabase checks (§2), Notifications verification + P0 orphan-role fix (`20261229020000`), and `69` orphan `user_roles` cleanup are all **complete**. Fixed the CI `test:e2e` `/admin` crash introduced by `f984f3a` (`AdminView.tsx` unguarded `counts.new` + missing `admin_list_site_feedback` mock in `e2e/a11y.spec.ts`). Check whether `submit-guest-intake` Edge Function has been redeployed for `f984f3a`, commit & push the `/admin` e2e fix + `HANDOFF.md`, and complete remaining pre-launch GitHub gates (§§1 & 3).
 
 ## 2. Completed & Verified
 - **Stage 0 (Applied unapplied local backups):** `cast_total`: `558` → **835** · `duration_minutes`: `101` → **262** · `publication_year_solar`: `1,182` → **1,544** · `books.publication_year_solar`: `905` → **1,182** · `external_references`: `2,297` → **2,647**.
@@ -104,11 +104,15 @@
   - **Verified locally after `db reset` (`98` migrations) + fix:** All `3` Realtime `INSERT` events delivered live over WebSocket (`moderation_submission_queued`, `person_claim_queued`, `edition_auto_hidden`), plus user outcome triggers (`submission_rejected`, `person_claim_approved`), plus `tests/db/rls-authorization.test.mjs` **21/21 PASS** (new test `20` covers `user_notifications`, `user_notification_preferences`, `lending_due_at`, preference gating, dedupe, reset trigger, contact trigger, and orphan-role regression).
   - **Removed `/notifications-preview`** (`src/App.tsx` + `src/components/notifications/NotificationsPreviewView.tsx`, dropping the `26.16 kB` mock chunk).
   - **Doc counts synced** across `ROADMAP.md`, `PROJECT_STATE.md`, and `docs/canonical-rpcs.md` (**`98` migrations, `176` active public functions, `99` critical RPCs, `32` required indexes, `101` Vitest files / `601` tests, `21` RLS tests, `3,198` editions / `2,850` works / `68` publishers**).
-  - *Note:* Live hosted prod still retains the `69` orphaned `public.user_roles` rows (now harmless to notifications, optionally clean up separately after review).
+  - **Verified cleaned on live prod (`2026-12-29`):** All `69` orphaned `public.user_roles` rows (`57` `contributor`, `6` `moderator`, `6` `admin`, all from `2026-12-27`/`28` test runs with `0` cross-table references) deleted atomically. Live prod now has `auth_users=7`, `user_roles_total=7` (`1` `contributor`, `5` `moderator`, `1` `admin`), `orphans_remaining=0`.
+- **Site Feedback Feature (`f984f3a` + `9a46d60`, 2026-12-30):**
+  - Migration `20261230010000_site_feedback_and_feature_requests.sql` is **applied live** (`99` migrations total on `fznjnpbomymaufuskeyt`).
+  - **Heads-up:** `f984f3a` also updated `supabase/functions/submit-guest-intake/{handler,index}.ts` for guest `site_feedback` intake — verify whether `submit-guest-intake` has been redeployed on hosted Supabase (`supabase functions deploy submit-guest-intake`).
+  - **CI `test:e2e` `/admin` failure fixed:** unmocked `/rpc/admin_list_site_feedback` returned `[]` in `e2e/a11y.spec.ts`, and `AdminView.tsx:360` threw on `counts.new` without optional chaining, crashing `/admin` into `<ErrorBoundary>` with no `<h1>`. Added optional chaining (`counts?.new`) in `src/components/AdminView.tsx` and mocked `/rpc/admin_list_site_feedback` in `e2e/a11y.spec.ts`.
 - **Deferred (operator-only / later backlog):**
-  - Pre-launch GitHub gates: Section 1 CSV cache 404 check (`docs/pre-launch-checklist.md`) and Section 3 ruleset/CODEOWNERS/bypass-actor review (note: push `a37fdd7` printed a rule-bypass notice for 4 required checks + PR rule on `main`).
+  - Pre-launch GitHub gates: Section 1 CSV cache 404 check (`docs/pre-launch-checklist.md`) and Section 3 ruleset/CODEOWNERS/bypass-actor review (note: pushes `a37fdd7` and `3f2c64b` printed rule-bypass notices for 4 required checks + PR rule on `main`).
   - Optional guest intake CAPTCHA (Turnstile/hCaptcha).
-  - Re-run `docs/backup-restore-drill-runbook.md` once real PDFs exist in `script-samples` (include `20261229010000` and consider upgrading local Docker GoTrue image).
+  - Re-run `docs/backup-restore-drill-runbook.md` once real PDFs exist in `script-samples` (include `20261229010000`–`20261229020000` and consider upgrading local Docker GoTrue image).
   - Minor catalog polish (`حسین فدایی‌حسین` → `سیدحسین فدایی‌حسین`, `1,334` unverified editions review, bilingual FA/EN UI toggle). *(Completed 2026-12-28: `fix/flag-type-enum` deleted, `/break-ui` Waves 1–3 + tail sweep fixed, negative cast counts fixed + `20261228020000_check_non_negative_cast_counts.sql` pushed.)*
 
 ## 5. Run / Test Commands
@@ -123,6 +127,6 @@
 - Prefer Python scripts for structured fetching on known URLs/APIs; reserve `search_web` for discovery.
 
 ## 7. Immediate Next Step
-1. Commit & push these verification/fix changes (`20261229020000_guard_notification_orphan_users.sql`, `tests/db/rls-authorization.test.mjs`, removed `NotificationsPreviewView.tsx`, `src/App.tsx`, `docs/canonical-rpcs.md`, `ROADMAP.md`, `PROJECT_STATE.md`, `HANDOFF.md`).
-2. Complete **Sections 1 & 3** of `docs/pre-launch-checklist.md` (GitHub Support cached CSV 404 check & GitHub ruleset/CODEOWNERS/bypass-actor tightening on `main`), plus a quick signed-in browser check of the bell popover on `https://farsiplays.netlify.app`.
-3. Optionally review & remove the `69` orphaned `public.user_roles` rows on live prod (`user_id` missing from `auth.users`).
+1. Commit & push the `/admin` e2e fix (`src/components/AdminView.tsx`, `e2e/a11y.spec.ts`) and `HANDOFF.md`, and confirm CI `test:e2e` turns green (`40/40`).
+2. Redeploy `submit-guest-intake` Edge Function if not yet updated for `f984f3a` (`bunx supabase functions deploy submit-guest-intake`).
+3. Complete **Sections 1 & 3** of `docs/pre-launch-checklist.md` (GitHub Support cached CSV 404 check & GitHub ruleset/CODEOWNERS/bypass-actor tightening on `main`), plus a quick signed-in browser check of notifications & feedback on `https://farsiplays.netlify.app`.
