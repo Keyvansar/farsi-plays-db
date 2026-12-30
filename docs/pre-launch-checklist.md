@@ -20,7 +20,7 @@ This checklist tracks all remote/operator-only controls that cannot be executed 
   ```bash
   supabase secrets set --project-ref fznjnpbomymaufuskeyt GUEST_RATE_LIMIT_SALT="$(openssl rand -hex 32)"
   ```
-- [x] **Deploy Edge Functions FIRST (important before pushing migration `20261227030000`):** — *all 5 verified `ACTIVE` via `supabase functions list` (`get-script-sample-url` v9, `notify-contact-request` v11, `upload-script-sample` v3, `admin-user-ops` v6, `submit-guest-intake` v8).*
+- [x] **Deploy Edge Functions FIRST (important before pushing migration `20261227030000`):** — *all 5 verified `ACTIVE` via `supabase functions list` (`get-script-sample-url` v9, `notify-contact-request` v11, `upload-script-sample` v3, `admin-user-ops` v6, `submit-guest-intake` v9 — redeployed `2026-12-30` for `site_feedback`).*
   Migration `20261227030000_lock_direct_script_samples_uploads.sql` revokes direct client `INSERT`/`UPDATE` on `script-samples`. Deploy `upload-script-sample` (and all updated Edge Functions) **before** running `supabase db push` so uploads stay uninterrupted:
   ```bash
   supabase functions deploy upload-script-sample
@@ -29,7 +29,7 @@ This checklist tracks all remote/operator-only controls that cannot be executed 
   supabase functions deploy get-script-sample-url
   supabase functions deploy notify-contact-request
   ```
-- [x] **Push pending database migrations:** — *all 96 migrations pushed to `fznjnpbomymaufuskeyt` (`2026-12-28`).*
+- [x] **Push pending database migrations:** — *all 99 migrations pushed to `fznjnpbomymaufuskeyt` (`2026-12-30`).*
   ```bash
   supabase db push
   ```
@@ -43,13 +43,13 @@ This checklist tracks all remote/operator-only controls that cannot be executed 
 ---
 
 ## 3. P1 / P2 — GitHub Repository Ruleset & CODEOWNERS Enforcement
-- [ ] Confirmed `.github/CODEOWNERS` references `@Keyvansar` (repository owner) on all security-sensitive paths.
-- [ ] Updated the active GitHub ruleset on `main`:
-  - Require pull requests before merging with **minimum 1 approval** (or sole-maintainer explicit policy documented if solo).
-  - Enable **Require review from Code Owners**.
-  - Enable **Dismiss stale pull request approvals when new commits are pushed**.
-  - Require passing CI status checks (`lint-and-build`, `edge-functions`, `db-authorization`, `secret-scan`).
-  - **Reduce bypass actors**: remove unnecessary `always-bypass` actors and confirm any `DeployKey` or automation bypass cannot bypass PR/review protections on `main` unintentionally.
+- [x] Confirmed `.github/CODEOWNERS` references `@Keyvansar` (repository owner) on all security-sensitive paths. — *verified `2026-12-30`.*
+- [ ] Updated the active GitHub ruleset on `main` (`Protection` #20888938):
+  - [x] Require pull requests before merging with **minimum 1 approval** (or sole-maintainer explicit policy documented if solo). — *verified `required_approving_review_count: 1` (`2026-12-30`).*
+  - [x] Enable **Require review from Code Owners**. — *verified `require_code_owner_review: true` (`2026-12-30`).*
+  - [x] Enable **Dismiss stale pull request approvals when new commits are pushed**. — *verified `dismiss_stale_reviews_on_push: true` (`2026-12-30T11:12:32Z`).*
+  - [x] Require passing CI status checks (`lint-and-build`, `edge-functions`, `db-authorization`, `secret-scan`). — *verified all 4 strict required checks active (`2026-12-30`).*
+  - [ ] **Reduce bypass actors**: remove unnecessary `always-bypass` actors and confirm any `DeployKey` or automation bypass cannot bypass PR/review protections on `main` unintentionally. — *not exposed by unauthenticated API; review in GitHub Ruleset UI.*
 
 ---
 

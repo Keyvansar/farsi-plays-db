@@ -503,7 +503,7 @@ export default function AdminView({ user }: AdminViewProps) {
             <div
               role="tablist"
               aria-label="بخش‌های مدیریت سیستم"
-              className="flex gap-2 overflow-x-auto pb-2 -mx-1 px-1"
+              className="flex sm:flex-wrap gap-2 overflow-x-auto sm:overflow-x-visible pb-2 sm:pb-0 -mx-1 px-1 sm:mx-0 sm:px-0"
             >
               {ADMIN_TABS.map((tab) => renderTabButton(tab, 'mobile'))}
             </div>

@@ -225,7 +225,7 @@ export default function FeedbackModal({
     <Modal
       onClose={onClose}
       title="پیشنهاد قابلیت و بازخورد"
-      subtitle="پیشنهادها، گزارش خطاها و ایده‌های شما مستقیم در پنل مدیریت بررسی می‌شوند."
+      subtitle="پیشنهادها، خطاها و ایده‌ها مستقیم در پنل مدیریت بررسی می‌شوند."
       maxWidth="max-w-lg"
       footer={modalFooter}
     >
