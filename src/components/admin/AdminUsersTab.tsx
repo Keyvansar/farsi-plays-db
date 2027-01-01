@@ -36,16 +36,35 @@ const ROLE_FILTER_ITEMS = [
   { key: 'suspended', label: 'معلق‌شده‌ها' },
 ];
 
+export const ADMIN_USERS_GRID_COLS =
+  '@[820px]:grid-cols-[minmax(0,1.75fr)_88px_minmax(132px,0.9fr)_136px_196px]';
+
 function UsersSkeleton() {
   return (
-    <div role="status" aria-live="polite" className="divide-y divide-border border border-border rounded-xl bg-surface overflow-hidden">
+    <div
+      role="status"
+      aria-live="polite"
+      className="@container divide-y divide-border border border-border rounded-xl bg-surface overflow-hidden"
+    >
       {[1, 2, 3, 4, 5].map((i) => (
-        <div key={i} className="p-4 flex items-center justify-between gap-4">
-          <div className="space-y-2 flex-1">
-            <div className="h-4 w-44 rounded bg-subtle animate-pulse" />
-            <div className="h-3 w-64 rounded bg-subtle animate-pulse" />
+        <div
+          key={i}
+          className={`px-4 py-3.5 grid grid-cols-1 ${ADMIN_USERS_GRID_COLS} items-center gap-3`}
+        >
+          <div className="space-y-2 min-w-0">
+            <div className="h-4 w-36 rounded bg-subtle animate-pulse" />
+            <div className="h-3 w-48 rounded bg-subtle animate-pulse" />
           </div>
-          <div className="h-8 w-20 rounded-lg bg-subtle animate-pulse" />
+          <div className="hidden @[820px]:block h-3.5 w-14 rounded bg-subtle animate-pulse" />
+          <div className="hidden @[820px]:block h-3.5 w-28 rounded bg-subtle animate-pulse" />
+          <div className="hidden @[820px]:block space-y-1.5">
+            <div className="h-3 w-24 rounded bg-subtle animate-pulse" />
+            <div className="h-3 w-20 rounded bg-subtle animate-pulse" />
+          </div>
+          <div className="flex items-center gap-1.5">
+            <div className="h-9 w-24 rounded-lg bg-subtle animate-pulse" />
+            <div className="h-9 w-16 rounded-lg bg-subtle animate-pulse" />
+          </div>
         </div>
       ))}
       <span className="sr-only">در حال بارگذاری فهرست کاربران…</span>
@@ -133,40 +152,40 @@ export default function AdminUsersTab({
       </div>
 
       {/* Role & Status segmented filter */}
-      <div
-        className="flex items-center gap-1 p-1 bg-subtle rounded-lg overflow-x-auto"
-        role="group"
-        aria-label="فیلتر نقش کاربران"
-      >
-        {ROLE_FILTER_ITEMS.map((item) => {
-          const active = roleFilter === item.key;
-          const count =
-            item.key === 'all'
-              ? counts?.total
-              : counts?.[item.key as keyof typeof counts];
-          return (
-            <button
-              key={item.key}
-              type="button"
-              aria-pressed={active}
-              onClick={() => onRoleFilterChange(item.key)}
-              className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer tabular-nums ${
-                active ? 'bg-surface text-ink font-semibold shadow-sm' : 'text-ink-muted hover:text-ink'
-              }`}
-            >
-              {item.label}
-              {typeof count === 'number' && (
-                <span className="ms-1 text-ink-muted">({formatPersianNumber(count)})</span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          className="inline-flex items-center gap-1 p-1 bg-subtle rounded-lg overflow-x-auto max-w-full"
+          role="group"
+          aria-label="فیلتر نقش کاربران"
+        >
+          {ROLE_FILTER_ITEMS.map((item) => {
+            const active = roleFilter === item.key;
+            const count =
+              item.key === 'all'
+                ? counts?.total
+                : counts?.[item.key as keyof typeof counts];
+            return (
+              <button
+                key={item.key}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onRoleFilterChange(item.key)}
+                className={`min-h-[40px] px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer tabular-nums ${
+                  active ? 'bg-surface text-ink font-semibold shadow-sm' : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                {item.label}
+                {typeof count === 'number' && (
+                  <span className="ms-1 text-ink-muted">({formatPersianNumber(count)})</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
 
-      {/* Quiet inline sign-up activity summary */}
-      {recent7d > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-ink-muted tabular-nums">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        {/* Quiet inline sign-up activity summary */}
+        {recent7d > 0 && (
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted tabular-nums">
             <span>
               عضویت‌های تازه:{' '}
               <strong className="text-success font-semibold">
@@ -176,22 +195,25 @@ export default function AdminUsersTab({
             </span>
             {recent24h > 0 && (
               <>
-                <span aria-hidden="true" className="text-border-strong">·</span>
+                <span aria-hidden="true" className="text-ink-muted">·</span>
                 <span>{formatPersianNumber(recent24h)} در ۲۴ ساعت اخیر</span>
               </>
             )}
+            {sortBy !== 'newest' && onSortChange && (
+              <>
+                <span aria-hidden="true" className="text-ink-muted">·</span>
+                <button
+                  type="button"
+                  onClick={() => onSortChange('newest')}
+                  className="text-accent font-semibold hover:underline cursor-pointer whitespace-nowrap"
+                >
+                  مرتب‌سازی بر اساس جدیدترین‌ها
+                </button>
+              </>
+            )}
           </div>
-          {sortBy !== 'newest' && onSortChange && (
-            <button
-              type="button"
-              onClick={() => onSortChange('newest')}
-              className="text-accent font-semibold hover:underline cursor-pointer whitespace-nowrap"
-            >
-              مرتب‌سازی بر اساس جدیدترین‌ها
-            </button>
-          )}
-        </div>
-      )}
+        )}
+      </div>
 
       {loading ? (
         <UsersSkeleton />
@@ -224,16 +246,16 @@ export default function AdminUsersTab({
           )}
         </div>
       ) : (
-        <div className="border border-border rounded-xl bg-surface overflow-hidden">
+        <div className="@container border border-border rounded-xl bg-surface overflow-hidden">
           <div
-            className="hidden lg:grid lg:grid-cols-[minmax(0,1.55fr)_minmax(96px,auto)_minmax(0,1fr)_minmax(132px,auto)_auto] items-center gap-3 px-4 py-3 border-b border-border bg-subtle/40 text-xs font-semibold text-ink-muted"
+            className={`hidden @[820px]:grid ${ADMIN_USERS_GRID_COLS} items-center gap-3 px-4 py-3 border-b border-border bg-subtle/40 text-xs font-semibold text-ink-muted`}
             aria-hidden="true"
           >
             <span>کاربر</span>
             <span>نقش</span>
             <span>مشارکت‌ها</span>
             <span>عضویت / ورود</span>
-            <span className="text-end">اقدام</span>
+            <span>اقدام</span>
           </div>
 
           <ul className="divide-y divide-border text-sm">
@@ -242,6 +264,7 @@ export default function AdminUsersTab({
                 key={u.user_id}
                 user={u}
                 currentUserId={currentUserId}
+                gridColsClass={ADMIN_USERS_GRID_COLS}
                 onEditRole={setEditingUser}
                 onToggleSuspend={setSuspendingUser}
               />

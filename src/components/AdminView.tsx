@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -25,13 +25,16 @@ import {
   fetchAdminOperationsHealth,
   fetchAdminSettings,
   fetchAdminSiteFeedback,
+  fetchAdminUserGrowthStats,
   fetchAdminUsers,
   isAdminControlsMigrationMissingError,
   isAdminMigrationMissingError,
   isFeedbackMigrationMissingError,
+  isUserGrowthMigrationMissingError,
   type AdminDuplicateGroup,
   type AdminFeedbackCategory,
   type AdminFeedbackStatus,
+  type AdminUserGrowthRange,
   type AdminUserSortKey,
   type AuditLogSource,
 } from './admin/adminActions';
@@ -43,6 +46,8 @@ import AdminCuratedListsTab from './admin/AdminCuratedListsTab';
 import AdminSettingsTab from './admin/AdminSettingsTab';
 import AdminOperationsTab from './admin/AdminOperationsTab';
 import AdminFeedbackTab from './admin/AdminFeedbackTab';
+
+const AdminUserGrowthSection = React.lazy(() => import('./admin/AdminUserGrowthSection'));
 
 interface AdminViewProps {
   user: SupabaseUser;
@@ -150,6 +155,7 @@ export default function AdminView({ user }: AdminViewProps) {
   const [userSearch, setUserSearch] = useState('');
   const [userRoleFilter, setUserRoleFilter] = useState('all');
   const [userPage, setUserPage] = useState(1);
+  const [userGrowthRange, setUserGrowthRange] = useState<AdminUserGrowthRange>('30d');
   const [feedbackStatusFilter, setFeedbackStatusFilter] = useState<'all' | AdminFeedbackStatus>('all');
   const [feedbackCategoryFilter, setFeedbackCategoryFilter] = useState<'all' | AdminFeedbackCategory>('all');
   const [feedbackSearch, setFeedbackSearch] = useState('');
@@ -312,6 +318,13 @@ export default function AdminView({ user }: AdminViewProps) {
     retry: (count, err) => !isAdminMigrationMissingError(err) && count < 1,
   });
 
+  const userGrowthQuery = useQuery({
+    queryKey: ['admin', 'user_growth', userGrowthRange],
+    queryFn: () => fetchAdminUserGrowthStats(userGrowthRange),
+    enabled: activeTab === 'quality' || activeTab === 'users',
+    retry: (count, err) => !isUserGrowthMigrationMissingError(err) && count < 1,
+  });
+
   const migrationMissing =
     isAdminMigrationMissingError(qualityQuery.error) ||
     isAdminMigrationMissingError(usersQuery.error) ||
@@ -319,6 +332,7 @@ export default function AdminView({ user }: AdminViewProps) {
 
   const isRefreshing =
     qualityQuery.isFetching ||
+    userGrowthQuery.isFetching ||
     feedbackSummaryQuery.isFetching ||
     feedbackQuery.isFetching ||
     usersQuery.isFetching ||
@@ -329,6 +343,7 @@ export default function AdminView({ user }: AdminViewProps) {
   const handleRefreshAll = () => {
     void Promise.all([
       qualityQuery.refetch(),
+      activeTab === 'quality' || activeTab === 'users' ? userGrowthQuery.refetch() : Promise.resolve(),
       activeTab !== 'feedback' ? feedbackSummaryQuery.refetch() : Promise.resolve(),
       activeTab === 'feedback' ? feedbackQuery.refetch() : Promise.resolve(),
       activeTab === 'users' ? usersQuery.refetch() : Promise.resolve(),
@@ -340,6 +355,7 @@ export default function AdminView({ user }: AdminViewProps) {
 
   const handleRoleUpdated = () => {
     void queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+    void queryClient.invalidateQueries({ queryKey: ['admin', 'user_growth'] });
     void queryClient.invalidateQueries({ queryKey: ['admin', 'audit_log'] });
     void queryClient.invalidateQueries({ queryKey: ['admin', 'data_quality'] });
   };
@@ -628,13 +644,35 @@ export default function AdminView({ user }: AdminViewProps) {
               </div>
 
               {activeTab === 'quality' ? (
-                <AdminDataQualityTab
-                  data={qualityQuery.data}
-                  loading={qualityQuery.isLoading}
-                  isError={qualityQuery.isError}
-                  onRefetch={() => void qualityQuery.refetch()}
-                  onStartMerge={handleStartMergeFromGroup}
-                />
+                <div className="space-y-8">
+                  <Suspense
+                    fallback={
+                      <div className="h-72 rounded-xl border border-border bg-subtle/40 animate-pulse" />
+                    }
+                  >
+                    <AdminUserGrowthSection
+                      data={userGrowthQuery.data}
+                      range={userGrowthRange}
+                      loading={userGrowthQuery.isLoading}
+                      isError={userGrowthQuery.isError}
+                      error={userGrowthQuery.error}
+                      compact
+                      onRangeChange={setUserGrowthRange}
+                      onRefetch={() => void userGrowthQuery.refetch()}
+                      onOpenUsersTab={handleOpenRecentSignups}
+                    />
+                  </Suspense>
+                  <div className="border-t border-border pt-6 space-y-4">
+                    <h3 className="text-base font-bold text-ink">وضعیت کاتالوگ و کیفیت داده</h3>
+                    <AdminDataQualityTab
+                      data={qualityQuery.data}
+                      loading={qualityQuery.isLoading}
+                      isError={qualityQuery.isError}
+                      onRefetch={() => void qualityQuery.refetch()}
+                      onStartMerge={handleStartMergeFromGroup}
+                    />
+                  </div>
+                </div>
               ) : activeTab === 'feedback' ? (
                 <AdminFeedbackTab
                   data={feedbackQuery.data}
@@ -664,23 +702,43 @@ export default function AdminView({ user }: AdminViewProps) {
               ) : activeTab === 'lists' ? (
                 <AdminCuratedListsTab userId={user.id} />
               ) : activeTab === 'users' ? (
-                <AdminUsersTab
-                  currentUserId={user.id}
-                  data={usersQuery.data}
-                  loading={usersQuery.isLoading}
-                  isError={usersQuery.isError}
-                  searchQuery={userSearch}
-                  roleFilter={userRoleFilter}
-                  sortBy={userSort}
-                  page={userPage}
-                  pageSize={USERS_PAGE_SIZE}
-                  onSearchChange={handleUserSearchChange}
-                  onRoleFilterChange={handleUserRoleFilterChange}
-                  onSortChange={handleUserSortChange}
-                  onPageChange={setUserPage}
-                  onRefetch={() => void usersQuery.refetch()}
-                  onRoleUpdated={handleRoleUpdated}
-                />
+                <div className="space-y-8">
+                  <Suspense
+                    fallback={
+                      <div className="h-72 rounded-xl border border-border bg-subtle/40 animate-pulse" />
+                    }
+                  >
+                    <AdminUserGrowthSection
+                      data={userGrowthQuery.data}
+                      range={userGrowthRange}
+                      loading={userGrowthQuery.isLoading}
+                      isError={userGrowthQuery.isError}
+                      error={userGrowthQuery.error}
+                      onRangeChange={setUserGrowthRange}
+                      onRefetch={() => void userGrowthQuery.refetch()}
+                    />
+                  </Suspense>
+                  <div className="border-t border-border pt-6 space-y-4">
+                    <h3 className="text-base font-bold text-ink">فهرست کاربران</h3>
+                    <AdminUsersTab
+                      currentUserId={user.id}
+                      data={usersQuery.data}
+                      loading={usersQuery.isLoading}
+                      isError={usersQuery.isError}
+                      searchQuery={userSearch}
+                      roleFilter={userRoleFilter}
+                      sortBy={userSort}
+                      page={userPage}
+                      pageSize={USERS_PAGE_SIZE}
+                      onSearchChange={handleUserSearchChange}
+                      onRoleFilterChange={handleUserRoleFilterChange}
+                      onSortChange={handleUserSortChange}
+                      onPageChange={setUserPage}
+                      onRefetch={() => void usersQuery.refetch()}
+                      onRoleUpdated={handleRoleUpdated}
+                    />
+                  </div>
+                </div>
               ) : activeTab === 'operations' ? (
                 <AdminOperationsTab
                   data={operationsQuery.data}

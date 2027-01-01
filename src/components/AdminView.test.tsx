@@ -278,6 +278,32 @@ const sampleAudit = {
   ],
 };
 
+const sampleUserGrowth = {
+  success: true,
+  range: '30d' as const,
+  granularity: 'day' as const,
+  summary: {
+    total_users: 42,
+    confirmed_users: 38,
+    unverified_users: 4,
+    confirmation_rate: 90.5,
+    signups_24h: 2,
+    signups_7d: 6,
+    signups_30d: 14,
+    active_30d: 29,
+    signups_in_range: 14,
+    signups_prev_range: 10,
+    avg_per_bucket: 0.5,
+    peak_bucket_date: '2026-12-20',
+    peak_bucket_count: 4,
+  },
+  series: [
+    { bucket_date: '2026-12-18', signups: 2, confirmed: 2, unverified: 0, cumulative_total: 36 },
+    { bucket_date: '2026-12-19', signups: 2, confirmed: 1, unverified: 1, cumulative_total: 38 },
+    { bucket_date: '2026-12-20', signups: 4, confirmed: 3, unverified: 1, cumulative_total: 42 },
+  ],
+};
+
 function renderAdmin(initialEntry = '/admin') {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -300,6 +326,19 @@ describe('AdminView', () => {
       }
       if (fnName === 'admin_list_users') {
         return Promise.resolve({ data: sampleUsers, error: null });
+      }
+      if (fnName === 'admin_get_user_growth_stats') {
+        const range = (params as { p_range?: string } | undefined)?.p_range || '30d';
+        const granularity =
+          range === '90d' ? 'week' : range === '1y' || range === 'all' ? 'month' : 'day';
+        return Promise.resolve({
+          data: {
+            ...sampleUserGrowth,
+            range,
+            granularity,
+          },
+          error: null,
+        });
       }
       if (fnName === 'admin_list_audit_log') {
         return Promise.resolve({ data: sampleAudit, error: null });
@@ -877,6 +916,64 @@ describe('AdminView', () => {
       p_offset: 0,
     });
   });
+
+  it('renders user growth summary metrics, switches timeframes, toggles compact chart, and shows dual charts on Users tab', async () => {
+    const user = userEvent.setup();
+    renderAdmin();
+
+    // Growth section loads lazily on the default Overview tab
+    expect(await screen.findByText('روند رشد و عضویت کاربران')).toBeInTheDocument();
+    expect(await screen.findByText('عضویت در این بازه')).toBeInTheDocument();
+    expect(screen.getByText('نرخ تأیید ایمیل')).toBeInTheDocument();
+    expect(screen.getByText('کاربران فعال (۳۰ روز)')).toBeInTheDocument();
+    expect(screen.getByText('+۴۰٪ نسبت به دورهٔ قبل')).toBeInTheDocument();
+    expect(screen.getByText('عضویت‌های جدید در طول زمان')).toBeInTheDocument();
+
+    // Switch timeframe to 90 days
+    await user.click(screen.getByRole('button', { name: '۹۰ روز' }));
+    await waitFor(() => {
+      expect(rpcMock).toHaveBeenCalledWith('admin_get_user_growth_stats', { p_range: '90d' });
+    });
+    expect(await screen.findByText(/نمایش هفتگی/)).toBeInTheDocument();
+
+    // Switch compact chart mode to cumulative growth
+    await user.click(screen.getByRole('button', { name: 'رشد تجمعی کل کاربران' }));
+    expect(await screen.findByText(/کل اعضا تا امروز/)).toBeInTheDocument();
+
+    // Jump to Users tab where both charts render simultaneously
+    await user.click(screen.getByRole('button', { name: /فهرست کاربران/ }));
+    expect(await screen.findByText('عضویت‌های جدید در طول زمان')).toBeInTheDocument();
+    expect(screen.getByText('رشد تجمعی کل کاربران')).toBeInTheDocument();
+    expect(await screen.findByText('سارا رضایی')).toBeInTheDocument();
+  });
+
+  it('shows inline migration notice when user growth RPC is missing without blocking the rest of AdminView', async () => {
+    const baseImpl = rpcMock.getMockImplementation();
+    rpcMock.mockImplementation((fnName: string, params?: Record<string, unknown>) => {
+      if (fnName === 'admin_get_user_growth_stats') {
+        return Promise.resolve({
+          data: null,
+          error: {
+            code: 'PGRST202',
+            message: 'Could not find the function public.admin_get_user_growth_stats(p_range)',
+          },
+        });
+      }
+      return baseImpl ? baseImpl(fnName, params) : Promise.resolve({ data: null, error: null });
+    });
+
+    renderAdmin();
+
+    expect(
+      await screen.findByText('مهاجرت آمار رشد کاربران هنوز روی پایگاه داده اجرا نشده است')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('supabase/migrations/20270101020000_admin_user_growth_stats_rpc.sql')
+    ).toBeInTheDocument();
+    // Rest of the Admin overview remains usable
+    expect(await screen.findByText('موارد نیازمند توجه در صف بررسی')).toBeInTheDocument();
+  });
 });
+
 
 

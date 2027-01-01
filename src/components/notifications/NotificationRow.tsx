@@ -17,9 +17,16 @@ import {
 } from '../../utils/notifications';
 import type { NotificationCategory, UserNotification } from '../../types';
 
-function getCategoryIconWellClass(category: NotificationCategory, unread: boolean): string {
+function getCategoryIconWellClass(
+  category: NotificationCategory,
+  eventType: string,
+  unread: boolean,
+): string {
   if (!unread) {
     return 'bg-subtle/80 dark:bg-canvas/55 border-border text-ink-muted';
+  }
+  if (eventType === 'new_user_signup') {
+    return 'bg-success-soft border-success/35 dark:border-success/45 text-success';
   }
   switch (category) {
     case 'contact_borrow':
@@ -34,7 +41,10 @@ function getCategoryIconWellClass(category: NotificationCategory, unread: boolea
   }
 }
 
-function getCategoryAccentTextClass(category: NotificationCategory): string {
+function getCategoryAccentTextClass(category: NotificationCategory, eventType: string): string {
+  if (eventType === 'new_user_signup') {
+    return 'text-success';
+  }
   switch (category) {
     case 'contact_borrow':
     case 'person_claim':
@@ -119,6 +129,7 @@ export default function NotificationRow({
         <span
           className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 mt-0.5 transition-colors duration-180 ${getCategoryIconWellClass(
             notification.category,
+            notification.event_type,
             unread,
           )}`}
         >
@@ -144,6 +155,7 @@ export default function NotificationRow({
               <span
                 className={`text-[11px] font-bold shrink-0 ${getCategoryAccentTextClass(
                   notification.category,
+                  notification.event_type,
                 )}`}
               >
                 · جدید

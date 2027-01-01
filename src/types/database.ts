@@ -1349,6 +1349,12 @@ export type Database = {
         };
         Returns: unknown;
       };
+      admin_get_user_growth_stats: {
+        Args: {
+          p_range?: string;
+        };
+        Returns: unknown;
+      };
       admin_list_users: {
         Args: {
           p_search?: string | null;

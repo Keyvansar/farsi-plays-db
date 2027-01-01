@@ -59,6 +59,41 @@ export interface AdminUsersResponse {
   users: AdminUserRow[];
 }
 
+export type AdminUserGrowthRange = '7d' | '30d' | '90d' | '1y' | 'all';
+export type AdminUserGrowthGranularity = 'day' | 'week' | 'month';
+
+export interface AdminUserGrowthPoint {
+  bucket_date: string;
+  signups: number;
+  confirmed: number;
+  unverified: number;
+  cumulative_total: number;
+}
+
+export interface AdminUserGrowthSummary {
+  total_users: number;
+  confirmed_users: number;
+  unverified_users: number;
+  confirmation_rate: number;
+  signups_in_range: number;
+  signups_prev_range: number | null;
+  signups_24h: number;
+  signups_7d: number;
+  signups_30d: number;
+  active_30d: number;
+  avg_per_bucket: number;
+  peak_bucket_date: string | null;
+  peak_bucket_count: number;
+}
+
+export interface AdminUserGrowthResponse {
+  success: boolean;
+  range: AdminUserGrowthRange;
+  granularity: AdminUserGrowthGranularity;
+  summary: AdminUserGrowthSummary;
+  series: AdminUserGrowthPoint[];
+}
+
 export interface AdminSettingItem {
   key: string;
   value: unknown;
@@ -333,6 +368,38 @@ export async function fetchAdminUsers(params: {
     throw error;
   }
   return data as AdminUsersResponse;
+}
+
+export function isUserGrowthMigrationMissingError(error: unknown): boolean {
+  if (!error) return false;
+  const raw =
+    typeof error === 'string'
+      ? error
+      : typeof (error as { message?: unknown }).message === 'string'
+        ? (error as { message: string }).message
+        : '';
+  const code =
+    typeof (error as { code?: unknown }).code === 'string'
+      ? (error as { code: string }).code
+      : '';
+  return (
+    code === 'PGRST202' ||
+    code === '42883' ||
+    raw.includes('admin_get_user_growth_stats')
+  );
+}
+
+export async function fetchAdminUserGrowthStats(
+  range: AdminUserGrowthRange = '30d',
+): Promise<AdminUserGrowthResponse> {
+  if (!supabase) {
+    throw new Error('اتصال به سرور برقرار نیست.');
+  }
+  const { data, error } = await supabase.rpc('admin_get_user_growth_stats', {
+    p_range: range,
+  });
+  if (error) throw error;
+  return data as AdminUserGrowthResponse;
 }
 
 export async function setAdminUserRole(params: {

@@ -3,9 +3,9 @@
 > Auto-generated from `supabase/migrations/*.sql` by `node scripts/generate-canonical-rpc-index.mjs`.
 > Use this index to locate the **latest active definition** of any RPC or trigger function without grepping across all migrations.
 
-- **Total migrations scanned:** 100
-- **Active `public.*` functions:** 183
-- **SECURITY DEFINER functions:** 135
+- **Total migrations scanned:** 101
+- **Active `public.*` functions:** 184
+- **SECURITY DEFINER functions:** 136
 
 ## Most Frequently Redefined Functions (High-Churn Reference)
 
@@ -73,6 +73,7 @@
 | `public.admin_get_data_quality_summary` | 2 | `20261218030000_admin_console_rpcs.sql` | `supabase/migrations/20270101010000_admin_signup_visibility_and_notifications.sql` | SECURITY DEFINER |
 | `public.admin_get_merge_record_details` | 1 | `20261218050000_admin_merge_fields_and_publishers.sql` | `supabase/migrations/20261218050000_admin_merge_fields_and_publishers.sql` | SECURITY DEFINER |
 | `public.admin_get_settings` | 1 | `20261223020000_admin_controls_and_settings.sql` | `supabase/migrations/20261223020000_admin_controls_and_settings.sql` | SECURITY DEFINER |
+| `public.admin_get_user_growth_stats` | 1 | `20270101020000_admin_user_growth_stats_rpc.sql` | `supabase/migrations/20270101020000_admin_user_growth_stats_rpc.sql` | SECURITY DEFINER |
 | `public.admin_list_audit_log` | 1 | `20261218030000_admin_console_rpcs.sql` | `supabase/migrations/20261218030000_admin_console_rpcs.sql` | SECURITY DEFINER |
 | `public.admin_list_operations_health` | 1 | `20261223020000_admin_controls_and_settings.sql` | `supabase/migrations/20261223020000_admin_controls_and_settings.sql` | SECURITY DEFINER |
 | `public.admin_list_site_feedback` | 1 | `20261230010000_site_feedback_and_feature_requests.sql` | `supabase/migrations/20261230010000_site_feedback_and_feature_requests.sql` | SECURITY DEFINER |
