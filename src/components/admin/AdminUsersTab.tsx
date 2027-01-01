@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { ChevronLeft, ChevronRight, RefreshCw, Search, UserPlus } from 'lucide-react';
 import { formatPersianNumber } from '../../utils/bilingual';
-import type { AdminUserRow, AdminUsersResponse } from './adminActions';
+import type { AdminUserRow, AdminUserSortKey, AdminUsersResponse } from './adminActions';
 import AdminUserListRow from './AdminUserListRow';
 import {
   AdminInviteUserModal,
@@ -16,22 +16,23 @@ interface AdminUsersTabProps {
   isError: boolean;
   searchQuery: string;
   roleFilter: string;
+  sortBy?: AdminUserSortKey;
   page?: number;
   pageSize?: number;
   onSearchChange: (val: string) => void;
   onRoleFilterChange: (val: string) => void;
+  onSortChange?: (val: AdminUserSortKey) => void;
   onPageChange?: (page: number) => void;
   onRefetch: () => void;
   onRoleUpdated: () => void;
 }
-
-type UserSortKey = 'default' | 'newest' | 'last_sign_in' | 'activity';
 
 const ROLE_FILTER_ITEMS = [
   { key: 'all', label: 'همه' },
   { key: 'admin', label: 'مدیران' },
   { key: 'moderator', label: 'ناظران' },
   { key: 'contributor', label: 'مشارکت‌کنندگان' },
+  { key: 'unverified', label: 'تأییدنشده' },
   { key: 'suspended', label: 'معلق‌شده‌ها' },
 ];
 
@@ -59,47 +60,30 @@ export default function AdminUsersTab({
   isError,
   searchQuery,
   roleFilter,
+  sortBy = 'default',
   page = 1,
   pageSize = 50,
   onSearchChange,
   onRoleFilterChange,
+  onSortChange,
   onPageChange,
   onRefetch,
   onRoleUpdated,
 }: AdminUsersTabProps) {
-  const [sortBy, setSortBy] = useState<UserSortKey>('default');
   const [editingUser, setEditingUser] = useState<AdminUserRow | null>(null);
   const [suspendingUser, setSuspendingUser] = useState<AdminUserRow | null>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
 
   const counts = data?.counts;
-  const usersList = data?.users;
-  const rawLength = usersList?.length ?? 0;
+  const users = data?.users || [];
+  const rawLength = users.length;
   const totalUsers = data?.total ?? rawLength;
   const totalPages = Math.max(1, Math.ceil(totalUsers / pageSize));
   const safePage = Math.min(Math.max(1, page), totalPages);
   const rangeStart = totalUsers === 0 ? 0 : (safePage - 1) * pageSize + 1;
   const rangeEnd = Math.min(totalUsers, (safePage - 1) * pageSize + rawLength);
-
-  const users = useMemo(() => {
-    const list = usersList || [];
-    if (sortBy === 'default') return list;
-    const copy = [...list];
-    if (sortBy === 'newest') {
-      copy.sort((a, b) => Date.parse(b.created_at || '') - Date.parse(a.created_at || ''));
-    } else if (sortBy === 'last_sign_in') {
-      copy.sort(
-        (a, b) =>
-          (b.last_sign_in_at ? Date.parse(b.last_sign_in_at) : 0) -
-          (a.last_sign_in_at ? Date.parse(a.last_sign_in_at) : 0),
-      );
-    } else if (sortBy === 'activity') {
-      copy.sort(
-        (a, b) => b.submissions_total + b.edits_total - (a.submissions_total + a.edits_total),
-      );
-    }
-    return copy;
-  }, [usersList, sortBy]);
+  const recent7d = counts?.recent_7d ?? 0;
+  const recent24h = counts?.recent_24h ?? 0;
 
   return (
     <div className="space-y-4">
@@ -128,7 +112,7 @@ export default function AdminUsersTab({
           <select
             id="admin-users-sort"
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as UserSortKey)}
+            onChange={(e) => onSortChange?.(e.target.value as AdminUserSortKey)}
             className="min-h-[40px] px-3 py-1.5 rounded-lg border border-border-strong bg-canvas text-xs font-medium text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 cursor-pointer"
           >
             <option value="default">مرتب‌سازی: نقش و عضویت</option>
@@ -178,6 +162,36 @@ export default function AdminUsersTab({
           );
         })}
       </div>
+
+      {/* Quiet inline sign-up activity summary */}
+      {recent7d > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-ink-muted tabular-nums">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span>
+              عضویت‌های تازه:{' '}
+              <strong className="text-success font-semibold">
+                {formatPersianNumber(recent7d)} کاربر
+              </strong>{' '}
+              در ۷ روز اخیر
+            </span>
+            {recent24h > 0 && (
+              <>
+                <span aria-hidden="true" className="text-border-strong">·</span>
+                <span>{formatPersianNumber(recent24h)} در ۲۴ ساعت اخیر</span>
+              </>
+            )}
+          </div>
+          {sortBy !== 'newest' && onSortChange && (
+            <button
+              type="button"
+              onClick={() => onSortChange('newest')}
+              className="text-accent font-semibold hover:underline cursor-pointer whitespace-nowrap"
+            >
+              مرتب‌سازی بر اساس جدیدترین‌ها
+            </button>
+          )}
+        </div>
+      )}
 
       {loading ? (
         <UsersSkeleton />

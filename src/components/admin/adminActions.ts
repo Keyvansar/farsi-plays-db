@@ -19,6 +19,8 @@ export const ROLE_TEXT_CLASSES: Record<string, string> = {
 
 export const ASSIGNABLE_ROLES: AssignableRole[] = ['contributor', 'moderator', 'admin'];
 
+export type AdminUserSortKey = 'default' | 'newest' | 'last_sign_in' | 'activity';
+
 export interface AdminUserRow {
   user_id: string;
   email: string;
@@ -27,6 +29,9 @@ export interface AdminUserRow {
   role_granted_at: string | null;
   created_at: string;
   last_sign_in_at: string | null;
+  email_confirmed_at?: string | null;
+  is_email_confirmed?: boolean;
+  invited_at?: string | null;
   city: string;
   submissions_total: number;
   submissions_pending: number;
@@ -47,6 +52,9 @@ export interface AdminUsersResponse {
     moderator: number;
     contributor: number;
     suspended?: number;
+    unverified?: number;
+    recent_7d?: number;
+    recent_24h?: number;
   };
   users: AdminUserRow[];
 }
@@ -145,6 +153,8 @@ export interface AdminDataQualitySummary {
     books: number;
     productions: number;
     users: number;
+    users_last_7d?: number;
+    users_unverified?: number;
     moderators: number;
     admins: number;
   };
@@ -265,22 +275,63 @@ export async function fetchAdminDataQualitySummary(): Promise<AdminDataQualitySu
   return data as AdminDataQualitySummary;
 }
 
+function sortAdminUsersFallback(users: AdminUserRow[], sort: AdminUserSortKey): AdminUserRow[] {
+  if (sort === 'default') return users;
+  const copy = [...users];
+  if (sort === 'newest') {
+    copy.sort((a, b) => Date.parse(b.created_at || '') - Date.parse(a.created_at || ''));
+  } else if (sort === 'last_sign_in') {
+    copy.sort(
+      (a, b) =>
+        (b.last_sign_in_at ? Date.parse(b.last_sign_in_at) : 0) -
+        (a.last_sign_in_at ? Date.parse(a.last_sign_in_at) : 0),
+    );
+  } else if (sort === 'activity') {
+    copy.sort(
+      (a, b) => b.submissions_total + b.edits_total - (a.submissions_total + a.edits_total),
+    );
+  }
+  return copy;
+}
+
 export async function fetchAdminUsers(params: {
   search?: string;
   role?: string;
+  sort?: AdminUserSortKey;
   limit?: number;
   offset?: number;
 }): Promise<AdminUsersResponse> {
   if (!supabase) {
     throw new Error('اتصال به سرور برقرار نیست.');
   }
-  const { data, error } = await supabase.rpc('admin_list_users', {
+  const sort: AdminUserSortKey = params.sort || 'default';
+  const baseArgs = {
     p_search: params.search?.trim() || null,
     p_role: params.role && params.role !== 'all' ? params.role : null,
     p_limit: params.limit ?? 100,
     p_offset: params.offset ?? 0,
+  };
+  const { data, error } = await supabase.rpc('admin_list_users', {
+    ...baseArgs,
+    p_sort: sort,
   });
-  if (error) throw error;
+  if (error) {
+    const errCode = (error as { code?: string }).code;
+    const errMsg = String((error as { message?: string }).message || '');
+    const isSignatureMismatch =
+      errCode === 'PGRST202' || errCode === '42883' || errMsg.includes('p_sort');
+    if (isSignatureMismatch) {
+      const legacy = await supabase.rpc('admin_list_users', baseArgs);
+      if (!legacy.error) {
+        const res = legacy.data as AdminUsersResponse;
+        return {
+          ...res,
+          users: sortAdminUsersFallback(res.users || [], sort),
+        };
+      }
+    }
+    throw error;
+  }
   return data as AdminUsersResponse;
 }
 

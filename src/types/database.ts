@@ -1355,6 +1355,7 @@ export type Database = {
           p_role?: string | null;
           p_limit?: number;
           p_offset?: number;
+          p_sort?: string | null;
         };
         Returns: unknown;
       };

@@ -9,6 +9,7 @@ import {
   ShieldAlert,
   Trash2,
   UserCheck,
+  UserPlus,
 } from 'lucide-react';
 import {
   formatRelativePersianTime,
@@ -60,6 +61,9 @@ function CategoryIcon({
   const strokeWidth = unread ? 2 : 1.65;
   if (eventType === 'site_feedback_submitted' || eventType === 'site_feedback_updated') {
     return <MessageSquarePlus className={baseClass} strokeWidth={strokeWidth} aria-hidden="true" />;
+  }
+  if (eventType === 'new_user_signup') {
+    return <UserPlus className={baseClass} strokeWidth={strokeWidth} aria-hidden="true" />;
   }
   switch (category) {
     case 'contact_borrow':

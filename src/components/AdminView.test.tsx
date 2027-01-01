@@ -57,6 +57,8 @@ const sampleQuality = {
     books: 80,
     productions: 25,
     users: 42,
+    users_last_7d: 3,
+    users_unverified: 1,
     moderators: 3,
     admins: 1,
   },
@@ -105,7 +107,16 @@ const sampleQuality = {
 const sampleUsers = {
   success: true,
   total: 2,
-  counts: { total: 2, admin: 1, moderator: 0, contributor: 1, suspended: 0 },
+  counts: {
+    total: 2,
+    admin: 1,
+    moderator: 0,
+    contributor: 1,
+    suspended: 0,
+    unverified: 1,
+    recent_7d: 3,
+    recent_24h: 1,
+  },
   users: [
     {
       user_id: 'admin-1',
@@ -115,6 +126,9 @@ const sampleUsers = {
       role_granted_at: '2026-01-01T00:00:00Z',
       created_at: '2026-01-01T00:00:00Z',
       last_sign_in_at: '2026-12-18T10:00:00Z',
+      email_confirmed_at: '2026-01-01T00:05:00Z',
+      is_email_confirmed: true,
+      invited_at: null,
       city: 'تهران',
       submissions_total: 10,
       submissions_pending: 0,
@@ -132,7 +146,10 @@ const sampleUsers = {
       role: 'contributor',
       role_granted_at: null,
       created_at: '2026-10-01T00:00:00Z',
-      last_sign_in_at: '2026-12-17T10:00:00Z',
+      last_sign_in_at: null,
+      email_confirmed_at: null,
+      is_email_confirmed: false,
+      invited_at: null,
       city: 'اصفهان',
       submissions_total: 6,
       submissions_pending: 1,
@@ -261,12 +278,12 @@ const sampleAudit = {
   ],
 };
 
-function renderAdmin() {
+function renderAdmin(initialEntry = '/admin') {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[initialEntry]}>
       <QueryClientProvider client={queryClient}>
         <AdminView user={adminUser} />
       </QueryClientProvider>
@@ -780,5 +797,86 @@ describe('AdminView', () => {
       });
     });
   });
+
+  it('shows recent sign-up counts, email confirmation status, unverified filter, and server-side sort', async () => {
+    const user = userEvent.setup();
+    renderAdmin();
+
+    // Header shows weekly sign-ups shortcut button and jumps directly to Users tab sorted by newest
+    const weeklySignupsBtn = await screen.findByRole('button', { name: /\+\s*۳ این هفته|\+۳ این هفته/ });
+    await user.click(weeklySignupsBtn);
+
+    await waitFor(() => {
+      expect(rpcMock).toHaveBeenCalledWith('admin_list_users', {
+        p_search: null,
+        p_role: null,
+        p_limit: 50,
+        p_offset: 0,
+        p_sort: 'newest',
+      });
+    });
+
+    // Email verification indicators render for confirmed and unconfirmed users
+    expect(await screen.findByText('ایمیل تأییدشده')).toBeInTheDocument();
+    expect(screen.getByText('در انتظار تأیید ایمیل')).toBeInTheDocument();
+    expect(screen.getByText(/۳ کاربر/)).toBeInTheDocument();
+
+    // Filter by unverified accounts
+    await user.click(screen.getByRole('button', { name: /تأییدنشده/ }));
+    await waitFor(() => {
+      expect(rpcMock).toHaveBeenCalledWith('admin_list_users', {
+        p_search: null,
+        p_role: 'unverified',
+        p_limit: 50,
+        p_offset: 0,
+        p_sort: 'newest',
+      });
+    });
+
+    // Change server-side sort order
+    await user.selectOptions(screen.getByLabelText('مرتب‌سازی فهرست کاربران'), 'last_sign_in');
+    await waitFor(() => {
+      expect(rpcMock).toHaveBeenCalledWith('admin_list_users', {
+        p_search: null,
+        p_role: 'unverified',
+        p_limit: 50,
+        p_offset: 0,
+        p_sort: 'last_sign_in',
+      });
+    });
+  });
+
+  it('honors ?tab=users&sort=newest deep link and falls back cleanly if remote RPC lacks p_sort', async () => {
+    let listCallCount = 0;
+    const baseImpl = rpcMock.getMockImplementation();
+    rpcMock.mockImplementation((fnName: string, params?: Record<string, unknown>) => {
+      if (fnName === 'admin_list_users') {
+        listCallCount += 1;
+        if (listCallCount === 1 && params && 'p_sort' in params) {
+          return Promise.resolve({
+            data: null,
+            error: {
+              code: 'PGRST202',
+              message: 'Could not find the function public.admin_list_users(p_limit, p_offset, p_role, p_search, p_sort)',
+            },
+          });
+        }
+        return Promise.resolve({ data: sampleUsers, error: null });
+      }
+      return baseImpl ? baseImpl(fnName, params) : Promise.resolve({ data: null, error: null });
+    });
+
+    renderAdmin('/admin?tab=users&sort=newest');
+
+    expect(await screen.findByText('سارا رضایی')).toBeInTheDocument();
+    expect(screen.getByLabelText('مرتب‌سازی فهرست کاربران')).toHaveValue('newest');
+    expect(rpcMock).toHaveBeenCalledWith('admin_list_users', {
+      p_search: null,
+      p_role: null,
+      p_limit: 50,
+      p_offset: 0,
+    });
+  });
 });
+
 

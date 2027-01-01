@@ -32,6 +32,7 @@ import {
   type AdminDuplicateGroup,
   type AdminFeedbackCategory,
   type AdminFeedbackStatus,
+  type AdminUserSortKey,
   type AuditLogSource,
 } from './admin/adminActions';
 import AdminDataQualityTab from './admin/AdminDataQualityTab';
@@ -75,6 +76,7 @@ const ADMIN_TABS: AdminTabItem[] = [
 ];
 
 const VALID_ADMIN_TAB_KEYS = new Set<AdminTabKey>(ADMIN_TABS.map((t) => t.key));
+const VALID_USER_SORT_KEYS = new Set<AdminUserSortKey>(['default', 'newest', 'last_sign_in', 'activity']);
 const USERS_PAGE_SIZE = 50;
 const FEEDBACK_PAGE_SIZE = 30;
 
@@ -117,7 +119,13 @@ export default function AdminView({ user }: AdminViewProps) {
       ? (rawTabParam as AdminTabKey)
       : 'quality';
 
-  const setActiveTab = (nextTab: AdminTabKey) => {
+  const rawSortParam = searchParams.get('sort');
+  const userSort: AdminUserSortKey =
+    rawSortParam && VALID_USER_SORT_KEYS.has(rawSortParam as AdminUserSortKey)
+      ? (rawSortParam as AdminUserSortKey)
+      : 'default';
+
+  const setActiveTab = (nextTab: AdminTabKey, nextUserSort?: AdminUserSortKey) => {
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
@@ -125,6 +133,12 @@ export default function AdminView({ user }: AdminViewProps) {
           next.delete('tab');
         } else {
           next.set('tab', nextTab);
+        }
+        if (nextTab !== 'users') {
+          next.delete('sort');
+        } else if (nextUserSort !== undefined) {
+          if (nextUserSort === 'default') next.delete('sort');
+          else next.set('sort', nextUserSort);
         }
         return next;
       },
@@ -153,6 +167,27 @@ export default function AdminView({ user }: AdminViewProps) {
   const handleUserRoleFilterChange = (val: string) => {
     setUserRoleFilter(val);
     setUserPage(1);
+  };
+
+  const handleUserSortChange = (val: AdminUserSortKey) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('tab', 'users');
+        if (val === 'default') next.delete('sort');
+        else next.set('sort', val);
+        return next;
+      },
+      { replace: true },
+    );
+    setUserPage(1);
+  };
+
+  const handleOpenRecentSignups = () => {
+    setUserRoleFilter('all');
+    setUserSearch('');
+    setUserPage(1);
+    setActiveTab('users', 'newest');
   };
 
   const handleFeedbackStatusFilterChange = (val: 'all' | AdminFeedbackStatus) => {
@@ -215,11 +250,12 @@ export default function AdminView({ user }: AdminViewProps) {
   });
 
   const usersQuery = useQuery({
-    queryKey: ['admin', 'users', userSearch, userRoleFilter, userPage],
+    queryKey: ['admin', 'users', userSearch, userRoleFilter, userSort, userPage],
     queryFn: () =>
       fetchAdminUsers({
         search: userSearch,
         role: userRoleFilter,
+        sort: userSort,
         limit: USERS_PAGE_SIZE,
         offset: (userPage - 1) * USERS_PAGE_SIZE,
       }),
@@ -358,11 +394,14 @@ export default function AdminView({ user }: AdminViewProps) {
   const gaps = qualityQuery.data?.gaps;
   const newFeedbackCount =
     feedbackQuery.data?.counts?.new ?? feedbackSummaryQuery.data?.counts?.new ?? 0;
+  const recentSignupsCount =
+    usersQuery.data?.counts?.recent_7d ?? totals?.users_last_7d ?? 0;
 
   const renderTabButton = (tab: AdminTabItem, layout: 'sidebar' | 'mobile') => {
     const isSelected = activeTab === tab.key;
     const Icon = tab.icon;
     const showNewFeedbackCount = tab.key === 'feedback' && newFeedbackCount > 0;
+    const showRecentSignupsCount = tab.key === 'users' && recentSignupsCount > 0;
 
     if (layout === 'mobile') {
       return (
@@ -394,6 +433,16 @@ export default function AdminView({ user }: AdminViewProps) {
               }`}
             >
               ({formatPersianNumber(newFeedbackCount)})
+            </span>
+          )}
+          {showRecentSignupsCount && (
+            <span
+              title={`${formatPersianNumber(recentSignupsCount)} عضویت جدید در ۷ روز اخیر`}
+              className={`tabular-nums text-[11px] font-bold ${
+                isSelected ? 'text-accent-fg/95' : 'text-success'
+              }`}
+            >
+              (+{formatPersianNumber(recentSignupsCount)})
             </span>
           )}
         </button>
@@ -429,6 +478,14 @@ export default function AdminView({ user }: AdminViewProps) {
             {formatPersianNumber(newFeedbackCount)}
           </span>
         )}
+        {showRecentSignupsCount && (
+          <span
+            title={`${formatPersianNumber(recentSignupsCount)} عضویت جدید در ۷ روز اخیر`}
+            className="tabular-nums text-xs font-bold text-success shrink-0"
+          >
+            +{formatPersianNumber(recentSignupsCount)}
+          </span>
+        )}
       </button>
     );
   };
@@ -446,8 +503,20 @@ export default function AdminView({ user }: AdminViewProps) {
         <div className="flex flex-wrap items-center gap-4 text-xs text-ink-muted tabular-nums">
           {totals && queue && gaps && (
             <div className="flex items-center gap-x-3 gap-y-1 flex-wrap">
-              <span>
-                کاربران: <strong className="text-ink font-semibold">{formatPersianNumber(totals.users)}</strong>
+              <span className="inline-flex items-baseline gap-1.5">
+                <span>
+                  کاربران: <strong className="text-ink font-semibold">{formatPersianNumber(totals.users)}</strong>
+                </span>
+                {recentSignupsCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleOpenRecentSignups}
+                    className="text-success font-semibold hover:underline cursor-pointer whitespace-nowrap"
+                    title="مشاهدهٔ تازه‌واردها در تب کاربران"
+                  >
+                    (+{formatPersianNumber(recentSignupsCount)} این هفته)
+                  </button>
+                )}
               </span>
               <span aria-hidden="true" className="text-border-strong">·</span>
               <span>
@@ -602,10 +671,12 @@ export default function AdminView({ user }: AdminViewProps) {
                   isError={usersQuery.isError}
                   searchQuery={userSearch}
                   roleFilter={userRoleFilter}
+                  sortBy={userSort}
                   page={userPage}
                   pageSize={USERS_PAGE_SIZE}
                   onSearchChange={handleUserSearchChange}
                   onRoleFilterChange={handleUserRoleFilterChange}
+                  onSortChange={handleUserSortChange}
                   onPageChange={setUserPage}
                   onRefetch={() => void usersQuery.refetch()}
                   onRoleUpdated={handleRoleUpdated}

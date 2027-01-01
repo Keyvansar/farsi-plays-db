@@ -23,6 +23,13 @@ export default function AdminUserListRow({
   const isSelf = u.user_id === currentUserId;
   const isSuspended = Boolean(u.is_suspended);
   const canSuspend = !isSelf && u.role !== 'admin';
+  const hasEmailConfirmationInfo =
+    typeof u.is_email_confirmed === 'boolean' || u.email_confirmed_at !== undefined;
+  const isEmailConfirmed =
+    typeof u.is_email_confirmed === 'boolean'
+      ? u.is_email_confirmed
+      : Boolean(u.email_confirmed_at);
+  const isInvitedPending = Boolean(u.invited_at) && !u.last_sign_in_at;
   const joinedLabel = formatSafePersianLocaleDate(u.created_at);
   const lastSignInLabel = formatSafePersianLocaleDate(u.last_sign_in_at);
 
@@ -64,6 +71,26 @@ export default function AdminUserListRow({
             <>
               <span aria-hidden="true" className="text-border-strong">·</span>
               <span>{u.city}</span>
+            </>
+          )}
+          {hasEmailConfirmationInfo && (
+            <>
+              <span aria-hidden="true" className="text-border-strong">·</span>
+              <span
+                className={
+                  isEmailConfirmed
+                    ? 'text-success font-medium whitespace-nowrap'
+                    : 'text-warning font-medium whitespace-nowrap'
+                }
+              >
+                {isEmailConfirmed ? 'ایمیل تأییدشده' : 'در انتظار تأیید ایمیل'}
+              </span>
+            </>
+          )}
+          {isInvitedPending && (
+            <>
+              <span aria-hidden="true" className="text-border-strong">·</span>
+              <span className="text-accent font-medium whitespace-nowrap">دعوت‌شده</span>
             </>
           )}
         </div>

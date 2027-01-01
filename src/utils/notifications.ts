@@ -39,7 +39,7 @@ export const NOTIFICATION_CATEGORIES: readonly NotificationCategoryMeta[] = [
     id: 'moderator_queue',
     label: 'صف نظارت',
     shortLabel: 'صف نظارت',
-    description: 'ثبت مورد جدید در کارتابل بررسی، درخواست‌های اتصال پروفایل و آثار پنهان‌شده با گزارش کاربران.',
+    description: 'ثبت مورد جدید در کارتابل بررسی، عضویت کاربران تازه، پیشنهادها و بازخوردها، درخواست‌های اتصال پروفایل و آثار پنهان‌شده.',
     moderatorOnly: true,
   },
 ] as const;

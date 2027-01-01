@@ -3,9 +3,9 @@
 > Auto-generated from `supabase/migrations/*.sql` by `node scripts/generate-canonical-rpc-index.mjs`.
 > Use this index to locate the **latest active definition** of any RPC or trigger function without grepping across all migrations.
 
-- **Total migrations scanned:** 99
-- **Active `public.*` functions:** 182
-- **SECURITY DEFINER functions:** 134
+- **Total migrations scanned:** 100
+- **Active `public.*` functions:** 183
+- **SECURITY DEFINER functions:** 135
 
 ## Most Frequently Redefined Functions (High-Churn Reference)
 
@@ -66,16 +66,17 @@
 | `public._search_normalize_text_array` | 1 | `20261226030000_refactor_search_and_moderation_rpcs.sql` | `supabase/migrations/20261226030000_refactor_search_and_moderation_rpcs.sql` | INVOKER |
 | `public._search_parse_common_filters` | 1 | `20261227040000_share_search_rpc_filtering.sql` | `supabase/migrations/20261227040000_share_search_rpc_filtering.sql` | INVOKER |
 | `public._search_parse_term` | 1 | `20261227040000_share_search_rpc_filtering.sql` | `supabase/migrations/20261227040000_share_search_rpc_filtering.sql` | INVOKER |
+| `public._trg_notify_new_user_signup` | 1 | `20270101010000_admin_signup_visibility_and_notifications.sql` | `supabase/migrations/20270101010000_admin_signup_visibility_and_notifications.sql` | SECURITY DEFINER |
 | `public._trg_notify_site_feedback_insert` | 1 | `20261230010000_site_feedback_and_feature_requests.sql` | `supabase/migrations/20261230010000_site_feedback_and_feature_requests.sql` | SECURITY DEFINER |
 | `public.add_staged_production` | 4 | `20261212030000_sprint3_phase2_productions_and_trust.sql` | `supabase/migrations/20261224010000_suspension_enforcement_and_privacy_hardening.sql` | SECURITY DEFINER |
 | `public.admin_delete_site_feedback` | 1 | `20261230010000_site_feedback_and_feature_requests.sql` | `supabase/migrations/20261230010000_site_feedback_and_feature_requests.sql` | SECURITY DEFINER |
-| `public.admin_get_data_quality_summary` | 1 | `20261218030000_admin_console_rpcs.sql` | `supabase/migrations/20261218030000_admin_console_rpcs.sql` | SECURITY DEFINER |
+| `public.admin_get_data_quality_summary` | 2 | `20261218030000_admin_console_rpcs.sql` | `supabase/migrations/20270101010000_admin_signup_visibility_and_notifications.sql` | SECURITY DEFINER |
 | `public.admin_get_merge_record_details` | 1 | `20261218050000_admin_merge_fields_and_publishers.sql` | `supabase/migrations/20261218050000_admin_merge_fields_and_publishers.sql` | SECURITY DEFINER |
 | `public.admin_get_settings` | 1 | `20261223020000_admin_controls_and_settings.sql` | `supabase/migrations/20261223020000_admin_controls_and_settings.sql` | SECURITY DEFINER |
 | `public.admin_list_audit_log` | 1 | `20261218030000_admin_console_rpcs.sql` | `supabase/migrations/20261218030000_admin_console_rpcs.sql` | SECURITY DEFINER |
 | `public.admin_list_operations_health` | 1 | `20261223020000_admin_controls_and_settings.sql` | `supabase/migrations/20261223020000_admin_controls_and_settings.sql` | SECURITY DEFINER |
 | `public.admin_list_site_feedback` | 1 | `20261230010000_site_feedback_and_feature_requests.sql` | `supabase/migrations/20261230010000_site_feedback_and_feature_requests.sql` | SECURITY DEFINER |
-| `public.admin_list_users` | 2 | `20261218030000_admin_console_rpcs.sql` | `supabase/migrations/20261223020000_admin_controls_and_settings.sql` | SECURITY DEFINER |
+| `public.admin_list_users` | 3 | `20261218030000_admin_console_rpcs.sql` | `supabase/migrations/20270101010000_admin_signup_visibility_and_notifications.sql` | SECURITY DEFINER |
 | `public.admin_merge_books` | 2 | `20261218040000_admin_merge_tools.sql` | `supabase/migrations/20261218050000_admin_merge_fields_and_publishers.sql` | SECURITY DEFINER |
 | `public.admin_merge_editions` | 2 | `20261218040000_admin_merge_tools.sql` | `supabase/migrations/20261218050000_admin_merge_fields_and_publishers.sql` | SECURITY DEFINER |
 | `public.admin_merge_person` | 1 | `20261218040000_admin_merge_tools.sql` | `supabase/migrations/20261218040000_admin_merge_tools.sql` | SECURITY DEFINER |
