@@ -1,8 +1,8 @@
 # Handoff — Persian Plays Database (بانک اطلاعات نمایشنامه‌های فارسی)
-*Updated: 2026-12-30 14:42*
+*Updated: 2027-01-02 00:02*
 
 ## 1. Current Goal
-**Latest `origin/main`: `f413178` (CI run `52734323998` GREEN across all 4 jobs; `99` migrations live on `fznjnpbomymaufuskeyt`; `submit-guest-intake` v9 live).** Backup-restore drill (`docs/pre-launch-checklist.md` §4), live Supabase checks (§2), Notifications verification + P0 orphan-role fix (`20261229020000`), `69` orphan `user_roles` cleanup, signed-in/guest live browser checks on `https://farsiplays.netlify.app`, and GitHub ruleset tightening (`dismiss_stale_reviews_on_push: true`) are all **complete**. Only operator-only GitHub checks remain (§1 GitHub Support CSV cache 404 confirmation & §3 bypass-actor review in the GitHub UI).
+**Latest `origin/main` & `HEAD`: `4dbd1d3` (CI run `53140115932` GREEN across all 4 jobs; `101` migrations synced live on `fznjnpbomymaufuskeyt`; `184` active functions / `99` critical RPCs / `32` required indexes; all 5 Edge Functions `ACTIVE`, `submit-guest-intake` v9).** Since `f413178`, `0cf89c7` (pre-launch docs + feedback/admin polish), `e0cb150` (admin user management email verification/sorting + signup notifications), and `4dbd1d3` (admin user growth stats & `recharts` charts) all landed and passed CI. Local `oxlint` is clean; `bun install` is needed locally to pull `recharts@^3.11.3`. Next planned feature is **Bilingual UI** in an isolated `feat/bilingual-ui` environment. Only 2 operator-only GitHub checks remain (§1 CSV cache 404 confirmation & §3 bypass-actor review).
 
 ## 2. Completed & Verified
 - **Stage 0 (Applied unapplied local backups):** `cast_total`: `558` → **835** · `duration_minutes`: `101` → **262** · `publication_year_solar`: `1,182` → **1,544** · `books.publication_year_solar`: `905` → **1,182** · `external_references`: `2,297` → **2,647**.
@@ -105,13 +105,17 @@
   - **Removed `/notifications-preview`** (`src/App.tsx` + `src/components/notifications/NotificationsPreviewView.tsx`, dropping the `26.16 kB` mock chunk).
   - **Doc counts synced** across `ROADMAP.md`, `PROJECT_STATE.md`, and `docs/canonical-rpcs.md` (**`98` migrations, `176` active public functions, `99` critical RPCs, `32` required indexes, `101` Vitest files / `601` tests, `21` RLS tests, `3,198` editions / `2,850` works / `68` publishers**).
   - **Verified cleaned on live prod (`2026-12-29`):** All `69` orphaned `public.user_roles` rows (`57` `contributor`, `6` `moderator`, `6` `admin`, all from `2026-12-27`/`28` test runs with `0` cross-table references) deleted atomically. Live prod now has `auth_users=7`, `user_roles_total=7` (`1` `contributor`, `5` `moderator`, `1` `admin`), `orphans_remaining=0`.
-- **Site Feedback Feature (`f984f3a` + `9a46d60` + `f413178`, 2026-12-30 — VERIFIED LIVE):**
-  - Migration `20261230010000_site_feedback_and_feature_requests.sql` is **applied live** (`99` migrations total on `fznjnpbomymaufuskeyt`).
+- **Site Feedback Feature (`f984f3a` + `9a46d60` + `f413178` + `0cf89c7`, 2026-12-30 — VERIFIED LIVE):**
+  - Migration `20261230010000_site_feedback_and_feature_requests.sql` is **applied live**.
   - `submit-guest-intake` **v9** is **live** (`updated_at: 2026-12-30T10:49:23.398Z`); non-destructive validation probe confirmed `site_feedback` validation (`400` `دسته‌بندی بازخورد معتبر نیست.`).
-  - CI `f413178` (`52734323998`) is **GREEN** across all 4 jobs (`edge-functions`, `db-authorization`, `secret-scan`, `lint-and-build` incl. Playwright smoke tests).
-  - Live browser verification on `https://farsiplays.netlify.app` passed (guest & signed-in admin): notifications bell/popover, guest & signed-in **«پیشنهاد و بازخورد»** modal, and `/admin?tab=feedback` (all 6 status chips, search, category filter, empty state) loaded cleanly with zero console errors and zero HTTP `4xx`/`5xx` errors. Applied two tiny polish fixes locally: shorter subtitle in `FeedbackModal.tsx` (avoids orphan word wrap) and `sm:flex-wrap` on `/admin` non-desktop tab bar in `AdminView.tsx` (avoids tablet horizontal scrollbar at `< 1024px`).
+  - CI `f413178` (`52734323998`) and `0cf89c7` (`52738628095`) are **GREEN** across all 4 jobs.
+  - Live browser verification on `https://farsiplays.netlify.app` passed (guest & signed-in admin): notifications bell/popover, guest & signed-in **«پیشنهاد و بازخورد»** modal, and `/admin?tab=feedback` (all 6 status chips, search, category filter, empty state) loaded cleanly with zero console errors and zero HTTP `4xx`/`5xx` errors. Polish fixes shipped in `0cf89c7`: shorter subtitle in `FeedbackModal.tsx` and `sm:flex-wrap` on `/admin` non-desktop tab bar in `AdminView.tsx`.
+- **Admin User Management & Growth Stats (`e0cb150` + `4dbd1d3`, 2027-01-01 — LIVE & CI GREEN):**
+  - `e0cb150` (`feat(admin): enhance user management with email verification and sorting states`, CI `53137098104` **GREEN**): added `20270101010000_admin_signup_visibility_and_notifications.sql` (applied live), email verification & sorting states in `AdminUsersTab`/`AdminUserListRow`, notification row updates, `src/types/database.ts`, and tests.
+  - `4dbd1d3` (`feat(admin): add user growth statistics and charts`, CI `53140115932` **GREEN** across `secret-scan`, `lint-and-build`, `db-authorization`, `edge-functions`): added `20270101020000_admin_user_growth_stats_rpc.sql` (applied live), `recharts@^3.11.3` (`package.json` + `bun.lock`), `AdminUserGrowthSection.tsx`, `src/types/database.ts`, and tests.
+  - **Live DB / Repo Verification (2027-01-02):** `supabase migration list --linked` shows all **`101` migrations** synced (`local == remote`, through `20270101020000`). `check:migrations` PASS (`101` migrations, `99` RPCs, `32` required indexes). `generate-canonical-rpc-index.mjs --check` PASS (**`184` active functions across `101` migrations**). All 5 Edge Functions `ACTIVE` (`submit-guest-intake` v9, `notify-contact-request` v11, `upload-script-sample` v3, `get-script-sample-url` v9, `admin-user-ops` v6). Local `oxlint` PASS (`0` warnings / `0` errors on `435` files); **local `tsc` fails only on missing `recharts` in `node_modules` — run `bun install` locally.**
 - **Deferred (operator-only / later backlog):**
-  - Pre-launch GitHub gates (`docs/pre-launch-checklist.md`): Section 1 GitHub Support cached CSV 404 check (local history already has `0` matches), and Section 3 **bypass-actor review** on ruleset `Protection` #20888938 (`CODEOWNERS`, PR=1, `require_code_owner_review: true`, `dismiss_stale_reviews_on_push: true`, and all 4 strict required checks are verified active as of `2026-12-30T11:12:32Z`).
+  - Pre-launch GitHub gates (`docs/pre-launch-checklist.md`): Section 1 GitHub Support cached CSV 404 check (local history already has `0` matches), and Section 3 **bypass-actor review** on ruleset `Protection` #20888938 (`CODEOWNERS`, PR=1, `require_code_owner_review: true`, `dismiss_stale_reviews_on_push: true`, and all 4 strict required checks verified active; `updated_at: 2026-12-30T11:12:32.079Z`).
   - Optional guest intake CAPTCHA (Turnstile/hCaptcha).
   - Re-run `docs/backup-restore-drill-runbook.md` once real PDFs exist in `script-samples` (include `20261229010000`–`20261229020000` and consider upgrading local Docker GoTrue image).
   - Minor catalog polish (`حسین فدایی‌حسین` → `سیدحسین فدایی‌حسین`, `1,334` unverified editions review, bilingual FA/EN UI toggle). *(Completed 2026-12-28: `fix/flag-type-enum` deleted, `/break-ui` Waves 1–3 + tail sweep fixed, negative cast counts fixed + `20261228020000_check_non_negative_cast_counts.sql` pushed.)*
@@ -128,7 +132,8 @@
 - Prefer Python scripts for structured fetching on known URLs/APIs; reserve `search_web` for discovery.
 
 ## 7. Immediate Next Step
-1. Complete the last 2 operator-only items in `docs/pre-launch-checklist.md`:
+1. Run `bun install` locally to install `recharts@^3.11.3` (added in `4dbd1d3`) before running local `typecheck`/`build`/`test`.
+2. Start **Bilingual UI (Phase 1)** in an isolated environment on branch `feat/bilingual-ui`: choose **local Docker Supabase** vs **dedicated Supabase Staging project + Netlify branch deploy** (keep prod as single source of truth for data; use additive-only migrations for Phase 2 content/locale fields).
+3. Complete the last 2 operator-only items in `docs/pre-launch-checklist.md`:
    - **Section 1:** Submit/confirm GitHub Support cached-content removal for removed backup CSVs (`docs/github-history-purge-runbook.md` Steps 4–5) and verify HTTP `404` on the old raw URL(s).
    - **Section 3:** Review and trim **bypass actors** on ruleset `Protection` #20888938 (`https://github.com/Keyvansar/farsi-plays-db/rules/20888938`).
-2. Commit & push `docs/pre-launch-checklist.md`, `HANDOFF.md`, `src/components/ui/FeedbackModal.tsx`, and `src/components/AdminView.tsx` (via PR per the tightened `Protection` ruleset).
